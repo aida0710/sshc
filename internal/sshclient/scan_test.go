@@ -2,6 +2,7 @@ package sshclient_test
 
 import (
 	"context"
+	"net"
 	"testing"
 	"time"
 
@@ -62,5 +63,40 @@ func TestScanHostKeysReportsAnUnreachableAddress(t *testing.T) {
 		context.Background(), nil, "127.0.0.1:1", time.Second,
 	); err == nil {
 		t.Fatal("an unreachable address reported no error")
+	}
+}
+
+// 鍵を集められなかった理由は、ターミナルの接続と同じ見分け方で分かる。ポートを間違えて SSH ではないものへ接続した
+// ときは、ポート番号を確かめるよう言えるように、サーバーの状態の問題と分ける。
+func TestScanHostKeysTellsWhyNoKeyWasCollected(t *testing.T) {
+	notSSH, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = notSSH.Close() }()
+	go func() {
+		for {
+			conn, err := notSSH.Accept()
+			if err != nil {
+				return
+			}
+			_ = conn.Close()
+		}
+	}()
+
+	cases := map[string]struct {
+		address string
+		want    sshclient.ConnectFailure
+	}{
+		"誰も待ち受けていないポート": {"127.0.0.1:1", sshclient.ConnectFailureRefused},
+		"SSH ではないポート":   {notSSH.Addr().String(), sshclient.ConnectFailureClosedBeforeGreeting},
+	}
+	for name, testCase := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := sshclient.ScanHostKeys(context.Background(), nil, testCase.address, 5*time.Second)
+			if got := sshclient.ClassifyConnectFailure(err); got != testCase.want {
+				t.Errorf("ScanHostKeys = %v, classified %d, want %d", err, got, testCase.want)
+			}
+		})
 	}
 }

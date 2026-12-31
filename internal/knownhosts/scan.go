@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"net"
 	"sshc/internal/validate"
 	"strconv"
@@ -47,6 +48,10 @@ type Scanner struct {
 // ErrNoScanner は、鍵を集める手段が配線されていないことを報告する。
 var ErrNoScanner = errors.New("no host key scanner is available")
 
+// ErrHostKeysNotCollected は、接続先からホスト鍵を受け取れなかったことを報告する。包んだエラーが理由である。
+// 相手かネットワークの都合で起き、sshc の中の失敗と分けて伝えるために付ける。
+var ErrHostKeysNotCollected = errors.New("no host key was collected")
+
 // Scan は、あるホストの鍵を尋ねる。
 //
 // 結果に Verified が付くことはない。アドレスに到達できたことが証明するのは、そこで
@@ -67,7 +72,7 @@ func (s Scanner) Scan(ctx context.Context, host string, port int) ([]Candidate, 
 	}
 	keys, err := s.Collect(ctx, net.JoinHostPort(host, strconv.Itoa(port)), timeout)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrHostKeysNotCollected, err)
 	}
 
 	var candidates []Candidate

@@ -85,6 +85,22 @@ func knownHostsProblem(c *echo.Context, err error) error {
 	return unexpectedProblem(c, "known_hosts_failed", err)
 }
 
+// problemHostKeysNotCollected は、接続先からホスト鍵を受け取れず、理由も見分けられなかったことを表す。
+const problemHostKeysNotCollected = "host_keys_not_collected"
+
+// knownHostsScanProblem は、スキャンの失敗を応答に変える。接続先から鍵を受け取れないのは、相手かネットワークの都合で
+// sshc の不具合ではない。500 にすると画面が理由を言えないので、422 とターミナルの接続の失敗と同じ語で返す。
+func knownHostsScanProblem(c *echo.Context, err error) error {
+	if !errors.Is(err, knownhosts.ErrHostKeysNotCollected) {
+		return knownHostsProblem(c, err)
+	}
+	if code, known := knownConnectFailure(err); known {
+		return problem(c, http.StatusUnprocessableEntity, code)
+	}
+	// 画面が理由を言えない失敗は、調べられるようにログへ残す。
+	return unexpectedReply(c, problemReply{status: http.StatusUnprocessableEntity, code: problemHostKeysNotCollected}, err)
+}
+
 // maxKnownHostsQueryLength は、known_hosts の一覧を絞り込む検索語の上限。
 // 検索語はホスト・鍵種別・フィンガープリント・コメントのどれにも当たるので、
 // alias の上限とは別に持つ。
@@ -182,7 +198,7 @@ func (h KnownHostsHandlers) Scan(c *echo.Context) error {
 
 	candidates, err := h.Service.Scan(c.Request().Context(), request.Host, request.Port)
 	if err != nil {
-		return knownHostsProblem(c, err)
+		return knownHostsScanProblem(c, err)
 	}
 	response := api.KnownHostsScanResponse{
 		Notice:     knownhosts.UnverifiedNotice,

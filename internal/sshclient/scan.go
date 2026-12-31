@@ -92,8 +92,9 @@ func scanOne(
 		_ = conn.SetDeadline(deadline)
 	}
 
+	transport := &receivingConn{Conn: conn}
 	var found ssh.PublicKey
-	_, _, _, err = ssh.NewClientConn(conn, address, &ssh.ClientConfig{
+	_, _, _, err = ssh.NewClientConn(transport, address, &ssh.ClientConfig{
 		// 認証方式をひとつも渡さない。ここまで進む前に断つので使われないが、
 		// 渡さないこと自体が「認証情報を持ち込まない」という宣言である。
 		User:              "sshc-keyscan",
@@ -109,5 +110,5 @@ func scanOne(
 	if err == nil {
 		return nil, true, errors.New("sshclient: the handshake completed without a host key")
 	}
-	return nil, true, err
+	return nil, true, explainTransportFailure(err, transport)
 }

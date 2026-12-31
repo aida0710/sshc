@@ -583,6 +583,103 @@ describe("KnownHostsPanel", () => {
   });
 });
 
+describe("what can be scanned", () => {
+  async function scanFor(api: KnownHostsApi, typed: string) {
+    render(<ToastProvider><KnownHostsPanel api={api} /></ToastProvider>);
+    const host = await screen.findByLabelText("Host to scan");
+    // 「[」は userEvent がキーの名前の始まりとして読むので、重ねて書く。
+    if (typed !== "") await userEvent.type(host, typed.replaceAll("[", "[["));
+    await userEvent.click(screen.getByRole("button", { name: "Scan" }));
+    return host;
+  }
+
+  it.each([
+    ["r100", "r100", 22],
+    ["  r100:2222 ", "r100", 2222],
+    ["203.0.113.10:2222", "203.0.113.10", 2222],
+    ["2001:db8::1", "2001:db8::1", 22],
+    ["[2001:db8::1]:2222", "2001:db8::1", 2222],
+  ])("scans %s", async (typed, host, port) => {
+    const api = buildApi();
+    await scanFor(api, typed);
+
+    expect(api.scanKnownHosts).toHaveBeenCalledWith(host, port);
+  });
+
+  it.each([
+    ["", "Enter a host to scan."],
+    ["東京", /This host name cannot be used/],
+    ["pelican@r100", /This host name cannot be used/],
+    ["r100:99999", /Port must be a whole number from 1 to 65535/],
+    ["r100:", /Port must be a whole number from 1 to 65535/],
+  ])("says at the field what is wrong with %j and does not scan it", async (typed, message) => {
+    const api = buildApi();
+    const host = await scanFor(api, typed);
+
+    expect(host).toHaveAccessibleDescription(message);
+    expect(host).toBeInvalid();
+    expect(api.scanKnownHosts).not.toHaveBeenCalled();
+
+    await userEvent.type(host, "1");
+    expect(host).not.toBeInvalid();
+  });
+
+  it("shows the port of a scanned key and adds the key under the port that was scanned", async () => {
+    const api = buildApi({ scanKnownHosts: vi.fn().mockResolvedValue(scanResult({ ...candidate, host: "r100", port: 2222 })) });
+    const host = await scanFor(api, "r100:2222");
+
+    await userEvent.click(within(await screen.findByRole("row", { name: /\[r100\]:2222/ })).getByRole("button", { name: "Add" }));
+    expect(screen.getByText(/presented when connecting to \[r100\]:2222/)).toBeVisible();
+    await userEvent.clear(host);
+    await userEvent.type(host, "mirage");
+    await userEvent.click(screen.getByLabelText(acknowledgement));
+    await userEvent.click(screen.getByRole("button", { name: "Add to known_hosts" }));
+
+    await waitFor(() => expect(api.addKnownHost).toHaveBeenCalledWith(
+      { host: "r100", port: 2222, keyType: "ssh-ed25519", key: candidateKey }, "", true,
+    ));
+    expect(await screen.findByText("Added [r100]:2222.")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["connect_refused", /The connection was refused/],
+    ["connect_timed_out", /does not answer/],
+    ["connect_host_not_found", /This host name has no IP address/],
+    ["connect_no_network", /Cannot reach the network/],
+    ["connect_host_unreachable", /cannot be reached/],
+    ["connect_closed", /closed the connection/],
+    ["connect_closed_before_greeting", /closed before an SSH server answered/],
+    ["unsafe_hostname", /This host name cannot be used/],
+  ])("says which host could not be scanned and why for %s", async (code, reason) => {
+    const refused = new ApiError(code, 422, { code, message: "request rejected" });
+    await scanFor(buildApi({ scanKnownHosts: vi.fn().mockRejectedValue(refused) }), "r100:2222");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("r100:2222 could not be scanned.");
+    expect(alert).toHaveTextContent(reason);
+  });
+
+  it("takes down the failure of the last scan when the next host is refused at the field", async () => {
+    const refused = new ApiError("connect_refused", 422, { code: "connect_refused", message: "request rejected" });
+    const host = await scanFor(buildApi({ scanKnownHosts: vi.fn().mockRejectedValue(refused) }), "mirage");
+    expect(await screen.findByRole("alert")).toHaveTextContent("mirage could not be scanned.");
+
+    await userEvent.clear(host);
+    await userEvent.type(host, "r100:99999");
+    await userEvent.click(screen.getByRole("button", { name: "Scan" }));
+
+    expect(host).toBeInvalid();
+    expect(screen.queryByText(/mirage could not be scanned/)).toBeNull();
+  });
+
+  it("says only that the host could not be scanned when the reason is not known", async () => {
+    const refused = new ApiError("host_keys_not_collected", 422, { code: "host_keys_not_collected", message: "request rejected" });
+    await scanFor(buildApi({ scanKnownHosts: vi.fn().mockRejectedValue(refused) }), "r100");
+
+    expect((await screen.findByRole("alert")).textContent).toBe("r100 could not be scanned.");
+  });
+});
+
 describe("where the scan control sits", () => {
   it("puts the host to scan above the search box and the listing", async () => {
     render(<KnownHostsPanel api={buildApi()} />);

@@ -21,7 +21,7 @@ func unexpectedProblem(c *echo.Context, code string, err error) error {
 	return problem(c, http.StatusInternalServerError, code)
 }
 
-// unexpectedReply は、500 番台で返す想定外の失敗について、原因を記録してから reply を返す。
+// unexpectedReply は、想定外の失敗について、原因を記録してから reply を返す。応答の番号は呼び手が決める。
 func unexpectedReply(c *echo.Context, reply problemReply, err error) error {
 	logUnexpectedFailure(c, reply.code, err)
 	return writeProblemReply(c, reply)

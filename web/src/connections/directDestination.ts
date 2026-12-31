@@ -1,4 +1,5 @@
 import { directUserPattern, maxDirectDestinationLength, maxUserLength } from "../rules/generated";
+import { readPort, splitHostAndPort } from "../rules/hostAndPort";
 import { isValidHostName } from "../rules/rules";
 
 // DirectDestination is a place to connect to without saving it: what `ssh` takes on its command line. text is
@@ -11,20 +12,6 @@ export type DirectDestination = {
   port?: number;
 };
 
-// splitHostAndPort reads host[:port]. A bare IPv6 address (two or more colons) cannot carry a port, as for `ssh`.
-function splitHostAndPort(text: string): { host: string; port?: string } | null {
-  if (text.startsWith("[")) {
-    const closing = text.indexOf("]");
-    if (closing < 0) return null;
-    const remainder = text.slice(closing + 1);
-    if (remainder !== "" && !remainder.startsWith(":")) return null;
-    return { host: text.slice(1, closing), ...(remainder === "" ? {} : { port: remainder.slice(1) }) };
-  }
-  const firstColon = text.indexOf(":");
-  if (firstColon < 0 || text.indexOf(":", firstColon + 1) >= 0) return { host: text };
-  return { host: text.slice(0, firstColon), port: text.slice(firstColon + 1) };
-}
-
 // parseDirectDestination reads user@host[:port], or answers null for anything else: most of what is typed in a
 // search is a search.
 export function parseDirectDestination(raw: string): DirectDestination | null {
@@ -36,8 +23,8 @@ export function parseDirectDestination(raw: string): DirectDestination | null {
   const split = splitHostAndPort(text.slice(at + 1));
   if (split === null || !isValidHostName(split.host)) return null;
   if (split.port === undefined) return { text, user, host: split.host };
-  const port = /^\d{1,5}$/.test(split.port) ? Number(split.port) : 0;
-  if (port < 1 || port > 65535) return null;
+  const port = readPort(split.port);
+  if (port === null) return null;
   return { text, user, host: split.host, port };
 }
 

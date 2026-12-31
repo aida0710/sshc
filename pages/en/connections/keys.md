@@ -59,7 +59,7 @@ Under **Install Key on Server**, pick one public key from `~/.ssh` and add it to
 
 ## Known hosts
 
-Sort by host, algorithm, fingerprint, and other columns. Unknown keys require confirmation; changed keys are never overwritten automatically.
+Sort by host, algorithm, fingerprint, and other columns. Unknown keys require confirmation; changed keys are never overwritten automatically. To check a key before connecting, enter a host name or `host:port` and press **Scan**.
 
 A `@revoked` line is marked “revoked” and a `@cert-authority` line “certificate authority”. Revoked lines are not counted in “Trusted entries”.
 

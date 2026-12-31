@@ -1,5 +1,5 @@
 import { Tag } from "../ui/Tag";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslate, type Translate } from "../i18n/context";
 import { failureCode } from "../api/client";
 import type { KnownHostCandidate, KnownHostEntry, KnownHostsApi } from "../api/knownHosts";
@@ -8,6 +8,7 @@ import {
   CheckboxField,
   Field,
   control,
+  fieldErrorText,
   tableCell,
   tableHeadCell,
   tableHeadRow,
@@ -29,6 +30,8 @@ import { asciiTextEntry } from "../ui/softKeyboard";
 import { KnownHostMarkerTag } from "./KnownHostMarkerTag";
 import { isRevokedKey } from "./knownHostMarker";
 import { knownHostName, removalQuestion } from "./knownHostText";
+import { knownHostsField, readScanDestination, scanDestinationMessages } from "./scanDestination";
+import { scanFailureReason } from "./scanFailureReason";
 import { useKnownHostsListing } from "./useKnownHostsListing";
 
 // 出すのは、画面が相手にしているエンジンの known_hosts である（useEngineApis）。エンジンを替えるとパネルごと作り直す
@@ -46,6 +49,9 @@ type TrustedSort = Exclude<CandidateSort, "trust">;
 // KnownHostsAction は、相手のホストか known_hosts の書き込みを待つ操作である。押したボタンに
 // 回転の印を出し、待つ間はもう一方も始めない。
 type KnownHostsAction = "scan" | "addToKnownHosts";
+
+// OperationFailure は、最後の操作が失敗したことを伝える文である。reason があれば、message を見出しにする。
+type OperationFailure = { message: string; reason?: string | undefined };
 
 // The engine answers with the file's absolute path, which a delete sends back to bind the action to the file. On
 // screen it is named as every page names a file under ~/.ssh: the app's private folder means nothing on a phone.
@@ -66,6 +72,8 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
   const listing = useKnownHostsListing(api);
   const [pending, setPending] = useState<KnownHostEntry | null>(null);
   const [scanHost, setScanHost] = useState("");
+  const [scanHostError, setScanHostError] = useState("");
+  const scanHostErrorId = useId();
   // スキャンの結果には、身元を証明しないという注意を必ず添える。文は engine の英語の
   // notice ではなく、画面の言語で出す。
   const [scanned, setScanned] = useState(false);
@@ -76,7 +84,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
   const [acknowledged, setAcknowledged] = useState(false);
   // 追加と削除の結果は、確かめる欄やダイアログを閉じたあとに出すので、トーストで知らせる。
   const showToast = useToast();
-  const [error, setError] = useState("");
+  const [operationFailure, setOperationFailure] = useState<OperationFailure | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const candidateSort = useTableSort<CandidateSort>("host");
   const trustedSort = useTableSort<TrustedSort>("host");
@@ -101,19 +109,24 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
     }
     showToast(t("kh.removed"), { tone: "success" });
     setPending(null);
-    setError("");
+    setOperationFailure(null);
     await listing.reload();
   }
 
   async function scan() {
+    setOperationFailure(null);
+    const destination = readScanDestination(scanHost);
+    if (typeof destination === "string") {
+      setScanHostError(t(scanDestinationMessages[destination]));
+      return;
+    }
     await action.start("scan", async () => {
-      setError("");
       try {
-        const result = await api.scanKnownHosts(scanHost, 22);
+        const result = await api.scanKnownHosts(destination.host, destination.port);
         setScanned(true);
         setCandidates(result.candidates);
-      } catch {
-        setError(t("kh.scanFailed"));
+      } catch (failure) {
+        setOperationFailure({ message: t("kh.scanFailed", { host: scanHost.trim() }), reason: scanFailureReason(t, failure) });
       }
     });
   }
@@ -138,22 +151,22 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
     const candidate = adding;
     const typed = expectedFingerprint.trim();
     if (typed !== "" && typed !== candidate.fingerprint) {
-      setError(t("kh.fingerprintMismatch", { typed, scanned: candidate.fingerprint }));
+      setOperationFailure({ message: t("kh.fingerprintMismatch", { typed, scanned: candidate.fingerprint }) });
       return;
     }
     await action.start("addToKnownHosts", async () => {
-      setError("");
+      setOperationFailure(null);
       try {
         await api.addKnownHost(
           { host: candidate.host, port: candidate.port, keyType: candidate.keyType, key: candidate.key },
           typed,
           acknowledged,
         );
-        showToast(t("kh.added", { host: candidate.host }), { tone: "success" });
+        showToast(t("kh.added", { host: knownHostsField(candidate) }), { tone: "success" });
         closeAdd();
         await listing.reload();
       } catch (failure) {
-        setError(failureMessage(t, failure, t("kh.addFailed")));
+        setOperationFailure({ message: failureMessage(t, failure, t("kh.addFailed")) });
         closeAdd();
       }
     });
@@ -164,7 +177,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
   const candidateTrustText = t("kh.unverified");
   const candidateSortValue = (candidate: KnownHostCandidate, column: CandidateSort): SortValue => {
     switch (column) {
-      case "host": return candidate.host;
+      case "host": return knownHostsField(candidate);
       case "type": return candidate.keyType;
       case "fingerprint": return candidate.fingerprint;
       case "trust": return candidateTrustText;
@@ -190,14 +203,24 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
   }
 
   // 操作の失敗を先に出す。同じ理由（シンボリックリンクなど）で一覧も読めないときに、同じ文を2つ並べない。
-  const shownError = error !== "" || listing.failure === null ? error : failureMessage(t, listing.failure, t("kh.unreadable"));
+  const shownFailure = operationFailure ?? (listing.failure === null ? null : { message: failureMessage(t, listing.failure, t("kh.unreadable")) });
+  const failureNotice = shownFailure === null ? null : shownFailure.reason === undefined ? (
+    <Notice tone="danger">{shownFailure.message}</Notice>
+  ) : (
+    <Notice tone="danger" title={shownFailure.message}>{shownFailure.reason}</Notice>
+  );
 
   const scanHostField = (layout: string) => (
     <input {...asciiTextEntry}
       aria-label={t("kh.hostToScan")}
-      placeholder={t("kh.hostToScan")}
+      aria-invalid={scanHostError === "" ? undefined : true}
+      aria-describedby={scanHostError === "" ? undefined : scanHostErrorId}
+      placeholder={t("kh.scanPlaceholder")}
       value={scanHost}
-      onChange={(event) => setScanHost(event.target.value)}
+      onChange={(event) => {
+        setScanHost(event.target.value);
+        setScanHostError("");
+      }}
       className={`${control} ${layout}`}
     />
   );
@@ -207,6 +230,10 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
     </Button>
   );
 
+  const scanHostErrorLine = scanHostError === "" ? null : (
+    <p id={scanHostErrorId} role="alert" className={`mt-1 text-left ${fieldErrorText}`}>{scanHostError}</p>
+  );
+
   // Nothing is trusted yet and no scan is under way: scanning is the one thing to do here. The moment a scan
   // answers, the page takes its usual shape so that its results have a place.
   const nothingTrusted = listing.file !== null && listing.file.entries.length === 0 && !scanned && candidates.length === 0;
@@ -214,17 +241,20 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
     return (
       <section aria-label={t("kh.heading")} className="flex flex-1 flex-col gap-[22px]">
         <PageHeader title={t("kh.heading")} />
-        {shownError ? <Notice tone="danger">{shownError}</Notice> : null}
+        {failureNotice}
         <div className="flex flex-1">
           <EmptyState
             icon="knownHosts"
             title={t("kh.emptyHeading")}
             detail={t("kh.emptyDetail")}
             action={(
-              <div className={`mt-1 flex w-full gap-2 ${compact ? "flex-col" : ""}`}>
-                {scanHostField("min-w-0 flex-1")}
-                {scanButton(compact ? "w-full" : "")}
-              </div>
+              <>
+                <div className={`mt-1 flex w-full gap-2 ${compact ? "flex-col" : ""}`}>
+                  {scanHostField("min-w-0 flex-1")}
+                  {scanButton(compact ? "w-full" : "")}
+                </div>
+                {scanHostErrorLine}
+              </>
             )}
           />
         </div>
@@ -244,22 +274,23 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
         </SummaryStats>
       )}
 
-      {shownError ? <Notice tone="danger">{shownError}</Notice> : null}
+      {failureNotice}
 
       <PageSection heading={t("kh.scanHeading")} headingId="known-hosts-scan-heading" hint={t("kh.scanHint")}>
         <div className="flex flex-wrap items-center gap-2">
           {scanHostField("sm:max-w-[360px]")}
           {scanButton("")}
         </div>
+        {scanHostErrorLine}
 
         {scanned ? <div className="mt-3"><Notice compact live={false}>{t("kh.unverifiedNotice")}</Notice></div> : null}
         {candidates.length > 0 ? (
           narrowList ? (
             <ul aria-label={t("kh.scanCandidates")} className="mt-3 flex flex-col">
               {displayedCandidates.map((candidate) => (
-                <li key={`${candidate.host}-${candidate.fingerprint}`} className="flex items-center gap-3 border-b border-line py-2 last:border-b-0">
+                <li key={candidate.fingerprint} className="flex items-center gap-3 border-b border-line py-2 last:border-b-0">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm [overflow-wrap:anywhere]">{candidate.host}</span>
+                    <span className="block text-sm [overflow-wrap:anywhere]">{knownHostsField(candidate)}</span>
                     <span className="mt-0.5 block font-mono text-xs text-ink-muted">{candidate.keyType}</span>
                     <span className="mt-0.5 block break-all font-mono text-xs text-ink-muted">{candidate.fingerprint}</span>
                     <span className="mt-1 block"><Tag tone="warn">{candidateTrustText}</Tag></span>
@@ -283,8 +314,8 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
                 </thead>
                 <tbody>
                   {displayedCandidates.map((candidate) => (
-                    <tr key={`${candidate.host}-${candidate.fingerprint}`} className="border-b border-line last:border-b-0">
-                      <td className={`${tableCell} [overflow-wrap:anywhere]`}>{candidate.host}</td>
+                    <tr key={candidate.fingerprint} className="border-b border-line last:border-b-0">
+                      <td className={`${tableCell} [overflow-wrap:anywhere]`}>{knownHostsField(candidate)}</td>
                       <td className={`${tableCell} ${keyTypeCell}`}>{candidate.keyType}</td>
                       <td className={`${tableCell} ${fingerprintCell}`}>{candidate.fingerprint}</td>
                       <td className={tableCell}><Tag tone="warn">{candidateTrustText}</Tag></td>
@@ -303,7 +334,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
           <div className="mt-3 flex flex-col gap-3 rounded-inset bg-notice p-4 text-sm">
             <div>
               <h4 className="font-semibold text-ink">{t("kh.addHeading")}</h4>
-              <p className="text-ink-muted">{t("kh.addExplain", { host: adding.host })}</p>
+              <p className="text-ink-muted">{t("kh.addExplain", { host: knownHostsField(adding) })}</p>
               <p className="break-all font-mono text-xs text-ink-muted">
                 {adding.keyType} · {adding.fingerprint}
               </p>
@@ -350,7 +381,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
               placeholder={t("kh.search")}
               value={listing.query}
               onChange={(event) => {
-                setError("");
+                setOperationFailure(null);
                 void listing.search(event.target.value);
               }}
               className={`${control} pl-8`}

@@ -6,7 +6,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -278,6 +280,45 @@ func TestKnownHostsScanMarksEveryCandidateUnverified(t *testing.T) {
 		if candidate.Verified {
 			t.Errorf("candidate reported as verified: %#v", candidate)
 		}
+	}
+}
+
+// 接続先から鍵を受け取れないのは、相手かネットワークの都合で、sshc の不具合ではない。画面が理由を言えるよう、500 ではなく、
+// ターミナルの接続の失敗と同じ語で断る。sshc 側の失敗は 500 のままにする。
+func TestKnownHostsScanSaysWhyAHostCouldNotBeScanned(t *testing.T) {
+	type collector = func(context.Context, string, time.Duration) ([]ssh.PublicKey, error)
+	scanWith := func(t *testing.T, collect collector) *httptest.ResponseRecorder {
+		t.Helper()
+		engine, credentials, _, service := newKnownHostsServer(t)
+		service.Scanner.Collect = collect
+		token := diagnosticsToken(t, engine, credentials, session.ActionKnownHostsScan, "r100")
+		return sendKeyRequest(t, engine, credentials, http.MethodPost, "/api/v1/known-hosts/scan",
+			mustMarshal(t, api.KnownHostsScanRequest{Host: "r100", Port: 22}), token)
+	}
+
+	cases := []struct {
+		collect error
+		code    string
+	}{
+		{refusedDial(t), "connect_refused"},
+		{&net.DNSError{Err: "no such host", IsNotFound: true}, "connect_host_not_found"},
+		{context.DeadlineExceeded, "connect_timed_out"},
+		{&net.DNSError{Err: "server misbehaving", IsTemporary: true}, "connect_no_network"},
+		{errors.New("no common algorithm for host key"), "host_keys_not_collected"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.code, func(t *testing.T) {
+			response := scanWith(t, func(context.Context, string, time.Duration) ([]ssh.PublicKey, error) {
+				return nil, testCase.collect
+			})
+			if response.Code != http.StatusUnprocessableEntity || problemCode(t, response.Body.Bytes()) != testCase.code {
+				t.Errorf("scan = %d %s, want 422 %s", response.Code, response.Body.String(), testCase.code)
+			}
+		})
+	}
+
+	if response := scanWith(t, nil); response.Code != http.StatusInternalServerError {
+		t.Errorf("a scan without a scanner = %d, want 500", response.Code)
 	}
 }
 
