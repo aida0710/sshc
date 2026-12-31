@@ -44,6 +44,9 @@ jobs:
             name: arm64
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          # イメージを公開できるtokenを、.git/configに残さない。
+          persist-credentials: false
       - name: Choose the image tag the engine uses
         id: image
         run: echo "tag=$(scripts/ci/vpn-image-tag.sh)" >> "$GITHUB_OUTPUT"
@@ -102,6 +105,9 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          # イメージを公開できるtokenを、.git/configに残さない。
+          persist-credentials: false
       - name: Choose the image tag the engine uses
         id: image
         run: echo "tag=$(scripts/ci/vpn-image-tag.sh)" >> "$GITHUB_OUTPUT"
