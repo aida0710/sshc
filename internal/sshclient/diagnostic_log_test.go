@@ -13,6 +13,8 @@ import (
 
 	"sshc/internal/connectionlog"
 	"sshc/internal/sshclient"
+	"sshc/internal/terminal"
+	"sshc/internal/testwait"
 )
 
 // Short intervals exercise keepalive without slowing down the local SSH fixture.
@@ -72,6 +74,69 @@ func TestTheLogOfHowTheShellEndedComesWithTheNoticeInsteadOfTheOutput(t *testing
 	}
 }
 
+// observedKeepAlives は、シェルが動いているあいだにサーバーへ届くのを待つ keepalive の数である。接続ログの行は
+// 送る前に書くので、1 回でも届いていれば、画面へ書く作りなら書いている。応答が遅れた回のあとに、応答が戻る回も
+// 含むように 3 回待つ。
+const observedKeepAlives = 3
+
+// openShellWaitingForKeepAlives は、keepalive が observedKeepAlives 回届くまで動き続けるシェルを開き、その出力を
+// 終わりまで読む。
+func openShellWaitingForKeepAlives(t *testing.T, options serverOptions) (output string, exit terminal.ExitInfo) {
+	t.Helper()
+	enough := make(chan struct{})
+	options.OnShell = func(channel ssh.Channel) {
+		select {
+		case <-enough:
+		case <-t.Context().Done():
+		}
+	}
+	server, dialer, target := streamSetup(t, options)
+	target.KeepAlive, target.KeepAliveMax = diagnosticKeepAliveInterval, 1000
+	process := openWithLog(t, dialer, target, connectionlog.Full)
+	go func() {
+		defer close(enough)
+		testwait.Reached(func() bool { return server.KeepAlives() >= observedKeepAlives })
+	}()
+	contents, err := io.ReadAll(process)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if server.KeepAlives() < observedKeepAlives {
+		t.Fatalf("the server saw %d keepalives", server.KeepAlives())
+	}
+	return string(contents), process.Wait()
+}
+
+// シェルが動いているあいだに書くと、全画面のプログラム（htop、vim）の表示が崩れ、プロンプトに入力中の
+// コマンドの途中にも割り込む。
+func TestKeepAlivesAreNotLoggedOnTheScreenOfARunningShell(t *testing.T) {
+	output, _ := openShellWaitingForKeepAlives(t, serverOptions{})
+	for _, line := range []string{"keepaliveを送信します。", "keepaliveの応答を受信しました"} {
+		if strings.Contains(output, line) {
+			t.Errorf("output = %q; %q was written on the screen of the running program", output, line)
+		}
+	}
+}
+
+// 応答が戻った接続は、あとで別の理由で終わる。そのときに、関係のない前の抜けを理由のように出さない。
+func TestAKeepAliveThatWasAnsweredLateIsNotGivenAsAReasonWhenTheShellEnds(t *testing.T) {
+	var first sync.Once
+	output, exit := openShellWaitingForKeepAlives(t, serverOptions{
+		OnGlobalRequest: func(_ ssh.Conn, request *ssh.Request) bool {
+			answersLate := false
+			first.Do(func() {
+				answersLate = true
+				time.AfterFunc(3*diagnosticKeepAliveInterval, func() { _ = request.Reply(false, nil) })
+			})
+			return answersLate
+		},
+	})
+	const unanswered = "keepaliveの応答がありません"
+	if seen := output + exit.Notice; strings.Contains(seen, unanswered) {
+		t.Fatalf("output and notice = %q; the late answer was reported although the connection recovered", seen)
+	}
+}
+
 func TestTheKeepAliveLogExplainsWhyAnUnresponsiveConnectionWasClosed(t *testing.T) {
 	_, dialer, target := streamSetup(t, serverOptions{
 		IgnoreKeepAlives: true,
@@ -84,16 +149,26 @@ func TestTheKeepAliveLogExplainsWhyAnUnresponsiveConnectionWasClosed(t *testing.
 		t.Fatal(err)
 	}
 	info := process.Wait()
-	expectLines(t, string(output), "keepaliveを送信します。", "連続1/2回", "連続2/2回", "context deadline exceeded")
 
 	// 切断した理由は、出力に書かずに、輸送が落ちたことの文より前に置いて返す。
-	// 出力に書くと、終わったプログラムの代替画面に隠れる。
-	const limitReached = "keepaliveの連続失敗が上限に達したため、SSH接続を切断します。"
-	if strings.Contains(string(output), limitReached) {
-		t.Fatalf("output = %q; the reason was written where the program's alternate screen hides it", output)
+	// 出力に書くと、動いているプログラムの画面を崩し、終わったプログラムの代替画面に隠れる。
+	const (
+		unanswered   = "keepaliveの応答がありません"
+		limitReached = "keepaliveの連続失敗が上限に達したため、SSH接続を切断します。"
+	)
+	if strings.Contains(string(output), unanswered) || strings.Contains(string(output), limitReached) {
+		t.Fatalf("output = %q; the reason was written on the screen of the running program", output)
 	}
-	if !info.TransportLost || !strings.HasPrefix(strings.TrimLeft(info.Notice, "\r\n"), "[sshc][debug1] "+limitReached) {
-		t.Fatalf("exit = %+v, want a lost transport whose notice begins with %q", info, limitReached)
+	if !info.TransportLost {
+		t.Fatalf("exit = %+v, want a lost transport", info)
+	}
+	rest := info.Notice
+	for _, line := range []string{"連続1/2回", "連続2/2回", "context deadline exceeded", "[sshc][debug1] " + limitReached} {
+		_, after, found := strings.Cut(rest, line)
+		if !found {
+			t.Fatalf("notice = %q, want %q after the lines before it", info.Notice, line)
+		}
+		rest = after
 	}
 }
 

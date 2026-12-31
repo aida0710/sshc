@@ -30,8 +30,8 @@ func describeSessionExit(trace *tracer, err error, elapsed time.Duration) {
 // closingLog は、対話のセッションでシェルが終わるときの接続ログ（keepalive の上限、
 // 終了状態）を溜める。
 //
-// 出力の終わりに書くと、終わったプログラム（tmux、vim）の代替画面に書かれ、engine が
-// モードを戻したときに見えなくなる。溜めた行は ExitInfo.Notice の前に置き、engine は
+// 出力に書くと、プログラムがまだ動いていればその画面を崩し、終わっていれば代替画面
+// （tmux、vim）に書かれて、engine がモードを戻したときに見えなくなる。溜めた行は ExitInfo.Notice の前に置き、engine は
 // モードを戻したあとの通常の画面へ書く。keepalive の goroutine とシェルの終わりを待つ
 // goroutine の両方が書くので、読み書きを mutex で守る。
 type closingLog struct {

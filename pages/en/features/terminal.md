@@ -82,6 +82,8 @@ When SSH needs an unsaved password, key passphrase, or hidden keyboard-interacti
   - The agent keys by fingerprint
   - Each keyboard-interactive question
 
+The log appears only while connecting and when the session ends. Nothing is written in the middle of a session, at any level. When sshc disconnects because keepalives went unanswered, **Keys, hops and timings (-vv)** and above list each unanswered keepalive after the disconnect.
+
 Passwords, passphrases, TOTP codes, setup keys and environment variable values are never logged. `sshc ssh <alias> --non-interactive` uses the same setting.
 
 ### Disconnects and reconnects
