@@ -287,7 +287,7 @@ func TestSFTPDownloadUsesRemotePathAndPublishesAtomically(t *testing.T) {
 
 	destination := filepath.Join(t.TempDir(), "file.txt")
 	batch := sftpTransferBatch{
-		engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678",
+		engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678", saveRoot: openTestSaveRoot(t, destination),
 		splitSizeMiB: 50, splitJobs: 6, chunkSizeMiB: 512,
 	}
 	err := sftpDownloadFile(context.Background(), batch, sftpCLIFile{
@@ -328,7 +328,7 @@ func TestSFTPDownloadRefusesAFileThatGrewAfterPlanning(t *testing.T) {
 
 	directory := t.TempDir()
 	destination := filepath.Join(directory, "file.txt")
-	batch := sftpTransferBatch{engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678"}
+	batch := sftpTransferBatch{engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678", saveRoot: openTestSaveRoot(t, destination)}
 	err := sftpDownloadFile(context.Background(), batch, sftpCLIFile{
 		Source: "/remote/file.txt", Destination: destination, Size: 3,
 	})
@@ -363,7 +363,7 @@ func TestSFTPDownloadRefusesContentsThatDifferFromTheRevisionTheEngineHashed(t *
 
 	directory := t.TempDir()
 	destination := filepath.Join(directory, "file.txt")
-	batch := sftpTransferBatch{engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678"}
+	batch := sftpTransferBatch{engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678", saveRoot: openTestSaveRoot(t, destination)}
 	err := sftpDownloadFile(context.Background(), batch, sftpCLIFile{
 		Source: "/remote/file.txt", Destination: destination, Size: 3,
 	})
@@ -429,7 +429,7 @@ func relayingEngine(t *testing.T, sent, trailer string) (*httptest.Server, *url.
 func TestSFTPDownloadAsksForARelayAndSavesContentsThatMatchItsTrailer(t *testing.T) {
 	server, downloadQuery, checkpoint := relayingEngine(t, "new", downloadETagOf("new"))
 	destination := filepath.Join(t.TempDir(), "file.txt")
-	batch := sftpTransferBatch{engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678"}
+	batch := sftpTransferBatch{engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678", saveRoot: openTestSaveRoot(t, destination)}
 	err := sftpDownloadFile(context.Background(), batch, sftpCLIFile{
 		Source: "/remote/file.txt", Destination: destination, Size: 3,
 	})
@@ -452,7 +452,7 @@ func TestSFTPDownloadAsksForARelayAndSavesContentsThatMatchItsTrailer(t *testing
 func TestSFTPDownloadSavesAnEmptyFileFromARelay(t *testing.T) {
 	server, _, _ := relayingEngine(t, "", downloadETagOf(""))
 	destination := filepath.Join(t.TempDir(), "empty.txt")
-	batch := sftpTransferBatch{engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678"}
+	batch := sftpTransferBatch{engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678", saveRoot: openTestSaveRoot(t, destination)}
 	err := sftpDownloadFile(context.Background(), batch, sftpCLIFile{
 		Source: "/remote/empty.txt", Destination: destination, Size: 0,
 	})
@@ -482,7 +482,7 @@ func TestSFTPDownloadRefusesARelayThatDoesNotSaveWhatTheEngineSent(t *testing.T)
 			server, _, _ := relayingEngine(t, test.sent, test.trailer)
 			directory := t.TempDir()
 			destination := filepath.Join(directory, "file.txt")
-			batch := sftpTransferBatch{engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678"}
+			batch := sftpTransferBatch{engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678", saveRoot: openTestSaveRoot(t, destination)}
 			err := sftpDownloadFile(context.Background(), batch, sftpCLIFile{
 				Source: "/remote/file.txt", Destination: destination, Size: test.size,
 			})

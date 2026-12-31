@@ -9,12 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
 	"path"
-	"path/filepath"
 	"strconv"
 	"sync"
 	"time"
@@ -43,6 +41,8 @@ type sftpTransferBatch struct {
 	splitSizeMiB int
 	splitJobs    int
 	chunkSizeMiB int
+	// saveRoot は、get が手元へ書く範囲である。get だけが持つ。
+	saveRoot *sftpSaveRoot
 	// progress は get だけが持つ。nil なら表示しない。
 	progress *sftpCLIProgressDisplay
 }
@@ -60,8 +60,13 @@ func newSFTPTransferBatch(engine *engineAPI, plan sftpCLIPlan, called sftpInvoca
 
 func executeSFTPGet(ctx context.Context, engine *engineAPI, plan sftpCLIPlan, called sftpInvocation, stderr io.Writer) error {
 	reportSkippedEntries(plan, stderr)
+	saveRoot, err := openSFTPSaveRoot(plan.Destination)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = saveRoot.Close() }()
 	for _, directory := range plan.Directories {
-		if err := os.MkdirAll(directory, 0o700); err != nil {
+		if err := saveRoot.makeDirectory(directory); err != nil {
 			return err
 		}
 	}
@@ -69,6 +74,7 @@ func executeSFTPGet(ctx context.Context, engine *engineAPI, plan sftpCLIPlan, ca
 	if err != nil {
 		return err
 	}
+	batch.saveRoot = saveRoot
 	files := transferableSFTPFiles(plan.Files, called.SkipExisting)
 	for _, file := range files {
 		fmt.Fprintf(stderr, "get  %s:%s -> %s\n", safeTerminalCell(plan.Alias), safeTerminalCell(file.Source), safeTerminalCell(file.Destination))
@@ -184,20 +190,12 @@ func sftpDownloadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLI
 		response.Body.Close()
 		return errSFTPMissingRevision
 	}
-	if err := os.MkdirAll(filepath.Dir(file.Destination), 0o700); err != nil {
-		response.Body.Close()
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(file.Destination), ".sshc-sftp-*")
+	temporary, err := batch.saveRoot.createTemporary(file.Destination)
 	if err != nil {
 		response.Body.Close()
 		return err
 	}
-	temporaryName := temporary.Name()
-	defer func() {
-		_ = temporary.Close()
-		_ = os.Remove(temporaryName)
-	}()
+	defer temporary.discard()
 	download := io.Reader(response.Body)
 	if file.Size >= 0 {
 		// The listing used to approve the recursive plan fixes this file's
@@ -215,7 +213,7 @@ func sftpDownloadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLI
 	digest := sha256.New()
 	// 中継の答えは本文が長く続くので、受け取るあいだも進捗を描き直す。
 	stopRefreshing := progress.keepRefreshing(ctx)
-	written, copyErr := io.Copy(io.MultiWriter(temporary, digest), download)
+	written, copyErr := io.Copy(io.MultiWriter(temporary.file, digest), download)
 	stopRefreshing()
 	closeResponseErr := response.Body.Close()
 	if errors.Is(copyErr, io.ErrUnexpectedEOF) {
@@ -237,30 +235,29 @@ func sftpDownloadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLI
 	if strconv.Quote(sftpcore.ContentRevisionOf(digest)) != contentRevision {
 		return errSFTPRevisionMismatch
 	}
-	if err := temporary.Sync(); err != nil {
+	if err := temporary.file.Sync(); err != nil {
 		return err
 	}
-	if err := temporary.Close(); err != nil {
+	if err := temporary.file.Close(); err != nil {
 		return err
 	}
 	if !file.Exists {
-		if _, err := os.Lstat(file.Destination); err == nil {
-			return errSFTPExisting
-		} else if !errors.Is(err, fs.ErrNotExist) {
+		if exists, err := batch.saveRoot.exists(file.Destination); err != nil {
 			return err
+		} else if exists {
+			return errSFTPExisting
 		}
 	}
 	// The copy keeps the time the remote file had, as WinSCP does by default.
 	if file.ModifiedUnix > 0 {
 		modified := time.UnixMilli(file.ModifiedUnix)
-		if err := os.Chtimes(temporaryName, modified, modified); err != nil {
+		if err := temporary.setModified(modified); err != nil {
 			return err
 		}
 	}
-	if err := publishSFTPDownload(temporaryName, file.Destination); err != nil {
+	if err := temporary.publish(file.Destination); err != nil {
 		return err
 	}
-	temporaryName = ""
 	checkpoint := map[string]any{"offset": written, "revision": revision}
 	var ignored map[string]any
 	if err := engine.sendJSON(ctx, http.MethodPost, "/api/v1/sftp/transfers/"+url.PathEscape(jobID)+"/download-checkpoint", checkpoint, &ignored); err != nil {
