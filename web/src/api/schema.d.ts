@@ -3067,6 +3067,7 @@ export interface paths {
         };
         get: operations["listSFTPEntries"];
         put?: never;
+        /** @description Creates one empty file or directory. A name that is already taken, even by a directory, is refused with 409. */
         post: operations["createSFTPEntry"];
         delete?: never;
         options?: never;

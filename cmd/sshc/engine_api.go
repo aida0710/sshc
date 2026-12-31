@@ -52,6 +52,12 @@ type engineProblem struct {
 	Directive string
 }
 
+// isEngineProblem は、err がエンジンの code の失敗かを返す。
+func isEngineProblem(err error, code string) bool {
+	var problem engineProblem
+	return errors.As(err, &problem) && problem.Code == code
+}
+
 func (problem engineProblem) Error() string {
 	if problem.Status != 0 {
 		return fmt.Sprintf("engine request failed (status %d, code %s)", problem.Status, problem.Code)

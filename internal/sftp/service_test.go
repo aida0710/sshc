@@ -1149,15 +1149,29 @@ func TestDownloadArchiveWritesOnlyThePermissionBitsOfARemoteFile(t *testing.T) {
 	t.Fatalf("archive has no project/tool: %v", reader.File)
 }
 
-func TestMkdirTreatsAnExistingDirectoryAsSuccess(t *testing.T) {
-	remote := remoteWith(map[string]node{"/project": directory("project")})
-	entry, err := serviceFor(remote).Mkdir(t.Context(), "edge", "/project")
-	if err != nil || entry.Type != sftp.EntryDirectory {
-		t.Fatalf("existing directory = %+v, %v", entry, err)
+// openSSHMkdirRemote は、もうある名前への mkdir を、OpenSSH の sftp-server と同じ形で断る。返るのは理由を
+// 言わない汎用の失敗（SSH_FX_FAILURE）で、fs.ErrExist には当たらない。
+type openSSHMkdirRemote struct{ *fakeRemote }
+
+func (r openSSHMkdirRemote) Mkdir(candidate string) error {
+	err := r.fakeRemote.Mkdir(candidate)
+	if errors.Is(err, fs.ErrExist) {
+		return errors.New("sftp: failure")
 	}
-	remote.nodes["/file"] = file("file", "x", 0o600)
-	if _, err := serviceFor(remote).Mkdir(t.Context(), "edge", "/file"); !errors.Is(err, sftp.ErrAlreadyExists) {
-		t.Fatalf("existing file = %v", err)
+	return err
+}
+
+func TestMkdirRefusesANameThatIsAlreadyTaken(t *testing.T) {
+	remote := openSSHMkdirRemote{remoteWith(map[string]node{
+		"/project": directory("project"),
+		"/notes":   file("notes", "x", 0o600),
+		"/current": file("current", "project", fs.ModeSymlink|0o777),
+	})}
+	service := sftp.Service{Open: func(context.Context, string) (sftp.Remote, error) { return remote, nil }}
+	for _, taken := range []string{"/project", "/notes", "/current"} {
+		if entry, err := service.Mkdir(t.Context(), "edge", taken); !errors.Is(err, sftp.ErrAlreadyExists) {
+			t.Errorf("Mkdir(%s) = %+v, %v, want ErrAlreadyExists", taken, entry, err)
+		}
 	}
 }
 

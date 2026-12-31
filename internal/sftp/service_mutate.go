@@ -15,6 +15,8 @@ import (
 // Changes to the remote tree: create, rename, delete, and the
 // temporary-file replace that keeps a half-written file from being seen.
 
+// Mkdir は、新しいフォルダを作る。もうある名前は、フォルダでも ErrAlreadyExists で断る。作ったことにすると、
+// 名前を入力したユーザーに、前からある中身のあるフォルダを新しいフォルダとして見せてしまう。
 func (s Service) Mkdir(ctx context.Context, alias, remotePath string) (Entry, error) {
 	cleaned, err := cleanPublicPath(remotePath, false)
 	if err != nil {
@@ -26,14 +28,11 @@ func (s Service) Mkdir(ctx context.Context, alias, remotePath string) (Entry, er
 	}
 	defer remote.Close()
 	if mkdirErr := remote.Mkdir(cleaned); mkdirErr != nil {
-		info, statErr := remote.Lstat(cleaned)
-		if statErr != nil {
+		// OpenSSH の sftp-server は、もうある名前を理由の無い失敗で断る。名前があるかを見て区別する。
+		if _, statErr := remote.Lstat(cleaned); statErr != nil {
 			return Entry{}, mkdirErr
 		}
-		if !info.IsDir() {
-			return Entry{}, ErrAlreadyExists
-		}
-		return entryAtPath(cleaned, info), nil
+		return Entry{}, ErrAlreadyExists
 	}
 	info, err := remote.Lstat(cleaned)
 	if err != nil {
