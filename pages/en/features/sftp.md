@@ -133,7 +133,7 @@ You can filter the current list by name, and sort it by name, type, size or modi
 
 Refresh and the sort order sit above the list. On desktop, **Folder actions** also offers Copy full path.
 
-The current path is a clickable breadcrumb. Use its edit control when you need to type a path directly.
+The current path is a clickable breadcrumb. Use its edit control when you need to type a path directly. When the path does not fit, the names of the folders above the current one are shortened first. If it still does not fit, it shows the current folder at the right end and scrolls sideways.
 
 A path may start with `~` or `~/` (as may the destination of **Move to folder** on a remote host). After moving there, the pane shows the absolute path. The `~user` form is not supported.
 

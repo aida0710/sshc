@@ -4,6 +4,7 @@ import { useTranslate } from "../i18n/context";
 import { Icon } from "../ui/icons";
 import { PathText } from "../ui/PathText";
 import { Button } from "../ui/surface";
+import { SFTPBreadcrumbs } from "./SFTPBreadcrumbs";
 import { SFTPHostPicker } from "./SFTPHostPicker";
 import { SFTPPathShortcuts } from "./SFTPPathShortcuts";
 import { VPNRoute } from "../vpn/VPNRoute";
@@ -69,7 +70,6 @@ export function SFTPToolbar({
   const pathInput = useRef<HTMLInputElement>(null);
   const navigationDisabled = busy || locked || !connected;
   const refresh = onRefresh ?? (() => { void browser.refresh(); });
-  const crumbs = browser.crumbs;
 
   // A new directory replaces the draft and closes an edit that was left open.
   useEffect(() => {
@@ -112,16 +112,8 @@ export function SFTPToolbar({
     </button>
   ) : (
     <div className="flex min-w-0 flex-1 items-center" data-testid="sftp-current-path" data-path={path}>
-      <nav aria-label={labels.path} title={path} onClick={(event) => { if (event.target === event.currentTarget && !navigationDisabled) setPathEditing(true); }}
-        className="flex min-w-0 flex-1 items-center overflow-x-auto whitespace-nowrap font-mono text-xs">
-        {crumbs.map((crumb, index) => <span key={crumb.path} className="flex shrink-0 items-center">
-          {/* A root such as "/" or "C:/" already ends in a slash, so the next name follows it directly. */}
-          {index > 0 && !crumbs[index - 1]!.label.endsWith("/") ? <span aria-hidden="true" className="px-0.5 text-ink-faint">/</span> : null}
-          {index === crumbs.length - 1 ? <span aria-current="location" className="max-w-40 truncate px-1 py-1.5 font-medium text-ink" title={crumb.path}>{crumb.label}</span>
-            : <button type="button" disabled={navigationDisabled} onClick={() => void browser.load(crumb.path)}
-              className="sshc-focus-inset max-w-28 truncate rounded-md px-1 py-1.5 text-ink-muted hover:bg-hover hover:text-ink" title={crumb.path}>{crumb.label}</button>}
-        </span>)}
-      </nav>
+      <SFTPBreadcrumbs crumbs={browser.crumbs} path={path} label={labels.path} disabled={navigationDisabled}
+        onMove={(target) => void browser.load(target)} onEdit={() => setPathEditing(true)} />
       <IconButton label={labels.editPath} size="toolbar" tone="faint" disabled={navigationDisabled} onClick={() => setPathEditing(true)}><Icon name="edit" className="size-3.5" /></IconButton>
     </div>
   );
