@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/labstack/echo/v5"
@@ -38,7 +39,7 @@ func (h SFTPHandlers) IssueMediaTicket(c *echo.Context) error {
 	if err != nil {
 		return sftpProblem(c, err)
 	}
-	if err := media.Close(); err != nil {
+	if err := errors.Join(media.CheckReadable(), media.Close()); err != nil {
 		return sftpProblem(c, err)
 	}
 	ticket, err := h.MediaTickets.issue(sessionOf(c), body.Alias, body.Path)

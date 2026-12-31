@@ -13,11 +13,22 @@ type MediaFile struct {
 	Content     io.ReadSeeker
 	ContentType string
 	ModTime     time.Time
+	// openContent は、Content をまだ開いていないとき（接続先のファイル）に開く。開いてあれば nil。
+	openContent func() error
 	close       func() error
 }
 
 func (file MediaFile) Close() error {
 	return file.close()
+}
+
+// CheckReadable は、ファイルを読み取り用に開けるかを確かめる。OpenMedia は属性を見るだけで、最初に読むときまで
+// 開かないので、読み取りの権限が無いファイルでも失敗しない。
+func (file MediaFile) CheckReadable() error {
+	if file.openContent == nil {
+		return nil
+	}
+	return file.openContent()
 }
 
 // OpenMedia は、接続先の音声・動画を、途中から読める形で開く。ダウンロードと
@@ -61,6 +72,7 @@ func (s Service) OpenMedia(ctx context.Context, alias, remotePath string) (_ Med
 		Content:     content,
 		ContentType: contentType,
 		ModTime:     info.ModTime(),
+		openContent: content.openReader,
 		close: func() error {
 			content.closeReader()
 			return remote.Close()
