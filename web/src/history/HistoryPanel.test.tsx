@@ -96,6 +96,19 @@ describe("HistoryPanel", () => {
     expect(configApi.restore).toHaveBeenCalledWith("20260805T120000.000-abcd", "connections/fleet/pelican-3.conf");
   });
 
+  it("同じファイルを何回変えていても、復元可能なファイルは1件と数える", async () => {
+    const change = { operation: "config.host_fields", status: "completed", startedAt: "2026-08-05T12:00:00Z", finishedAt: "2026-08-05T12:00:01Z" };
+    vi.mocked(configApi.history).mockResolvedValue([
+      { ...change, id: "third", paths: ["config"], restorable: ["config"] },
+      { ...change, id: "second", paths: ["config", "conf.d/lab.conf"], restorable: ["config", "conf.d/lab.conf"] },
+      { ...change, id: "first", paths: ["config"], restorable: ["config"] },
+    ] as never);
+    render(<HistoryPanel />);
+
+    const label = await screen.findByText("Restorable files", { selector: "dt" });
+    expect(label.parentElement!.querySelector("dd")).toHaveTextContent(/^2$/);
+  });
+
   it("leaves out the interrupted count while nothing is interrupted", async () => {
     vi.mocked(configApi.overview).mockResolvedValue({ pending: [] } as never);
     render(<HistoryPanel />);
