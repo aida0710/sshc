@@ -1194,6 +1194,52 @@ func TestCreateEmptyFileNeverReplacesAnExistingPath(t *testing.T) {
 	}
 }
 
+// openSSHCreateRemote は、もうある名前への O_EXCL の作成を、OpenSSH の sftp-server と同じ形で断る。返るのは
+// 理由を言わない汎用の失敗（SSH_FX_FAILURE）で、fs.ErrExist には当たらない。
+type openSSHCreateRemote struct{ *fakeRemote }
+
+var errUnexplainedFailure = errors.New("sftp: failure")
+
+func (r openSSHCreateRemote) OpenFile(candidate string, flags int) (sftp.WriteSeekCloser, error) {
+	opened, err := r.fakeRemote.OpenFile(candidate, flags)
+	if errors.Is(err, fs.ErrExist) {
+		return nil, errUnexplainedFailure
+	}
+	return opened, err
+}
+
+func TestCreateEmptyFileSaysTheNameIsTakenWhenTheServerGivesNoReason(t *testing.T) {
+	remote := openSSHCreateRemote{remoteWith(map[string]node{
+		"/notes":    file("notes", "keep", 0o600),
+		"/project":  directory("project"),
+		"/dangling": file("dangling", "nowhere", fs.ModeSymlink|0o777),
+	})}
+	service := sftp.Service{Open: func(context.Context, string) (sftp.Remote, error) { return remote, nil }}
+	for _, taken := range []string{"/notes", "/project", "/dangling"} {
+		if entry, err := service.CreateEmptyFile(t.Context(), "edge", taken); !errors.Is(err, sftp.ErrAlreadyExists) {
+			t.Errorf("CreateEmptyFile(%s) = %+v, %v, want ErrAlreadyExists", taken, entry, err)
+		}
+	}
+	if got := string(remote.nodes["/notes"].content); got != "keep" {
+		t.Fatalf("existing contents = %q", got)
+	}
+}
+
+// refusingCreateRemote は、名前が空いていても作成を断る。書き込めないフォルダや、空きの無いディスクにあたる。
+type refusingCreateRemote struct{ *fakeRemote }
+
+func (refusingCreateRemote) OpenFile(string, int) (sftp.WriteSeekCloser, error) {
+	return nil, errUnexplainedFailure
+}
+
+func TestCreateEmptyFileKeepsTheServersFailureWhenTheNameIsFree(t *testing.T) {
+	remote := refusingCreateRemote{remoteWith(nil)}
+	service := sftp.Service{Open: func(context.Context, string) (sftp.Remote, error) { return remote, nil }}
+	if _, err := service.CreateEmptyFile(t.Context(), "edge", "/empty.txt"); !errors.Is(err, errUnexplainedFailure) || errors.Is(err, sftp.ErrAlreadyExists) {
+		t.Fatalf("refused creation = %v, want the server's failure", err)
+	}
+}
+
 func TestDownloadArchiveRejectsARegularFileThatGrowsAfterListing(t *testing.T) {
 	remote := remoteWith(map[string]node{
 		"/project":   directory("project"),
