@@ -59,6 +59,11 @@ func (s Service) CreateEmptyFile(ctx context.Context, alias, remotePath string) 
 		if errors.Is(err, fs.ErrExist) {
 			return Entry{}, ErrAlreadyExists
 		}
+		// OpenSSH の sftp-server は、もうある名前を理由の無い失敗で断る。名前があるかを見て区別する。見るのは断られた
+		// あとなので、見てから作るまでのあいだに、ほかの人が作ったファイルを書き換えることは無い。
+		if _, statErr := remote.Lstat(cleaned); statErr == nil {
+			return Entry{}, ErrAlreadyExists
+		}
 		return Entry{}, err
 	}
 	if err := file.Close(); err != nil {
