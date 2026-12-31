@@ -168,6 +168,24 @@ describe("HostPickerDialog", () => {
     expect(screen.getByText("No host matches this search.")).toBeVisible();
   });
 
+  it("ポートの付いたアドレスを入力すると、その接続先が見つかる", async () => {
+    phoneScreen(false);
+    const pelican = {
+      identity: { path: "config", alias: "pelican" },
+      file: { path: "config", absolute: "/home/tester/.ssh/config" },
+      line: 1, patterns: ["pelican"], editable: true, hostName: "203.0.113.10", user: "ops", port: "2222",
+    };
+    render(
+      <LanguageProvider initial="en">
+        <HostPickerDialog open heading="Add an engine" aliases={["pelican", "web-01"]} hosts={[pelican]}
+          loadRecent={() => Promise.resolve({ connections: [] })} onChoose={vi.fn()} onClose={vi.fn()} />
+      </LanguageProvider>,
+    );
+    await userEvent.type(search(), "203.0.113.10:2222");
+    expect(activeResult()).toHaveTextContent("pelican");
+    expect(screen.queryByText("web-01")).toBeNull();
+  });
+
   it("keeps a picker for files to the connections that exist", async () => {
     phoneScreen(false);
     openPickerWith();

@@ -177,6 +177,15 @@ describe("QuickConnectBrowser", () => {
     expect(screen.getByText("eu-api")).toBeInTheDocument();
   });
 
+  it("カードに表示しているアドレスを入力すると、その接続先だけを表示する", async () => {
+    renderBrowser();
+
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search connections" }), "deploy@eu.example:2222");
+    expect(screen.getByText("eu-api")).toBeInTheDocument();
+    expect(screen.queryByText("nas")).toBeNull();
+    expect(screen.queryByText("bastion")).toBeNull();
+  });
+
   it("selects with one mouse click, connects with a double click, and connects with one touch", async () => {
     const connect = vi.fn();
     renderBrowser({ onConnect: connect });
