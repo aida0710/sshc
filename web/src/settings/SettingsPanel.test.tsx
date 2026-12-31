@@ -753,10 +753,21 @@ describe("SettingsPanel", () => {
     await waitFor(() => expect(replayBuffer).toBeEnabled());
     await user.type(replayBuffer, "8");
 
-    expect(within(region).getByText("Enter a replay buffer from 16 to 4096 KiB.")).toBeVisible();
+    expect(within(region).getByText("Replay buffer: enter a whole number from 16 to 4096 KiB.")).toBeVisible();
     expect(replayBuffer).toBeInvalid();
     expect(saveButton()).toBeDisabled();
     expect(presetSaved()?.terminal).toBeUndefined();
+  });
+
+  it("範囲の中でも整数でない数は、整数で指定するよう伝える", async () => {
+    const user = userEvent.setup();
+    render(<SettingsPanel api={buildApi()} page="Terminal" />);
+    const region = await screen.findByRole("region", { name: "Terminal" });
+    const fontSize = within(region).getByRole("spinbutton", { name: "Font size" });
+    await user.clear(fontSize);
+    await user.type(fontSize, "14.5");
+
+    expect(within(region).getByText("Font size: enter a whole number from 8 to 32 px.")).toBeVisible();
   });
 
   it("says in the bar which number is wrong while its tab is not the one open", async () => {
@@ -765,11 +776,11 @@ describe("SettingsPanel", () => {
     const region = await screen.findByRole("region", { name: "Terminal" });
     openTerminalTab(region, "Behaviour");
     await user.type(within(region).getByLabelText("Terminals kept hidden"), "100");
-    expect(within(region).getByText("Enter terminals kept hidden from 1 to 99.")).toBeVisible();
+    expect(within(region).getByText("Terminals kept hidden: enter a whole number from 1 to 99.")).toBeVisible();
     expect(saveBar()).toHaveTextContent("Correct the fields to save");
 
     openTerminalTab(region, "Display");
-    expect(saveBar()).toHaveTextContent("Enter terminals kept hidden from 1 to 99.");
+    expect(saveBar()).toHaveTextContent("Terminals kept hidden: enter a whole number from 1 to 99.");
   });
 
   it("says which way the directory was refused, and keeps what was typed", async () => {

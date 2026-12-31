@@ -39,6 +39,8 @@ export function KeyConfig({ presetId }: { presetId: string }) {
       await savePresetBindings(draft, t("shortcuts.newPresetName"), presetId);
       // What was changed while it was being saved is still to be saved.
       setDraft((current) => current === draft ? null : current);
+      // 断ったキーは割り当てずに保存したので、断りはもう今の割り当てのことを言っていない。
+      setConflict(null);
     },
     discard: () => { setDraft(null); setConflict(null); setError(""); },
   });
