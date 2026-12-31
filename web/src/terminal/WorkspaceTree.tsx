@@ -207,6 +207,21 @@ export function WorkspaceTree({
     void workspaces.move(workspaceId, beforeIdForWorkspaceMove(allWorkspaceIds, workspaceId, place));
   }
   const workspaceDrag = useWorkspaceReorderDrag(moveWorkspace);
+
+  // showNameDialog は、名前のダイアログを開くか、null で閉じる。どちらでも前に断られた理由を消し、次に開いたダイアログに
+  // 残さない。
+  function showNameDialog(request: NameRequest | null) {
+    workspaces.dismissProblem();
+    setNameRequest(request);
+  }
+
+  async function submitName(request: NameRequest, name: string) {
+    const accepted = request.kind === "create"
+      ? await workspaces.create(name) !== null
+      : await workspaces.update(request.workspace.id, { name });
+    if (accepted) setNameRequest(null);
+  }
+
   const mouseDesktop = useMouseDesktop();
 
   function moveSession(sessionId: string, place: TerminalSessionPlace) {
@@ -263,7 +278,7 @@ export function WorkspaceTree({
 
   function workspaceActions(workspace: TerminalWorkspace, members: TerminalSession[], index: number): ActionMenuItem[] {
     const items: ActionMenuItem[] = [
-      { label: t("workspace.rename"), onSelect: () => setNameRequest({ kind: "rename", workspace }) },
+      { label: t("workspace.rename"), onSelect: () => showNameDialog({ kind: "rename", workspace }) },
       {
         label: workspace.hidden ? t("workspace.show") : t("workspace.hide"),
         onSelect: () => void workspaces.update(workspace.id, { hidden: !workspace.hidden }),
@@ -313,7 +328,7 @@ export function WorkspaceTree({
         {grouping === "status" ? null : (
           <IconButton label={t("workspace.create")} size="row" dense
             disabled={workspaces.maxWorkspaces > 0 && workspaces.workspaces.length >= workspaces.maxWorkspaces}
-            onClick={() => setNameRequest({ kind: "create" })}>
+            onClick={() => showNameDialog({ kind: "create" })}>
             <Icon name="plus" className="size-3.5" />
           </IconButton>
         )}
@@ -326,7 +341,8 @@ export function WorkspaceTree({
         />
       </div>
       {terminalSessions.problem === "" ? null : <Notice tone="danger" compact onDismiss={terminalSessions.dismissProblem}>{terminalSessions.problem}</Notice>}
-      {workspaces.problem === "" ? null : <Notice tone="danger" compact onDismiss={workspaces.dismissProblem}>{workspaces.problem}</Notice>}
+      {/* 名前のダイアログを開いているあいだは、同じ理由をダイアログの中に出す。 */}
+      {workspaces.problem === "" || nameRequest !== null ? null : <Notice tone="danger" compact onDismiss={workspaces.dismissProblem}>{workspaces.problem}</Notice>}
       <SessionHoverCardLayer
         runTarget={runTarget}
         entries={activitySessions({ sources: everySource, showHidden: true, t })}
@@ -447,12 +463,10 @@ export function WorkspaceTree({
           submitLabel={nameRequest.kind === "create" ? t("workspace.createConfirm") : t("workspace.renameConfirm")}
           initialName={nameRequest.kind === "create" ? "" : nameRequest.workspace.name}
           allowEmpty={nameRequest.kind === "rename" && nameRequest.workspace.builtIn}
-          onCancel={() => setNameRequest(null)}
-          onSubmit={(name) => {
-            setNameRequest(null);
-            if (nameRequest.kind === "create") void workspaces.create(name);
-            else void workspaces.update(nameRequest.workspace.id, { name });
-          }}
+          busyLabel={nameRequest.kind === "create" ? t("busy.creating") : t("busy.renaming")}
+          error={workspaces.problem}
+          onCancel={() => showNameDialog(null)}
+          onSubmit={(name) => submitName(nameRequest, name)}
         />
       )}
       {deleting === null ? null : (

@@ -21,6 +21,8 @@ import (
 
 	"sshc/internal/config"
 	"sshc/internal/effective"
+	"sshc/internal/snippets"
+	"sshc/internal/terminalworkspace"
 	"sshc/internal/validate"
 )
 
@@ -126,7 +128,9 @@ func constants() string {
 	fmt.Fprintf(&out, "export const maxAliasLength = %d;\n", validate.MaxAliasLength)
 	fmt.Fprintf(&out, "export const maxHostnameLength = %d;\n", validate.MaxHostnameLength)
 	fmt.Fprintf(&out, "export const maxUserLength = %d;\n", validate.MaxUserLength)
-	fmt.Fprintf(&out, "export const maxDirectDestinationLength = %d;\n\n", validate.MaxDirectDestinationLength)
+	fmt.Fprintf(&out, "export const maxDirectDestinationLength = %d;\n", validate.MaxDirectDestinationLength)
+	fmt.Fprintf(&out, "export const maxWorkspaceNameCharacters = %d;\n", terminalworkspace.MaxNameRunes)
+	fmt.Fprintf(&out, "export const maxSnippetNameBytes = %d;\n\n", snippets.MaxNameBytes)
 	out.WriteString("// ~/.ssh の中で既に意味を持つ名前。グループ名にも鍵のファイル名にも効く。\n")
 	out.WriteString("// どちらも ~/.ssh の直下にその綴りを作る操作だからである。\n")
 	out.WriteString("//\n")

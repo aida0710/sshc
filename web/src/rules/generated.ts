@@ -17,6 +17,8 @@ export const maxAliasLength = 64;
 export const maxHostnameLength = 255;
 export const maxUserLength = 255;
 export const maxDirectDestinationLength = 519;
+export const maxWorkspaceNameCharacters = 64;
+export const maxSnippetNameBytes = 96;
 
 // ~/.ssh の中で既に意味を持つ名前。グループ名にも鍵のファイル名にも効く。
 // どちらも ~/.ssh の直下にその綴りを作る操作だからである。

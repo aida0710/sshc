@@ -1,7 +1,7 @@
 import type { Translate } from "../i18n/context";
 import { maxGroupSegments } from "../rules/generated";
 import { isValidGroupName } from "../rules/rules";
-import { nameProblemMessage } from "./nameProblemMessage";
+import { nameProblemMessage } from "../ui/nameProblemMessage";
 
 export function joinGroup(parent: string, segment: string): string {
   return parent === "" ? segment : `${parent}/${segment}`;

@@ -1,7 +1,9 @@
 import { useTranslate } from "../i18n/context";
+import { snippetNameProblem } from "../rules/rules";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
 import { FieldRow } from "../ui/FieldRow";
 import { control } from "../ui/form";
+import { nameProblemMessage } from "../ui/nameProblemMessage";
 import { PageSection } from "../ui/page";
 import { Button, Segmented } from "../ui/surface";
 import type { SnippetDraft, SnippetVariable } from "./api";
@@ -39,7 +41,7 @@ function validWaitSeconds(seconds: number | undefined): boolean {
 
 // canBeSaved reports whether the engine takes the draft: a name, and a command or steps that each type something.
 function canBeSaved(draft: SnippetDraft): boolean {
-  if (draft.name.trim() === "") return false;
+  if (snippetNameProblem(draft.name.trim()) !== null) return false;
   return editsSteps(draft) ? stepsCanBeSaved(draft.steps ?? []) && validWaitSeconds(draft.waitSeconds) : draft.command !== "";
 }
 // SnippetEditor は、開いているスニペットの名前・説明・コマンド（または手順）と、そこに書いた変数を編集する節である。
@@ -89,7 +91,8 @@ export function SnippetEditor({
     <PageSection heading={heading}>
       {/* The rows sit in their own block, so the first one has no line above it under the heading. */}
       <div>
-        <FieldRow label={t("snippets.name")}>
+        {/* 新しいスニペットの名前は空で始まる。まだ何も入力していない欄を、誤りと言わない。 */}
+        <FieldRow label={t("snippets.name")} error={draft.name === "" ? undefined : nameProblemMessage(t, "snippet", draft.name.trim())}>
           <input value={draft.name} onChange={(event) => onDraftChange({ ...draft, name: event.target.value })} className={control} />
         </FieldRow>
         <FieldRow label={t("snippets.description")}>

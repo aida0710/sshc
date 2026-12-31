@@ -1,6 +1,6 @@
 import type { Problem } from "../api/client";
 import type { Translate } from "../i18n/context";
-import { nameProblemMessage } from "./nameProblemMessage";
+import { nameProblemMessage } from "../ui/nameProblemMessage";
 
 // duplicateAliasOf は、複製した接続先に付ける名前を返す。同じ名前がすでにあるか、名前が長すぎれば sshcエンジンが断る。
 export function duplicateAliasOf(alias: string): string {

@@ -11,7 +11,7 @@ import { DeleteConnectionsBody } from "./DeleteConnectionsBody";
 import { GroupDialogs } from "./GroupDialogs";
 import { movedConnectionsMessage } from "./movedMessage";
 import { MoveToGroupDialog } from "./MoveToGroupDialog";
-import { nameProblemMessage } from "./nameProblemMessage";
+import { nameProblemMessage } from "../ui/nameProblemMessage";
 import type { ConnectionListActions } from "./useConnectionListActions";
 
 type ConnectionListDialogsProps = {
