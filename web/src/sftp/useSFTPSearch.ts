@@ -37,11 +37,13 @@ export function useSFTPSearch({
 
   const listedEntries = search === null ? entries : search.entries;
   const normalizedFilter = filter.trim().toLocaleLowerCase();
+  // isFiltering は、欄の文字が、名前の合わない行を隠しているか。
   // The filter box is the query in search mode; matching again locally would
   // hide results whose match is in a parent directory's name.
-  const matches = (rows: RemoteEntry[]) => normalizedFilter === "" || search !== null || mode === "content"
-    ? rows
-    : rows.filter((entry) => entry.name.toLocaleLowerCase().includes(normalizedFilter));
+  const isFiltering = normalizedFilter !== "" && search === null && mode !== "content";
+  const matches = (rows: RemoteEntry[]) => isFiltering
+    ? rows.filter((entry) => entry.name.toLocaleLowerCase().includes(normalizedFilter))
+    : rows;
 
   async function runSearch(query = filter, root = search?.root ?? path) {
     const needle = mode === "name" ? query.trim() : query;
@@ -109,6 +111,7 @@ export function useSFTPSearch({
     filter,
     setFilter,
     normalizedFilter,
+    isFiltering,
     listedEntries,
     matches,
     mobileSearchOpen,

@@ -183,10 +183,12 @@ for (const { language, connection, separator, filter, controls } of narrowedPane
 const selectionBandCases = [
   { language: "en", clear: "Clear selection", selected: "Selected: notes.txt", view: "How the list is shown" },
   { language: "ja", clear: "選択を解除", selected: "選択中：notes.txt", view: "一覧の表示形式" },
+  { language: "en", clear: "Clear selection", selected: "Selected: notes.txt", view: "How the list is shown", filterMark: "Filtered by notes", separator: "Resize the panes" },
+  { language: "ja", clear: "選択を解除", selected: "選択中：notes.txt", view: "一覧の表示形式", filterMark: "絞り込み中：notes", separator: "ペインの幅を変更" },
 ] as const;
 
-for (const { language, clear, selected, view } of selectionBandCases) {
-  test(`keeps what is selected and the list's view inside a narrow side-by-side pane (${language})`, async ({ page, installation }) => {
+for (const { language, clear, selected, view, ...filtering } of selectionBandCases) {
+  test(`keeps what is selected and the list's view inside a narrow side-by-side pane (${language}${"filterMark" in filtering ? ", filtering" : ""})`, async ({ page, installation }) => {
     await installation.write("band/notes.txt", "notes");
     await page.setViewportSize({ width: 1440, height: 800 });
     await openApplication(page, installation);
@@ -194,6 +196,7 @@ for (const { language, clear, selected, view } of selectionBandCases) {
     await openLocalSFTPDirectory({ page, pane: page.getByRole("tabpanel"), directory: join(installation.home, ".ssh/band") });
     await page.getByRole("button", { name: "Side by side", exact: true }).click();
     const pane = page.locator("[data-sftp-pane]").first();
+    if ("filterMark" in filtering) await pane.getByRole("searchbox", { name: "Filter entries" }).fill("notes");
     await pane.getByRole("button", { name: "notes.txt", exact: true }).click();
     if (language === "ja") await changeDisplayLanguage(page, "ja");
     await page.setViewportSize({ width: 1024, height: 800 });
@@ -207,6 +210,18 @@ for (const { language, clear, selected, view } of selectionBandCases) {
     }).toBe(true);
     // 選んだものの名前は、切れても読める幅を残す。
     await expect.poll(async () => (await band.getByTitle(selected, { exact: true }).boundingBox())!.width).toBeGreaterThanOrEqual(80);
+
+    if (!("filterMark" in filtering)) return;
+    // 仕切りを端まで動かした、いちばん狭いペインでも、絞り込み中の印と［リスト｜グリッド］は切れない。
+    await page.getByRole("separator", { name: filtering.separator, exact: true }).focus();
+    for (let step = 0; step < 12; step++) await page.keyboard.press("ArrowLeft");
+    const filterMark = band.getByRole("button", { name: filtering.filterMark, exact: true });
+    await expect(filterMark).toBeVisible();
+    await expect.poll(async () => (await pane.boundingBox())!.width).toBeLessThan(310);
+    await expect.poll(() => band.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+    await filterMark.click();
+    await expect(band.getByRole("searchbox")).toBeFocused();
+    await expect.poll(() => band.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
   });
 }
 

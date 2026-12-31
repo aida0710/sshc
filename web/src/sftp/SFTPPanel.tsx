@@ -44,6 +44,9 @@ import { useSFTPEntryActions } from "./useSFTPEntryActions";
 import { useSFTPSearch } from "./useSFTPSearch";
 import { SFTPSearchControls } from "./SFTPSearchControls";
 import { SFTPCompactSearch, SFTPCompactSelection } from "./SFTPCompactControls";
+import { SFTPFilterField } from "./SFTPFilterField";
+import { SFTPNarrowSelectionName } from "./SFTPNarrowSelectionName";
+import { SFTPSelectionName } from "./SFTPSelectionName";
 import { SFTPContentSearchResults } from "./SFTPContentSearchResults";
 import { useSFTPTransfers, type SFTPCounterpart } from "./useSFTPTransfers";
 import { useSFTPMetadataActions } from "./useSFTPMetadataActions";
@@ -52,13 +55,11 @@ import { SFTPFilesystemSpace } from "./SFTPFilesystemSpace";
 import { useSFTPPermissions } from "./useSFTPPermissions";
 import { SFTPPermissionsDialog } from "./SFTPPermissionsDialog";
 import { SFTPWaitingOverlay } from "./SFTPWaitingOverlay";
-import { isImeComposing } from "../ui/imeComposition";
 import { MenuItem } from "../ui/MenuItems";
 import { MenuPanel } from "../ui/MenuPanel";
 import { SFTPNoHostChosen } from "./SFTPNoHostChosen";
 import { IconButton } from "../ui/IconButton";
 import { DialogHeading } from "../ui/DialogHeading";
-import { SearchField } from "../ui/SearchField";
 
 const noHosts: HostEntry[] = [];
 const noHostLook: ReadonlyMap<string, HostLook> = new Map();
@@ -472,20 +473,6 @@ export function SFTPPanel({
     },
   });
 
-  const filterInput = (
-    <SearchField
-      size="toolbar"
-      label={t(search.mode === "content" ? "sftp.search.contentPlaceholder" : "sftp.filter")}
-      value={search.filter}
-      onChange={search.setFilter}
-      onKeyDown={(event) => {
-        if (isImeComposing(event) || event.key !== "Enter" || !can?.search) return;
-        event.preventDefault();
-        void search.runSearch();
-      }}
-      placeholder={t(search.mode === "content" ? "sftp.search.contentPlaceholder" : "sftp.filterPlaceholder")}
-    />
-  );
   // 行を選んでいるあいだ、絞り込みの行は選んだ件数と操作の帯に変わる。
   const showsSelectionBar = selectedEntries.length > 0 && !(mobileInteraction && search.mobileSearchOpen);
   const selectionLabel = selectedEntry === null
@@ -494,7 +481,7 @@ export function SFTPPanel({
   const compactControls = !mobileInteraction ? undefined : search.mobileSearchOpen
     ? <SFTPCompactSearch search={search} recursive={can?.search === true} disabled={busy || dirty || !connected} onOptions={() => setSearchOptionsOpen(true)} />
     : selectedEntries.length === 0 ? undefined
-      : <SFTPCompactSelection label={selectionLabel} menuLabel={selectionMenuLabel()} expanded={menu?.kind === "selected"} onClear={list.clearSelection} onSearch={() => search.setMobileSearchOpen(true)} onMenu={(button) => toggleMenu("selected", button)} />;
+      : <SFTPCompactSelection search={search} label={selectionLabel} menuLabel={selectionMenuLabel()} expanded={menu?.kind === "selected"} onClear={list.clearSelection} onMenu={(button) => toggleMenu("selected", button)} />;
   const searchSummary = search.search === null ? "" : t(search.search.truncated ? (search.search.mode === "content" ? "sftp.search.contentResultsPartial" : "sftp.searchResultsTruncated") : "sftp.searchResults", {
     count: search.search.mode === "content" ? search.search.matches?.length ?? 0 : search.search.entries.length,
     query: search.search.query,
@@ -591,17 +578,10 @@ export function SFTPPanel({
                 <IconButton label={t("sftp.clearSelection")} size={mobileInteraction ? "barLarge" : "toolbar"} onClick={list.clearSelection}>
                   <Icon name="close" className={mobileInteraction ? "size-5" : "size-3.5"} />
                 </IconButton>
-                <span title={selectionLabel} className={`min-w-20 grow truncate font-medium text-ink ${mobileInteraction ? "text-sm" : "text-xs"}`}>
-                  {selectedEntry === null
-                    ? t("sftp.selectedCountSize", {
-                        count: selectedEntries.length,
-                        size: formatBytes(selectedEntries.reduce((sum, entry) => sum + (entry.type === "file" ? entry.size : 0), 0)),
-                      })
-                    : t("sftp.selected", { name: selectedEntry.name })}
-                </span>
-                {/* 狭いペインでは、選んだものの名前と［リスト｜グリッド］を1行に収めるため、選んでいる間は絞り込みの欄を
-                    出さない（スマホの帯と同じ）。選択を解除すれば欄に戻り、絞り込みはそのまま効いている。 */}
-                <div className={mobileInteraction || compactViewport ? "hidden" : "min-w-20 max-w-32 grow"}>{filterInput}</div>
+                {compactViewport ? <SFTPNarrowSelectionName label={selectionLabel} search={search} recursive={can?.search === true} /> : <>
+                  <SFTPSelectionName label={selectionLabel} className="min-w-20" />
+                  <div className="min-w-20 max-w-32 grow"><SFTPFilterField search={search} recursive={can?.search === true} /></div>
+                </>}
                 {compactViewport || !can?.details ? null : <button type="button" disabled={busy} onClick={showDetails} className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-muted hover:bg-hover hover:text-ink">{t("sftp.details")}</button>}
                 {compactViewport ? null : <button type="button" disabled={busy || !transferableSelection || !transfers.canTransferOut} title={transfers.canTransferOut ? undefined : t("sftp.local.connectRemote")} onClick={() => void transfers.transferOut(selectedEntries)} className={`shrink-0 rounded-md text-ink-muted hover:bg-hover hover:text-ink ${mobileInteraction ? "min-h-12 px-3 text-sm" : "px-2 py-1 text-xs"}`}>{transferOutLabel}</button>}
                 {compactViewport || selectedEntry === null || !can?.rename ? null : <button type="button" disabled={busy} onClick={actions.renameSelection} className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-muted hover:bg-hover hover:text-ink">{t("sftp.rename")}</button>}
@@ -624,7 +604,7 @@ export function SFTPPanel({
               </IconButton>
             ) : null}
             {/* 折り返すかは縮める前の幅で決まる。basis を最小の幅にそろえ、最小の幅も入らないときだけ折り返す。 */}
-            <div className="min-w-24 max-w-52 grow basis-24">{filterInput}</div>
+            <div className="min-w-24 max-w-52 grow basis-24"><SFTPFilterField search={search} recursive={can?.search === true} /></div>
             {can?.search ? <IconButton label={t("sftp.search.mode")} size="toolbar" disabled={!connected || dirty} onClick={() => setSearchOptionsOpen(true)}><Icon name="settings" className="size-4" /></IconButton> : null}
             {can?.search ? (
               <IconButton label={t(search.searching ? "sftp.search.stop" : "sftp.searchBelow")} size="toolbar" className="focus:bg-select-fill"

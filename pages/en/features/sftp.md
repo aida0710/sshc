@@ -146,6 +146,8 @@ Double-click or press Enter to open a folder or view file details.
 
 Select one row, or use the checkboxes to select multiple entries (on phones, long press a row; the checkboxes appear only while selecting), to reveal download, rename, and the three-dot action menu in the selection toolbar.
 
+On phones and in narrow panes, the filter box is hidden while something is selected. When a filter is applied, the selection toolbar shows a coloured search icon. Press the icon to return to the filter box and keep the selection.
+
 | Action | Desktop key |
 | --- | --- |
 | Select a range | Shift-click |
