@@ -258,6 +258,37 @@ func TestRenamingOutOfAGlobsReachIsReported(t *testing.T) {
 	}
 }
 
+func TestRenamingAFile行き先がsshのフォルダの直下でも保存できる(t *testing.T) {
+	const original = "work/lon.conf"
+	for name, rename := range map[string]struct{ from, to string }{
+		"フォルダの中から直下へ移す":  {from: original, to: "lon.conf"},
+		"直下のファイルの名前を変える": {from: "lon.conf", to: "london.conf"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			service, root := newFileOpsService(t)
+			contents := readWorkspace(t, root, original)
+			if rename.from != original {
+				if err := os.WriteFile(filepath.Join(root, rename.from), []byte(contents), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if _, err := service.Save(EditRequest{
+				Kind: EditFileRename, Path: rename.from, Base: contents, DestinationPath: rename.to,
+			}); err != nil {
+				t.Fatalf("Save = %v", err)
+			}
+
+			if got := readWorkspace(t, root, rename.to); got != contents {
+				t.Errorf("%s = %q, want %q", rename.to, got, contents)
+			}
+			if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(rename.from))); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("%s is still there: %v", rename.from, err)
+			}
+		})
+	}
+}
+
 func TestRenamingWithinAGlobsReachIsNotReported(t *testing.T) {
 	service, root := newFileOpsService(t)
 	base := readWorkspace(t, root, "conf.d/10-home.conf")

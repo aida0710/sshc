@@ -92,6 +92,10 @@ func (s *Service) planFileRename(graph *config.Graph, request EditRequest) (plan
 		}
 	}
 
+	directories, err := s.missingParentOf(destination)
+	if err != nil {
+		return planned{}, err
+	}
 	prepared := planned{
 		operation: "config." + string(EditFileRename),
 		moves: []storage.Move{{
@@ -99,7 +103,7 @@ func (s *Service) planFileRename(graph *config.Graph, request EditRequest) (plan
 			To:           destination,
 			Precondition: storage.Precondition{Exists: true, Digest: storage.Digest(current)},
 		}},
-		directories: []string{filepath.Dir(destination)},
+		directories: directories,
 		base:        map[string][]byte{},
 		baseline:    diagnosticBaseline(graph),
 		preview: SavePreview{
@@ -424,4 +428,15 @@ func (s *Service) declaredGroupAt(graph *config.Graph, relative string) (string,
 		}
 	}
 	return "", false
+}
+
+// missingParentOf は、absolute を置くフォルダが無ければ、それを返す。計画の directories に入れて、同じ
+// トランザクションで作るためである。ある場合に返さないのは、ワークスペースの根をそこに入れると断られるため。
+func (s *Service) missingParentOf(absolute string) ([]string, error) {
+	parent := filepath.Dir(absolute)
+	_, err := s.workspace.FileSystem().Lstat(parent)
+	if errors.Is(err, fs.ErrNotExist) {
+		return []string{parent}, nil
+	}
+	return nil, err
 }
