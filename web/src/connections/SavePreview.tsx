@@ -1,10 +1,11 @@
 import { tagClass } from "../ui/Tag";
-import type { ConflictReport, DiffLine, FileDiff, SavePreview } from "../api/config";
+import type { ConflictReport, DiffLine, EffectiveChange, FileDiff, SavePreview } from "../api/config";
 import { ConfigDiagnosticList } from "../sshconfig/ConfigDiagnosticList";
 import type { Problem } from "../api/client";
 import { useTranslate } from "../i18n/context";
 import { saveProblemMessage } from "../ui/saveProblemMessage";
 import { Notice as Band } from "../ui/surface";
+import { splitEffectiveChanges } from "./effectiveChanges";
 import { NoticeList } from "./NoticeList";
 import { hintText, sectionHeading } from "../ui/form";
 
@@ -37,6 +38,26 @@ function FileDiffView({ diff }: { diff: FileDiff }) {
         <p className="text-xs text-notice-ink">{t("preview.tooLarge")}</p>
       ) : null}
       <DiffView lines={diff.lines} />
+    </section>
+  );
+}
+
+// ResolvedSettingsView は、保存で変わる、接続先1つの最終的な設定値である。
+function ResolvedSettingsView({ alias, changes }: { alias: string; changes: readonly EffectiveChange[] }) {
+  const t = useTranslate();
+  const { valueChanges, sourceMoves } = splitEffectiveChanges(changes, t);
+  const shownValues = (values: readonly string[]) => values.join(", ") || t("preview.unset");
+  return (
+    <section className="flex flex-col gap-1">
+      <h4 className="text-xs font-semibold text-ink-muted">{t("preview.explainedFor", { alias })}</h4>
+      <ul className="text-xs text-ink-muted [overflow-wrap:anywhere]">
+        {valueChanges.map((change) => (
+          <li key={change.keyword}>{`${change.keyword}: ${shownValues(change.before)} → ${shownValues(change.after)}`}</li>
+        ))}
+        {sourceMoves.map(({ before, after, keywords }) => (
+          <li key={`${before}\n${after}`}>{t("preview.onlySourceChanged", { keywords: keywords.join(", "), before, after })}</li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -92,19 +113,9 @@ export function SavePreviewPanel({
           {preview.diffs.map((diff) => (
             <FileDiffView key={diff.path} diff={diff} />
           ))}
-          {(preview.effective ?? []).map((effective) => (
-            <section key={effective.alias} className="flex flex-col gap-1">
-              <h4 className="text-xs font-semibold text-ink-muted">{t("preview.explainedFor", { alias: effective.alias })}</h4>
-              <ul>
-                {effective.changes.map((change) => (
-                  <li key={change.keyword} className="text-xs text-ink-muted">
-                    {`${change.keyword}: ${change.before.join(", ") || t("preview.unset")} → ${
-                      change.after.join(", ") || t("preview.unset")
-                    }`}
-                  </li>
-                ))}
-              </ul>
-            </section>
+          {/* エンジンは、変化の無い接続先も changes を空にして返す。 */}
+          {(preview.effective ?? []).filter(({ changes }) => changes.length > 0).map(({ alias, changes }) => (
+            <ResolvedSettingsView key={alias} alias={alias} changes={changes} />
           ))}
           <NoticeList notices={preview.notices ?? []} />
         </div>

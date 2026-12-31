@@ -2772,6 +2772,8 @@ export const ja = {
     "ファイルを読み込み直し、2つの変更を手動で統合してください。何も書き込んでいません。",
   "preview.explainedFor": "{alias}の最終的な設定値",
   "preview.unset": "未設定",
+  "preview.onlySourceChanged": "値は同じで読み込み元のみ変更（{keywords}）：{before} → {after}",
+  "preview.sourceBlock": "{file}（{condition}）",
 
   "reveal.heading": "秘密鍵を表示：{path}",
   "reveal.warning": "秘密鍵をこのページに表示します。画面を閲覧できる人、ブラウザの拡張機能、クリップボードの履歴ツールによって、鍵をコピーされるおそれがあります。",
