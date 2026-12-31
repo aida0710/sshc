@@ -118,6 +118,7 @@ Each tab remembers its host and location on the device, as does the split.
 You can filter the current list by name, and sort it by name, type, size or modified time.
 
 - Sizes are shown in KiB, MiB or GiB. The details dialog also gives the exact byte count.
+- Entries listed without a size, such as folders, come first when sorted by size ascending and last when descending.
 - Permissions appear below the entry name.
 - The selected host and directory are reflected in navigation state, so a terminal remote-path action can open the same location.
 - Below the remote listing (on phones, under **Folder actions**), the available disk space for the authenticated user and total capacity are shown in a unit that fits their size, such as MiB, GiB or TiB. A server without capacity reporting support still provides a usable directory listing.

@@ -10,6 +10,12 @@ export function entryKind(entry: Pick<RemoteEntry, "type" | "targetType">): Entr
   return entry.type === "file" || entry.type === "directory" ? entry.type : "other";
 }
 
+// listedSize は、一覧がサイズを見せる項目のバイト数を返す。フォルダや、ファイルを指さないリンクは、size が中身の
+// 大きさではないので、一覧は「—」と表示する。そのときは undefined を返す。
+export function listedSize(entry: Pick<RemoteEntry, "type" | "targetType" | "size">): number | undefined {
+  return entryKind(entry) === "file" ? entry.size : undefined;
+}
+
 // Engine-side copies, moves, puts and gets never follow links, so only a
 // file or a directory named directly can be handed to them.
 export function movable(entry: Pick<RemoteEntry, "type">): boolean {
