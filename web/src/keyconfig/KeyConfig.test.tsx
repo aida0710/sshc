@@ -89,6 +89,20 @@ describe("application shortcuts", () => {
     expect(assign).toHaveTextContent("Ctrl+F");
   });
 
+  it("保存すると、割り当てずに終えたキーの断りを消す", async () => {
+    renderSettings(<KeyConfig presetId="default" />);
+    const search = screen.getByRole("button", { name: "Assign shortcut: Command search" });
+    fireEvent.click(screen.getByRole("button", { name: "Clear shortcut: Paste" }));
+    fireEvent.click(search);
+    fireEvent.keyDown(search, { key: "f", ctrlKey: true });
+    fireEvent.blur(search);
+    expect(search).toHaveAccessibleDescription(/already assigned to “Terminal search”/);
+
+    await saveSettings();
+
+    await waitFor(() => expect(search).not.toHaveAccessibleDescription());
+  });
+
   it("records a function key with Shift and one past F12, and saves what it recorded", async () => {
     renderSettings(<KeyConfig presetId="default" />);
     const assign = () => screen.getByRole("button", { name: "Assign shortcut: Open Home" });
