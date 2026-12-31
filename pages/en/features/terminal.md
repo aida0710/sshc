@@ -554,7 +554,7 @@ Click a path starting with `/` to show that file over the terminal at once, with
 | Video (`.mp4`, `.webm`, `.mov` and more) | | In the browser's own player. The engine reads only the parts the player asks for, so seeking in a long video starts at once |
 
 - Which formats play depends on the browser (HEVC in a `.mov`, for example, may not play in Chrome). When a file cannot play, the reason and **Download** are shown.
-- A file that cannot be previewed, or is too large, still opens with the reason.
+- A file that cannot be previewed, is too large, or cannot be read with your permissions still opens with the reason.
 - Any file can be saved to the browser's machine with **Download**. A file from an SSH session joins the transfer list like any other download.
 - The image line Claude Code prints when it sends one (`[image] /tmp/….png`) opens the same way.
 - The preview's “…” has **Copy full path**, and for an SSH session also **Browse in SFTP**, **Edit with SFTP** and **Download with SFTP**.

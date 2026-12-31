@@ -21,16 +21,25 @@ func (r *rangeReadSeeker) Read(buffer []byte) (int, error) {
 	if r.offset >= r.size {
 		return 0, io.EOF
 	}
-	if r.reader == nil {
-		reader, err := r.remote.OpenRange(r.path, r.offset)
-		if err != nil {
-			return 0, err
-		}
-		r.reader = reader
+	if err := r.openReader(); err != nil {
+		return 0, err
 	}
 	read, err := r.reader.Read(buffer)
 	r.offset += int64(read)
 	return read, err
+}
+
+// openReader は、今の位置からの読み出しを開く。もう開いていれば何もしない。
+func (r *rangeReadSeeker) openReader() error {
+	if r.reader != nil {
+		return nil
+	}
+	reader, err := r.remote.OpenRange(r.path, r.offset)
+	if err != nil {
+		return err
+	}
+	r.reader = reader
+	return nil
 }
 
 func (r *rangeReadSeeker) Seek(offset int64, whence int) (int64, error) {

@@ -1,7 +1,10 @@
 package httpserver
 
 import (
+	"context"
 	"encoding/json"
+	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -9,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	sshcSFTP "sshc/internal/sftp"
 )
 
 func issueMediaTicket(t *testing.T, fixture localMutationHTTPFixture, path string) *httptest.ResponseRecorder {
@@ -103,6 +108,24 @@ func TestAMissingFileGetsNoMediaTicketAndSaysItIsNotFound(t *testing.T) {
 	refused := issueMediaTicket(t, fixture, filepath.Join(fixture.directory, "IMG_2041.jpgcording.mp4"))
 	if refused.Code != http.StatusNotFound || !strings.Contains(refused.Body.String(), "sftp_not_found") {
 		t.Fatalf("missing = %d: %s", refused.Code, refused.Body.String())
+	}
+}
+
+// unreadableRemote は、一覧と属性は見えても、どのファイルも読み取りの権限が無い接続先である。
+type unreadableRemote struct{ *httpContentRemote }
+
+func (unreadableRemote) Open(string) (io.ReadCloser, error) { return nil, fs.ErrPermission }
+
+func (unreadableRemote) OpenRange(string, int64) (io.ReadCloser, error) { return nil, fs.ErrPermission }
+
+func TestARemoteFileWithoutReadPermissionGetsNoMediaTicketAndSaysWhy(t *testing.T) {
+	remote := unreadableRemote{&httpContentRemote{contents: map[string]string{"/work/take.mp3": "0123456789"}}}
+	service := &sshcSFTP.Service{Open: func(context.Context, string) (sshcSFTP.Remote, error) { return remote, nil }}
+	engine, credentials := sftpHTTPEngine(t, SFTPHandlers{Service: service, MediaTickets: &mediaTickets{}})
+	body := mustMarshal(t, sftpMediaTicketRequest{Alias: "pelican", Path: "/work/take.mp3"})
+	refused := sendKeyRequest(t, engine, credentials, http.MethodPost, "/api/v1/sftp/media-tickets", body, "")
+	if refused.Code != http.StatusForbidden || !strings.Contains(refused.Body.String(), "sftp_permission_denied") {
+		t.Fatalf("unreadable = %d: %s", refused.Code, refused.Body.String())
 	}
 }
 

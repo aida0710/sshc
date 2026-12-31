@@ -1,5 +1,6 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api/client";
 import { sftpApi } from "./api";
 import { useFilePreview, type FilePreviewState } from "./useFilePreview";
 
@@ -64,6 +65,36 @@ describe("useFilePreview", () => {
     await waitFor(() => expect(result.current).toEqual({ kind: "media", element: "video", url: "/media/again-ticket" }));
     const comingBack = returned.slice(before).map(({ preview }) => preview);
     expect(comingBack).not.toContainEqual({ kind: "media", element: "video", url: "/media/first-ticket" });
+  });
+
+  describe("a file the user may not read", () => {
+    const refusals = [
+      { code: "sftp_permission_denied", reason: "sftp.problem.permissionDenied" },
+      { code: "sftp_local_permission_denied", reason: "sftp.problem.localPermissionDenied" },
+      { code: "sftp_local_privacy_protection", reason: "sftp.problem.localPrivacyProtection" },
+    ];
+
+    it.each(refusals)("says why instead of showing a picture when the engine answers $code", async ({ code, reason }) => {
+      vi.mocked(sftpApi.previewFile).mockRejectedValue(new ApiError(code, 403, null));
+      const { result } = renderPreview("/tmp/first.png");
+
+      await waitFor(() => expect(result.current).toEqual({ kind: "unavailable", reason }));
+    });
+
+    it.each(refusals)("says why instead of showing text when the engine answers $code", async ({ code, reason }) => {
+      vi.mocked(sftpApi.previewFile).mockRejectedValue(new ApiError("sftp_preview_type", 415, null));
+      vi.mocked(sftpApi.readText).mockRejectedValue(new ApiError(code, 403, null));
+      const { result } = renderPreview("/tmp/notes.txt");
+
+      await waitFor(() => expect(result.current).toEqual({ kind: "unavailable", reason }));
+    });
+
+    it.each(refusals)("says why instead of playing it when the engine answers $code", async ({ code, reason }) => {
+      vi.mocked(sftpApi.issueMediaTicket).mockRejectedValue(new ApiError(code, 403, null));
+      const { result } = renderPreview("/tmp/first.mp4");
+
+      await waitFor(() => expect(result.current).toEqual({ kind: "unavailable", reason }));
+    });
   });
 
   it("reads nothing for a null path", () => {

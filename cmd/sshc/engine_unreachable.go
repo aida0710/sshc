@@ -80,10 +80,7 @@ func isEngineNotRunning(err error) bool {
 	return errors.As(err, &notRunning)
 }
 
-func isTransportProblem(err error) bool {
-	var problem engineProblem
-	return errors.As(err, &problem) && problem.Code == transportErrorCode
-}
+func isTransportProblem(err error) bool { return isEngineProblem(err, transportErrorCode) }
 
 // reportEngineUnreachable は、engine に届かなかった err を explainEngineUnreachable で
 // 分けて、終了コードを返す。取り消しは何も出さずに 130、それ以外は理由を標準エラー

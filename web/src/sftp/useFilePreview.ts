@@ -24,6 +24,12 @@ function unavailableReason(error: unknown): MessageKey {
       return "sftp.previewTooLarge";
     case "sftp_not_found":
       return "sftp.previewNotFound";
+    case "sftp_permission_denied":
+      return "sftp.problem.permissionDenied";
+    case "sftp_local_permission_denied":
+      return "sftp.problem.localPermissionDenied";
+    case "sftp_local_privacy_protection":
+      return "sftp.problem.localPrivacyProtection";
     default:
       return "sftp.previewUnavailable";
   }

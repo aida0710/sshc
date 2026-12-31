@@ -4917,6 +4917,7 @@ paths:
         "502": { $ref: "#/components/responses/Problem" }
     post:
       operationId: createSFTPEntry
+      description: Creates one empty file or directory. A name that is already taken, even by a directory, is refused with 409.
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SFTPCreateEntryRequest" } } } }
       responses:
         "201": { description: Empty file or directory created, content: { application/json: { schema: { $ref: "#/components/schemas/SFTPEntry" } } } }

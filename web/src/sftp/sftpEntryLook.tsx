@@ -2,7 +2,7 @@ import { useTranslate } from "../i18n/context";
 import { formatBytes } from "../ui/format";
 import { Icon } from "../ui/icons";
 import type { RemoteEntry } from "./api";
-import { entryKind } from "./entryKind";
+import { entryKind, listedSize } from "./entryKind";
 import { fileKindIconColours, fileKindIcons, fileKindLabelKeys, fileKindOf } from "./fileKind";
 import { entryTypeLabelKeys } from "./sftpMessageKeys";
 
@@ -11,7 +11,8 @@ import { entryTypeLabelKeys } from "./sftpMessageKeys";
 // The list shows sizes in units people read at a glance; the exact byte
 // count stays in the details dialog.
 export function entrySize(entry: RemoteEntry): string {
-  return entryKind(entry) === "file" ? formatBytes(entry.size) : "—";
+  const size = listedSize(entry);
+  return size === undefined ? "—" : formatBytes(size);
 }
 
 export function entryTypeLabelKey(entry: RemoteEntry) {

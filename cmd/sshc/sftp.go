@@ -258,15 +258,11 @@ func validSFTPCLITransferSettings(settings httpserver.SFTPTransferJobList) bool 
 		sftpcore.ValidateTransferExclusionPatterns(settings.ExcludePatterns) == nil
 }
 
-func sftpIsNotFound(err error) bool {
-	var problem engineProblem
-	return errors.As(err, &problem) && problem.Code == "sftp_not_found"
-}
+func sftpIsNotFound(err error) bool { return isEngineProblem(err, "sftp_not_found") }
 
-func sftpIsTransferLimit(err error) bool {
-	var problem engineProblem
-	return errors.As(err, &problem) && problem.Code == "sftp_transfer_limit"
-}
+func sftpIsExists(err error) bool { return isEngineProblem(err, "sftp_exists") }
+
+func sftpIsTransferLimit(err error) bool { return isEngineProblem(err, "sftp_transfer_limit") }
 
 func finishSFTPSuccess(asJSON bool, result sftpCLIResult, stdout io.Writer) int {
 	if asJSON {

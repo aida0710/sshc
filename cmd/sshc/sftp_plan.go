@@ -575,7 +575,17 @@ func sftpEnsureRemoteDirectory(ctx context.Context, engine *engineAPI, alias, re
 		return err
 	}
 	var created api.SFTPEntry
-	return engine.sendJSON(ctx, http.MethodPost, "/api/v1/sftp/"+url.PathEscape(alias)+"/entries", map[string]string{"path": remotePath, "type": "directory"}, &created)
+	createErr := engine.sendJSON(ctx, http.MethodPost, "/api/v1/sftp/"+url.PathEscape(alias)+"/entries", map[string]string{"path": remotePath, "type": "directory"}, &created)
+	if !sftpIsExists(createErr) {
+		return createErr
+	}
+	// 親の一覧に無かった名前でも、もうあると断られることがある。大文字と小文字を区別しない接続先に、大文字と
+	// 小文字だけが違うフォルダがあるときと、一覧のあとでほかの転送が作ったときである。フォルダとして開ければ、
+	// そのまま使う。
+	if _, err := sftpList(ctx, engine, alias, remotePath); err != nil {
+		return createErr
+	}
+	return nil
 }
 
 // markLocalSourceMissing tags a vanished local source with errSFTPLocalMissing;

@@ -270,3 +270,46 @@ func TestGetPlanPutsTheRemoteRootStraightIntoAnExistingFolder(t *testing.T) {
 		t.Fatalf("plan.Destination = %q, want %q", plan.Destination, destination)
 	}
 }
+
+// takenNameEngine は、フォルダの作成をどれも sftp_exists で断る接続先のエンジンである。folders に載せた
+// パスだけが、フォルダとして開ける。
+func takenNameEngine(t *testing.T, folders map[string][]api.SFTPEntry) *engineAPI {
+	t.Helper()
+	folders["/"] = []api.SFTPEntry{{Name: "srv", Path: "/srv", Type: api.Directory}}
+	server := engineTestServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		if request.Method == http.MethodPost {
+			writeTestJSON(response, http.StatusConflict, map[string]string{"code": "sftp_exists", "message": "exists"})
+			return
+		}
+		remotePath := request.URL.Query().Get("path")
+		entries, isFolder := folders[remotePath]
+		if !isFolder {
+			writeTestJSON(response, http.StatusUnprocessableEntity, map[string]string{"code": "sftp_wrong_type", "message": "not a folder"})
+			return
+		}
+		writeTestJSON(response, http.StatusOK, httpserver.SFTPListing{Path: remotePath, Entries: entries})
+	}))
+	t.Cleanup(server.Close)
+	return testSFTPEngine(server)
+}
+
+func TestPutUsesAFolderThatExistsUnderANameTheListingDidNotShow(t *testing.T) {
+	// 大文字と小文字を区別しない接続先では、一覧の「docs」が「/srv/Docs」としても開ける。
+	engine := takenNameEngine(t, map[string][]api.SFTPEntry{
+		"/srv":      {{Name: "docs", Path: "/srv/docs", Type: api.Directory}},
+		"/srv/Docs": {},
+	})
+	if err := sftpEnsureRemoteDirectory(t.Context(), engine, "pelican", "/srv/Docs"); err != nil {
+		t.Fatalf("sftpEnsureRemoteDirectory() = %v, want the existing folder to be used", err)
+	}
+}
+
+func TestPutReportsATakenNameThatIsNotAFolder(t *testing.T) {
+	engine := takenNameEngine(t, map[string][]api.SFTPEntry{
+		"/srv": {{Name: "docs", Path: "/srv/docs", Type: api.File}},
+	})
+	err := sftpEnsureRemoteDirectory(t.Context(), engine, "pelican", "/srv/Docs")
+	if !sftpIsExists(err) {
+		t.Fatalf("sftpEnsureRemoteDirectory() = %v, want sftp_exists", err)
+	}
+}
