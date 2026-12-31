@@ -308,7 +308,7 @@ export function App({
     openSessionInSplit,
   } = terminalWorkspace;
   const showHomeInPlace = useCallback(() => navigateLocation(sectionPath("Home"), { replace: true }), [navigateLocation]);
-  useHomeWithoutSessions({ terminalFace, activeSessionId, terminalSessions, showHome: showHomeInPlace });
+  useHomeWithoutSessions({ terminalFace, hasSessionToShow: terminalWorkspace.hasSessionToShow, terminalSessions, showHome: showHomeInPlace });
   const directDestination = useDirectDestinationActions({
     config: gatedApis.config,
     aliases: declared.knownAliases,

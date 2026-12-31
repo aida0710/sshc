@@ -320,3 +320,23 @@ test("shows the sessions and workspaces another browser makes, even while this o
     await second.close();
   }
 });
+
+// sshc terminal create で開いたセッションは、既定で非表示の Agents に入る。それだけが開いているときにターミナルを開くと、
+// 出すセッションが無く、何も無い画面が残っていた。
+test("非表示のワークスペースにだけセッションがあるとき、ターミナルを開くとHomeが出る", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  const tree = page.getByRole("navigation", { name: "Primary" }).getByRole("list", { name: "Workspaces" });
+  await page.getByRole("button", { name: "Open a session in Main" }).click();
+  await page.getByRole("dialog", { name: "New session" }).getByRole("button", { name: /^Local shell, localhost/ }).click();
+  const terminal = page.getByRole("region", { name: /^Terminal for / });
+  await expect(terminal).toBeVisible();
+  await fixTouchMode(terminal, "Use by touch");
+  await openSessionRowMenu(page);
+  await page.getByRole("menuitem", { name: "Agents" }).click();
+  await expect(tree.getByRole("button", { name: /^Main/ })).toContainText("0");
+
+  await page.goto(new URL("/terminal", page.url()).href);
+
+  await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});

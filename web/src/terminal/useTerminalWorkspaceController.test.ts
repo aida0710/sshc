@@ -322,6 +322,17 @@ describe("useTerminalWorkspaceController", () => {
     await waitFor(() => expect(result.current.activeSessionId).toBe("main"));
   });
 
+  it("非表示のワークスペースにだけセッションがあるときは、選ばれるまで出すものが無いとする", async () => {
+    const refresh = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() => useController([session("agent-job", "agents")], refresh));
+    await act(async () => undefined);
+    expect(result.current.activeSessionId).toBeNull();
+    expect(result.current.hasSessionToShow).toBe(false);
+
+    act(() => result.current.showSession("agent-job"));
+    expect(result.current.hasSessionToShow).toBe(true);
+  });
+
   it("chooses no session before the workspaces are read, for the sidebar has no top yet", async () => {
     const refresh = vi.fn().mockResolvedValue(undefined);
     const listed = [session("s1")];
@@ -333,6 +344,8 @@ describe("useTerminalWorkspaceController", () => {
     );
     await act(async () => undefined);
     expect(result.current.activeSessionId).toBeNull();
+    // どれが非表示かまだ分からないので、出すものが無いとは言わない。
+    expect(result.current.hasSessionToShow).toBe(true);
     await act(async () => rerender({ read: workspaces }));
     expect(result.current.activeSessionId).toBe("s1");
   });

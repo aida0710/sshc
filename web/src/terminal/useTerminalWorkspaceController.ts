@@ -67,14 +67,16 @@ export function useTerminalWorkspaceController({
   // With no session shown (the run target changed, or the shown one is gone),
   // the one last shown on this run target comes back while it is listed, and
   // otherwise the top of the sidebar.
+  const lastShown = lastSessionByRunTarget.current.get(runTarget);
+  const lastShownIsListed = lastShown !== undefined && terminalSessions.sessions.some((session) => session.id === lastShown);
+  const sessionToShow = activeSessionId ?? (lastShownIsListed ? lastShown : topSessionId(workspaces, terminalSessions.sessions));
   useEffect(() => {
-    const sessions = terminalSessions.sessions;
-    if (activeSessionId !== null || sessions.length === 0) return;
-    const lastShown = lastSessionByRunTarget.current.get(runTarget);
-    const lastShownIsListed = lastShown !== undefined && sessions.some((session) => session.id === lastShown);
-    const next = lastShownIsListed ? lastShown : topSessionId(workspaces, sessions);
-    if (next !== null) setActiveSessionId(next);
-  }, [terminalSessions.sessions, workspaces, activeSessionId, runTarget, setActiveSessionId]);
+    if (activeSessionId === null && sessionToShow !== null) setActiveSessionId(sessionToShow);
+  }, [activeSessionId, sessionToShow, setActiveSessionId]);
+  // 非表示のワークスペースのセッションは、選ばれるまで出さない。ワークスペースを読むまでは、どれが非表示か分からないので、
+  // 出すものがあるとみなして待つ。
+  const workspacesUnread = terminalSessions.sessions.length > 0 && workspaces.length === 0;
+  const hasSessionToShow = sessionToShow !== null || workspacesUnread;
 
   const showSession = useCallback(
     (id: string) => {
@@ -235,6 +237,7 @@ export function useTerminalWorkspaceController({
     splitView,
     closedSessionUndo,
     activeSessionId,
+    hasSessionToShow,
     terminalScreenMounted,
     showSession,
     openLocalShell,
