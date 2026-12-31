@@ -8,7 +8,9 @@ import type { PaletteCommand } from "./CommandPalette";
 import { paletteActionCommands } from "./paletteActionCommands";
 import { paletteRunTargetCommands } from "./paletteRunTargetCommands";
 import { paletteSettingsItems } from "./paletteSettingsItems";
+import { paletteSettingsPages } from "./paletteSettingsPages";
 import type { SettingsItem } from "../settings/settingsItems";
+import type { SettingsPage } from "../settings/settingsRoute";
 import type { Snippet } from "../snippets/api";
 import { hasSteps } from "../snippets/snippetKind";
 import { focusShownNoticeCard, useNoticeCardShown } from "../terminal/shownNoticeCards";
@@ -29,6 +31,7 @@ type PaletteCommandsOptions = {
   addConnection: () => void;
   // openSettingsItem は、設定の1項目を開き、その行を光らせる。
   openSettingsItem: (item: SettingsItem) => void;
+  openSettingsPage: (page: SettingsPage) => void;
   openLocalShell: () => void;
   // editSnippet は、Snippets の画面でスニペットを開く。
   editSnippet: (id: string) => void;
@@ -40,7 +43,7 @@ type PaletteCommandsOptions = {
 
 // usePaletteCommands は、Ctrl/Cmd+K で移動だけでなく実行もできる操作を並べる。commands は何も打たなくても先頭に
 // 並べる操作で、どこからでも何度かクリックしないと届かないものを選んでいる。laterCommands は、ショートカットの操作と
-// 設定の切り替え、設定の1項目ずつ（打ったときだけ）で、接続先などのあとに続く。openSnippet は、見つけたスニペットを
+// 設定の切り替え、設定のページと1項目ずつ（打ったときだけ）で、接続先などのあとに続く。openSnippet は、見つけたスニペットを
 // 選んだときに使う。
 export function usePaletteCommands({
   passwordless,
@@ -52,6 +55,7 @@ export function usePaletteCommands({
   navigate,
   addConnection,
   openSettingsItem,
+  openSettingsPage,
   openLocalShell,
   editSnippet,
   onLocked,
@@ -118,6 +122,7 @@ export function usePaletteCommands({
       run: removeActiveFromSplit,
     }]),
     ...settingCommands,
+    ...paletteSettingsPages({ t, openSettingsPage }),
     ...paletteSettingsItems({ t, openSettingsItem }),
   ];
   // ターミナルを見ているときに探すスニペットは、そこで使うためのものである。手順のスニペットは、接続のときに動く

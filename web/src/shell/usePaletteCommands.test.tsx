@@ -21,7 +21,7 @@ function renderPaletteCommands({ terminalFace, activeSessionId }: Place, editSni
   const context = { terminalFace, activeSessionId, runTargets: [], selectedRunTarget: null, panes: [], splitBesideActive: {}, sidebarSessions: [], sessionHistory: { canGoBack: false, canGoForward: false } } as unknown as AppActionContext;
   return renderHook(() => usePaletteCommands({
     passwordless: true, bindings: defaultBindings, actionContext: context, removeActiveFromSplit: null, osc52Enabled: false,
-    onOSC52Change: vi.fn(), navigate: () => true, addConnection: vi.fn(), openSettingsItem: vi.fn(), openLocalShell: vi.fn(),
+    onOSC52Change: vi.fn(), navigate: () => true, addConnection: vi.fn(), openSettingsItem: vi.fn(), openSettingsPage: vi.fn(), openLocalShell: vi.fn(),
     editSnippet, onLocked: vi.fn(), onStillUnlocked: vi.fn(),
   }), { wrapper: ({ children }: { children: ReactNode }) => <LanguageProvider>{children}</LanguageProvider> });
 }

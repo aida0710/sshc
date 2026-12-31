@@ -3,6 +3,7 @@ import { usePresetLibrarySync } from "./settings/presetLibrary";
 import { useScreenPreset, useScreenPresetSettled } from "./settings/screenPreset";
 import { useSettingsSync } from "./settings/settingsStore";
 import { useTerminalSettings } from "./settings/terminalSettings";
+import { settingsPagePath } from "./settings/settingsRoute";
 import { useSettingsItemRequest } from "./settings/useSettingsItemRequest";
 import { opensInThisPage } from "./ui/linkClick";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
@@ -545,6 +546,7 @@ export function App({
     navigate,
     addConnection,
     openSettingsItem: settingsItems.openSettingsItem,
+    openSettingsPage: (page) => { navigateLocation(settingsPagePath(page)); },
     openLocalShell: () => void openLocalShell(),
     editSnippet: openSnippet,
     onLocked: session.lock,
