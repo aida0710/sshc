@@ -368,6 +368,16 @@ describe("KnownHostsPanel", () => {
     expect(await screen.findByText("Added new.example.com.")).toBeInTheDocument();
   });
 
+  it("says that a key was already in known_hosts instead of saying it was added", async () => {
+    await openAddForm(buildApi({ addKnownHost: vi.fn().mockResolvedValue({ changed: false, transactionId: "" }) }));
+
+    await userEvent.click(screen.getByLabelText(acknowledgement));
+    await userEvent.click(screen.getByRole("button", { name: "Add to known_hosts" }));
+
+    expect(await screen.findByText("This key for new.example.com is already in known_hosts. Nothing was changed.")).toBeVisible();
+    expect(screen.queryByText(/^Added/)).toBeNull();
+  });
+
   it("adds an unverified key only on an explicit acknowledgement and forgets it afterwards", async () => {
     const api = buildApi();
     await openAddForm(api);

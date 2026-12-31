@@ -3293,6 +3293,7 @@ export const en = {
   "kh.addFailed": "The key could not be added. Nothing was changed.",
   "kh.removed": "Removed one entry.",
   "kh.added": "Added {host}.",
+  "kh.alreadyAdded": "This key for {host} is already in known_hosts. Nothing was changed.",
   "kh.search": "Search",
   "kh.noMatches": "No host key matches the search.",
   "kh.hashed": "(hashed)",

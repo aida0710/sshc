@@ -157,12 +157,15 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
     await action.start("addToKnownHosts", async () => {
       setOperationFailure(null);
       try {
-        await api.addKnownHost(
+        const { changed } = await api.addKnownHost(
           { host: candidate.host, port: candidate.port, keyType: candidate.keyType, key: candidate.key },
           typed,
           acknowledged,
         );
-        showToast(t("kh.added", { host: knownHostsField(candidate) }), { tone: "success" });
+        const host = knownHostsField(candidate);
+        // 同じ行がすでにあれば、sshc エンジンは何も書かない。
+        if (changed) showToast(t("kh.added", { host }), { tone: "success" });
+        else showToast(t("kh.alreadyAdded", { host }));
         closeAdd();
         await listing.reload();
       } catch (failure) {

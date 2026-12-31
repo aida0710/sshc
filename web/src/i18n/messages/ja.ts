@@ -3278,6 +3278,7 @@ export const ja = {
   "kh.addFailed": "鍵を追加できませんでした。何も変更していません。",
   "kh.removed": "1件のエントリを削除しました。",
   "kh.added": "{host}を追加しました。",
+  "kh.alreadyAdded": "{host}のこの鍵は、すでにknown_hostsにあります。何も変更していません。",
   "kh.search": "検索",
   "kh.noMatches": "検索に一致するホスト鍵はありません。",
   "kh.hashed": "（ハッシュ済み）",
