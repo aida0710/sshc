@@ -65,8 +65,7 @@ function hostMatches(item: DecoratedHost, normalizedQuery: string): boolean {
   const host = item.host;
   return hostMatchesQuery({
     alias: host.identity.alias, group: item.group, patterns: host.patterns, tags: item.tags,
-    ...(host.hostName === undefined ? {} : { hostName: host.hostName }),
-    ...(host.user === undefined ? {} : { user: host.user }),
+    hostName: host.hostName, user: host.user, port: host.port,
   }, normalizedQuery);
 }
 

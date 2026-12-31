@@ -49,7 +49,7 @@ The CLI's `get` and `put` use the same HTTP API of the engine as the browser. [H
 - A first connection opens the login user's home directory reported by the SFTP server.
 - It reuses the saved SSH configuration, host keys and credentials, as Terminal does.
 
-The host picker searches aliases, groups, destination hosts and users, and switches between recently connected and SSH Config group views.
+The host picker searches aliases, groups, destination hosts, users and `user@host:port`, and switches between recently connected and SSH Config group views.
 
 While the tab waits for the connection it shows the current stage, such as "connecting to bastion", as Terminal does. Through a ProxyJump host it also shows the step, such as 1/2.
 

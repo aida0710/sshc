@@ -227,6 +227,18 @@ describe("the connection list and the list of groups", () => {
     expect(screen.queryByRole("button", { name: "bastion" })).not.toBeInTheDocument();
   });
 
+  it("行に表示しているアドレスを入力すると、その接続先に絞り込む", async () => {
+    const user = userEvent.setup();
+    const pelican = { ...host("config", "pelican"), hostName: "203.0.113.10", user: "ops", port: "2222" };
+    const dunlin = { ...host("config", "dunlin"), hostName: "203.0.113.10", user: "ops", port: "22" };
+    render(<ConnectionLists overview={{ ...overview, hosts: [pelican, dunlin] }} />);
+    const filter = screen.getByRole("searchbox", { name: "Filter connections" });
+
+    await user.type(filter, screen.getByText("ops@203.0.113.10:2222").textContent ?? "");
+    expect(screen.getByRole("button", { name: "pelican" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "dunlin" })).not.toBeInTheDocument();
+  });
+
   it("allows management drops only when saved state is stable", () => {
     const onDrop = vi.fn();
     const payload: DragPayload = {

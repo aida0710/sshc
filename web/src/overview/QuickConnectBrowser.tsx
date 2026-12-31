@@ -74,14 +74,15 @@ const pinnedTopGround = {
 } as const;
 const pinnedTopGlass = "backdrop-blur-[10px] shadow-[0_4px_12px_rgb(0_0_0/0.08)]";
 
-function connectionDestination(server: BrowserServer): string {
-  return connectionAddress({ hostName: server.host.hostName ?? server.identity.alias, user: server.host.user ?? "", port: server.host.port ?? "" });
+// addressFields は、カードに出すアドレスの元の値である。アドレスの表示と検索の両方に使う。
+function addressFields(server: BrowserServer): { hostName: string; user: string; port: string } {
+  return { hostName: server.host.hostName ?? server.identity.alias, user: server.host.user ?? "", port: server.host.port ?? "" };
 }
 
 function includesQuery(server: BrowserServer, query: string): boolean {
   return hostMatchesQuery({
     alias: server.identity.alias, path: server.identity.path, group: server.group,
-    destination: connectionDestination(server), patterns: server.host.patterns, tags: server.tags,
+    ...addressFields(server), patterns: server.host.patterns, tags: server.tags,
   }, normalizeHostQuery(query));
 }
 
@@ -154,7 +155,7 @@ export function QuickConnectBrowser({
   function renderServer(server: BrowserServer, index: number) {
     const alias = server.identity.alias;
     const recentConnection = recentByAlias.get(alias)?.connection;
-    const target = connectionDestination(server);
+    const target = connectionAddress(addressFields(server));
     const lastConnectedAt = recentConnection === undefined ? null : formatDateTime(recentConnection.lastConnectedAt, locale);
     const selected = index === selectedIndex;
     const opening = launching === alias;

@@ -16,7 +16,7 @@ import { DialogHeading } from "../ui/DialogHeading";
 import { SearchField } from "../ui/SearchField";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
 
-type HostChoice = { alias: string; group: string; hostName: string; user: string };
+type HostChoice = { alias: string; group: string; hostName: string; user: string; port: string };
 
 // A LocalChoice is pinned above the SSH hosts. SFTP offers the engine's own
 // file system; the session list offers local shells, one per profile.
@@ -48,7 +48,7 @@ function hostChoices(aliases: string[], hosts: HostEntry[]): HostChoice[] {
   const byAlias = new Map(hosts.map((host) => [host.identity.alias, host]));
   return aliases.map((alias) => {
     const host = byAlias.get(alias);
-    return { alias, group: host?.group ?? "", hostName: host?.hostName ?? "", user: host?.user ?? "" };
+    return { alias, group: host?.group ?? "", hostName: host?.hostName ?? "", user: host?.user ?? "", port: host?.port ?? "" };
   });
 }
 
