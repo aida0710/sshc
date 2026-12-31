@@ -1,5 +1,6 @@
 // PC のターミナルの右に出す、セッションの詳細の列を確かめる。
 import type { Page } from "@playwright/test";
+import { openShellAsClaudeCode, serveConversation } from "./support/claudeCodeConversation";
 import { expect, openApplication, openLocalShell, openSection, test } from "./support/environment";
 import { terminalScreen } from "./support/terminal";
 import { watchTerminalStream } from "./support/terminalStream";
@@ -51,4 +52,31 @@ test("the details stay open after a reload, leave with the terminal, and give wa
 
   await openSection(page, "Connections");
   await expect(details(page)).toHaveCount(0);
+});
+
+// pageOverflow は、ページがウィンドウより何 px 大きいかである。0 より大きい向きには、画面がまるごと動いてしまう。
+const pageOverflow = (page: Page) => page.evaluate(() => {
+  const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement;
+  return { sideways: scrollWidth - clientWidth, down: scrollHeight - clientHeight };
+});
+
+test("a session whose files Claude Code changed does not make the page scroll, with the details closed or open", async ({ page, installation }) => {
+  // 列の高さに収まらない数にして、列の中だけがスクロールすることも確かめる。
+  const changedFiles = Array.from({ length: 60 }, (_, index) => `/work/order-${index}.go`);
+  await serveConversation(page, changedFiles.map((path, index) => ({
+    id: `t${index}`,
+    kind: "tool",
+    tool: { name: "Edit", summary: path, detail: "", detailKind: "plain", output: "", state: "finished", fileChange: { path, lines: { added: 3, removed: 1 } } },
+  })));
+  await openApplication(page, installation);
+  await openShellAsClaudeCode(page, "state=idle");
+
+  // 閉じた列も中身を持ち続ける。中身が届いてから測る。
+  const lastChanged = page.locator("[data-session-details-pane]").getByTitle("/work/order-59.go");
+  await expect(lastChanged).toBeAttached();
+  expect(await pageOverflow(page)).toEqual({ sideways: 0, down: 0 });
+
+  await detailsButton(page).click();
+  await expect(lastChanged).toBeVisible();
+  await expect.poll(() => pageOverflow(page)).toEqual({ sideways: 0, down: 0 });
 });
