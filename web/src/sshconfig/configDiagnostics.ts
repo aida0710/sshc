@@ -38,6 +38,8 @@ const sentences: Record<string, { one: MessageKey; many: MessageKey; showsDetail
   unknown_directive: { one: "configDiagnostic.unknownDirective", many: "configDiagnostic.unknownDirectiveMany", showsDetail: true, stopsSSH: true },
   unclosed_quote: { one: "configDiagnostic.unclosedQuote", many: "configDiagnostic.unclosedQuoteMany", showsDetail: true, stopsSSH: true },
   directive_without_argument: { one: "configDiagnostic.directiveWithoutArgument", many: "configDiagnostic.directiveWithoutArgumentMany", showsDetail: true, stopsSSH: true },
+  // エンジンの detail はキーワードだけである。値は、行を間違えて書いたシークレットかもしれない。
+  invalid_value: { one: "configDiagnostic.invalidValue", many: "configDiagnostic.invalidValueMany", showsDetail: true, stopsSSH: true },
 };
 
 // stopsSSHCommand は、直すまで ssh コマンドをどの接続先にも使えない誤りか。

@@ -47,6 +47,9 @@ const (
 	// DiagnosticDirectiveWithoutArgument は、キーワードだけで値の無い行である。Detail はそのキーワード。OpenSSH はこの
 	// 1行で設定全体を読まずに止まる。
 	DiagnosticDirectiveWithoutArgument = "directive_without_argument"
+	// DiagnosticInvalidValue は、OpenSSH が値を読めない行である（checkedValueForms のキーワードだけを確かめる）。Detail は
+	// そのキーワード。OpenSSH はこの1行で設定全体を読まずに止まる。
+	DiagnosticInvalidValue = "invalid_value"
 )
 
 // ErrPathNotAbsolute は、絶対パスでないパスからグラフの走査を始めるよう求められた
@@ -217,6 +220,9 @@ func (r Resolver) walk(graph *Graph, filePath string, from inclusion) {
 		}
 		if line.Kind == LineDirective {
 			graph.checkKeyword(filePath, lineNumber, line, unconditional[lineIndex])
+			if code := r.valueErrorOf(line); code != "" {
+				graph.diagnose(SeverityWarning, code, filePath, lineNumber, line.Keyword)
+			}
 		}
 		if line.Kind != LineDirective || !EqualKeyword(line.Keyword, "Include") {
 			continue

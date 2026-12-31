@@ -5,8 +5,7 @@ import "strings"
 // syntaxErrorOf は、どのキーワードでも OpenSSH が設定全体を読まずに止まる書き方の誤りがある行の、診断コードと、書かれた
 // とおりのキーワードを返す。誤りが無ければ、コードは空である。
 //
-// キーワードごとの値の誤り（数でない Port など）は見ない。readconf.c と同じ検査をもう1つ持つと、OpenSSH のバージョンが
-// 進んだときに、読める行を誤りと言うことになる。
+// キーワードごとの値の誤り（数でない Port など）は、valueErrorOf が見る。
 func syntaxErrorOf(line Line) (code, keyword string) {
 	switch line.Kind {
 	case LineUnstructured:
