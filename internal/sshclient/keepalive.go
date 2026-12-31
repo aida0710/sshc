@@ -3,6 +3,8 @@ package sshclient
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -17,10 +19,11 @@ type keepAliveSettings struct {
 	// disconnect は、上限に達したときに、踏み台も含めて接続を閉じる。最後の接続先だけを閉じても、応答しないのが
 	// 踏み台なら、その上に載った接続の待ちは終わらない。
 	disconnect func()
-	trace      *tracer
-	// closingTrace は、上限に達して輸送を閉じるときの行の書き先である。対話の Session は
-	// 出力ではなく ExitInfo.Notice へ回す（session_trace.go の closingLog）。nil なら trace へ書く。
-	closingTrace *tracer
+	// trace は、接続ログの行の書き先である。
+	trace *tracer
+	// logsOnlyWhenDisconnecting は、上限に達して輸送を閉じるときにだけ、その理由の行を書くことを表す。
+	// 対話の Session は、動いているプログラムの画面に割り込まないように、こうする（session_trace.go の closingLog）。
+	logsOnlyWhenDisconnecting bool
 }
 
 // defaultKeepAliveInterval は、ServerAliveInterval が書かれていない接続先へ keepalive を送る間隔である。OpenSSH は
@@ -49,14 +52,16 @@ func keepAliveLoop(client *ssh.Client, settings keepAliveSettings) func() {
 		return nil
 	}
 	count := keepAliveCount(settings.count)
-	closing := settings.closingTrace
-	if closing == nil {
-		closing = settings.trace
+	// runningTrace は、接続が続いているあいだの行の書き先である。nil の tracer は何も書かない。
+	runningTrace := settings.trace
+	if settings.logsOnlyWhenDisconnecting {
+		runningTrace = nil
 	}
 	return func() {
 		ticker := time.NewTicker(settings.interval)
 		defer ticker.Stop()
-		missed := 0
+		// unanswered は、続けて応答が無かった回の行である。応答が戻れば、切断の理由ではなくなるので捨てる。
+		var unanswered []string
 		for {
 			select {
 			case <-settings.done:
@@ -64,23 +69,28 @@ func keepAliveLoop(client *ssh.Client, settings keepAliveSettings) func() {
 			case <-ticker.C:
 			}
 			started := settings.trace.now()
-			settings.trace.say(connectionlog.Full, "keepaliveを送信します。")
+			runningTrace.say(connectionlog.Full, "keepaliveを送信します。")
 			err := keepAliveReply(client, settings.interval, settings.done)
 			if err == nil {
-				settings.trace.say(connectionlog.Full, "keepaliveの応答を受信しました（%s）。", connectionlog.Elapsed(settings.trace.since(started)))
-				missed = 0
+				runningTrace.say(connectionlog.Full, "keepaliveの応答を受信しました（%s）。", connectionlog.Elapsed(settings.trace.since(started)))
+				unanswered = nil
 				continue
 			}
 			if errors.Is(err, context.Canceled) {
 				return
 			}
-			missed++
-			settings.trace.say(connectionlog.Detailed, "keepaliveの応答がありません（連続%d/%d回、%s）：%v", missed, count, connectionlog.Elapsed(settings.trace.since(started)), err)
-			if missed >= count {
-				closing.say(connectionlog.Brief, "keepaliveの連続失敗が上限に達したため、SSH接続を切断します。")
-				settings.disconnect()
-				return
+			line := fmt.Sprintf("keepaliveの応答がありません（連続%d/%d回、%s）：%v", len(unanswered)+1, count, connectionlog.Elapsed(settings.trace.since(started)), err)
+			unanswered = append(unanswered, line)
+			runningTrace.say(connectionlog.Detailed, "%s", line)
+			if len(unanswered) < count {
+				continue
 			}
+			if settings.logsOnlyWhenDisconnecting {
+				settings.trace.say(connectionlog.Detailed, "%s", strings.Join(unanswered, "\n"))
+			}
+			settings.trace.say(connectionlog.Brief, "keepaliveの連続失敗が上限に達したため、SSH接続を切断します。")
+			settings.disconnect()
+			return
 		}
 	}
 }

@@ -163,7 +163,7 @@ func (d Dialer) connect(ctx context.Context, target Target, session *Session, ob
 	trace.say(connectionlog.Full, "接続完了まで%sかかりました。", connectionlog.Elapsed(trace.since(started)))
 	session.run(remote, client, keepAliveSettings{
 		interval: target.KeepAlive, count: target.KeepAliveMax, done: session.done,
-		disconnect: func() { closeAll(closers) }, trace: trace, closingTrace: session.closingTrace,
+		disconnect: func() { closeAll(closers) }, trace: session.closingTrace, logsOnlyWhenDisconnecting: true,
 	})
 }
 
