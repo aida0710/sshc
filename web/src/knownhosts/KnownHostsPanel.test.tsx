@@ -6,8 +6,7 @@ import { ApiError } from "../api/client";
 import { LanguageProvider } from "../i18n/context";
 import { toastVisibleMs } from "../ui/toastContext";
 import { ToastProvider } from "../ui/ToastProvider";
-import type { KnownHostCandidate } from "../api/knownHosts";
-import type { KnownHostsApi, KnownHostsResponse } from "../api/knownHosts";
+import type { KnownHostCandidate, KnownHostEntry, KnownHostsApi, KnownHostsResponse } from "../api/knownHosts";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -55,6 +54,20 @@ function buildApi(overrides: Partial<KnownHostsApi> = {}): KnownHostsApi {
     addKnownHost: vi.fn().mockResolvedValue({ changed: true, transactionId: "tx-2" }),
     ...overrides,
   };
+}
+
+// apiOverFile は、sshc エンジンと同じく、語に一致する行だけを返し、削除した行を次の一覧から除く。
+function apiOverFile(...lines: KnownHostEntry[]): KnownHostsApi {
+  let entries = lines;
+  return buildApi({
+    knownHosts: vi.fn(async (query: string) => ({
+      path: "~/.ssh/known_hosts", entries: entries.filter((line) => line.hosts.some((host) => host.includes(query))),
+    })),
+    deleteKnownHosts: vi.fn(async (targets: { line: number }[]) => {
+      entries = entries.filter((line) => targets.every((target) => target.line !== line.line));
+      return { changed: true, transactionId: "tx-1" };
+    }),
+  });
 }
 
 async function openAddForm(api: KnownHostsApi) {
@@ -170,6 +183,39 @@ describe("KnownHostsPanel", () => {
 
     expect(screen.getByRole("row", { name: /web01\.example\.com/ })).toBeInTheDocument();
     expect(screen.queryByRole("row", { name: /web0\.example\.com/ })).toBeNull();
+  });
+
+  it("keeps the search box and says that nothing matches when a search finds no key", async () => {
+    render(<KnownHostsPanel api={apiOverFile(entry, authority)} />);
+    const search = await screen.findByLabelText("Search");
+
+    await userEvent.type(search, "no-such-host");
+
+    expect(await screen.findByText("No host key matches the search.")).toBeVisible();
+    expect(search).toBeVisible();
+    expect(search).toHaveValue("no-such-host");
+    expect(screen.queryByRole("heading", { name: "No trusted host keys yet" })).toBeNull();
+
+    await userEvent.clear(search);
+    expect(await screen.findByRole("row", { name: /bastion\.example\.com/ })).toBeVisible();
+    expect(screen.queryByText("No host key matches the search.")).toBeNull();
+  });
+
+  it("counts the whole file while a search narrows the list, also after a key found by it is deleted", async () => {
+    const hashed = { ...entry, line: 5, digest: "e".repeat(64), hosts: ["|1|salt|hash"], hashed: true };
+    render(<ToastProvider><KnownHostsPanel api={apiOverFile(entry, authority, hashed)} /></ToastProvider>);
+    await screen.findByRole("row", { name: /bastion\.example\.com/ });
+
+    await userEvent.type(screen.getByLabelText("Search"), "pelican");
+    await waitFor(() => expect(screen.queryByRole("row", { name: /bastion\.example\.com/ })).toBeNull());
+    expect(screen.getByText("Trusted entries").nextSibling).toHaveTextContent("3");
+    expect(screen.getByText("Hashed hosts").nextSibling).toHaveTextContent("1");
+
+    await userEvent.click(within(screen.getByRole("row", { name: /pelican/ })).getByRole("button", { name: "Delete" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Confirm delete" }));
+
+    expect(await screen.findByText("No host key matches the search.")).toBeVisible();
+    expect(screen.getByText("Trusted entries").nextSibling).toHaveTextContent("2");
   });
 
   it("sorts trusted entries from every data-column header", async () => {

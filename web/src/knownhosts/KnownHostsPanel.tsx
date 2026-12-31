@@ -1,8 +1,8 @@
 import { Tag } from "../ui/Tag";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslate, type Translate } from "../i18n/context";
 import { failureCode } from "../api/client";
-import type { KnownHostCandidate, KnownHostEntry, KnownHostsApi, KnownHostsResponse } from "../api/knownHosts";
+import type { KnownHostCandidate, KnownHostEntry, KnownHostsApi } from "../api/knownHosts";
 import { useEngineApis } from "../shell/engineApis";
 import {
   CheckboxField,
@@ -24,11 +24,11 @@ import { ActionArea } from "../ui/ActionArea";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { PanelState } from "../ui/PanelState";
 import { usePendingAction } from "../ui/usePendingAction";
-import { useRequestGeneration } from "../ui/useRequestGeneration";
 import { useToast } from "../ui/useToast";
 import { asciiTextEntry } from "../ui/softKeyboard";
 import { KnownHostMarkerTag } from "./KnownHostMarkerTag";
 import { isRevokedKey } from "./knownHostMarker";
+import { useKnownHostsListing } from "./useKnownHostsListing";
 
 // 出すのは、画面が相手にしているエンジンの known_hosts である（useEngineApis）。エンジンを替えるとパネルごと作り直す
 // （sections.tsx の key）ので、前のエンジンの一覧をほかのエンジンのものとして出すことはない。
@@ -62,8 +62,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
   const t = useTranslate();
   const engineApi = useEngineApis().knownHosts;
   const api = apiOverride ?? engineApi;
-  const [query, setQuery] = useState("");
-  const [listing, setListing] = useState<KnownHostsResponse | null>(null);
+  const listing = useKnownHostsListing(api);
   const [pending, setPending] = useState<KnownHostEntry | null>(null);
   const [scanHost, setScanHost] = useState("");
   // スキャンの結果には、身元を証明しないという注意を必ず添える。文は engine の英語の
@@ -78,9 +77,6 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
   const showToast = useToast();
   const [error, setError] = useState("");
   const [deleteError, setDeleteError] = useState("");
-  // firstListingAnswered は、開いたときの一覧の読み込みが答えた（読めた、または読めなかった）
-  // ことを表す。error はスキャンや検索を始めるたびに消えるので、読み込み中かどうかには使えない。
-  const [firstListingAnswered, setFirstListingAnswered] = useState(false);
   const candidateSort = useTableSort<CandidateSort>("host");
   const trustedSort = useTableSort<TrustedSort>("host");
   // Below sm the three columns of trusted keys do not fit, so each key is a two-line row instead.
@@ -89,43 +85,12 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
   // The two-line row a narrow screen has opened to show the whole host and fingerprint.
   const [openedEntry, setOpenedEntry] = useState<string | null>(null);
 
-  // The search runs on every keystroke, and answers can arrive out of order:
-  // only the answer to the latest query may replace the listing.
-  const listingRequests = useRequestGeneration();
-
-  useEffect(() => {
-    const isCurrent = listingRequests.begin();
-    void api
-      .knownHosts("")
-      .then((result) => {
-        if (isCurrent()) setListing(result);
-      })
-      .catch((failure: unknown) => {
-        if (isCurrent()) setError(failureMessage(t, failure, t("kh.unreadable")));
-      })
-      .finally(() => {
-        if (isCurrent()) setFirstListingAnswered(true);
-      });
-    return listingRequests.retire;
-  }, [api, listingRequests, t]);
-
-  async function search(next: string) {
-    const isCurrent = listingRequests.begin();
-    setError("");
-    try {
-      const result = await api.knownHosts(next);
-      if (isCurrent()) setListing(result);
-    } catch (failure) {
-      if (isCurrent()) setError(failureMessage(t, failure, t("kh.unreadable")));
-    }
-  }
-
   // 削除の失敗は確認ダイアログの中に出し、ダイアログは開いたままにする。
   async function confirmDelete() {
-    if (!pending || !listing) return;
+    if (!pending || listing.file === null) return;
     setDeleteError("");
     const removed = await api
-      .deleteKnownHosts([{ line: pending.line, digest: pending.digest }], listing.path)
+      .deleteKnownHosts([{ line: pending.line, digest: pending.digest }], listing.file.path)
       .catch((failure: unknown) => {
         setDeleteError(failureMessage(t, failure, t("kh.removeFailed")));
         return null;
@@ -135,7 +100,8 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
     }
     showToast(t("kh.removed"), { tone: "success" });
     setPending(null);
-    await search(query);
+    setError("");
+    await listing.reload();
   }
 
   async function scan() {
@@ -184,7 +150,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
         );
         showToast(t("kh.added", { host: candidate.host }), { tone: "success" });
         closeAdd();
-        await search(query);
+        await listing.reload();
       } catch (failure) {
         setError(failureMessage(t, failure, t("kh.addFailed")));
         closeAdd();
@@ -217,16 +183,19 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
     }
   };
   const displayedCandidates = candidateSort.sorted(candidates, candidateSortValue);
-  const displayedEntries = trustedSort.sorted(listing?.entries ?? [], trustedSortValue);
+  const displayedEntries = trustedSort.sorted(listing.entries, trustedSortValue);
 
   // 最初の一覧が届くまでは、件数を「0」と言わない。
-  if (!firstListingAnswered) {
+  if (listing.file === null && listing.failure === null) {
     return (
       <PageStateFrame title={t("kh.heading")}>
         <PanelState tone="loading" title={t("kh.loading")} />
       </PageStateFrame>
     );
   }
+
+  // 操作の失敗を先に出す。同じ理由（シンボリックリンクなど）で一覧も読めないときに、同じ文を2つ並べない。
+  const shownError = error !== "" || listing.failure === null ? error : failureMessage(t, listing.failure, t("kh.unreadable"));
 
   const scanHostField = (layout: string) => (
     <input {...asciiTextEntry}
@@ -245,12 +214,12 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
 
   // Nothing is trusted yet and no scan is under way: scanning is the one thing to do here. The moment a scan
   // answers, the page takes its usual shape so that its results have a place.
-  const nothingTrusted = listing !== null && listing.entries.length === 0 && !scanned && candidates.length === 0;
+  const nothingTrusted = listing.file !== null && listing.file.entries.length === 0 && !scanned && candidates.length === 0;
   if (nothingTrusted) {
     return (
       <section aria-label={t("kh.heading")} className="flex flex-1 flex-col gap-[22px]">
         <PageHeader title={t("kh.heading")} />
-        {error ? <Notice tone="danger">{error}</Notice> : null}
+        {shownError ? <Notice tone="danger">{shownError}</Notice> : null}
         <div className="flex flex-1">
           <EmptyState
             icon="knownHosts"
@@ -272,15 +241,15 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
     <section aria-label={t("kh.heading")} className="flex flex-col gap-[22px]">
       <PageHeader title={t("kh.heading")} />
       {/* 読めなかった known_hosts の件数は分からないので、件数の欄ごと出さない。 */}
-      {listing === null ? null : (
+      {listing.file === null ? null : (
         <SummaryStats>
-          <SummaryStat label={t("kh.metricEntries")} value={listing.entries.filter((entry) => !isRevokedKey(entry)).length} />
-          <SummaryStat label={t("kh.metricHashed")} value={listing.entries.filter((entry) => entry.hashed).length} />
+          <SummaryStat label={t("kh.metricEntries")} value={listing.file.entries.filter((entry) => !isRevokedKey(entry)).length} />
+          <SummaryStat label={t("kh.metricHashed")} value={listing.file.entries.filter((entry) => entry.hashed).length} />
           {candidates.length === 0 ? null : <SummaryStat label={t("kh.metricCandidates")} value={candidates.length} attention />}
         </SummaryStats>
       )}
 
-      {error ? <Notice tone="danger">{error}</Notice> : null}
+      {shownError ? <Notice tone="danger">{shownError}</Notice> : null}
 
       <PageSection heading={t("kh.scanHeading")} headingId="known-hosts-scan-heading" hint={t("kh.scanHint")}>
         <div className="flex flex-wrap items-center gap-2">
@@ -384,17 +353,19 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
             <input
               aria-label={t("kh.search")}
               placeholder={t("kh.search")}
-              value={query}
+              value={listing.query}
               onChange={(event) => {
-                setQuery(event.target.value);
-                void search(event.target.value);
+                setError("");
+                void listing.search(event.target.value);
               }}
               className={`${control} pl-8`}
             />
           </span>
         )}
       >
-        {listing === null ? null : narrowList ? (
+        {listing.file === null ? null : listing.query !== "" && displayedEntries.length === 0 ? (
+          <p role="status" className="py-3 text-sm text-ink-muted">{t("kh.noMatches")}</p>
+        ) : narrowList ? (
           <ul aria-label={knownHostsShownPath} className="flex flex-col">
             {displayedEntries.map((item) => {
               const key = `${item.line}-${item.digest}`;

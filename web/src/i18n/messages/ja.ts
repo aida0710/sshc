@@ -3278,6 +3278,7 @@ export const ja = {
   "kh.removed": "1件のエントリを削除しました。",
   "kh.added": "{host}を追加しました。",
   "kh.search": "検索",
+  "kh.noMatches": "検索に一致するホスト鍵はありません。",
   "kh.hashed": "（ハッシュ済み）",
   "kh.hashedFor": "{aliases}（ハッシュ済み）",
   "kh.revoked": "失効",

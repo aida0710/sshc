@@ -3293,6 +3293,7 @@ export const en = {
   "kh.removed": "Removed one entry.",
   "kh.added": "Added {host}.",
   "kh.search": "Search",
+  "kh.noMatches": "No host key matches the search.",
   "kh.hashed": "(hashed)",
   "kh.hashedFor": "{aliases} (hashed)",
   "kh.revoked": "revoked",
