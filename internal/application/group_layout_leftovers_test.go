@@ -14,15 +14,7 @@ func TestDeleteGroup空のファイルは運ばずに消すので同じ名前の
 	writeGroupFile(t, workspace, "office", "config.conf", "\n")
 
 	for _, name := range []string{"lab", "office"} {
-		result, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: name, Destination: ""})
-		if err != nil {
-			t.Fatalf("DeleteGroup(%s) = %v", name, err)
-		}
-		for _, notice := range result.Preview.Notices {
-			if notice.Code == NoticeGroupFileUnreached {
-				t.Errorf("an empty file was carried out of %s: %#v", name, notice)
-			}
-		}
+		deleteGroupToUngrouped(t, service, name)
 		if _, err := os.Lstat(filepath.Join(workspace.Root(), "connections", name)); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("the folder of %s is still there (Lstat error = %v)", name, err)
 		}
@@ -69,12 +61,12 @@ func TestDeleteGroup中身のある同じ名前のファイルがあるとどの
 			deleted: "lab", destination: "office", collidesAt: "connections/office/r100.conf",
 		},
 		"子のグループ2つが同じ名前のファイルを持つ": {
-			declared: []string{"home", "home/a", "home/b"},
+			declared: []string{"home", "home/a", "home/b", "office"},
 			files: map[string]string{
 				"home/a/mirage.conf": "Host mirage-a\n\tHostName 203.0.113.30\n",
 				"home/b/mirage.conf": "Host mirage-b\n\tHostName 203.0.113.31\n",
 			},
-			deleted: "home", destination: "", collidesAt: "connections/mirage.conf",
+			deleted: "home", destination: "office", collidesAt: "connections/office/mirage.conf",
 		},
 	}
 	for name, collision := range collisions {

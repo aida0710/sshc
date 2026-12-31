@@ -2662,6 +2662,8 @@ export const ja = {
     "{detail}は宣言済みのグループです。Connectionsのグループの「…」から名前の変更や削除をしてください。中の接続先、接続先の既定値、鍵も一緒に移動します。",
   "refusal.group_file_exists":
     "移動先に同じ名前のファイルがあります（{detail}）。どちらかの名前を変更してから、もう一度実行してください。",
+  "refusal.ungrouped_alias_exists":
+    "［グループなし］へ移す接続先と同じ名前（{detail}）の接続先が、ほかにもあります。どちらかの名前を変更してから、もう一度実行してください。",
   "refusal.destination_exists":
     "移動先には同名のファイルまたはフォルダがあります。",
   "refusal.alias_already_declared":

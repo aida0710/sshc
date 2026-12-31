@@ -219,6 +219,26 @@ test("deleting a group's last connection and then the group leaves nothing to ti
   await expect(groupList(page).getByText(/^Folder checks/)).toHaveCount(0);
 });
 
+test("deleting a group into Ungrouped keeps its connection in the list", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await createGroups(page, ["lab"]);
+  await installation.write("connections/lab/r100.conf", "Host r100\n\tHostName 192.0.2.10\n");
+  await page.reload();
+
+  await openGroupMenu(page, "lab");
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete lab?" });
+  await expect(dialog.getByLabel("Move its 1 connections to")).toHaveValue("");
+  await dialog.getByRole("button", { name: "Delete group" }).click();
+  await expect(groupList(page).getByRole("button", { name: "lab", exact: true })).toHaveCount(0);
+
+  await groupList(page).getByRole("button", { name: "Ungrouped", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "Connections" }).getByRole("button", { name: "r100", exact: true })).toBeVisible();
+  await expect(groupList(page).getByText(/^Folder checks/)).toHaveCount(0);
+  expect(await installation.read("config")).toContain("Host r100\n\tHostName 192.0.2.10\n");
+  await expect(installation.read("connections/lab/r100.conf")).rejects.toThrow();
+});
+
 test("deleting a group names the file in the way, and goes through once it is out of the way", async ({ page, installation }) => {
   await openApplication(page, installation);
   await createGroups(page, ["lab", "office"]);

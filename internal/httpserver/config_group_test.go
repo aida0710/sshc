@@ -123,6 +123,25 @@ func TestGroupDeleteSucceedsWhenAConnectionInTheGroupNamesTheGroupsKey(t *testin
 	assertMovedConnectionNamesKey(t, harness, "archive")
 }
 
+func TestGroupDeleteグループなしに同じ名前の接続先があるとその名前を添えて断る(t *testing.T) {
+	harness := groupKeyInsideGroupHarness(t)
+	entry, err := os.ReadFile(filepath.Join(harness.root, "config"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeWorkspaceFile(t, harness.workspace, "config", append(entry, "\nHost web-1\n\tHostName 203.0.113.11\n"...))
+
+	response := harness.call(t, http.MethodPost, "/api/v1/config/groups/delete",
+		map[string]string{"name": "work"}, true, true)
+
+	if response.Code != http.StatusConflict {
+		t.Fatalf("delete status = %d, body = %s", response.Code, response.Body.String())
+	}
+	if problem := decodeProblem(t, response.Body.Bytes()); problem.Code != "ungrouped_alias_exists" || problem.Detail != "web-1" {
+		t.Errorf("problem = %+v, want ungrouped_alias_exists naming web-1", problem)
+	}
+}
+
 func TestGroupDelete移動先に同じ名前のファイルがあるとそのファイルを添えて断る(t *testing.T) {
 	harness := groupKeyInsideGroupHarness(t)
 	writeWorkspaceFile(t, harness.workspace, "connections/archive/web.conf", []byte("Host web-old\n\tHostName 203.0.113.11\n"))

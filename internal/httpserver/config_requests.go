@@ -321,6 +321,7 @@ func serviceProblem(c *echo.Context, err error) error {
 	var conflictError *application.ConflictError
 	var groupBlocked *application.GroupBlockedError
 	var groupFileCollision *application.GroupFileCollisionError
+	var ungroupedAliasCollision *application.UngroupedAliasCollisionError
 	var routesChanged *application.AuthenticationRoutesChangedError
 	switch {
 	case errors.As(err, &routesChanged):
@@ -331,6 +332,9 @@ func serviceProblem(c *echo.Context, err error) error {
 	case errors.As(err, &groupFileCollision):
 		// 何も書き込まれていない。どのファイルが重なったかを返さないと、ユーザーは直す場所が分からない。
 		return problemWith(c, http.StatusConflict, problemPayload{Code: "group_file_exists", Detail: groupFileCollision.Path})
+	case errors.As(err, &ungroupedAliasCollision):
+		// 何も書き込まれていない。グループには接続先がいくつもあるので、どの名前が重なったかを返す。
+		return problemWith(c, http.StatusConflict, problemPayload{Code: "ungrouped_alias_exists", Detail: ungroupedAliasCollision.Alias})
 	case errors.As(err, &groupBlocked):
 		// 何も書き込まれていない。blockers は transaction を組み立てる前に
 		// 計算され、ユーザーが必要とするのは素の 409 ではなくそれである。

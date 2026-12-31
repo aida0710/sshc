@@ -159,15 +159,20 @@ func regionPosition(file *config.File, groups []string, groupsFile string) (int,
 	if err := checkExistingIncludes(file, groups, groupsFile); err != nil {
 		return 0, err
 	}
+	return file.CommentRun(firstBlockHeader(file)), nil
+}
+
+// firstBlockHeader は、最初の Host または Match 行の位置である。どちらも無ければファイルの末尾である。
+func firstBlockHeader(file *config.File) int {
 	for index, line := range file.Lines {
 		if line.Kind != config.LineDirective {
 			continue
 		}
 		if config.EqualKeyword(line.Keyword, "Host") || config.EqualKeyword(line.Keyword, "Match") {
-			return file.CommentRun(index), nil
+			return index
 		}
 	}
-	return len(file.Lines), nil
+	return len(file.Lines)
 }
 
 func checkExistingIncludes(file *config.File, groups []string, groupsFile string) error {

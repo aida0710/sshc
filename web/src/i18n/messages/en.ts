@@ -2664,6 +2664,8 @@ export const en = {
     "{detail} is a declared group. Rename or remove it from the group’s … menu in Connections so its connections, connection defaults, and keys move with it.",
   "refusal.group_file_exists":
     "A file of the same name is already at the destination ({detail}). Rename one of the two, then try again.",
+  "refusal.ungrouped_alias_exists":
+    "Another connection has the same name as one that would move to Ungrouped ({detail}). Rename one of the two, then try again.",
   "refusal.destination_exists":
     "A file or directory with that name already exists at the destination.",
   "refusal.alias_already_declared":
