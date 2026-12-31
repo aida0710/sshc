@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, openApplication, openLocalShell, openSection, test, type Installation } from "./support/environment";
 import { boxOf } from "./support/box";
+import { cutOffTexts } from "./support/cutOffText";
 import { serveDroppableTerminal } from "./support/droppableTerminal";
 import { drawnRows } from "./support/terminal";
 import { fixTouchMode } from "./support/touchMode";
@@ -11,6 +12,7 @@ import { swipe } from "./support/touchSwipe";
 
 const navigation = (page: Page) => page.locator("[data-app-navigation]");
 const connectionNotice = (page: Page) => page.locator("[data-offline-pill]");
+const deletionNotice = (page: Page) => page.locator("[data-deletion-undo-toast]");
 const closedSessionNotice = (page: Page) => page.locator("[data-closed-session-toast]");
 const shortNotice = (page: Page) => page.locator("[data-placement]").filter({ hasText: /Output came faster than this window could draw it/ });
 
@@ -102,6 +104,20 @@ test("［取り消す］の上から払っても、閉じたセッションは�
 
   await expect(closedSessionNotice(page)).toHaveCount(0, { timeout: swipedAwayWithinMs });
   await expect(page.getByRole("region", { name: /^Terminal for / })).toHaveCount(0);
+});
+
+test("空白の無い長い名前の接続先を削除すると、知らせに名前が最後まで見える", async ({ page, installation }) => {
+  const name = "pelican_production_kubernetes_node_pool_standby_replica_west_002";
+  await installation.write("conf.d/20-pelican.conf", `Host ${name}\n\tHostName 203.0.113.40\n\tUser ops\n`);
+  await openApplication(page, installation);
+  await page.getByRole("navigation", { name: "Quick navigation" }).getByRole("link", { name: "Connections", exact: true }).tap();
+  await page.getByRole("button", { name, exact: true }).tap();
+  await page.getByRole("button", { name: "Actions for this connection" }).tap();
+  await page.getByRole("menuitem", { name: "Delete…" }).tap();
+  await page.getByRole("button", { name: "Delete it", exact: true }).tap();
+
+  await expect(deletionNotice(page)).toContainText(`Deleted ${name}.`);
+  expect(await cutOffTexts(deletionNotice(page))).toEqual([]);
 });
 
 test("切れたターミナルの知らせは、下へ払っても消えない", async ({ page, installation }) => {

@@ -23,7 +23,7 @@ export function DeletionUndoToast({ notice, onUndo, onDismiss }: {
         onDismiss={dismiss}
         marker={{ "data-deletion-undo-toast": String(notice.id) }}
       >
-        <span title={notice.message} className="block truncate">{notice.message}</span>
+        {notice.message}
       </UndoNoticeCard>
     )}</FloatNoticeLayer>
   );

@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import type { Page } from "@playwright/test";
+import { cutOffTexts } from "./support/cutOffText";
 import { expect, openApplication, openLocalShell, openSettingsPage, test } from "./support/environment";
 import { drawnRows, programStatusCommand, terminalKeyboard } from "./support/terminal";
 
@@ -116,6 +117,19 @@ test("Shift closes without asking and keeps an undo for each session closed in a
   await expect(drawnRows(page)).toContainText("pelican-output");
   await expect(notices).toHaveCount(1);
   await expect(notices).toContainText("Closed dunlin");
+});
+
+test("空白の無い長い名前のセッションを閉じると、知らせに名前が最後まで見える", async ({ page, installation }) => {
+  test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
+  const name = "pelican_production_kubernetes_node_pool_standby_replica_west_002";
+  await openApplication(page, installation);
+  await openShellShowing(page, name);
+
+  await page.getByRole("button", { name: `Close ${name}` }).click({ modifiers: ["Shift"] });
+
+  const notice = page.locator("[data-closed-session-toast]");
+  await expect(notice).toContainText(`Closed ${name}`);
+  expect(await cutOffTexts(notice)).toEqual([]);
 });
 
 test("asks before closing a session whose program is working, naming the program and what it is doing", async ({ page, installation }) => {
