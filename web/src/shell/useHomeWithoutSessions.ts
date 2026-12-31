@@ -4,19 +4,19 @@ import type { TerminalSessionsState } from "../terminal/sessions";
 type Options = {
   // terminalFace is whether the terminal is the section shown.
   terminalFace: boolean;
-  // hasSessionToShow is whether the terminal shows a session or is about to. A session opened from Home is shown
-  // before the list is read again, so for a moment the list is still empty while this is already true. Sessions in
-  // hidden workspaces do not count until one of them is chosen: the terminal would be left empty for them.
+  // hasSessionToShow は、ターミナルに出しているか、これから出すセッションがあるか。Home から開いたセッションは、一覧を
+  // 読み直すより先に出すので、一覧がまだ空でも true になる。非表示のワークスペースのセッションは、選ばれるまで数えない。
+  // 数えると、出すものの無いターミナルが残る。
   hasSessionToShow: boolean;
   terminalSessions: Pick<TerminalSessionsState, "loaded" | "opening" | "remoteRefusal">;
   // showHome puts Home in the terminal's place in the history, so Back does not come to the empty terminal again.
   showHome: () => void;
 };
 
-// useHomeWithoutSessions shows Home in place of the terminal while the engine in use has no session to show: after the
-// last one is closed, when a phone's Terminal tab is chosen with none open, and when the run target changes to an
-// engine with none. The terminal keeps the screen while it has something else to say: the engine has not answered yet, a
-// session is being opened or about to be shown, or the run target refuses.
+// useHomeWithoutSessions は、使っているエンジンに出せるセッションが無いあいだ、ターミナルの代わりに Home を出す。最後の
+// セッションを閉じたとき、何も開いていないスマホで Terminal のタブを選んだとき、セッションの無いエンジンに切り替えたとき
+// である。ターミナルにほかに伝えることがあるあいだ（エンジンがまだ答えていない、セッションを開いている途中、リモート
+// セッションが断られた）は、ターミナルのままにする。
 export function useHomeWithoutSessions({ terminalFace, hasSessionToShow, terminalSessions, showHome }: Options): void {
   const { loaded, opening, remoteRefusal } = terminalSessions;
   const nothingToShow = terminalFace && !hasSessionToShow && loaded && !opening && remoteRefusal === null;
