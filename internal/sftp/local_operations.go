@@ -50,34 +50,41 @@ func cleanLocalPath(value string) (string, error) {
 	return filepath.ToSlash(cleaned), nil
 }
 
-// openLocalRoot opens the file system root that holds value and returns value
-// relative to it. The folders above value are resolved first, absolute links
-// included, because os.Root refuses to follow a link to an absolute path.
-// value itself stays unresolved, so checkLocal still refuses a link named
-// directly.
+// openLocalRoot は、value の親のフォルダを os.Root で開き、その中の value の名前を返す。value がドライブの根なら、
+// 根を開いて "." を返す。
+//
+// 開くのを親のフォルダにするのは、転送のあいだに、受け取り先の中のフォルダが外を指すリンクに替わっても、os.Root に
+// 断らせるためである。os.Root は、開いたフォルダの中から出るリンクをたどらない。ドライブの根を開くと、どこを指す
+// リンクも中になる。
+//
+// value より上のリンクは、絶対のものも含めて先に解決する。ユーザーが選んだ場所までの道なので、たどってよい。value
+// 自身は解決しないので、リンクを直接指していれば checkLocal が断る。
 func openLocalRoot(value string) (*os.Root, string, error) {
 	absolute, err := cleanLocalPath(value)
 	if err != nil {
 		return nil, "", err
 	}
 	named := filepath.FromSlash(absolute)
-	parent, err := filepath.EvalSymlinks(filepath.Dir(named))
+	directory, name := filepath.Dir(named), filepath.Base(named)
+	if directory == named {
+		name = "."
+	}
+	parent, err := filepath.EvalSymlinks(directory)
 	if err != nil {
 		return nil, "", err
 	}
-	resolved := filepath.Join(parent, filepath.Base(named))
-	filesystemRoot := filepath.VolumeName(resolved) + string(filepath.Separator)
-	root, err := os.OpenRoot(filesystemRoot)
+	if info, err := os.Stat(parent); err != nil {
+		return nil, "", err
+	} else if !info.IsDir() {
+		return nil, "", ErrNotDirectory
+	}
+	root, err := os.OpenRoot(parent)
 	if err != nil {
 		return nil, "", err
 	}
-	relative, err := filepath.Rel(filesystemRoot, resolved)
-	if err != nil {
-		root.Close()
-		return nil, "", err
-	}
-	return root, filepath.ToSlash(relative), nil
+	return root, name, nil
 }
+
 func checkLocal(root *os.Root, relative string, allowMissing bool) (fs.FileInfo, error) {
 	if relative == "." {
 		return root.Lstat(".")

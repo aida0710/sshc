@@ -3,7 +3,6 @@ package sftp
 import (
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -65,20 +64,12 @@ func openLocalMutationTarget(value string) (localMutationTarget, error) {
 	if err != nil {
 		return localMutationTarget{}, err
 	}
-	filesystem, relative, err := openLocalRoot(cleaned)
+	parent, name, err := openLocalRoot(cleaned)
 	if err != nil {
 		return localMutationTarget{}, err
 	}
-	defer filesystem.Close()
-	if _, err := checkLocal(filesystem, path.Dir(relative), false); err != nil {
-		return localMutationTarget{}, err
-	}
-	parent, err := filesystem.OpenRoot(path.Dir(relative))
-	if err != nil {
-		return localMutationTarget{}, err
-	}
-	target := localMutationTarget{parent: parent, name: path.Base(relative), publicPath: cleaned,
-		absolute: filepath.ToSlash(filepath.Join(parent.Name(), filepath.FromSlash(path.Base(relative))))}
+	target := localMutationTarget{parent: parent, name: name, publicPath: cleaned,
+		absolute: filepath.ToSlash(filepath.Join(parent.Name(), name))}
 	if err := refuseLocalHomeAncestor(target.absolute); err != nil {
 		parent.Close()
 		return localMutationTarget{}, err
