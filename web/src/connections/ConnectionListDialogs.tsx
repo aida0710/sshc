@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { HostEntry, HostIdentity } from "../api/config";
 import { useTranslate } from "../i18n/context";
-import { isValidAlias } from "../rules/rules";
 import { asciiTextEntry } from "../ui/softKeyboard";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { InputDialog } from "../ui/InputDialog";
@@ -12,6 +11,7 @@ import { DeleteConnectionsBody } from "./DeleteConnectionsBody";
 import { GroupDialogs } from "./GroupDialogs";
 import { movedConnectionsMessage } from "./movedMessage";
 import { MoveToGroupDialog } from "./MoveToGroupDialog";
+import { nameProblemMessage } from "./nameProblemMessage";
 import type { ConnectionListActions } from "./useConnectionListActions";
 
 type ConnectionListDialogsProps = {
@@ -143,7 +143,7 @@ export function ConnectionListDialogs({ actions, hosts, createGroup, renameGroup
           cancelLabel={t("groupDialog.cancel")}
           textEntry={asciiTextEntry}
           entersName
-          validate={(value) => (isValidAlias(value) ? "" : t("conn.createAliasInvalid"))}
+          validate={(value) => nameProblemMessage(t, "connection", value)}
           onSubmit={(value) => {
             if (value === renamingConnection.identity.alias) {
               actions.closeConnectionRename();

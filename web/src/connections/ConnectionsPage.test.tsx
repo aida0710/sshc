@@ -10,6 +10,7 @@ import { terminalSessionsApi } from "../api/terminalSessions";
 import { vaultApi } from "../api/vault";
 import { keysApi } from "../keys/api";
 import { recentConnectionsApi } from "../api/recentConnections";
+import { maxAliasLength } from "../rules/generated";
 import { vaultStatus } from "../testing/vaultStatus";
 import { ToastProvider } from "../ui/ToastProvider";
 import { WithDeletionUndo } from "../testing/deletionUndo";
@@ -1409,6 +1410,44 @@ describe("ConnectionsPage", () => {
 
     await waitFor(() => expect(configApi.save).toHaveBeenCalled());
     expect(await screen.findByRole("alert")).toHaveTextContent(/name already exists.*cannot be saved/i);
+  });
+
+  it("一覧から変更する接続名が空なら入力を求め、長すぎれば上限の字数を表示する", async () => {
+    const user = userEvent.setup();
+    render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+
+    await user.click(await screen.findByRole("button", { name: "Actions for bastion" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Rename bastion" }));
+    await user.clear(dialog.getByLabelText("Rename alias"));
+    await user.click(dialog.getByRole("button", { name: "Rename" }));
+    expect(dialog.getByRole("alert")).toHaveTextContent("Enter a connection name.");
+
+    await user.type(dialog.getByLabelText("Rename alias"), "a".repeat(maxAliasLength + 1));
+    expect(dialog.getByRole("alert")).toHaveTextContent(`A name is up to ${maxAliasLength} characters.`);
+    expect(configApi.save).not.toHaveBeenCalled();
+  });
+
+  it("複製の名前が上限を超えて断られると、その名前と上限の字数を表示する", async () => {
+    const user = userEvent.setup();
+    const alias = "a".repeat(maxAliasLength);
+    vi.mocked(configApi.overview).mockResolvedValue({
+      ...overview,
+      hosts: [{ ...overview.hosts[0]!, identity: { path: "config", alias }, patterns: [alias] }],
+    });
+    vi.mocked(configApi.file).mockResolvedValue({ ...detail.file, contents: `Host ${alias}\n` });
+    vi.mocked(configApi.save).mockRejectedValue(new ApiError("invalid_request", 400, {
+      code: "invalid_request",
+      message: "request rejected",
+    }));
+    render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+
+    await user.click(await screen.findByRole("button", { name: `Actions for ${alias}` }));
+    await user.click(await screen.findByRole("menuitem", { name: "Duplicate" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      `This connection cannot be duplicated as ${alias}-copy. A name is up to ${maxAliasLength} characters.`,
+    );
   });
 
   it("uses the duplicate operation and explains an alias collision", async () => {

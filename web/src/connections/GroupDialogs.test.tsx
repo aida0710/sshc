@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { maxGroupSegmentBytes } from "../rules/generated";
 import { GroupDialogs, type GroupDialogState } from "./GroupDialogs";
 
 const groupNames = ["production", "production/web", "staging"];
@@ -32,6 +33,30 @@ describe("GroupDialogs", () => {
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(onCreate).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent("Enter a name.");
+  });
+
+  it("上限を超えた名前には、使用できる文字ではなく上限の字数を表示する", async () => {
+    const { onCreate } = open({ kind: "create", parent: "" });
+    await userEvent.type(screen.getByLabelText("Name"), "a".repeat(maxGroupSegmentBytes + 1));
+    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(`A name is up to ${maxGroupSegmentBytes} characters.`);
+  });
+
+  it("OpenSSHかsshcが使用する名前には、使用できない名前だと表示する", async () => {
+    const { onCreate } = open({ kind: "create", parent: "" });
+    await userEvent.type(screen.getByLabelText("Name"), "Config");
+    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("OpenSSH or sshc uses the name Config, so a group cannot have it. Enter a different name.");
+  });
+
+  it("先頭が記号の名前には、先頭を英数字にするように表示する", async () => {
+    const { onCreate } = open({ kind: "create", parent: "" });
+    await userEvent.type(screen.getByLabelText("Name"), "-work");
+    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("start with a letter or number");
   });
 
   it("refuses a group nested deeper than six levels", async () => {

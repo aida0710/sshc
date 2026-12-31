@@ -16,22 +16,37 @@ function byteLength(value: string): number {
   return new TextEncoder().encode(value).length;
 }
 
-function isValidGroupSegment(segment: string): boolean {
-  if (byteLength(segment) > maxGroupSegmentBytes) return false;
-  if (!groupSegmentPattern.test(segment)) return false;
-  return !reservedNames.has(segment.toLowerCase());
+// NameProblem は、接続名かグループの名前が使用できない理由である。
+type NameProblem = "empty" | "characters" | "tooLong" | "reserved";
+
+// characterOrLengthProblem は、文字の種類を長さより先に見る。上限はバイトで数えるので、日本語の名前は
+// 上限の字数に届かなくても上限を超える。長さを先に見ると、字数の足りている名前を長すぎると言ってしまう。
+function characterOrLengthProblem(name: string, { pattern, maxBytes }: { pattern: RegExp; maxBytes: number }): NameProblem | null {
+  if (name === "") return "empty";
+  if (!pattern.test(name)) return "characters";
+  return byteLength(name) > maxBytes ? "tooLong" : null;
+}
+
+export function aliasProblem(alias: string): NameProblem | null {
+  return characterOrLengthProblem(alias, { pattern: aliasPattern, maxBytes: maxAliasLength });
+}
+
+// groupSegmentProblem は、グループの名前の1段（「/」で区切った1つ）を見る。
+export function groupSegmentProblem(segment: string): NameProblem | null {
+  const problem = characterOrLengthProblem(segment, { pattern: groupSegmentPattern, maxBytes: maxGroupSegmentBytes });
+  if (problem !== null) return problem;
+  return reservedNames.has(segment.toLowerCase()) ? "reserved" : null;
 }
 
 export function isValidGroupName(name: string): boolean {
   if (name === "") return false;
   const segments = groupSegments(name);
   if (segments.length > maxGroupSegments) return false;
-  return segments.every(isValidGroupSegment);
+  return segments.every((segment) => groupSegmentProblem(segment) === null);
 }
 
 export function isValidAlias(alias: string): boolean {
-  if (alias === "" || byteLength(alias) > maxAliasLength) return false;
-  return aliasPattern.test(alias);
+  return aliasProblem(alias) === null;
 }
 
 export function isValidHostName(value: string): boolean {

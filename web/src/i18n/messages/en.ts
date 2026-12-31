@@ -3552,7 +3552,6 @@ export const en = {
   "groupDialog.deleteMoveTo": "Move its {count} connections to",
   "groupDialog.delete": "Delete group",
   "groupDialog.nameRequired": "Enter a name.",
-  "groupDialog.invalidCharacters": "Use only letters, digits, dots (.), hyphens (-), and underscores (_).",
   "groupDialog.noSlash": "A name cannot contain “/”. To create a group inside another one, choose New group inside from that group’s … menu.",
   "groupDialog.tooDeep": "Groups can be nested at most {count} levels deep.",
   "groupDialog.deleteKeepsConnections": "Deleting the group does not delete its connections. They move to the group you choose.",
@@ -3653,8 +3652,11 @@ export const en = {
   "conn.createUntitledDraft": "Untitled connection",
   "conn.createReturnToDraft": "Return to connection setup",
   "conn.createAliasRequired": "Enter a connection name.",
-  "conn.createAliasInvalid":
+  "nameProblem.characters":
     "Use letters, numbers, dot, dash, or underscore; start with a letter or number.",
+  "nameProblem.tooLong": "A name is up to {count} characters.",
+  "nameProblem.reserved":
+    "OpenSSH or sshc uses the name {name}, so a group cannot have it. Enter a different name.",
   "conn.createHostRequired": "Enter a host name or IP address.",
   "conn.createHostInvalid":
     "Enter a DNS name, IPv4 address, or unbracketed IPv6 address.",
@@ -3665,6 +3667,7 @@ export const en = {
   "conn.createAliasTaken": "Another connection already uses that name.",
   "conn.duplicateAliasTaken":
     "{alias} already exists, so this connection cannot be duplicated.",
+  "conn.duplicateNameRefused": "This connection cannot be duplicated as {alias}. {reason}",
   "conn.createGroupMissing":
     "The selected group is no longer declared. Reload and choose another group.",
   "conn.createKeyInvalid":

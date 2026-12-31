@@ -12,6 +12,7 @@ import {
 import { toProblem } from "../api/guards";
 import { useTranslate } from "../i18n/context";
 import type { HostSelection } from "./ConnectionTree";
+import { duplicateRefusalMessage } from "./duplicateAlias";
 import type { SaveFeedback } from "./pageState";
 import type { SelectedConnection } from "./useSelectedConnection";
 
@@ -48,9 +49,10 @@ export function useConnectionSave({
     } catch (error) {
       setPreview(null);
       const rejected = toProblem(error);
-      if (request.kind === "duplicate" && rejected.code === "alias_already_declared") {
+      const duplicateRefusal = request.kind === "duplicate" ? duplicateRefusalMessage(t, rejected, request.newAlias ?? "") : "";
+      if (duplicateRefusal !== "") {
         setProblem(null);
-        setLocalError(t("conn.duplicateAliasTaken", { alias: request.newAlias ?? "" }));
+        setLocalError(duplicateRefusal);
       } else {
         setProblem(rejected);
       }
