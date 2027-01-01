@@ -159,10 +159,31 @@ func TestKnownHostsListingNamesTheConnectionsOfHashedEntries(t *testing.T) {
 	}
 }
 
+// 画面は、ハッシュ化したエントリをホストの代わりに接続先の alias で出す。その alias で絞り込んでも、エントリは残る。
+func TestKnownHostsListingFindsAHashedEntryByItsConnection(t *testing.T) {
+	contents := knownHostHashedBastion + " " + knownHostKeyType + " " + knownHostKey + "\n" +
+		"[db.example.com]:2222 " + knownHostKeyType + " " + knownHostKey + "\n"
+	engine, credentials, _, _ := newKnownHostsServerWith(t, contents, func() ([]knownhosts.ConnectionName, error) {
+		return []knownhosts.ConnectionName{{Alias: "pelican", Field: "bastion.example.com"}}, nil
+	})
+
+	response := sendKeyRequest(t, engine, credentials, http.MethodGet, "/api/v1/known-hosts?query=pelican", nil, "")
+	if response.Code != http.StatusOK {
+		t.Fatalf("list = %d: %s", response.Code, response.Body.String())
+	}
+	var payload api.KnownHostsResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Entries) != 1 || !payload.Entries[0].Hashed {
+		t.Errorf("entries = %#v, want only the hashed entry of pelican", payload.Entries)
+	}
+}
+
 func TestKnownHostsDeleteNeedsAConfirmationAndIsJournalled(t *testing.T) {
 	engine, credentials, _, service := newKnownHostsServer(t)
 
-	listing, err := service.Listing("bastion")
+	listing, err := service.Listing("bastion", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +236,7 @@ func TestKnownHostsDeleteNeedsAConfirmationAndIsJournalled(t *testing.T) {
 func TestKnownHostsDeleteRejectsAStaleTargetWithAConflict(t *testing.T) {
 	engine, credentials, _, service := newKnownHostsServer(t)
 
-	listing, err := service.Listing("bastion")
+	listing, err := service.Listing("bastion", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
