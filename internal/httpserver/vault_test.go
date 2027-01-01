@@ -369,6 +369,10 @@ func TestInvalidTOTPCredentialIsRejectedWithoutPersistence(t *testing.T) {
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("invalid TOTP = %d: %s", response.Code, response.Body.String())
 	}
+	// 画面は、この語のときだけ、セットアップキーが誤っていることを伝える。
+	if code := problemCode(t, response.Body.Bytes()); code != "invalid_totp" {
+		t.Errorf("problem code = %q, want invalid_totp", code)
+	}
 	listed, err := service.Credentials()
 	if err != nil || len(listed[secret.KindTOTP]) != 0 {
 		t.Fatalf("invalid TOTP was persisted: %#v, %v", listed, err)

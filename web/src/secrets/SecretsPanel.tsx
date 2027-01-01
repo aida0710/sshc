@@ -6,6 +6,7 @@ import type { CredentialList, CredentialKind, CredentialsApi } from "../api/cred
 import type { PasswordVaultStatus, VaultApi } from "../api/vault";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
+import { withStorageReason } from "../ui/storageFailureMessage";
 import { Button, Notice } from "../ui/surface";
 import { PageHeader, PageStateFrame, phoneCardFrame } from "../ui/page";
 import { EmptyState } from "../ui/EmptyState";
@@ -19,6 +20,7 @@ import type { NavigateLocationOptions, NavigationBlocker } from "../routing/useS
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { CredentialAddPanel } from "./CredentialAddPanel";
 import { CredentialEditPanel } from "./CredentialEditPanel";
+import { credentialFailure } from "./credentialFailure";
 import { CredentialRow, plainColumns, totpColumns, type RowPanel } from "./CredentialRow";
 import { credentialRows, type CredentialRow as Row } from "./credentialRows";
 
@@ -101,13 +103,10 @@ export function SecretsPanel({
     try {
       const vault = await api.passwordVault();
       setStatus(vault);
-      if (!vault.unlocked) {
-        setCredentialList(emptyCredentialList());
-        return;
-      }
-      setCredentialList(await api.credentials());
+      setCredentialList(vault.unlocked ? await api.credentials() : emptyCredentialList());
+      setError("");
     } catch (caught) {
-      setError(failureCode(caught) || t("secrets.failed"));
+      setError(withStorageReason(t, t("secrets.failed"), failureCode(caught)));
     }
   }, [api, t]);
 
@@ -115,18 +114,13 @@ export function SecretsPanel({
     void reload();
   }, [reload]);
 
-  async function run(action: () => Promise<unknown>, fallback: string): Promise<boolean> {
+  async function run(action: () => Promise<unknown>, fallback: MessageKey): Promise<boolean> {
     try {
       await action();
-      setError("");
       await reload();
       return true;
     } catch (caught) {
-      setError(
-        failureCode(caught) === "credential_in_use"
-          ? t("secrets.inUse")
-          : fallback,
-      );
+      setError(credentialFailure(t, caught, fallback));
       return false;
     }
   }
@@ -164,7 +158,7 @@ export function SecretsPanel({
       setError(t("secrets.nameExists"));
       return false;
     }
-    const stored = await run(() => api.storeCredential(kind, name, secret), t("secrets.storeFailed"));
+    const stored = await run(() => api.storeCredential(kind, name, secret), "secrets.storeFailed");
     if (stored) setAdding(false);
     return stored;
   }
@@ -258,7 +252,7 @@ export function SecretsPanel({
                     actions={{
                       onOpenPanel: (next) => draftDiscard.confirmBefore(() => setOpenPanel(next === null ? null : { rowId: row.id, panel: next })),
                       onDelete: () => setPendingDeletion(deletionOf(row)),
-                      onUnassignTOTP: (host) => void run(() => api.unassignCredential("totp", host), t("secrets.unassignTOTPFailed")),
+                      onUnassignTOTP: (host) => void run(() => api.unassignCredential("totp", host), "secrets.unassignTOTPFailed"),
                     }}
                   />
                 );
@@ -286,7 +280,7 @@ export function SecretsPanel({
           onConfirm={() => {
             setPendingDeletion(null);
             setOpenPanel(null);
-            void run(pendingDeletion.perform, t("secrets.deleteFailed"));
+            void run(pendingDeletion.perform, "secrets.deleteFailed");
           }}
         />
       )}

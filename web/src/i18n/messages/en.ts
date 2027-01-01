@@ -2143,6 +2143,10 @@ export const en = {
   "secrets.updateFailed": "The changes could not be saved.",
   "secrets.nameExists":
     "A credential with that name already exists. Choose another name.",
+  "secrets.notFound":
+    "This credential was not found. It may have been renamed or deleted elsewhere.",
+  "secrets.totpInvalid":
+    "The setup key could not be read. Enter a Base32 setup key or an otpauth URI.",
   "secrets.closeEditor": "Close",
   "secrets.cancel": "Cancel",
   "secrets.passwordsHeading": "Account passwords",

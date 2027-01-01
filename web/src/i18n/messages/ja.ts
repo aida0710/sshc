@@ -2143,6 +2143,10 @@ export const ja = {
   "secrets.updateFailed": "変更を保存できませんでした。",
   "secrets.nameExists":
     "同じ名前の認証情報が既にあります。別の名前を指定してください。",
+  "secrets.notFound":
+    "認証情報が見つかりませんでした。ほかの画面で名前が変更されたか、削除された可能性があります。",
+  "secrets.totpInvalid":
+    "セットアップキーを読み取れません。Base32のセットアップキーか、otpauth URIを入力してください。",
   "secrets.closeEditor": "閉じる",
   "secrets.cancel": "キャンセル",
   "secrets.passwordsHeading": "アカウントのパスワード",

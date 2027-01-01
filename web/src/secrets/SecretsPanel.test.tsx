@@ -286,6 +286,65 @@ describe("SecretsPanel", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  // openEdit は、行の編集を開き、保存済みの値を読み込んだフォームを返す。
+  async function openEdit(user: ReturnType<typeof userEvent.setup>, name: string, heading: string) {
+    const menu = await openRowMenu(user, name);
+    await user.click(within(menu).getByRole("menuitem", { name: "Edit" }));
+    const form = await screen.findByRole("region", { name: heading });
+    await within(form).findByLabelText("Name");
+    return form;
+  }
+
+  it.each([
+    ["セットアップキーが誤っていると、その理由を伝える", new ApiError("invalid_totp", 400, null), "The setup key could not be read. Enter a Base32 setup key or an otpauth URI."],
+    ["認証情報が無くなっていると、その理由を伝える", new ApiError("unknown_credential", 404, null), "This credential was not found. It may have been renamed or deleted elsewhere."],
+    ["分からない理由では、保存できなかったことだけを伝える", new ApiError("invalid_request", 400, null), "The changes could not be saved."],
+  ])("編集を保存できないとき、%s", async (_, refusal, message) => {
+    const user = userEvent.setup();
+    render(<SecretsPanel api={buildApi({ updateCredential: vi.fn().mockRejectedValue(refusal) })} kind="totp" />);
+    const form = await openEdit(user, "production-otp", "Edit one-time password");
+
+    await user.type(within(form).getByLabelText("Setup key or otpauth URI"), "1189!!");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await within(form).findByRole("alert")).toHaveTextContent(message);
+    expect(within(form).getByLabelText("Setup key or otpauth URI")).toHaveValue("original-passphrase1189!!");
+  });
+
+  it("保存済みの値を読み込めないと、内部のcodeではなく、読み込めなかったことを伝える", async () => {
+    const user = userEvent.setup();
+    render(<SecretsPanel api={buildApi({ revealCredential: vi.fn().mockRejectedValue(new ApiError("vault_failed", 500, null)) })} kind="password" />);
+    const form = await openEdit(user, "office-vm", "Edit account password");
+
+    expect(within(form).getByRole("alert")).toHaveTextContent(/^The saved value could not be shown\.$/);
+  });
+
+  it("追加でセットアップキーが誤っていると、その理由を伝える", async () => {
+    const user = userEvent.setup();
+    render(<SecretsPanel api={buildApi({ storeCredential: vi.fn().mockRejectedValue(new ApiError("invalid_totp", 400, null)) })} kind="totp" />);
+    await user.click(await screen.findByRole("button", { name: "Add" }));
+    const form = screen.getByRole("region", { name: "Add a one-time password" });
+    await user.type(within(form).getByLabelText("Name"), "github");
+    await user.type(within(form).getByLabelText("Base32 setup key or otpauth URI"), "1189!!");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("The setup key could not be read. Enter a Base32 setup key or an otpauth URI.")).toBeVisible();
+  });
+
+  it("Vaultを読み込めないと理由を文で伝え、もう一度試して読み込めると、その知らせを消す", async () => {
+    const user = userEvent.setup();
+    const passwordVault = vi.fn()
+      .mockRejectedValueOnce(new ApiError("request_failed", 500, null))
+      .mockResolvedValue(vaultStatus());
+    render(<SecretsPanel api={buildApi({ passwordVault })} kind="password" />);
+    expect(await screen.findByText("The vault could not be read.")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByRole("article", { name: "office-vm" })).toBeVisible();
+    expect(screen.queryByText("The vault could not be read.")).not.toBeInTheDocument();
+  });
+
   it("asks before the edit of a changed password is closed, another is opened, or the page is left", async () => {
     const user = userEvent.setup();
     const navigation = captureNavigationBlocker();

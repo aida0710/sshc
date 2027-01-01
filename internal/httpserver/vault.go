@@ -329,8 +329,10 @@ func credentialProblem(c *echo.Context, err error, uses []string) error {
 		return problem(c, http.StatusNotFound, "unknown_credential")
 	case errors.Is(err, secret.ErrCredentialAlreadyExists):
 		return problem(c, http.StatusConflict, "credential_already_exists")
+	case errors.Is(err, secret.ErrInvalidTOTP):
+		return problem(c, http.StatusBadRequest, "invalid_totp")
 	case errors.Is(err, secret.ErrUnsafeName), errors.Is(err, secret.ErrEmptySecret),
-		errors.Is(err, secret.ErrUnknownKind), errors.Is(err, secret.ErrInvalidTOTP):
+		errors.Is(err, secret.ErrUnknownKind):
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	default:
 		return unexpectedProblem(c, "vault_failed", err)

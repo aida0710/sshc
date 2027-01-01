@@ -241,6 +241,8 @@ func writeHumanOTPFailure(stderr io.Writer, failure commandFailure) {
 	switch failure.Kind {
 	case "unknown_credential":
 		fmt.Fprintln(stderr, "sshc: no TOTP credential has that name")
+	case "invalid_totp":
+		fmt.Fprintln(stderr, "sshc: the TOTP setup key is invalid")
 	case "invalid_request":
 		fmt.Fprintln(stderr, "sshc: the TOTP name or setup key is invalid")
 	case "credential_in_use":
