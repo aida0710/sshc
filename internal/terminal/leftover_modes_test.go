@@ -226,3 +226,27 @@ func TestModesAreResetAfterAFirstConnectionThatFailedWithoutReconnecting(t *test
 
 	requireInOrder(t, snapshotOf(session), refusal, reset, nextShellPrompt)
 }
+
+// 切断で止まったコマンドは、自分では終わりの印（OSC 133;D）を出せない。次のシェルの最初のOSC 133;Dより前に閉じないと、
+// 画面は、次のシェルの終了コードと時刻を、止まったコマンドのものとして出す。
+func TestACommandRunningWhenTheConnectionIsLostIsEndedBeforeTheReconnectedShellStarts(t *testing.T) {
+	spy := &openSpy{}
+	registry, _ := newFastRegistry()
+	session, err := registry.Open(context.Background(), terminal.Spec{
+		Kind: terminal.KindSSH, Alias: "gateway", Title: "gateway", Open: spy.open,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const runningCommand = "\x1b]133;C\x07building"
+	const firstPrompt = "\x1b]133;D;0\x07\x1b]133;A\x07$ "
+	spy.at(0).feed(runningCommand)
+	spy.at(0).exit(transportLost)
+	testwait.Until(t, func() bool { return spy.count() >= 2 })
+	spy.at(1).feed(firstPrompt)
+	testwait.Until(t, func() bool { return bytes.Contains(snapshotOf(session), []byte("\x1b]133;A\x07$ ")) })
+
+	// 終わりの時刻は、ほかのOSC 133;Dと同じく、印のすぐあとに続く。
+	requireInOrder(t, snapshotOf(session), "building", "\x1b]133;D\x07\x1b]7742;D;", "SSH接続が切断されました", "\x1b]133;D;0\x07")
+}

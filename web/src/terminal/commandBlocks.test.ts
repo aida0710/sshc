@@ -1,5 +1,6 @@
 import { Terminal } from "@xterm/xterm";
 import { afterEach, describe, expect, it } from "vitest";
+import leftoverModeReset from "../../../internal/terminal/testdata/leftover-mode-reset.json";
 import { blockAtTop, lastLineOf, outputText, trackCommandBlocks } from "./commandBlocks";
 
 const cleanups: (() => void)[] = [];
@@ -84,5 +85,40 @@ describe("trackCommandBlocks", () => {
     view.scrollToLine(next.start.line);
     expect(view.buffer.active.viewportY).toBe(next.start.line);
     expect(blockAtTop(tracked.blocks(), view.buffer.active)).toBeNull();
+  });
+});
+
+describe("コマンドの実行中にシェルのプロセスが終わったとき", () => {
+  // エンジンは、終わったプロセスの出力の最後に、この列と時刻を足す（internal/terminal/leftover_modes.go）。
+  const processEnded = (at: number) => `${leftoverModeReset.sequence}${time("D", at)}\r\n[sshc] disconnected\r\n`;
+
+  it("つなぎ直したシェルの最初の印が成功を伝えても、終了コードの分からない終わりのままになる", async () => {
+    const { view, tracked, write } = harness();
+    await write(`${A}$ ${B}sleep 9\r\n${C}${time("C", 1000)}one\r\n${processEnded(3000)}`);
+    await write(`${D(0)}${time("D", 9000)}${A}$ ${B}`);
+
+    expect(tracked.blocks()).toHaveLength(1);
+    const [block] = tracked.blocks();
+    expect(block).toMatchObject({ command: "sleep 9", status: "finished", exitCode: null, startedAt: 1000, finishedAt: 3000 });
+    expect(outputText(block!, view.buffer.active)).toBe("one");
+  });
+
+  it("つなぎ直したシェルで次のコマンドを実行しても、次のコマンドの範囲と重ならない", async () => {
+    const { view, tracked, write } = harness();
+    await write(`${A}$ ${B}sleep 9\r\n${C}one\r\n${processEnded(3000)}`);
+    await write(`${A}$ ${B}echo two\r\n${C}two\r\n${D(0)}${A}$ ${B}`);
+
+    const [stopped, next] = tracked.blocks();
+    expect(stopped?.status).toBe("finished");
+    expect(next).toMatchObject({ command: "echo two", status: "succeeded" });
+    expect(lastLineOf(stopped!, view.buffer.active)).toBeLessThan(next!.start.line);
+  });
+
+  it("全画面のプログラムが動いていても、そのコマンドが終わる", async () => {
+    const { tracked, write } = harness();
+    await write(`${A}$ ${B}htop\r\n${C}\u001b[?1049h\u001b[3;3HTUI`);
+    await write(processEnded(3000));
+
+    expect(tracked.blocks()[0]).toMatchObject({ command: "htop", status: "finished", end: expect.anything() });
   });
 });
