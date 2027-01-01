@@ -57,8 +57,9 @@ export function HostInspector({
   const held = useHeldDraft<HostMetadata>(draftName);
   const [draft, setDraft] = useState<HostMetadata>(held ?? saved);
   const fontChoices = useConnectionFontChoices(draft.appearance?.font ?? "");
-  // この接続のターミナルに出る配色。接続が選んでいなければ、プリセットの配色になる。
-  const palette = usePaletteOnScreen(resolveAppearance(draft.appearance, useScreenPreset().terminal?.appearance));
+  // この接続のターミナルの見た目。接続が選んでいないものは、プリセットのものになる。
+  const appearance = resolveAppearance(draft.appearance, useScreenPreset().terminal?.appearance);
+  const palette = usePaletteOnScreen(appearance);
   // tagsText は、タグの入力欄の文字列である。入力途中のカンマや空白を消さないよう、
   // 下書きのタグとは別に持つ。
   const [tagsText, setTagsText] = useState(() => formatTags(draft.tags));
@@ -182,6 +183,7 @@ export function HostInspector({
                 color={draft.appearance?.backgroundColor ?? null}
                 choiceLabels={{ standard: t("terminal.backgroundColorFollowsOverall"), custom: t("terminal.backgroundColor.custom") }}
                 startFrom={{ variable: "--ui-term-bg", withoutStyles: "#14141a" }} // palette-exempt
+                startColor={appearance.backgroundColor}
                 palette={palette}
                 onChange={(chosen) => setDraft(chooseAppearance(draft, { backgroundColor: chosen ?? "" }))}
               />

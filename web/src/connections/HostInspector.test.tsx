@@ -332,11 +332,13 @@ describe("HostInspector", () => {
     expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ appearance: { backgroundColor: "#102030" } }));
   });
 
-  it.each<{ chosenBy: string; onConnection: TerminalAppearance; onPreset: TerminalAppearance }>([
-    { chosenBy: "接続", onConnection: { palette: "harbour" }, onPreset: {} },
-    { chosenBy: "プリセット", onConnection: {}, onPreset: { palette: "harbour" } },
-  ])("ターミナルの背景色を自分で決めると、$chosenByが選んだ配色の背景色から始まる", async ({ onConnection, onPreset }) => {
-    const harbour = samplePalette("harbour", "Harbour");
+  const harbour = samplePalette("harbour", "Harbour");
+  it.each<{ shown: string; onConnection: TerminalAppearance; onPreset: TerminalAppearance; start: string }>([
+    { shown: "接続が選んだ配色の背景色", onConnection: { palette: harbour.id }, onPreset: {}, start: harbour.colors.background },
+    { shown: "プリセットが選んだ配色の背景色", onConnection: {}, onPreset: { palette: harbour.id }, start: harbour.colors.background },
+    { shown: "プリセットが決めた背景色", onConnection: {}, onPreset: { palette: harbour.id, backgroundColor: "#204060" }, start: "#204060" },
+    { shown: "接続が配色を選んでいても、プリセットが決めた背景色", onConnection: { palette: harbour.id }, onPreset: { backgroundColor: "#204060" }, start: "#204060" },
+  ])("ターミナルの背景色を自分で決めると、$shownから始まる", async ({ onConnection, onPreset, start }) => {
     fakeSettingsServer({ presets: [{ id: "default", terminal: { appearance: onPreset } }] }, {
       read: async () => ({ schemaVersion: 10, presets: [{ id: "default" }], terminalPalettes: [harbour] }),
     });
@@ -347,7 +349,7 @@ describe("HostInspector", () => {
 
     await userEvent.click(within(screen.getByRole("group", { name: "Terminal background colour" })).getByRole("button", { name: "Custom" }));
 
-    expect(screen.getByLabelText("Terminal background colour", { selector: "input" })).toHaveValue(harbour.colors.background);
+    expect(screen.getByLabelText("Terminal background colour", { selector: "input" })).toHaveValue(start);
   });
 
   it("returns a connection's terminal background colour to the preset's", async () => {
