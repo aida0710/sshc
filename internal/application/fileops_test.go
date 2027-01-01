@@ -99,6 +99,87 @@ func TestDeletingAFileRemovesTheIncludeThatNamedIt(t *testing.T) {
 	}
 }
 
+// newSharedIncludeService は、1 つの Include の行が work/lon.conf とほかのファイルを読む設定を作る。
+func newSharedIncludeService(t *testing.T, includeLine string) (*Service, string) {
+	t.Helper()
+	service, root := newFileOpsService(t)
+	entry := includeLine + "\nHost bastion\n\tHostName 203.0.113.10\n"
+	if err := os.WriteFile(filepath.Join(root, "config"), []byte(entry), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "home net.conf"), []byte("Host pelican\n\tHostName 198.51.100.8\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return service, root
+}
+
+func TestFileRenameは同じIncludeの行のほかのファイルとコメントを残す(t *testing.T) {
+	for _, test := range []struct{ name, before, after string }{
+		{
+			name:   "ほかのファイルが後ろにある",
+			before: "Include work/lon.conf \"home net.conf\"  # memo",
+			after:  "Include work/london.conf \"home net.conf\"  # memo",
+		},
+		{
+			name:   "ワイルドカードが前にある",
+			before: "Include conf.d/*.conf   work/lon.conf",
+			after:  "Include conf.d/*.conf   work/london.conf",
+		},
+		{
+			name:   "ファイルが1つでコメントがある",
+			before: "Include=work/lon.conf # memo",
+			after:  "Include=work/london.conf # memo",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			service, root := newSharedIncludeService(t, test.before)
+			if _, err := service.Save(EditRequest{
+				Kind: EditFileRename, Path: "work/lon.conf", Base: readWorkspace(t, root, "work/lon.conf"),
+				DestinationPath: "work/london.conf",
+			}); err != nil {
+				t.Fatalf("Save = %v", err)
+			}
+			want := test.after + "\nHost bastion\n\tHostName 203.0.113.10\n"
+			if entry := readWorkspace(t, root, "config"); entry != want {
+				t.Errorf("config =\n%q\nwant\n%q", entry, want)
+			}
+		})
+	}
+}
+
+func TestFileDeleteは同じIncludeの行のほかのファイルとコメントを残す(t *testing.T) {
+	const rest = "Host bastion\n\tHostName 203.0.113.10\n"
+	for _, test := range []struct{ name, before, want string }{
+		{
+			name:   "消すファイルが先頭にある",
+			before: "Include work/lon.conf \"home net.conf\"  # memo",
+			want:   "Include \"home net.conf\"  # memo\n" + rest,
+		},
+		{
+			name:   "消すファイルが最後にある",
+			before: "Include conf.d/*.conf work/lon.conf # memo",
+			want:   "Include conf.d/*.conf # memo\n" + rest,
+		},
+		{
+			name:   "同じファイルを2回書いている",
+			before: "Include work/lon.conf work/lon.conf",
+			want:   rest,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			service, root := newSharedIncludeService(t, test.before)
+			if _, err := service.Save(EditRequest{
+				Kind: EditFileDelete, Path: "work/lon.conf", Base: readWorkspace(t, root, "work/lon.conf"),
+			}); err != nil {
+				t.Fatalf("Save = %v", err)
+			}
+			if entry := readWorkspace(t, root, "config"); entry != test.want {
+				t.Errorf("config =\n%q\nwant\n%q", entry, test.want)
+			}
+		})
+	}
+}
+
 func TestADeletedFileCanBeRestoredFromHistory(t *testing.T) {
 	service, root := newFileOpsService(t)
 	base := readWorkspace(t, root, "work/lon.conf")

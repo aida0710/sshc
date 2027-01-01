@@ -247,7 +247,7 @@ func (s *Service) rewriteIncludes(
 			continue
 		}
 		file := config.Parse(previous)
-		updated, err := applyIncludeEdits(file, lines, to)
+		updated, err := applyIncludeEdits(file, lines, includeArgumentEdit{from: from, to: to})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -258,35 +258,66 @@ func (s *Service) rewriteIncludes(
 	return rewrites, notices, nil
 }
 
-// applyIncludeEdits は指定された 1 始まりの行を書き換えるか削除する。
-func applyIncludeEdits(file *config.File, lines []int, to string) ([]byte, error) {
-	sorted := append([]int(nil), lines...)
-	for index := 0; index < len(sorted); index++ {
-		for other := index + 1; other < len(sorted); other++ {
-			if sorted[other] > sorted[index] {
-				sorted[index], sorted[other] = sorted[other], sorted[index]
-			}
-		}
+// includeArgumentEdit は、Include の引数のうち from のファイルを指すものを to に変える編集である。to が空なら、
+// その引数を取り除く。
+type includeArgumentEdit struct {
+	from string
+	to   string
+}
+
+// applyIncludeEdits は、指定された 1 始まりの行の Include に edit を行う。読むファイルが残らない行は消す。
+func applyIncludeEdits(file *config.File, lines []int, edit includeArgumentEdit) ([]byte, error) {
+	edited := make(map[int]bool, len(lines))
+	for _, line := range lines {
+		edited[line-1] = true
 	}
-	for _, line := range sorted {
-		position := line - 1
-		if position < 0 || position >= len(file.Lines) {
+	kept := make([]config.Line, 0, len(file.Lines))
+	for index, line := range file.Lines {
+		if !edited[index] {
+			kept = append(kept, line)
 			continue
 		}
-		if to == "" {
-			file.Lines = append(file.Lines[:position], file.Lines[position+1:]...)
-			continue
-		}
-		replacement, err := buildLine(
-			file.Lines[position].Indent, file.Lines[position].Keyword,
-			[]string{to}, file.Lines[position].Ending,
-		)
+		updated, remains, err := edit.applyTo(line)
 		if err != nil {
 			return nil, err
 		}
-		file.Lines[position] = replacement
+		if remains {
+			kept = append(kept, updated)
+		}
 	}
+	file.Lines = kept
 	return file.Render(), nil
+}
+
+// applyTo は、行 line の引数に編集を行い、読むファイルが行に残るかを remains で返す。1 つの行は複数のファイルを
+// 読めるので、ほかの引数と行末のコメントは書かれたまま残す。
+func (edit includeArgumentEdit) applyTo(line config.Line) (updated config.Line, remains bool, err error) {
+	files, comment := splitCommentArguments(line.Arguments)
+	arguments := make([]config.Argument, 0, len(line.Arguments))
+	for _, argument := range files {
+		if len(arguments) == 0 {
+			// 先頭の引数を取り除いたら、次の引数が先頭の位置に来る。
+			argument.Lead = files[0].Lead
+		}
+		if filepath.ToSlash(argument.Value) != edit.from {
+			arguments = append(arguments, argument)
+			continue
+		}
+		if edit.to == "" {
+			continue
+		}
+		renamed, err := renderArgument(argument.Lead, edit.to)
+		if err != nil {
+			return config.Line{}, false, err
+		}
+		arguments = append(arguments, renamed)
+	}
+	if len(files) > 0 && len(arguments) == 0 {
+		return config.Line{}, false, nil
+	}
+	updated = line
+	updated.Arguments = append(arguments, comment...)
+	return updated, true, nil
 }
 
 func (s *Service) appendRewrites(prepared *planned, rewrites []rewrite) error {
