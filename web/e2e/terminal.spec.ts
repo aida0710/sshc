@@ -1308,10 +1308,13 @@ test("a selected text colour that is hard to tell from the colour scheme's selec
   const settings = await openLoadedTerminalSettings(page, "Display");
   await chooseColourScheme(settings, "Solarized Light");
   // 選択範囲の背景色の始めの色は、配色の透かしのある色を地に重ねた、画面に見えている色である。
-  await settings.getByRole("group", { name: "Selection background colour", exact: true }).getByRole("button", { name: "Custom" }).click();
+  const backgroundSource = settings.getByRole("group", { name: "Selection background colour", exact: true });
+  await backgroundSource.getByRole("button", { name: "Custom" }).click();
   const shownSelection = await settings.getByRole("textbox", { name: "Selection background colour code" }).inputValue();
+  // 自分で決めた背景色が残っていると、配色の色ではなくその色と比べる。
+  await backgroundSource.getByRole("button", { name: "Colour scheme" }).click();
 
-  const notice = settings.getByText("This colour is hard to tell from the colour scheme's selection background, so selected text will be hard to read.");
+  const notice = settings.getByText("This colour is hard to tell from the selection background, so selected text will be hard to read.");
   await settings.getByRole("group", { name: "Selection text colour", exact: true }).getByRole("button", { name: "Custom" }).click();
   await expect(notice).toHaveCount(0);
   await settings.getByRole("textbox", { name: "Selection text colour code" }).fill(shownSelection);

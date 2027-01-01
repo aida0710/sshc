@@ -14,7 +14,7 @@ import { useEditedPalettes } from "./customPaletteDraft";
 
 // ColorCodeInput は、自分で決める色を選ぶ行: システムのカラーピッカーと、同じ色をコードで打つ欄。さし色と、
 // リモートセッションの枠の色が使う。
-export function ColorCodeInput({ color, labels, contrastAgainst, contrastPalette = "", onChange }: {
+export function ColorCodeInput({ color, labels, contrastAgainst, contrastPalette = "", contrastColor = "", onChange }: {
   color: string;
   // labels は、ピッカーと打つ欄の名前と、背景と見分けにくい色のときに出す注意。
   labels: { picker: string; code: string; lowContrast: string };
@@ -23,6 +23,9 @@ export function ColorCodeInput({ color, labels, contrastAgainst, contrastPalette
   // contrastPalette は、contrastAgainst をターミナルの配色の色で読むときの、配色の名前（自作の配色の id も）。
   // 空ならテーマの色で読む。
   contrastPalette?: string;
+  // contrastColor は、contrastAgainst の色の代わりに自分で決めた色（#rrggbb）。決めていれば、画面に出るのはその色なので、
+  // その色と比べる。決めていなければ空。
+  contrastColor?: string;
   onChange: (color: string) => void;
 }) {
   const t = useTranslate();
@@ -46,9 +49,9 @@ export function ColorCodeInput({ color, labels, contrastAgainst, contrastPalette
   // the theme on <html>.
   useEffect(() => {
     if (pageProbe.current === null) return;
-    const page = shownColor(pageProbe.current, contrastAgainst);
+    const page = contrastColor === "" ? shownColor(pageProbe.current, contrastAgainst) : contrastColor;
     setLowContrast(page !== null && contrastRatio(color, page) < minimumAccentContrast);
-  }, [color, resolved, contrastAgainst, contrastPalette, customPalettes]);
+  }, [color, resolved, contrastAgainst, contrastPalette, contrastColor, customPalettes]);
 
   return (
     <div className="mt-4 flex flex-col gap-3">
