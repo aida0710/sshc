@@ -1423,6 +1423,38 @@ describe("SFTPPanel uploads", () => {
     expect(api.list.mock.calls[0]?.[1]).toBe("/remote/logs");
   });
 
+  describe("前回のフォルダを開けなかったタブ", () => {
+    async function connectToLostFolder(failure: ApiError) {
+      api.list.mockImplementation(async (_alias: string, path: string) => {
+        if (path === "/remote/gone") throw failure;
+        return { path: "/remote", entries: [] };
+      });
+      render(<SFTPPanel aliases={["edge"]} initialLocation={{ alias: "edge", path: "/remote/gone" }} showTransfers={false} />);
+      await userEvent.click(await screen.findByRole("button", { name: "Connect" }));
+      return screen.findByRole("alert");
+    }
+
+    it.each([
+      { code: "sftp_not_found", status: 404 },
+      { code: "sftp_permission_denied", status: 403 },
+      { code: "sftp_wrong_type", status: 422 },
+      { code: "invalid_request", status: 400 },
+    ])("フォルダが原因なら（$code）、［Home directory］でホームを開ける", async ({ code, status }) => {
+      const failure = await connectToLostFolder(new ApiError(code, status, null));
+      await userEvent.click(within(failure).getByRole("button", { name: "Home directory" }));
+
+      await waitFor(() => expect(screen.getByTestId("sftp-current-path")).toHaveAttribute("data-path", "/remote"));
+      expect(api.list).toHaveBeenLastCalledWith("edge", "", connecting);
+    });
+
+    it("接続できなかったなら、［Home directory］は出さない", async () => {
+      const failure = await connectToLostFolder(new ApiError("sftp_failed", 502, null));
+
+      expect(within(failure).getByRole("button", { name: "Try again" })).toBeVisible();
+      expect(within(failure).queryByRole("button", { name: "Home directory" })).toBeNull();
+    });
+  });
+
   it("sorts by the column whose heading is pressed with Enter, without leaving the folder", async () => {
     api.list.mockResolvedValue({
       path: "/remote",

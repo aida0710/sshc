@@ -33,6 +33,11 @@ export type ReadingOptions = {
   background?: boolean;
 };
 
+// folderProblemCodes は、接続はできたが、指定したフォルダを開けなかったと分かる失敗の code。
+const folderProblemCodes = new Set([
+  "invalid_request", "sftp_not_found", "sftp_permission_denied", "sftp_local_permission_denied", "sftp_local_privacy_protection", "sftp_wrong_type",
+]);
+
 // What every pane does with a source: which host and directory it shows, the
 // rows it read, whether it is reading, back/forward history, and the one
 // generation counter that lets a slow answer for a directory the user has
@@ -65,6 +70,8 @@ export function useSFTPBrowser({
   const [entries, setEntries] = useState<RemoteEntry[]>([]);
   const [reading, setReading] = useState<"asked" | "background" | null>(null);
   const [problem, setProblem] = useState("");
+  // folderFailed は、最後に失敗した読み取りが、ホームでないフォルダを開けなかったためか。ホームなら開けるかもしれない。
+  const [folderFailed, setFolderFailed] = useState(false);
   // connection is what the engine reported while this pane connected: the stage
   // while it waits, and the log it keeps showing when the connection failed.
   const [connection, setConnection] = useState<SFTPConnectionAttempt | null>(null);
@@ -186,6 +193,7 @@ export function useSFTPBrowser({
       connecting.current = null;
       requestedPath.current = nextPath;
       const code = failureCode(error);
+      setFolderFailed(nextPath !== "" && folderProblemCodes.has(code));
       if (code === "invalid_request") {
         // A listing's only free input is the path typed into the pane, so the
         // engine refusing the request means it cannot open that path.
@@ -313,6 +321,7 @@ export function useSFTPBrowser({
     busyInBackground: reading === "background",
     problem,
     setProblem,
+    folderFailed,
     connection,
     pendingPath,
     listingFailed,

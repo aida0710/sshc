@@ -681,6 +681,8 @@ export function SFTPPanel({
                   <div className="flex flex-wrap justify-center gap-2">
                     {hostKeyReview.open === undefined ? null : <Button onClick={hostKeyReview.open}>{t("hostKeyChange.review")}</Button>}
                     <Button onClick={() => void browser.retry()}>{t("sftp.retry")}</Button>
+                    {/* つながるまで、パスの欄やメニューは使えない。前回のフォルダが無くなったタブが、ここで行き止まりにならないようにする。 */}
+                    {browser.folderFailed ? <Button onClick={() => void browser.goHome()}>{t("sftp.homeDirectory")}</Button> : null}
                   </div>
                 )}
                 question={hostKeyReview.reviewed === null ? undefined : (
