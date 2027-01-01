@@ -501,7 +501,7 @@ describe("SettingsPanel", () => {
       ],
     });
     render(<SettingsPanel api={buildApi()} page="Machines" />);
-    const [deskPort, laptopPort] = screen.getAllByRole("spinbutton", { name: "Port" });
+    const [deskPort, laptopPort] = screen.getAllByRole("textbox", { name: "Port" });
     await user.type(deskPort!, "50001");
     await user.type(laptopPort!, "50002");
     const mutate = vi.mocked(apiClient.mutate).getMockImplementation();
@@ -513,7 +513,7 @@ describe("SettingsPanel", () => {
 
     await waitFor(() => expect(saveBar()).toHaveTextContent("The settings could not be saved."));
     expect(server.document().machines.map((machine) => machine.settings.port)).toEqual([50001, undefined]);
-    expect(laptopPort).toHaveValue(50002);
+    expect(laptopPort).toHaveValue("50002");
   });
 
   it("保存も設定の読み直しもできないと、失敗を伝え、未保存の変更を残す", async () => {
@@ -1002,7 +1002,7 @@ describe("SettingsPanel", () => {
     expect(within(region).getByText("Linux · sshc 0.59.0")).toBeVisible();
     const [, laptopPreset] = within(region).getAllByRole("combobox", { name: "Preset" });
     await user.selectOptions(laptopPreset!, "phone");
-    const [, laptopPort] = within(region).getAllByRole("spinbutton", { name: "Port" });
+    const [, laptopPort] = within(region).getAllByRole("textbox", { name: "Port" });
     await user.clear(laptopPort!);
     await user.type(laptopPort!, "80{Enter}");
     expect(laptopPort).toBeInvalid();
@@ -1012,6 +1012,22 @@ describe("SettingsPanel", () => {
     await user.clear(laptopPort!);
     await saveSettings(user);
     expect(server.document().machines[1]?.settings).toEqual({ name: "laptop", presetId: "phone" });
+  });
+
+  it("数として読めない字がポートに混ざると、誤りを出して保存を止め、保存済みのポートを残す", async () => {
+    const user = userEvent.setup();
+    const savedSettings = { name: "desk", port: 50001 };
+    withSettings({ machines: [{ id: testMachineId, settings: savedSettings, facts: { os: "linux" } }] });
+    render(<SettingsPanel api={buildApi()} page="Machines" />);
+    const port = screen.getByRole("textbox", { name: "Port" });
+
+    await user.type(port, "e");
+
+    expect(port).toHaveValue("50001e");
+    expect(port).toBeInvalid();
+    expect(port).toHaveAccessibleDescription("Port: enter a whole number from 1024 to 65535.");
+    expect(saveButton()).toBeDisabled();
+    expect(server.document().machines[0]?.settings).toEqual(savedSettings);
   });
 
   it("offers no port for the Android app, and names a machine called after its system as people know the system", () => {
@@ -1025,7 +1041,7 @@ describe("SettingsPanel", () => {
     expect(within(region).getByText("Android")).toBeVisible();
     expect(within(region).getByText("sshc 0.59.0")).toBeVisible();
     expect(within(region).queryByText(/Android · /u)).toBeNull();
-    expect(within(region).queryByRole("spinbutton", { name: "Port" })).toBeNull();
+    expect(within(region).queryByRole("textbox", { name: "Port" })).toBeNull();
     expect(within(region).queryByText("Port")).toBeNull();
     expect(within(region).queryByText(/54447/u)).toBeNull();
   });
@@ -1042,7 +1058,7 @@ describe("SettingsPanel", () => {
     render(<SettingsPanel api={buildApi()} page="Machines" />);
     const region = screen.getByRole("region", { name: "Machines" });
 
-    expect(within(region).getAllByRole("spinbutton", { name: "Port" })).toHaveLength(1);
+    expect(within(region).getAllByRole("textbox", { name: "Port" })).toHaveLength(1);
     expect(within(region).getByText(/54447/u)).toBeVisible();
   });
 

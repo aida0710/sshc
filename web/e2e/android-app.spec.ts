@@ -61,7 +61,7 @@ test("the Android app's settings speak of the device and offer no port", async (
   // 一覧のどのマシンもクライアントになり得るので、いま使っているマシンには「使用中」と付く。
   await expect(machines.getByText("In use", { exact: true })).toBeVisible();
   await expect(machines.getByText("Android", { exact: true })).toBeVisible();
-  await expect(machines.getByRole("spinbutton", { name: "Port" })).toHaveCount(0);
+  await expect(machines.getByRole("textbox", { name: "Port" })).toHaveCount(0);
   await expect(machines).not.toContainText("54447");
   await expect(machines).not.toContainText("Port");
 
