@@ -340,6 +340,113 @@ describe("ConnectionsPage", () => {
       }));
     });
 
+    it("reads the open connection again after a group is moved, so that it can be saved on top of the file that changed", async () => {
+      const reorderedContents = "Include connections/lab/*.conf\nInclude connections/home/*.conf\n\nHost bastion\n\tPort 2022\n";
+      const reread = {
+        ...detail,
+        form: { ...detail.form, fields: [{ line: 5, keyword: "Port", values: ["2022"], category: "basic", editable: true }] },
+        file: { ...detail.file, contents: reorderedContents },
+      };
+      vi.mocked(configApi.overview).mockResolvedValue(threeGroups);
+      vi.mocked(configApi.save).mockResolvedValue(saved);
+      vi.mocked(configApi.host).mockResolvedValueOnce(detail as never).mockResolvedValue(reread as never);
+      vi.mocked(configApi.updateConnection).mockResolvedValue({
+        transactionId: "t2", written: ["config"], preview: { operation: "connection.update", diffs: [] },
+      });
+      await renderPage();
+      let user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: /^bastion/ }));
+      expect(await screen.findByLabelText("Port")).toHaveValue("22");
+
+      user = await openGroupMenu("lab");
+      await user.click(screen.getByRole("menuitem", { name: "Move up" }));
+      await waitFor(() => expect(screen.getByLabelText("Port")).toHaveValue("2022"));
+      await user.clear(screen.getByLabelText("Port"));
+      await user.type(screen.getByLabelText("Port"), "2223");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(configApi.updateConnection).toHaveBeenCalledWith(expect.objectContaining({ base: reorderedContents })));
+    });
+
+    it("reads the open connection again after another group is deleted", async () => {
+      vi.mocked(configApi.overview).mockResolvedValue(threeGroups);
+      vi.mocked(configApi.deleteGroup).mockResolvedValue({
+        transactionId: "t-group", written: ["config"], undoSeconds: 30, preview: { operation: "config.group_delete", diffs: [] },
+      });
+      await renderPage();
+      let user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: /^bastion/ }));
+      await screen.findByLabelText("Port");
+      expect(configApi.host).toHaveBeenCalledTimes(1);
+
+      user = await openGroupMenu("work");
+      await user.click(screen.getByRole("menuitem", { name: "Delete…" }));
+      await user.click(screen.getByRole("button", { name: "Delete group" }));
+
+      await waitFor(() => expect(configApi.host).toHaveBeenCalledTimes(2));
+      expect(configApi.host).toHaveBeenLastCalledWith("config", "bastion");
+    });
+
+    it("makes and moves no group while the open connection has unsaved changes, which reading it again would drop", async () => {
+      vi.mocked(configApi.overview).mockResolvedValue({
+        ...threeGroups,
+        notices: [{ code: "group_not_declared", path: "connections/old", detail: "old" }],
+      });
+      const groups = await renderPage();
+      let user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: /^bastion/ }));
+      await user.type(await screen.findByLabelText("Port"), "22");
+
+      expect(groups.getByRole("button", { name: "New group" })).toBeDisabled();
+      await user.click(groups.getByText("Folder checks: 1"));
+      expect(groups.getByRole("button", { name: "Make it a group" })).toBeDisabled();
+      user = await openGroupMenu("lab");
+      expect(screen.getByRole("menuitem", { name: "New group inside" })).toBeDisabled();
+      expect(screen.getByRole("menuitem", { name: "Move up" })).toBeDisabled();
+      await user.keyboard("{Escape}");
+
+      await user.click(screen.getByRole("button", { name: "Discard changes" }));
+      expect(groups.getByRole("button", { name: "New group" })).toBeEnabled();
+      expect(groups.getByRole("button", { name: "Make it a group" })).toBeEnabled();
+    });
+
+    it("waits with moving and hiding groups while the editor of a group has unsaved changes, so that they are not dropped", async () => {
+      vi.mocked(configApi.overview).mockResolvedValue(threeGroups);
+      await renderPage();
+      let user = await openGroupMenu("work");
+      await user.click(screen.getByRole("menuitem", { name: "Edit" }));
+      await user.type(await screen.findByLabelText("User"), "deploy");
+
+      user = await openGroupMenu("home");
+      expect(screen.getByRole("menuitem", { name: "Move down" })).toBeDisabled();
+      expect(screen.getByRole("menuitem", { name: "Move down" })).toHaveAttribute("title", "Save or discard your unsaved changes first.");
+      expect(screen.getByRole("menuitem", { name: "Hide in Connections" })).toBeDisabled();
+      await user.keyboard("{Escape}");
+      expect(screen.getByLabelText("User")).toHaveValue("deploy");
+
+      await user.click(screen.getByRole("button", { name: "Discard changes" }));
+      await openGroupMenu("home");
+      expect(screen.getByRole("menuitem", { name: "Move down" })).toBeEnabled();
+      expect(screen.getByRole("menuitem", { name: "Hide in Connections" })).toBeEnabled();
+    });
+
+    it("waits with renaming a connection while the editor of a group has unsaved changes, because renaming a jump host rewrites the group", async () => {
+      vi.mocked(configApi.overview).mockResolvedValue(threeGroups);
+      await renderPage();
+      const user = await openGroupMenu("lab");
+      await user.click(screen.getByRole("menuitem", { name: "Edit" }));
+      await user.type(await screen.findByLabelText("User"), "deploy");
+
+      await user.click(screen.getByRole("button", { name: "Actions for gpu-01" }));
+      expect(screen.getByRole("menuitem", { name: "Rename" })).toBeDisabled();
+      expect(screen.getByRole("menuitem", { name: "Rename" })).toHaveAttribute("title", "Save or discard your unsaved changes first.");
+      await user.keyboard("{Escape}");
+
+      await user.click(screen.getByRole("button", { name: "Discard changes" }));
+      await user.click(screen.getByRole("button", { name: "Actions for gpu-01" }));
+      expect(screen.getByRole("menuitem", { name: "Rename" })).toBeEnabled();
+    });
+
     it("hides only a group with no connections of its own, and shows hidden groups on request", async () => {
       const hidden = { ...threeGroups, metadata: { schemaVersion: 10, presets: [{ id: "default" }], groups: [{ name: "work", hidden: true }] } };
       vi.mocked(configApi.overview).mockResolvedValueOnce(threeGroups).mockResolvedValue(hidden);
@@ -607,7 +714,7 @@ describe("ConnectionsPage", () => {
 
     await screen.findByRole("heading", { name: "bastion" });
     const port = await screen.findByLabelText("Port");
-    await waitFor(() => expect(port).toHaveValue(22));
+    await waitFor(() => expect(port).toHaveValue("22"));
     await user.clear(port);
     await user.type(port, "2222");
     expect(configApi.host).toHaveBeenCalledTimes(1);
@@ -616,7 +723,7 @@ describe("ConnectionsPage", () => {
     expect(screen.getByRole("region", { name: "home group, 1 connections" })).toBeInTheDocument();
     expect(onNavigateLocation).not.toHaveBeenCalled();
     expect(configApi.host).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText("Port")).toHaveValue(2222);
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
   });
 
   it("recovers from invalid connection URLs, including removed group routes", async () => {
@@ -746,7 +853,7 @@ describe("ConnectionsPage", () => {
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("tab", { name: "Resolved values" }));
     await user.click(screen.getByRole("tab", { name: "Basic" }));
-    expect(screen.getByLabelText("Port")).toHaveValue(2222);
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
   });
 
   it("keeps a single action panel while the page renders again with it open", async () => {
@@ -903,7 +1010,7 @@ describe("ConnectionsPage", () => {
     const firstDialog = await screen.findByRole("dialog", { name: "Discard changes" });
     expect(configApi.host).not.toHaveBeenCalledWith("config", "edge");
     expect(screen.getByRole("heading", { name: "bastion" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Port")).toHaveValue(2222);
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
     await user.click(within(firstDialog).getByRole("button", { name: "Keep editing" }));
 
     await user.click(screen.getByRole("button", { name: /^edge/ }));
@@ -935,7 +1042,7 @@ describe("ConnectionsPage", () => {
     )).toBeInTheDocument();
     expect(screen.queryByText(/Nothing was changed/)).not.toBeInTheDocument();
     expect(configApi.updateConnection).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText("Port")).toHaveValue(2222);
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
     expect(screen.getByRole("button", { name: "Connect" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Reload saved connection" })).toBeEnabled();
     // 編集が止まっている理由なので、読み直しが通るまで消せない。
@@ -1115,6 +1222,74 @@ describe("ConnectionsPage", () => {
     await act(async () => finishListReload());
   });
 
+  describe("changing the connection name in the block text", () => {
+    const edgeHost = { ...overview.hosts[0]!, identity: { path: "config", alias: "edge" }, patterns: ["edge"], line: 4 };
+    const renamedHost = { ...overview.hosts[0]!, identity: { path: "config", alias: "bastion2" }, patterns: ["bastion2"] };
+
+    // saveBlockText は、bastion のブロックをテキストで書き換えて保存する。hostsAfterwards は、保存したあとの一覧である。
+    async function saveBlockText(hostsAfterwards: typeof overview.hosts) {
+      const user = userEvent.setup();
+      vi.mocked(configApi.overview).mockResolvedValue({ ...overview, hosts: [...overview.hosts, edgeHost] });
+      vi.mocked(configApi.save).mockImplementation(async () => {
+        vi.mocked(configApi.overview).mockResolvedValue({ ...overview, hosts: hostsAfterwards });
+        vi.mocked(configApi.host).mockImplementation(async (_path, alias) => {
+          if (alias !== "bastion2") throw new ApiError("host_not_found", 404, { code: "host_not_found", message: "not found" });
+          return { ...detail, form: { ...detail.form, entry: renamedHost, raw: "Host bastion2\n\tPort 22\n" } } as never;
+        });
+        return { transactionId: "t1", written: ["config"], preview: { operation: "config.block_raw", diffs: [] } };
+      });
+      render(<RoutedConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+
+      await user.click(await screen.findByRole("button", { name: /^bastion/ }));
+      await chooseConnectionAction(user, "bastion", "Edit as text");
+      await user.type(screen.getByLabelText(/Block text/), "\tCompression yes\n");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+    }
+
+    it("opens the connection under its new name, in the list and the URL too", async () => {
+      await saveBlockText([renamedHost, edgeHost]);
+
+      expect(await screen.findByRole("region", { name: "bastion2" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "bastion2" })).toBeInTheDocument();
+      expect(window.location.search).toContain("host=bastion2");
+      expect(screen.getByRole("button", { name: "Connect" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "Reload saved connection" })).not.toBeInTheDocument();
+    });
+
+    it("closes the connection when no new name can be told, instead of offering a reload that always fails", async () => {
+      await saveBlockText([edgeHost]);
+
+      await waitFor(() => expect(window.location.search).toBe(""));
+      expect(await screen.findByRole("heading", { name: "Choose a connection" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^bastion/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Reload saved connection" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("shows the list as it was saved even when another connection was chosen while it was read again", async () => {
+    const user = userEvent.setup();
+    const edgeHost = { ...overview.hosts[0]!, identity: { path: "config", alias: "edge" }, patterns: ["edge"], line: 4 };
+    let finishListReload: () => void = () => undefined;
+    vi.mocked(configApi.overview)
+      .mockResolvedValueOnce({ ...overview, hosts: [...overview.hosts, edgeHost] })
+      .mockImplementation(() => new Promise((resolve) => {
+        finishListReload = () => resolve({ ...overview, hosts: [{ ...overview.hosts[0]!, hostName: "192.0.2.40" }, edgeHost] });
+      }));
+    vi.mocked(configApi.updateConnection).mockResolvedValue({
+      transactionId: "t1", written: ["config"], preview: { operation: "connection.update", diffs: [] },
+    });
+    render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+
+    await user.click(await screen.findByRole("button", { name: /^bastion/ }));
+    await user.type(await screen.findByLabelText("Host name or IP address"), "192.0.2.40");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(configApi.overview).toHaveBeenCalledTimes(2));
+    await user.click(screen.getByRole("button", { name: /^edge/ }));
+    await act(async () => finishListReload());
+
+    expect(await within(screen.getByRole("navigation", { name: "Connections" })).findByTitle("192.0.2.40")).toBeInTheDocument();
+  });
+
   it("keeps the saved Basic values on screen while the saved connection is read again", async () => {
     const user = userEvent.setup();
     const { finishListReload } = renderWhileTheListReloads();
@@ -1129,7 +1304,7 @@ describe("ConnectionsPage", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(configApi.overview).toHaveBeenCalledTimes(2));
 
-    expect(screen.getByLabelText("Port")).toHaveValue(2222);
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     await act(async () => finishListReload());
   });
@@ -1253,6 +1428,23 @@ describe("ConnectionsPage", () => {
     await waitFor(() => expect(configApi.save).toHaveBeenCalledTimes(1));
     expect(await screen.findByText(/sshc settings changed in another window, the CLI or sync/)).toBeInTheDocument();
     expect(screen.getByText("retired in config")).toBeInTheDocument();
+  });
+
+  it("keeps the settings whose connection is gone until the draft of the open connection is saved or discarded", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.overview).mockResolvedValue({
+      ...overview,
+      metadata: { schemaVersion: 10, presets: [{ id: "default" }], hosts: [{ identity: { path: "config", alias: "retired" }, tags: ["old"], orphan: true }] },
+    });
+    render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+
+    await user.click(await screen.findByRole("button", { name: "bastion" }));
+    await user.type(await screen.findByLabelText("Port"), "22");
+    expect(screen.getByRole("button", { name: "Discard retired settings" })).toBeDisabled();
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
+
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(screen.getByRole("button", { name: "Discard retired settings" })).toBeEnabled();
   });
 
   it("discards the sshc draft when leaving for another connection is confirmed", async () => {
@@ -1415,12 +1607,12 @@ describe("ConnectionsPage", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/changed outside this application/i);
     expect(screen.getByText("Changed on disk since you loaded it")).toBeInTheDocument();
-    expect(screen.getByLabelText("Port")).toHaveValue(2222);
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
 
     await user.click(within(screen.getByRole("alert")).getByRole("button", { name: "Hide this notice" }));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByText("Changed on disk since you loaded it")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Port")).toHaveValue(2222);
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
   });
 
   it("shows why a connection cannot be renamed to an existing alias", async () => {
@@ -1891,7 +2083,7 @@ describe("ConnectionsPage", () => {
       const readsBeforeUndo = vi.mocked(configApi.host).mock.calls.length;
       await user.click(undo);
       expect(await screen.findByRole("button", { name: "edge" })).toBeInTheDocument();
-      expect(screen.getByLabelText("Port")).toHaveValue(2222);
+      expect(screen.getByLabelText("Port")).toHaveValue("2222");
       expect(configApi.host).toHaveBeenCalledTimes(readsBeforeUndo);
 
       await user.click(screen.getByRole("button", { name: "Discard changes" }));
@@ -1944,6 +2136,26 @@ describe("ConnectionsPage", () => {
     await waitFor(() => expect(configApi.host).toHaveBeenLastCalledWith(fileIn("lab").path, "gpu-01"));
     expect(onNavigateLocation).toHaveBeenLastCalledWith(expect.stringContaining(encodeURIComponent(fileIn("lab").path)), { replace: true });
     expect(await screen.findByRole("region", { name: "gpu-01" })).toBeInTheDocument();
+  });
+
+  it("drops the question about deleting a connection when the browser goes back, instead of asking it about the next one opened", async () => {
+    const user = userEvent.setup();
+    const edgeHost = { ...overview.hosts[0], identity: { path: "config", alias: "edge" }, patterns: ["edge"], line: 4 };
+    vi.mocked(configApi.overview).mockResolvedValue({ ...overview, hosts: [...overview.hosts, edgeHost] } as never);
+    vi.mocked(configApi.host).mockImplementation(async (_path, alias) =>
+      (alias === "edge" ? { ...detail, form: { ...detail.form, entry: edgeHost } } : detail) as never);
+    render(<RoutedConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+
+    await user.click(await screen.findByRole("button", { name: /^bastion/ }));
+    await chooseConnectionAction(user, "bastion", "Delete…");
+    expect(screen.getByRole("button", { name: "Delete it" })).toBeInTheDocument();
+    act(() => window.history.back());
+    await waitFor(() => expect(window.location.search).toBe(""));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Delete it" })).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: /^edge/ }));
+    expect(await screen.findByRole("region", { name: "edge" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete it" })).not.toBeInTheDocument();
   });
 
   it("keeps the selected host and URL when deletion fails", async () => {
@@ -2042,6 +2254,38 @@ describe("dropping in the tree", () => {
     metadata: { schemaVersion: 10, presets: [{ id: "default" }], groups: [{ name: "home" }, { name: "work" }, { name: "home/eu" }] },
   };
 
+  // homeInsideWork は、home を work の中へ移したあとの一覧である。
+  const homeInsideWork = {
+    ...grouped,
+    hosts: [{
+      ...grouped.hosts[0],
+      identity: { path: "connections/work/home/nas.conf", alias: "nas" },
+      file: {
+        path: "connections/work/home/nas.conf",
+        absolute: "/home/tester/.ssh/connections/work/home/nas.conf",
+      },
+      group: "work/home",
+    }],
+    metadata: {
+      schemaVersion: 10, presets: [{ id: "default" }],
+      groups: [{ name: "work" }, { name: "work/home" }, { name: "work/home/eu" }],
+    },
+    groups: [
+      {
+        name: "work", directory: "connections/work", keyDirectory: "keys/work",
+        memberCount: 0, directoryPresent: true,
+      },
+      {
+        name: "work/home", parent: "work", directory: "connections/work/home", keyDirectory: "keys/work/home",
+        memberCount: 1, directoryPresent: true,
+      },
+      {
+        name: "work/home/eu", parent: "work/home", directory: "connections/work/home/eu", keyDirectory: "keys/work/home/eu",
+        memberCount: 0, directoryPresent: true,
+      },
+    ],
+  };
+
   function drag(source: HTMLElement, target: HTMLElement, payload: DragPayload) {
     fireEvent.dragStart(source, { dataTransfer: transfer(payload) });
     fireEvent.dragOver(target, { dataTransfer: transfer(payload) });
@@ -2127,6 +2371,43 @@ describe("dropping in the tree", () => {
     );
   });
 
+  it("reads the open connection again when another connection is dragged out of the same file", async () => {
+    const user = userEvent.setup();
+    const sharedFile = grouped.hosts[0]!.file;
+    vi.mocked(configApi.overview).mockResolvedValue({
+      ...grouped,
+      hosts: [
+        ...grouped.hosts,
+        { identity: { path: sharedFile.path, alias: "printer" }, file: sharedFile, line: 4, patterns: ["printer"], editable: true, group: "home" },
+      ],
+    });
+    render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+    await user.click(await screen.findByRole("button", { name: "nas" }));
+    await waitFor(() => expect(configApi.host).toHaveBeenCalledTimes(1));
+
+    drag(screen.getByRole("button", { name: "printer" }), screen.getByRole("button", { name: "work" }), {
+      kind: "connection", path: sharedFile.path, alias: "printer", group: "home",
+    });
+
+    await waitFor(() => expect(configApi.host).toHaveBeenCalledTimes(2));
+    expect(configApi.host).toHaveBeenLastCalledWith("connections/home/nas.conf", "nas");
+  });
+
+  it("reads the open connection again when a group without it is dragged into another", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.renameGroup).mockResolvedValue({
+      transactionId: "tx", written: [], preview: { operation: "config.group_rename", diffs: [] },
+    });
+    render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+    await user.click(await screen.findByRole("button", { name: "nas" }));
+    await waitFor(() => expect(configApi.host).toHaveBeenCalledTimes(1));
+
+    drag(screen.getByRole("button", { name: "work" }), screen.getByRole("button", { name: "home" }), { kind: "group", name: "work" });
+
+    await waitFor(() => expect(configApi.host).toHaveBeenCalledTimes(2));
+    expect(configApi.host).toHaveBeenLastCalledWith("connections/home/nas.conf", "nas");
+  });
+
   it("nests a group by renaming it under its new parent", async () => {
     vi.mocked(configApi.renameGroup).mockResolvedValue({
       transactionId: "tx", written: [], preview: { operation: "config.group_rename", diffs: [] },
@@ -2143,39 +2424,9 @@ describe("dropping in the tree", () => {
   it("replaces the selected connection URL when its group is dragged", async () => {
     const user = userEvent.setup();
     const onNavigateLocation = vi.fn();
-    const renamed = {
-      ...grouped,
-      hosts: [{
-        ...grouped.hosts[0],
-        identity: { path: "connections/work/home/nas.conf", alias: "nas" },
-        file: {
-          path: "connections/work/home/nas.conf",
-          absolute: "/home/tester/.ssh/connections/work/home/nas.conf",
-        },
-        group: "work/home",
-      }],
-      metadata: {
-        schemaVersion: 10, presets: [{ id: "default" }],
-        groups: [{ name: "work" }, { name: "work/home" }, { name: "work/home/eu" }],
-      },
-      groups: [
-        {
-          name: "work", directory: "connections/work", keyDirectory: "keys/work",
-          memberCount: 0, directoryPresent: true,
-        },
-        {
-          name: "work/home", parent: "work", directory: "connections/work/home", keyDirectory: "keys/work/home",
-          memberCount: 1, directoryPresent: true,
-        },
-        {
-          name: "work/home/eu", parent: "work/home", directory: "connections/work/home/eu", keyDirectory: "keys/work/home/eu",
-          memberCount: 0, directoryPresent: true,
-        },
-      ],
-    };
     vi.mocked(configApi.overview)
       .mockResolvedValueOnce(grouped)
-      .mockResolvedValue(renamed as never);
+      .mockResolvedValue(homeInsideWork as never);
     vi.mocked(configApi.renameGroup).mockResolvedValue({
       transactionId: "tx", written: [], preview: { operation: "config.group_rename", diffs: [] },
     });
@@ -2197,6 +2448,24 @@ describe("dropping in the tree", () => {
       "/connections/servers?path=connections%2Fwork%2Fhome%2Fnas.conf&host=nas&panel=basic",
       { replace: true },
     ));
+  });
+
+  it("keeps the list narrowed to a dragged group under its new name, instead of leaving it empty", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.overview)
+      .mockResolvedValueOnce(grouped)
+      .mockResolvedValue(homeInsideWork as never);
+    vi.mocked(configApi.renameGroup).mockResolvedValue({
+      transactionId: "tx", written: [], preview: { operation: "config.group_rename", diffs: [] },
+    });
+    render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+    const groups = within(await screen.findByRole("navigation", { name: "Groups" }));
+    await user.click(groups.getByRole("button", { name: "home" }));
+
+    drag(groups.getByRole("button", { name: "home" }), groups.getByRole("button", { name: "work" }), { kind: "group", name: "home" });
+
+    await waitFor(() => expect(groups.getByRole("button", { name: "work/home" })).toHaveAttribute("aria-pressed", "true"));
+    expect(screen.getByRole("button", { name: "nas" })).toBeInTheDocument();
   });
 
   it("takes a nested group back to the top level", async () => {

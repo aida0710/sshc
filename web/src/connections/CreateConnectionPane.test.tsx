@@ -149,7 +149,7 @@ describe("CreateConnectionPane", () => {
     expect(screen.getByLabelText("Connection name")).toHaveFocus();
     expect(screen.getByLabelText("Group")).toHaveDisplayValue("No group");
     expect(screen.getByRole("option", { name: "home-lab/others" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Port")).toHaveValue(null);
+    expect(screen.getByLabelText("Port")).toHaveValue("");
     expect(screen.getByLabelText("Port")).toHaveAttribute("placeholder", "22");
     await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
     expect(screen.getByLabelText("Authentication method")).toHaveDisplayValue("SSH private key");
@@ -191,6 +191,20 @@ describe("CreateConnectionPane", () => {
     }));
     expect(harness.onCreated).toHaveBeenCalledWith(created);
     expect(screen.getByLabelText("Connection password")).toHaveValue("");
+  });
+
+  it("refuses a port with a character that is not a digit, instead of creating the connection without it", async () => {
+    const user = userEvent.setup();
+    renderPane();
+    await fillConnection(user);
+    await chooseAuthentication(user, "Enter when connecting");
+    expect(screen.getByRole("button", { name: "Create connection" })).toBeEnabled();
+
+    await user.type(screen.getByLabelText("Port"), "22e");
+
+    expect(screen.getByLabelText("Port")).toHaveValue("22e");
+    expect(screen.getByText("Port must be a whole number from 1 to 65535.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create connection" })).toBeDisabled();
   });
 
   it("supports saved, new shared, and private-key authentication without showing key passphrases or public keys", async () => {
@@ -592,7 +606,7 @@ describe("CreateConnectionPane", () => {
     expect(screen.getByLabelText("Group")).toHaveValue("home-lab/others");
     expect(screen.getByLabelText("Host name or IP address")).toHaveValue("host.example");
     expect(screen.getByLabelText("User")).toHaveValue("root");
-    expect(screen.getByLabelText("Port")).toHaveValue(2202);
+    expect(screen.getByLabelText("Port")).toHaveValue("2202");
     expect(screen.getByLabelText("Connect through")).toHaveValue("bastion");
     expect(await screen.findByText("Enter a connection password to continue.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create connection" })).toBeDisabled();

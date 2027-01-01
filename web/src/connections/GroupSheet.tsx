@@ -35,6 +35,8 @@ type GroupSheetProps = {
 // 広い画面では左のグループの列が同じ役目を持つ。
 export function GroupSheet({ groups, total, ungrouped, active, onChoose, onCreate, groupActions, folderNotices = [], onDeclare, onClose, drag }: GroupSheetProps) {
   const t = useTranslate();
+  // スマホでは、接続先を開いているあいだ一覧が出ないので、下書きを持ったままここでグループを作ることは無い。
+  const creationDisabled = drag?.movesDisabled ?? false;
 
   function isActive(scope: ScopeChoice): boolean {
     if (scope.kind !== active.kind) return false;
@@ -94,7 +96,7 @@ export function GroupSheet({ groups, total, ungrouped, active, onChoose, onCreat
     >
       <DialogHeading id="group-sheet-heading" placement="band" heading={t("tree.byGroups")} close={{ onClose }}
         actions={onCreate === null ? undefined : (
-          <Button className="sshc-focus-inset inline-flex items-center gap-1.5" onClick={onCreate}>
+          <Button className="sshc-focus-inset inline-flex items-center gap-1.5" disabled={creationDisabled} onClick={onCreate}>
             <Icon name="plus" className="size-4" />
             {t("tree.newGroup")}
           </Button>
@@ -102,7 +104,7 @@ export function GroupSheet({ groups, total, ungrouped, active, onChoose, onCreat
       />
       {onDeclare === undefined || folderNotices.length === 0 ? null : (
         <div className="px-3 pt-3">
-          <GroupFolderNotices notices={folderNotices} onDeclare={onDeclare} />
+          <GroupFolderNotices notices={folderNotices} declareDisabled={creationDisabled} onDeclare={onDeclare} />
         </div>
       )}
       <ul className="min-h-0 flex-1 overflow-y-auto p-2">
