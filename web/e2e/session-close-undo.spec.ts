@@ -119,6 +119,30 @@ test("Shift closes without asking and keeps an undo for each session closed in a
   await expect(notices).toContainText("Closed dunlin");
 });
 
+test("取り消しに失敗しても知らせが残り、もう一度押すと戻る", async ({ page, installation }) => {
+  test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
+  await openApplication(page, installation);
+  await openShellShowing(page, "mirage");
+  await openShellShowing(page, "pelican");
+  const rows = sessionRows(page);
+  await expect(rows).toHaveCount(2);
+  await page.getByRole("button", { name: "Close pelican" }).click({ modifiers: ["Shift"] });
+  await expect(rows).toHaveCount(1);
+  const notices = page.locator("[data-closed-session-toast]");
+
+  // 最初の1回だけ、エンジンに届かないようにする。
+  await page.route("**/undo-close", (route) => route.abort(), { times: 1 });
+  await notices.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("The closed session could not be brought back.")).toBeVisible();
+  await expect(rows).toHaveCount(1);
+  await expect(notices).toContainText("Closed pelican");
+
+  await notices.getByRole("button", { name: "Undo" }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(notices).toHaveCount(0);
+  await expect(drawnRows(page)).toContainText("pelican-output");
+});
+
 test("空白の無い長い名前のセッションを閉じると、知らせに名前が最後まで見える", async ({ page, installation }) => {
   test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
   const name = "pelican_production_kubernetes_node_pool_standby_replica_west_002";

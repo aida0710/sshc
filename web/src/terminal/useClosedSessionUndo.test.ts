@@ -3,11 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { SplitGroup } from "../splitView/splitGroups";
 import type { ClosedSession } from "./closedSessions";
 import type { TerminalSession } from "../api/terminalSessions";
-import type { SessionCloseResult } from "./sessions";
+import type { SessionCloseResult, SessionUndoCloseResult } from "./sessions";
 import { useClosedSessionUndo } from "./useClosedSessionUndo";
 
 const pelican: ClosedSession = { id: "pelican", title: "pelican", undoUntil: Number.MAX_SAFE_INTEGER };
 const r100: ClosedSession = { id: "r100", title: "r100", undoUntil: Number.MAX_SAFE_INTEGER };
+const dunlin: ClosedSession = { id: "dunlin", title: "dunlin", undoUntil: Number.MAX_SAFE_INTEGER };
 // r100 の右に pelican を並べた分割。
 const split: SplitGroup = {
   number: 3,
@@ -20,15 +21,23 @@ function setup({ closeResult, closed = [pelican] }: { closeResult?: SessionClose
     sessions: [{ id: "r100" }, { id: "pelican" }] as TerminalSession[],
     close: vi.fn(async () => closeResult ?? { kind: "undoable" as const, closed: pelican }),
     closeAll: vi.fn(async () => [r100, pelican]),
-    undoClose: vi.fn(async () => true),
+    undoClose: vi.fn(async (): Promise<SessionUndoCloseResult> => "restored"),
     closed,
   };
   const splitView = { groups: [split], dispatch: vi.fn() };
   const revealTerminal = vi.fn();
-  const hook = renderHook(({ listed }: { listed: ClosedSession[] }) => useClosedSessionUndo({
-    terminalSessions: { ...terminalSessions, closed: listed }, splitView, runTarget: null, revealTerminal,
-  }), { initialProps: { listed: closed } });
+  const initialProps: { listed: ClosedSession[]; runTarget?: string | null } = { listed: closed };
+  const hook = renderHook(({ listed, runTarget = null }: typeof initialProps) => useClosedSessionUndo({
+    terminalSessions: { ...terminalSessions, closed: listed }, splitView, runTarget, revealTerminal,
+  }), { initialProps });
   return { ...hook, terminalSessions, splitView, revealTerminal };
+}
+
+// pendingUndo は、答えをテストが決めるまで返さない取り消しである。
+function pendingUndo() {
+  let answer!: (result: SessionUndoCloseResult) => void;
+  const asked = new Promise<SessionUndoCloseResult>((resolve) => { answer = resolve; });
+  return { asked, answer };
 }
 
 describe("closing a session from the screen and undoing it", () => {
@@ -40,7 +49,6 @@ describe("closing a session from the screen and undoing it", () => {
   });
 
   it("keeps the offer for the first session when a second one is closed", async () => {
-    const dunlin: ClosedSession = { id: "dunlin", title: "dunlin", undoUntil: Number.MAX_SAFE_INTEGER };
     const { result, terminalSessions } = setup({ closed: [dunlin, pelican] });
     act(() => result.current.closing.closeSession("pelican"));
     await waitFor(() => expect(result.current.notices).toEqual([{ id: "pelican", sessions: [pelican] }]));
@@ -81,13 +89,112 @@ describe("closing a session from the screen and undoing it", () => {
   });
 
   it("brings back the newest closed session when no session is named, as the shortcut does", async () => {
-    const older: ClosedSession = { id: "dunlin", title: "dunlin", undoUntil: Number.MAX_SAFE_INTEGER };
-    const { result, terminalSessions } = setup({ closed: [pelican, older] });
+    const { result, terminalSessions } = setup({ closed: [pelican, dunlin] });
     expect(result.current.canUndo).toBe(true);
 
     act(() => { void result.current.undoClose(); });
 
     await waitFor(() => expect(terminalSessions.undoClose).toHaveBeenCalledWith("pelican"));
+  });
+
+  it("続けて2回戻すと、答えを待っているものの次に新しいセッションを頼む", async () => {
+    const { result, terminalSessions } = setup({ closed: [pelican, dunlin] });
+    act(() => {
+      void result.current.undoClose();
+      void result.current.undoClose();
+    });
+    await waitFor(() => expect(terminalSessions.undoClose.mock.calls).toEqual([["pelican"], ["dunlin"]]));
+  });
+
+  it("取り消しを断られても知らせが残り、もう一度押すと戻せる", async () => {
+    const { result, terminalSessions, revealTerminal } = setup();
+    terminalSessions.undoClose.mockResolvedValueOnce("failed");
+    act(() => result.current.closing.closeSession("pelican"));
+    await waitFor(() => expect(result.current.notices).toHaveLength(1));
+
+    await act(() => result.current.undoNotice("pelican"));
+    expect(result.current.notices).toEqual([{ id: "pelican", sessions: [pelican] }]);
+    expect(revealTerminal).not.toHaveBeenCalled();
+
+    act(() => { void result.current.undoNotice("pelican"); });
+    await waitFor(() => expect(revealTerminal).toHaveBeenCalled());
+    expect(terminalSessions.undoClose).toHaveBeenCalledTimes(2);
+    expect(result.current.notices).toEqual([]);
+  });
+
+  it("ショートカットからの取り消しを断られても、知らせは閉じた順のまま残る", async () => {
+    const { result, terminalSessions } = setup({ closed: [pelican, dunlin] });
+    terminalSessions.close.mockResolvedValueOnce({ kind: "undoable", closed: dunlin });
+    act(() => result.current.closing.closeSession("dunlin"));
+    await waitFor(() => expect(result.current.notices).toHaveLength(1));
+    act(() => result.current.closing.closeSession("pelican"));
+    await waitFor(() => expect(result.current.notices).toHaveLength(2));
+    terminalSessions.undoClose.mockResolvedValue("failed");
+
+    await act(() => result.current.undoClose("dunlin"));
+
+    expect(result.current.notices).toEqual([{ id: "dunlin", sessions: [dunlin] }, { id: "pelican", sessions: [pelican] }]);
+  });
+
+  it("もう戻せないと断られたセッションの知らせは、出し直さない", async () => {
+    const { result, terminalSessions } = setup();
+    terminalSessions.undoClose.mockResolvedValueOnce("expired");
+    act(() => result.current.closing.closeSession("pelican"));
+    await waitFor(() => expect(result.current.notices).toHaveLength(1));
+
+    await act(() => result.current.undoNotice("pelican"));
+
+    expect(result.current.notices).toEqual([]);
+  });
+
+  it("断られたときに取り消せる時間が過ぎていれば、知らせを出し直さない", async () => {
+    const overdue: ClosedSession = { ...pelican, undoUntil: 0 };
+    const { result, terminalSessions } = setup({ closeResult: { kind: "undoable", closed: overdue }, closed: [overdue] });
+    terminalSessions.undoClose.mockResolvedValueOnce("failed");
+    act(() => result.current.closing.closeSession("pelican"));
+    await waitFor(() => expect(result.current.notices).toHaveLength(1));
+
+    await act(() => result.current.undoNotice("pelican"));
+
+    expect(result.current.notices).toEqual([]);
+  });
+
+  it("答えを待つあいだは知らせを出さず、続けて押しても同じセッションを重ねて頼まない", async () => {
+    const { result, terminalSessions } = setup();
+    const undo = pendingUndo();
+    terminalSessions.undoClose.mockReturnValueOnce(undo.asked);
+    act(() => result.current.closing.closeSession("pelican"));
+    await waitFor(() => expect(result.current.notices).toHaveLength(1));
+
+    act(() => {
+      void result.current.undoNotice("pelican");
+      void result.current.undoNotice("pelican");
+    });
+    expect(result.current.notices).toEqual([]);
+    expect(terminalSessions.undoClose).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      undo.answer("failed");
+      await undo.asked;
+    });
+    expect(result.current.notices).toEqual([{ id: "pelican", sessions: [pelican] }]);
+  });
+
+  it("答えを待つあいだにリモートセッションを切り替えると、断られても前の知らせを出し直さない", async () => {
+    const { result, rerender, terminalSessions } = setup();
+    const undo = pendingUndo();
+    terminalSessions.undoClose.mockReturnValueOnce(undo.asked);
+    act(() => result.current.closing.closeSession("pelican"));
+    await waitFor(() => expect(result.current.notices).toHaveLength(1));
+
+    act(() => { void result.current.undoNotice("pelican"); });
+    rerender({ listed: [], runTarget: "mirage" });
+    await act(async () => {
+      undo.answer("failed");
+      await undo.asked;
+    });
+
+    expect(result.current.notices).toEqual([]);
   });
 
   it("takes the offer away once the engine no longer lists the session as closed", async () => {
@@ -110,6 +217,17 @@ describe("closing a session from the screen and undoing it", () => {
     // 同じ分割から閉じたものは、1回でまとめて戻す。1つずつ戻すと、先に戻すほうが、まだ戻っていないペインごと分割を作り直す。
     expect(splitView.dispatch.mock.calls).toEqual([[{ type: "restore", sessionIds: ["r100", "pelican"], placement: { groupNumber: 3, view: split.view } }]]);
     expect(result.current.notices).toEqual([]);
+  });
+
+  it("すべて閉じた知らせの取り消しが途中で断られると、戻せなかったセッションだけが知らせに残る", async () => {
+    const { result, terminalSessions, splitView } = setup({ closed: [r100, pelican] });
+    await act(() => result.current.closing.closeAll());
+    terminalSessions.undoClose.mockResolvedValueOnce("restored").mockResolvedValueOnce("failed");
+
+    act(() => { void result.current.undoNotice("all-1"); });
+
+    await waitFor(() => expect(splitView.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "restore", sessionIds: ["r100"] })));
+    expect(result.current.notices).toEqual([{ id: "all-1", sessions: [pelican] }]);
   });
 
   it("offers nothing after closing every session when the engine stopped them at once", async () => {

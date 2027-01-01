@@ -100,6 +100,32 @@ describe("the notice of a deletion", () => {
     expect(await screen.findByText(said)).toBeInTheDocument();
   });
 
+  it("エンジンに届かなかった取り消しは知らせが残り、もう一度押すと取り消せる", async () => {
+    const undo = vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue(undefined);
+    render(<WithDeletionUndo><DeleteButton message="Deleted pelican." deletion={undoable(undo)} /></WithDeletionUndo>);
+
+    fireEvent.click(screen.getByRole("button", { name: "delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Could not undo the deletion.")).toBeInTheDocument();
+    expect(deletionNotice()).toHaveTextContent("Deleted pelican.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Deletion undone.")).toBeInTheDocument();
+    expect(undo).toHaveBeenCalledTimes(2);
+    expect(deletionNotice()).toBeNull();
+  });
+
+  it("もう取り消せないと断られた削除の知らせは、出し直さない", async () => {
+    const undo = vi.fn().mockRejectedValue(new ApiError("undo_unavailable", 409, { code: "undo_unavailable", message: "refused" }));
+    render(<WithDeletionUndo><DeleteButton message="Deleted pelican." deletion={undoable(undo)} /></WithDeletionUndo>);
+
+    fireEvent.click(screen.getByRole("button", { name: "delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(await screen.findByText("This deletion can no longer be undone. You can restore it from History.")).toBeInTheDocument();
+    expect(deletionNotice()).toBeNull();
+  });
+
   it("says the reason a screen gave for refusing the undo", async () => {
     const undo = vi.fn().mockRejectedValue(new DeletionUndoRefused("The entry cannot be restored: id_old already exists"));
     render(<WithDeletionUndo><DeleteButton message="Moved id_old to the trash." deletion={undoable(undo)} /></WithDeletionUndo>);
