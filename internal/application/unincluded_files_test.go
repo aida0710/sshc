@@ -87,7 +87,7 @@ func Test設定ファイルでないものはIncludeされていないファイ�
 		"rc":                        "echo hello\n",
 		"sshc/leftover.conf":        "Host bastion\n",
 		"keys/work/leftover.conf":   "Host bastion\n",
-		"hosts.conf":                "192.0.2.4 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGZpeHR1cmVrZXlmaXh0dXJla2V5Zml4dHVyZWtl fixture\n",
+		"hosts.conf":                "192.0.2.4 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPr0nHGmQb99GXmUofxJM4BXGwGzO0jGsQFBspODbkvS fixture\n",
 		"folder.conf/not-this-name": "Host bastion\n",
 	})
 	writePrivateKey(t, filepath.Join(root, "id_ed25519"))
