@@ -95,7 +95,10 @@ export function ConversationComposer({ field, text, sendable, placeholder, enter
   const [sentCount, setSentCount] = useState(0);
 
   function submit() {
-    if (sendable && (text !== "" || images.length > 0)) setSentCount((count) => count + 1);
+    // 文も画像も無いまま送ると、ターミナルには Enter だけが届き、問いへの返事を待つ Claude Code は1番目の選択肢を
+    // 選んだと受け取る。空白と改行だけの文も、答えとして受け取られるか分からないので送らない。
+    if (text.trim() === "" && images.length === 0) return;
+    if (sendable) setSentCount((count) => count + 1);
     onSubmit();
   }
 

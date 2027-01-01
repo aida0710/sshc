@@ -453,6 +453,24 @@ describe("ConversationPanel", () => {
     expect(given.submit).toHaveBeenCalledOnce();
   });
 
+  it.for([
+    ["空", ""],
+    ["空白と改行だけ", " \n"],
+  ] as const)("問いへの返事を待っているあいだは、入力欄が%sなら、送信を押しても Enter を押しても送らない", async ([, text]) => {
+    const given = renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", questions: [scope] }) },
+    ]), { programStatus: { state: "blocked", kind: "question", version: 1, changedAt: "2026-12-08T09:00:00Z" }, given: actions({ text }) });
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Text to send to Claude Code" }), "{Enter}");
+    expect(given.submit).not.toHaveBeenCalled();
+  });
+
+  it("付けた画像があれば、文が無くても送れる", async () => {
+    const given = renderPanel(conversationOf([]), { given: actions({ attachedImages: [{ id: 1, contents: new Blob(), previewURL: "blob:shot" }] }) });
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(given.submit).toHaveBeenCalledOnce();
+  });
+
   it("スマホでは、ユーザーが止めたツールを失敗と分けて数え、呼び出しにも中断と出す", async () => {
     const stopped = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file).";
     renderPanel(conversationOf([
