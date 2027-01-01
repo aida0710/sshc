@@ -3,12 +3,15 @@ import {
   aliasPattern,
   groupSegmentPattern,
   hostnamePattern,
+  keyFileNamePattern,
   maxAliasLength,
   maxGroupSegmentBytes,
   maxGroupSegments,
   maxHostnameLength,
+  maxKeyFileNameBytes,
   maxSnippetNameBytes,
   maxWorkspaceNameCharacters,
+  publicKeyExtension,
   reservedNames,
   restOfLineKeywords,
 } from "./generated";
@@ -20,6 +23,9 @@ function byteLength(value: string): number {
 
 // NameProblem は、名前（接続名、グループ、ワークスペース、スニペット）を使用できない理由である。
 export type NameProblem = "empty" | "characters" | "tooLong" | "reserved";
+
+// KeyFileNameProblem は、鍵のファイル名が使用できない理由である。
+export type KeyFileNameProblem = NameProblem | "publicKeyExtension";
 
 // characterOrLengthProblem は、文字の種類を長さより先に見る。上限はバイトで数えるので、日本語の名前は
 // 上限の字数に届かなくても上限を超える。長さを先に見ると、字数の足りている名前を長すぎると言ってしまう。
@@ -37,7 +43,19 @@ export function aliasProblem(alias: string): NameProblem | null {
 export function groupSegmentProblem(segment: string): NameProblem | null {
   const problem = characterOrLengthProblem(segment, { pattern: groupSegmentPattern, maxBytes: maxGroupSegmentBytes });
   if (problem !== null) return problem;
-  return reservedNames.has(segment.toLowerCase()) ? "reserved" : null;
+  return isReservedName(segment) ? "reserved" : null;
+}
+
+// keyFileNameProblem は、鍵を作るときと名前を変えるときのファイル名を見る。
+export function keyFileNameProblem(fileName: string): KeyFileNameProblem | null {
+  const problem = characterOrLengthProblem(fileName, { pattern: keyFileNamePattern, maxBytes: maxKeyFileNameBytes });
+  if (problem !== null) return problem;
+  if (fileName.endsWith(publicKeyExtension)) return "publicKeyExtension";
+  return isReservedName(fileName) ? "reserved" : null;
+}
+
+function isReservedName(name: string): boolean {
+  return reservedNames.has(name.toLowerCase());
 }
 
 // workspaceNameProblem は、ワークスペースの名前を見る。長さはエンジンと同じくコードポイントで数える。value.length で

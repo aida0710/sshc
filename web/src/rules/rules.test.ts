@@ -6,6 +6,7 @@ import {
   isValidAlias,
   isValidGroupName,
   isValidHostName,
+  keyFileNameProblem,
   parseDirectiveValues,
   parseValues,
 } from "./rules";
@@ -29,6 +30,7 @@ function neverStricter(
 neverStricter("グループ名", corpus.groupName, isValidGroupName);
 neverStricter("ホスト名", corpus.hostName, isValidHostName);
 neverStricter("alias", corpus.alias, isValidAlias);
+neverStricter("鍵のファイル名", corpus.keyFileName, (input) => keyFileNameProblem(input) === null);
 
 describe("画面がサーバーより緩いところ", () => {
   it("グループ名で見逃すものを数える", () => {
@@ -38,6 +40,11 @@ describe("画面がサーバーより緩いところ", () => {
 
   it("alias で見逃すものを数える", () => {
     const missed = corpus.alias.filter((item) => !item.valid && isValidAlias(item.input));
+    expect(missed.map((item) => item.input)).toEqual([]);
+  });
+
+  it("鍵のファイル名で見逃すものを数える", () => {
+    const missed = corpus.keyFileName.filter((item) => !item.valid && keyFileNameProblem(item.input) === null);
     expect(missed.map((item) => item.input)).toEqual([]);
   });
 });

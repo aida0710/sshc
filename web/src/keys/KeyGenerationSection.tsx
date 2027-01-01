@@ -2,8 +2,6 @@ import { useEngineApis } from "../shell/engineApis";
 import { useId, useState } from "react";
 import type { GeneratedPrivateKeyHandoff, GeneratedPublicKeyHandoff } from "./workflow";
 import { type KeyVariant, type KeysApi } from "./api";
-import { failureCode } from "../api/client";
-import { codeText } from "../i18n/codeText";
 import { useTranslate } from "../i18n/context";
 import { CopyButton } from "../ui/CopyButton";
 import { CheckboxField, control } from "../ui/form";
@@ -16,12 +14,12 @@ import { Button, Notice } from "../ui/surface";
 import { useAsyncOperation } from "../ui/useAsyncOperation";
 import { useGenerationForm } from "./forms";
 import {
-  keyCreationFailureMessages,
   refusedKeyCreationFields,
   unsendableKeyCreationFields,
   type KeyCreationField,
   type KeyCreationProblems,
 } from "./keyCreationProblems";
+import { keyRefusalText } from "./keyRefusals";
 import { describeKeyVariant } from "./labels";
 import { usePendingResult } from "../ui/usePendingResult";
 import { literalTextEntry } from "../ui/softKeyboard";
@@ -68,7 +66,7 @@ export function KeyGenerationSection({
   const problemOf = (field: KeyCreationField, label: string) => ({
     id: `${problemsId}-${field}`,
     field: label,
-    text: problems[field] === undefined ? "" : t(problems[field]),
+    text: problems[field] ?? "",
   });
   const describedProblem = (field: KeyCreationField) => ({
     "aria-invalid": problems[field] !== undefined,
@@ -81,8 +79,8 @@ export function KeyGenerationSection({
   }
 
   function describeFailure(error: unknown): string {
-    const refused = refusedKeyCreationFields(error, { hardware: !inProcess });
-    if (refused === null) return codeText(t, failureCode(error), { messages: keyCreationFailureMessages, fallback: "keys.createFailed" });
+    const refused = refusedKeyCreationFields(t, error, { hardware: !inProcess });
+    if (refused === null) return keyRefusalText(t, error, { failedMessage: "keys.createFailed" });
     setProblems(refused);
     return "";
   }
@@ -92,7 +90,7 @@ export function KeyGenerationSection({
     setTerminalCommand(null);
     setGenerated(null);
     creation.clearError();
-    const unsendable = unsendableKeyCreationFields({
+    const unsendable = unsendableKeyCreationFields(t, {
       fileName,
       comment,
       choosesPassphrase: !selected.inProcess || unencrypted || passphrase !== "",

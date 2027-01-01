@@ -26,6 +26,11 @@ const (
 	// 長さは含めず、MaxGroupSegmentBytes で別に見る。パターンに含めると、断った理由が
 	// 文字の種類なのか長さなのかを、画面が見分けられない。
 	GroupSegmentPattern = `^[A-Za-z0-9][A-Za-z0-9._-]*$`
+	// KeyFileNamePattern は、鍵のファイル名が従う形である。先頭の `.`、`/`、`..` の
+	// セグメントはこの形では書けないので、~/.ssh の外のファイルは指定できない。
+	//
+	// 長さは GroupSegmentPattern と同じ理由で含めず、MaxKeyFileNameBytes で別に見る。
+	KeyFileNamePattern = `^[A-Za-z0-9][A-Za-z0-9._-]*$`
 	// AliasPattern は、Host alias が従う形である。
 	AliasPattern = `^[A-Za-z0-9][A-Za-z0-9._-]*$`
 	// HostnamePattern は DNS 名と IPv4 リテラルに使う。IPv6 は圧縮表記の先頭や末尾が
@@ -42,6 +47,11 @@ const (
 	MaxGroupSegments = 6
 	// MaxGroupSegmentBytes は鍵 vault のファイル名ポリシーに合わせてある。
 	MaxGroupSegmentBytes = 64
+	// MaxKeyFileNameBytes は、api/openapi.yaml の fileName と newName の maxLength と同じ。
+	MaxKeyFileNameBytes = 64
+	// PublicKeyExtension は、秘密鍵の名前の後ろに付いて公開鍵を表す。秘密鍵をこの名前に
+	// すると、名前だけでは公開鍵と見分けられない。
+	PublicKeyExtension = ".pub"
 )
 
 // ReservedNames は、OpenSSH とこのアプリケーションが ~/.ssh の中で既に意味を
@@ -75,6 +85,7 @@ var ReservedNames = []string{
 
 var (
 	groupSegment = regexp.MustCompile(GroupSegmentPattern)
+	keyFileName  = regexp.MustCompile(KeyFileNamePattern)
 	reserved     = func() map[string]bool {
 		set := make(map[string]bool, len(ReservedNames))
 		for _, name := range ReservedNames {
@@ -115,6 +126,17 @@ func GroupSegment(segment string) error {
 	}
 	if Reserved(segment) {
 		return ErrInvalidGroupName
+	}
+	return nil
+}
+
+// KeyFileName は、鍵のファイル名として受け付けてよいかを報告する。
+func KeyFileName(name string) error {
+	if len(name) > MaxKeyFileNameBytes || !keyFileName.MatchString(name) {
+		return ErrInvalidKeyFileName
+	}
+	if strings.HasSuffix(name, PublicKeyExtension) || Reserved(name) {
+		return ErrInvalidKeyFileName
 	}
 	return nil
 }

@@ -57,7 +57,9 @@ import { createKeyPassphraseActions } from "./keyPassphraseActions";
 import { KeyRowPanel, type KeyRowPanelState } from "./KeyRowPanel";
 import { ChosenKeysBar, KeyMoveOutcomeNotice } from "./KeyMoveControls";
 import { KeyListToolbar } from "./KeyListToolbar";
+import { nameProblemMessage } from "../ui/nameProblemMessage";
 import { KeyOperationFailure } from "./KeyOperationFailure";
+import { relocationRefusalMessages } from "./keyRefusals";
 import { KeyInventoryProblems } from "./KeyInventoryProblems";
 
 
@@ -114,6 +116,7 @@ export function KeysScreen({
     setNewName,
     newGroup,
     setNewGroup,
+    setNameProblem,
     close: closeRelocateForm,
   } = relocateForm;
   const { failure, fail, clearFailure, run: runKeyOperation } = useKeyOperation();
@@ -148,6 +151,7 @@ export function KeysScreen({
     api,
     refresh,
     runKeyOperation,
+    clearFailure,
     storedPhrases,
     passphraseForm,
     agentForm,
@@ -280,17 +284,23 @@ export function KeysScreen({
 
   async function submitRelocation(item: KeyItem) {
     setRelocated(null);
+    clearFailure();
+    // 名前を変えないときは送らないので、確かめない。sshcで作った鍵でなければ、規則に合わない名前のこともある。
+    const keepsName = newName === relocateStem(item);
+    const nameProblem = keepsName ? "" : nameProblemMessage(t, "keyFile", newName);
+    setNameProblem(nameProblem);
+    if (nameProblem !== "") return;
     await runKeyOperation(async () => {
       const currentGroup = groupOfKeyPath(item.relativePath);
       const response = await api.relocate(item.id, {
-        ...(newName === relocateStem(item) ? {} : { newName }),
+        ...(keepsName ? {} : { newName }),
         ...(newGroup === currentGroup ? {} : { group: newGroup }),
       });
       setRelocated(response);
       if (response.blockers.length > 0) return;
       closeRelocateForm();
       await refresh();
-    }, "keys.relocateFailed");
+    }, "keys.relocateFailed", { reasons: relocationRefusalMessages });
   }
 
   if (state === "loading") {

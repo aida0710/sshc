@@ -514,9 +514,12 @@ describe("KeysScreen", () => {
   });
 
   it.each([
-    { tooLong: "a name", fileName: "n".repeat(65), comment: "", field: "File name", message: /This name cannot be used/ },
-    { tooLong: "a comment", fileName: "id_new", comment: "c".repeat(128), field: "Comment", message: /Enter up to 127 characters/ },
-  ])("says at its field that $tooLong is too long, and sends nothing", async ({ fileName, comment, field, message }) => {
+    { unsendable: "a name that is too long", fileName: "n".repeat(65), comment: "", field: "File name", message: /A name is up to 64 characters/ },
+    { unsendable: "a name in Japanese", fileName: "仕事用", comment: "", field: "File name", message: /Use letters, numbers, dot, dash, or underscore/ },
+    { unsendable: "a name OpenSSH uses", fileName: "config", comment: "", field: "File name", message: /OpenSSH or sshc uses the name config/ },
+    { unsendable: "the name of a public key", fileName: "id_new.pub", comment: "", field: "File name", message: /Leave out “\.pub”/ },
+    { unsendable: "a comment that is too long", fileName: "id_new", comment: "c".repeat(128), field: "Comment", message: /Enter up to 127 characters/ },
+  ])("says at its field why $unsendable cannot be used, and sends nothing", async ({ fileName, comment, field, message }) => {
     const api = buildApi();
     render(<KeysScreen api={api} />);
     await openKeyCreation();
@@ -573,17 +576,73 @@ describe("KeysScreen", () => {
     expect(within(form).getByLabelText("Passphrase")).toHaveValue("");
   });
 
-  it("says in the form opened under a row why it was refused, and takes that down when the form is cancelled", async () => {
-    render(<KeysScreen api={buildApi({ changePassphrase: vi.fn().mockRejectedValue(new ApiError("wrong_passphrase", 403, null)) })} />);
-    const management = await openKeyActions(await screen.findByRole("row", { name: /id_work/ }));
-    await userEvent.click(within(management).getByRole("menuitem", { name: "Change passphrase" }));
-    const form = screen.getByRole("form", { name: "Change passphrase: id_work" });
-    await userEvent.type(within(form).getByLabelText("Current passphrase"), "wrong");
+  async function openPassphraseForm(api: KeysApi) {
+    render(<KeysScreen api={api} />);
+    const actions = await openKeyActions(await screen.findByRole("row", { name: /id_work/ }));
+    await userEvent.click(within(actions).getByRole("menuitem", { name: "Change passphrase" }));
+    return screen.getByRole("form", { name: "Change passphrase: id_work" });
+  }
+
+  it("says at the current passphrase that it is wrong, and takes that down when it is typed again", async () => {
+    const form = await openPassphraseForm(buildApi({
+      changePassphrase: vi.fn().mockRejectedValue(new ApiError("wrong_passphrase", 403, null)),
+    }));
+    const current = within(form).getByLabelText("Current passphrase");
+    await userEvent.type(current, "wrong");
     await userEvent.type(within(form).getByLabelText("New passphrase"), "second passphrase");
 
     await userEvent.click(within(form).getByRole("button", { name: "Change passphrase" }));
 
-    expect(await within(form).findByRole("alert")).toHaveTextContent("could not be changed");
+    await waitFor(() => expect(current).toBeInvalid());
+    expect(current).toHaveAccessibleDescription(/This passphrase is wrong/);
+    expect(current).toHaveValue("");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.type(current, "a");
+    expect(current).toBeValid();
+  });
+
+  it("asks at their fields for the passphrases left empty, and sends nothing", async () => {
+    const api = buildApi();
+    const form = await openPassphraseForm(api);
+
+    await userEvent.click(within(form).getByRole("button", { name: "Change passphrase" }));
+
+    expect(within(form).getByLabelText("Current passphrase")).toHaveAccessibleDescription(/This key is encrypted\. Enter its passphrase/);
+    expect(within(form).getByLabelText("New passphrase")).toHaveAccessibleDescription(/Enter a new passphrase, or turn on/);
+    expect(api.changePassphrase).not.toHaveBeenCalled();
+
+    await userEvent.type(within(form).getByLabelText("Current passphrase"), "first passphrase");
+    await userEvent.click(within(form).getByRole("checkbox", { name: /Remove the passphrase/ }));
+    expect(within(form).getByLabelText("Current passphrase")).toBeValid();
+    expect(within(form).getByLabelText("New passphrase")).toBeValid();
+  });
+
+  it("says that a key without a passphrase needs no current one", async () => {
+    const inventory = buildInventory();
+    inventory.items = inventory.items.map((item) => ({ ...item, encrypted: false }));
+    const form = await openPassphraseForm(buildApi({
+      inventory: vi.fn().mockResolvedValue(inventory),
+      changePassphrase: vi.fn().mockRejectedValue(new ApiError("not_a_private_key", 422, null)),
+    }));
+    await userEvent.type(within(form).getByLabelText("Current passphrase"), "unneeded");
+    await userEvent.type(within(form).getByLabelText("New passphrase"), "second passphrase");
+
+    await userEvent.click(within(form).getByRole("button", { name: "Change passphrase" }));
+
+    await waitFor(() => expect(within(form).getByLabelText("Current passphrase")).toHaveAccessibleDescription(/This key is not encrypted/));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says in the form opened under a row why it was refused, and takes that down when the form is cancelled", async () => {
+    const form = await openPassphraseForm(buildApi({
+      changePassphrase: vi.fn().mockRejectedValue(new ApiError("external_change", 409, null)),
+    }));
+    await userEvent.type(within(form).getByLabelText("Current passphrase"), "first passphrase");
+    await userEvent.type(within(form).getByLabelText("New passphrase"), "second passphrase");
+
+    await userEvent.click(within(form).getByRole("button", { name: "Change passphrase" }));
+
+    expect(await within(form).findByRole("alert")).toHaveTextContent("changed in another window, the CLI or sync");
     expect(screen.getAllByRole("alert")).toHaveLength(1);
     await userEvent.click(within(form).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alert")).toBeNull();
@@ -1005,6 +1064,24 @@ describe("KeysScreen", () => {
     expect(document.body).not.toHaveTextContent("wrong passphrase");
   });
 
+  it.each([
+    { typed: "wrong", code: "wrong_passphrase", message: /This passphrase is wrong/ },
+    { typed: "", code: "wrong_passphrase", message: /The saved passphrase is not the one for this key/ },
+    { typed: "", code: "passphrase_required", message: /This key is encrypted\. Enter its passphrase/ },
+  ])("says why a key was not added to the agent: $code with \"$typed\" typed", async ({ typed, code, message }) => {
+    render(<KeysScreen api={buildApi({
+      inventory: vi.fn().mockResolvedValue(inventoryWithAgent()),
+      registerWithAgent: vi.fn().mockRejectedValue(new ApiError(code, 403, null)),
+    })} />);
+    const actions = await openKeyActions(await screen.findByRole("row", { name: /id_work/ }));
+    await userEvent.click(within(actions).getByRole("menuitem", { name: "Add to ssh-agent" }));
+    fireEvent.change(screen.getByLabelText("Key passphrase"), { target: { value: typed } });
+
+    await userEvent.click(screen.getByRole("button", { name: "Add key to ssh-agent" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  });
+
   it("asks for no passphrase for a key that is not encrypted", async () => {
     const inventory = inventoryWithAgent();
     inventory.items = inventory.items.map((item) => ({ ...item, encrypted: false }));
@@ -1209,6 +1286,64 @@ describe("KeysScreen", () => {
     expect(reasons).toHaveTextContent("id_build already exists");
     expect(api.inventory).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText("Name")).toHaveValue("id_build");
+  });
+
+  async function submitNewName(api: KeysApi, newName: string) {
+    render(<KeysScreen api={api} />);
+    const actions = await openKeyActions(await screen.findByRole("row", { name: /id_work\b/ }));
+    await userEvent.click(within(actions).getByRole("menuitem", { name: "Rename or move" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: newName } });
+    await userEvent.click(screen.getByRole("button", { name: "Rename or move the key" }));
+  }
+
+  it.each([
+    { refused: "an empty name", newName: "", message: /Enter a file name/ },
+    { refused: "a name in Japanese", newName: "仕事用", message: /Use letters, numbers, dot, dash, or underscore/ },
+    { refused: "a name that is too long", newName: "n".repeat(80), message: /A name is up to 64 characters/ },
+    { refused: "a name OpenSSH uses", newName: "Config", message: /OpenSSH or sshc uses the name Config/ },
+    { refused: "the name of a public key", newName: "id_build.pub", message: /Leave out “\.pub”/ },
+  ])("says at the name why $refused cannot be used, and sends nothing", async ({ newName, message }) => {
+    const api = buildApi();
+
+    await submitNewName(api, newName);
+
+    const field = screen.getByLabelText("Name");
+    expect(field).toBeInvalid();
+    expect(field).toHaveAccessibleDescription(message);
+    expect(api.relocate).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: "id_build" } });
+    expect(field).toBeValid();
+  });
+
+  it.each([
+    { code: "location_unchanged", status: 400, message: /The name and the group are the same as now/ },
+    { code: "invalid_request", status: 400, message: /This name cannot be used/ },
+    { code: "group_not_declared", status: 422, message: /The group was not found/ },
+    { code: "external_change", status: 409, message: /changed in another window, the CLI or sync/ },
+    { code: "operation_failed", status: 500, message: /^The key could not be moved\.$/ },
+  ])("says why the engine refused to rename a key: $code", async ({ code, status, message }) => {
+    await submitNewName(buildApi({ relocate: vi.fn().mockRejectedValue(new ApiError(code, status, null)) }), "id_build");
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  it("names the line of the configuration that stops a rename", async () => {
+    const problem = { code: "config_syntax_error", message: "request rejected", path: "conf.d/broken.conf", line: 7, column: 3 };
+
+    await submitNewName(buildApi({ relocate: vi.fn().mockRejectedValue(new ApiError("config_syntax_error", 422, problem)) }), "id_build");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/conf\.d\/broken\.conf.*7/);
+  });
+
+  it("says why a key could not be moved to the trash", async () => {
+    render(<KeysScreen api={buildApi({ trash: vi.fn().mockRejectedValue(new ApiError("name_conflict", 409, null)) })} />);
+    const actions = await openKeyActions(await screen.findByRole("row", { name: /id_work\b/ }));
+    await userEvent.click(within(actions).getByRole("menuitem", { name: "Move to trash" }));
+    const confirmation = screen.getByRole("dialog");
+    await userEvent.click(within(confirmation).getByRole("button", { name: /trash/i }));
+
+    expect(await within(confirmation).findByText(/files that move together have the same name/)).toBeInTheDocument();
   });
 
   it("offers no relocation for half of a key pair", async () => {

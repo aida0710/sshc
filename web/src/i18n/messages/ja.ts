@@ -3674,6 +3674,10 @@ export const ja = {
   "nameProblem.tooLongInBytes": "名前が長すぎます。英数字は{count}文字、日本語は{japaneseCount}文字までです。",
   "nameProblem.reserved":
     "{name}はOpenSSHかsshcが使用する名前のため、グループの名前に使用できません。別の名前にしてください。",
+  "nameProblem.reservedKeyFile":
+    "{name}はOpenSSHかsshcが使用する名前のため、鍵のファイル名に使用できません。別の名前にしてください。",
+  "nameProblem.publicKeyExtension":
+    "「.pub」で終わる名前は公開鍵に使用します。「.pub」を除いた名前を入力してください。",
   "conn.createHostRequired": "ホスト名またはIPアドレスを入力してください。",
   "conn.createHostInvalid":
     "DNS名、IPv4アドレス、または角括弧なしのIPv6アドレスを入力してください。",
@@ -3954,12 +3958,23 @@ export const ja = {
   "keys.commentInvalid": "127文字以内で入力してください。",
   "keys.hardwareCommentInvalid": "127文字以内の半角英数字と「@._+=:,/-」で入力してください。空白は使用できません。",
   "keys.passphraseMissing": "パスフレーズを入力するか、［パスフレーズなしで作成する］をオンにしてください。",
-  "keys.passphraseFailed":
-    "パスフレーズを変更できませんでした。現在のパスフレーズを確認して、再試行してください。",
-  "keys.agentFailed":
-    "鍵をssh-agentに追加できませんでした。パスフレーズとssh-agentの接続状態を確認してください。",
+  "keys.changedElsewhere":
+    "この画面を開いた後に、ほかの画面、CLI、同期のいずれかで、鍵か設定のファイルが変更されました。何も書き込んでいません。画面を再読み込みしてから、もう一度操作してください。",
+  "keys.notPrivateKey":
+    "この鍵ファイルを秘密鍵として読み込めませんでした。対応していない形式か、ファイルが壊れている可能性があります。",
+  "keys.wrongPassphrase": "パスフレーズが違います。もう一度入力してください。",
+  "keys.encryptedKeyPassphraseMissing": "この鍵は暗号化されています。パスフレーズを入力してください。",
+  "keys.currentPassphraseNotNeeded": "この鍵は暗号化されていません。空欄にしてください。",
+  "keys.newPassphraseMissing":
+    "新しいパスフレーズを入力するか、［パスフレーズを削除する］をオンにしてください。",
+  "keys.passphraseFailed": "パスフレーズを変更できませんでした。",
+  "keys.agentFailed": "鍵をssh-agentに追加できませんでした。",
+  "keys.agentRejected":
+    "ssh-agentがこの鍵を受け付けませんでした。ssh-agentがロックされているか、この種類の鍵に対応していない可能性があります。",
   "keys.publicKeyFailed": "公開鍵を読み取れませんでした。",
   "keys.trashFailed": "鍵をゴミ箱へ移動できませんでした。",
+  "keys.trashNameConflict":
+    "一緒に移動するファイルに、同じ名前のものがあります。どちらかの名前を変更してから、もう一度ゴミ箱へ移動してください。",
   "keys.movedToTrash": "{path}をゴミ箱へ移動しました。",
   "keys.restoreFailed": "エントリを復元できませんでした。",
   "keys.restoreRefused": "次の理由により復元できません：{blockers}",
@@ -4004,6 +4019,11 @@ export const ja = {
   "keys.storeAndUsePassphrase": "保存してこの鍵に割り当てる",
   "keys.storedPassphraseExists":
     "この名前はすでに存在します。上の一覧から選ぶか、新しい名前を指定してください。",
+  "keys.storedPassphraseNameInvalid": "この名前は使用できません。もっと短い名前を入力してください。",
+  "keys.storedPassphraseGone":
+    "選択した保存済みパスフレーズが見つかりません。ほかの画面か同期で削除された可能性があります。画面を再読み込みしてください。",
+  "keys.storedPassphraseWrong":
+    "保存済みのパスフレーズは、この鍵のものと違います。正しいパスフレーズを入力してください。",
   "keys.unassignPassphrase": "割り当てを解除",
   "keys.storePassphraseFailed":
     "パスフレーズを保存し、この鍵へ割り当てることができませんでした。",
@@ -4013,6 +4033,8 @@ export const ja = {
   "keys.removeFromAgent": "ssh-agentから削除",
   "keys.agentRemoveFailed":
     "ssh-agentから鍵を削除できませんでした。鍵がすでに削除されているか、削除に必要な公開鍵が存在しない可能性があります。",
+  "keys.agentRemoveUnavailable":
+    "ssh-agentに接続できないため、鍵を削除できませんでした。ssh-agentが起動しているか確認してください。",
   "keys.trashConfirmHeading": "{path}をゴミ箱へ移動",
   "keys.trashExplain": "同じ鍵に属するため、次のファイルをまとめて移動します：",
   "keys.trashReferences":
@@ -4145,6 +4167,9 @@ export const ja = {
   "keys.relocateGroup": "グループ",
   "keys.relocateSubmit": "名前・グループを変更",
   "keys.relocateFailed": "鍵を移動できませんでした。",
+  "keys.relocateUnchanged": "名前もグループも現在と同じです。どちらかを変更してください。",
+  "keys.relocateNotSupported":
+    "このファイルだけを移動することはできません。対になる秘密鍵を移動すると、公開鍵と証明書も一緒に移動します。",
   "keys.relocateDone": "{path}へ移動しました。",
   "keys.relocateMoved": "移動したファイル",
   "keys.relocateRewritten": "書き換えた設定行",

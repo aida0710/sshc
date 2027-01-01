@@ -7,12 +7,15 @@
 // 文字クラス・アンカー・回数指定だけで、後方参照も先読みも無い。
 
 export const groupSegmentPattern = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+export const keyFileNamePattern = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 export const aliasPattern = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 export const hostnamePattern = /^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$/;
 export const directUserPattern = /^[^\x00-\x20\x7f'"`$\\;&<>|(){}-][^\x00-\x20\x7f'"`$\\;&<>|(){}]*$/;
 
 export const maxGroupSegments = 6;
 export const maxGroupSegmentBytes = 64;
+export const maxKeyFileNameBytes = 64;
+export const publicKeyExtension = ".pub";
 export const maxAliasLength = 64;
 export const maxHostnameLength = 255;
 export const maxUserLength = 255;

@@ -123,14 +123,17 @@ export function RelocateForm({
       onCancel={onCancel}
     >
       <div>
-        <FieldRow label={t("keys.relocateNewName")}>
+        <FieldRow label={t("keys.relocateNewName")} error={form.nameProblem === "" ? undefined : form.nameProblem}>
           {/* スマホでは、開いただけでキーボードが画面を覆わないよう、フォーカスしない。 */}
           <input {...literalTextEntry}
             className={control}
             autoFocus={!hasOnScreenKeyboard()}
             onFocus={selectAllOnFocus}
             value={form.newName}
-            onChange={(event) => form.setNewName(event.target.value)}
+            onChange={(event) => {
+              form.setNewName(event.target.value);
+              form.setNameProblem("");
+            }}
           />
         </FieldRow>
         <FieldRow label={t("keys.relocateGroup")}>
@@ -166,6 +169,7 @@ export function PassphraseForm({
   const t = useTranslate();
   const item = form.changingPassphrase;
   if (item === null) return null;
+  const { currentPassphrase: currentProblem, newPassphrase: newProblem } = form.problems;
   return (
     <KeyFormFrame
       headingId="passphrase-heading"
@@ -178,18 +182,32 @@ export function PassphraseForm({
       onCancel={onCancel}
     >
       <div>
-        <FieldRow label={t("keys.currentPassphrase")} interactiveChildren>
+        <FieldRow
+          label={t("keys.currentPassphrase")}
+          error={currentProblem === undefined ? undefined : t(currentProblem)}
+          interactiveChildren
+        >
           <PasswordInput
             label={t("keys.currentPassphrase")}
             value={form.currentPassphrase}
-            onChange={form.setCurrentPassphrase}
+            onChange={(typed) => {
+              form.setCurrentPassphrase(typed);
+              form.clearProblem("currentPassphrase");
+            }}
           />
         </FieldRow>
-        <FieldRow label={t("keys.newPassphrase")} interactiveChildren>
+        <FieldRow
+          label={t("keys.newPassphrase")}
+          error={newProblem === undefined ? undefined : t(newProblem)}
+          interactiveChildren
+        >
           <PasswordInput
             label={t("keys.newPassphrase")}
             value={form.newPassphrase}
-            onChange={form.setNewPassphrase}
+            onChange={(typed) => {
+              form.setNewPassphrase(typed);
+              form.clearProblem("newPassphrase");
+            }}
             disabled={form.removePassphrase}
           />
         </FieldRow>
@@ -200,6 +218,7 @@ export function PassphraseForm({
         onChange={(checked) => {
           form.setRemovePassphrase(checked);
           form.setNewPassphrase("");
+          form.clearProblem("newPassphrase");
         }}
       />
     </KeyFormFrame>

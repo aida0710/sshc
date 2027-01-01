@@ -7,7 +7,6 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
 
 	"sshc/internal/config"
@@ -33,11 +32,6 @@ var (
 // 設定エンジンが所有する connections ディレクトリを映したものである。import すると
 // 依存の向きが逆になるので、import ではなく名前を重複させてある。
 const KeysDirectoryName = "keys"
-
-// fileNamePattern は、安全なパスセグメントをひとつだけ受け付ける。先頭のドット、
-// スラッシュ、'..' セグメントはこのパターンでは不可能なので、
-// Workspace.ResolveForWrite が見る前から、~/.ssh の外のファイルは指定できない。
-var fileNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
 // hardwareCommentPattern は、シェルの引用を必要としない文字だけを受け付ける。
 // ハードウェア鍵のコメントは、コピー可能な ssh-keygen のコマンドラインの中に表示
@@ -66,13 +60,7 @@ var safeArgumentPattern = regexp.MustCompile(`^[A-Za-z0-9@%_+=:,./` + regexp.Quo
 
 // ValidateFileName は、安全な単一パスセグメントでないものをすべて拒否する。
 func ValidateFileName(name string) error {
-	if !fileNamePattern.MatchString(name) {
-		return ErrInvalidFileName
-	}
-	if strings.HasSuffix(name, ".pub") || name == StateDirectoryName {
-		return ErrInvalidFileName
-	}
-	if validate.Reserved(name) {
+	if validate.KeyFileName(name) != nil {
 		return ErrInvalidFileName
 	}
 	return nil

@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import type { Credential } from "../api/credentials";
 import type { KeyItem } from "./api";
+import type { PassphraseChangeField, PassphraseChangeProblems } from "./passphraseChangeProblems";
 import type { Folder, ListFilter, MoveOutcome } from "./organizer";
 import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 
@@ -27,11 +28,17 @@ export function usePassphraseForm() {
   const [currentPassphrase, setCurrentPassphrase] = useState("");
   const [newPassphrase, setNewPassphrase] = useState("");
   const [removePassphrase, setRemovePassphrase] = useState(false);
+  const [problems, setProblems] = useState<PassphraseChangeProblems>({});
+  // clearProblem は、直し始めた欄の問題を下げる。
+  const clearProblem = useCallback((field: PassphraseChangeField) => {
+    setProblems((current) => ({ ...current, [field]: undefined }));
+  }, []);
   useInputLostOnLock(currentPassphrase !== "" || newPassphrase !== "");
   const close = useCallback(() => {
     setCurrentPassphrase("");
     setNewPassphrase("");
     setRemovePassphrase(false);
+    setProblems({});
     setChangingPassphrase(null);
   }, []);
   return {
@@ -39,6 +46,7 @@ export function usePassphraseForm() {
     currentPassphrase, setCurrentPassphrase,
     newPassphrase, setNewPassphrase,
     removePassphrase, setRemovePassphrase,
+    problems, setProblems, clearProblem,
     close,
   };
 }
@@ -85,15 +93,19 @@ export function useRelocateForm() {
   const [relocating, setRelocating] = useState<KeyItem | null>(null);
   const [newName, setNewName] = useState("");
   const [newGroup, setNewGroup] = useState("");
+  // nameProblem は、入力した名前を使用できない理由の文（使用できれば ""）。
+  const [nameProblem, setNameProblem] = useState("");
   const close = useCallback(() => {
     setNewName("");
     setNewGroup("");
+    setNameProblem("");
     setRelocating(null);
   }, []);
   return {
     relocating, setRelocating,
     newName, setNewName,
     newGroup, setNewGroup,
+    nameProblem, setNameProblem,
     close,
   };
 }
