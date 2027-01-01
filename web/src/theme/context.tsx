@@ -75,9 +75,9 @@ export function ThemeProvider({ children, initial }: { children: ReactNode; init
   const setTheme = useCallback((next: Theme) => {
     setThemeState(next);
     copyTheme(next);
-    // 保存の失敗はここでは知らせない。設定の店が変更の前の設定に戻すので、そのプリセットがテーマを選んでいれば、
-    // 画面もそのテーマに戻る。
-    void updateScreenPreset((preset) => ({ ...preset, appearance: { ...preset.appearance, theme: next } })).catch(() => undefined);
+    // ロック画面でも選べるが、ロック中は設定を読み書きできない。保存できなくても、次に設定を読めるまでは選んだテーマで
+    // 描く。
+    void updateScreenPreset((preset) => ({ ...preset, appearance: { ...preset.appearance, theme: next } }), "keep").catch(() => undefined);
   }, []);
 
   const value = useMemo<ThemeState>(

@@ -65,8 +65,8 @@ export function LanguageProvider({ children, initial }: { children: ReactNode; i
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
     copyLocale(next);
-    // 保存の失敗はここでは知らせない。設定の店が変更の前の設定に戻すので、画面の言語もその設定に戻る。
-    void updateThisMachineGlobalSettings((settings) => ({ ...settings, language: next })).catch(() => undefined);
+    // ロック画面でも選べるが、ロック中は設定を読み書きできない。保存できなくても、次に設定を読めるまでは選んだ言語で描く。
+    void updateThisMachineGlobalSettings((settings) => ({ ...settings, language: next }), "keep").catch(() => undefined);
   }, []);
 
   // 画面は、選んでいるリモートセッションのエンジンを相手にする。文に入れるマシンの名前もそれに合わせる。
