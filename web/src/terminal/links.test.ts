@@ -95,6 +95,23 @@ describe("findTerminalLinks", () => {
     ]);
   });
 
+  it.each([
+    // かっこで終わる URL
+    ["https://example.test/wiki/Rust_(language)", "https://example.test/wiki/Rust_(language)"],
+    ["see https://example.test/wiki/Rust_(language).", "https://example.test/wiki/Rust_(language)"],
+    // 文が URL を囲むかっこ
+    ["(see https://example.test/a)", "https://example.test/a"],
+    ["[docs](https://example.test/b)", "https://example.test/b"],
+    ["(https://example.test/wiki/Rust_(language))", "https://example.test/wiki/Rust_(language)"],
+    ["(see https://example.test/a).", "https://example.test/a"],
+    // URL に続くコロン
+    ["Could not fetch URL https://example.test/simple/pip/: connection error", "https://example.test/simple/pip/"],
+    ["open http://localhost:5173: ready", "http://localhost:5173"],
+    ["see https://example.test/a.ts:12:3", "https://example.test/a.ts:12:3"],
+  ])("opens the whole address, without the sentence around it, in %s", (line, target) => {
+    expect(findTerminalLinks(line).map((link) => ({ kind: link.kind, target: link.target }))).toEqual([{ kind: "url", target }]);
+  });
+
   // 日本語の文では、URL のすぐあとに全角のかっこや句点が空白なしで続く。そこから先は URL ではない。
   it("ends a URL at the full-width punctuation of a Japanese sentence", () => {
     expect(findTerminalLinks("手順は導入のページ（https://example.test/setup?lang=ja&section=android）にあります。").map(({ target }) => target))
