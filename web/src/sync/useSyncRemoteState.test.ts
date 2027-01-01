@@ -56,6 +56,23 @@ describe("useSyncRemoteState", () => {
     expect(result.current.historyState).toEqual({ phase: "error", message: "sync.historyFailed" });
   });
 
+  it("does not suggest sending or receiving when the remote moved while the bucket and the history were being read", async () => {
+    const moved = new ApiError("sync_remote_moved", 409, null);
+    const api = {
+      syncBucketStatus: vi.fn().mockRejectedValue(moved),
+      syncHistory: vi.fn().mockRejectedValue(moved),
+      syncPushDraft: vi.fn(),
+    };
+    const { result } = renderHook(() => useSyncRemoteState(api, (key) => key));
+
+    await act(async () => {
+      await Promise.all([result.current.refreshBucket(), result.current.refreshHistory()]);
+    });
+
+    expect(result.current.bucketState).toEqual({ phase: "error", message: "sync.bucketStatusFailed" });
+    expect(result.current.historyState).toEqual({ phase: "error", message: "sync.historyFailed" });
+  });
+
   it("shows the latest draft even when an earlier read answers after it", async () => {
     let answerEarlier: (draft: SyncPushDraft) => void = () => undefined;
     const syncPushDraft = vi.fn()

@@ -20,6 +20,13 @@ export type HistoryState =
 // PushDraftFailure は、次に送る変更を読めなかった理由。読めるまで送信できないので、送信のボタンの下に出す。
 export type PushDraftFailure = { message: string; code: string };
 
+// describeReadFailure は、バケットの状態か履歴を読めなかった理由を文にする。sync_remote_moved は、読んでいるあいだに
+// 同期が進んだか、履歴が削除されたことを表し、読み直せば解消する。送信を断られたときの文は［強制送信］を案内するので、
+// 読むだけのここでは使わない。
+function describeReadFailure(t: Translate, caught: unknown, otherwise: string): string {
+  return failureCode(caught) === "sync_remote_moved" ? otherwise : describeSyncRefusal(t, caught, otherwise);
+}
+
 export function useSyncRemoteState(api: Pick<SyncApi, "syncPushDraft" | "syncBucketStatus" | "syncHistory">, t: Translate) {
   const [bucketState, setBucketState] = useState<BucketStatusState>({
     phase: "idle",
@@ -51,7 +58,7 @@ export function useSyncRemoteState(api: Pick<SyncApi, "syncPushDraft" | "syncBuc
       const value = await api.syncBucketStatus();
       if (isCurrent()) setBucketState({ phase: "ready", value });
     } catch (caught) {
-      if (isCurrent()) setBucketState({ phase: "error", message: describeSyncRefusal(t, caught, t("sync.bucketStatusFailed")) });
+      if (isCurrent()) setBucketState({ phase: "error", message: describeReadFailure(t, caught, t("sync.bucketStatusFailed")) });
     }
   }, [api, bucketGeneration, t]);
 
@@ -67,7 +74,7 @@ export function useSyncRemoteState(api: Pick<SyncApi, "syncPushDraft" | "syncBuc
           : null,
       );
     } catch (caught) {
-      setHistoryState({ phase: "error", message: describeSyncRefusal(t, caught, t("sync.historyFailed")) });
+      setHistoryState({ phase: "error", message: describeReadFailure(t, caught, t("sync.historyFailed")) });
     }
   }, [api, t]);
 
