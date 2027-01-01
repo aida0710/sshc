@@ -50,12 +50,25 @@ func (s *Service) UnincludedFiles() ([]string, error) {
 // シンボリックリンクを通る Include では、リンク先のファイルも入れる。graph にはリンクを通ったパスだけが入るので、
 // フォルダを降りて見つけた実体のパスでは引けず、OpenSSH が読むファイルを読まれないものとして扱ってしまう。
 func (s *Service) includedFiles(graph *config.Graph) map[string]bool {
+	fileSystem := s.workspace.FileSystem()
+	root := s.workspace.Root()
+	// ~/.ssh までの道にリンクがあると（macOS の /var など）、EvalSymlinks はそこも解いたパスを返す。フォルダを降りて
+	// 見つけるパスは解いていない root から始まるので、解いた root からの相対パスを root につなぎ直したものでも引けるようにする。
+	resolvedRoot, err := fileSystem.EvalSymlinks(root)
+	if err != nil {
+		resolvedRoot = root
+	}
 	included := make(map[string]bool, len(graph.Order))
 	for _, path := range graph.Order {
 		included[nativepath.Identity(path)] = true
 		// まだ無い ~/.ssh/config や、先の無いリンクには、足すファイルが無い。
-		if target, err := s.workspace.FileSystem().EvalSymlinks(path); err == nil {
-			included[nativepath.Identity(target)] = true
+		target, err := fileSystem.EvalSymlinks(path)
+		if err != nil {
+			continue
+		}
+		included[nativepath.Identity(target)] = true
+		if relative, err := filepath.Rel(resolvedRoot, target); err == nil && filepath.IsLocal(relative) {
+			included[nativepath.Identity(filepath.Join(root, relative))] = true
 		}
 	}
 	return included
