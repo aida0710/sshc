@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"sshc/internal/textencoding"
@@ -86,6 +87,85 @@ func TestWrapperPreservesTransportCapabilities(t *testing.T) {
 	if !raw.discarded || raw.width != 132 || raw.height != 43 {
 		t.Fatalf("capabilities were not delegated: %#v", raw)
 	}
+}
+
+var legacyEncodings = []textencoding.Name{textencoding.ShiftJIS, textencoding.EUCJP, textencoding.ISO2022JP}
+
+// typedWithUnsupportedCharacters は、どの文字コードにもそのままでは無い文字（波ダッシュ、マイナス、
+// 絵文字、正しくない UTF-8 のバイト）を挟んだ入力で、sentForUnsupportedCharacters は、置き換えて
+// 送ったものを接続先の文字コードで読んだ文字列である。
+const (
+	typedWithUnsupportedCharacters = "公a〜b−c🎉d\xffe\n"
+	sentForUnsupportedCharacters   = "公a～b－c〓d〓e\n"
+)
+
+func TestInteractiveInputContinuesAfterCharactersTheEncodingLacks(t *testing.T) {
+	for _, name := range legacyEncodings {
+		t.Run(string(name), func(t *testing.T) {
+			encoded, err := textencoding.EncodeInteractiveReader(iotest.OneByteReader(bytes.NewBufferString(typedWithUnsupportedCharacters)), name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := decodeAll(t, encoded, name); got != sentForUnsupportedCharacters {
+				t.Fatalf("the remote side reads %q, want %q", got, sentForUnsupportedCharacters)
+			}
+		})
+	}
+}
+
+func TestInteractiveWritesContinueAfterCharactersTheEncodingLacks(t *testing.T) {
+	for _, name := range legacyEncodings {
+		t.Run(string(name), func(t *testing.T) {
+			raw := &memoryStream{}
+			wrapped, err := textencoding.WrapInteractive(raw, name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, typed := range []byte(typedWithUnsupportedCharacters) {
+				if _, err := wrapped.Write([]byte{typed}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := decodeAll(t, &raw.written, name); got != sentForUnsupportedCharacters {
+				t.Fatalf("the remote side reads %q, want %q", got, sentForUnsupportedCharacters)
+			}
+		})
+	}
+}
+
+func TestUnattendedInputStopsAtACharacterTheEncodingLacks(t *testing.T) {
+	for _, name := range legacyEncodings {
+		t.Run(string(name), func(t *testing.T) {
+			encoded, err := textencoding.EncodeReader(bytes.NewBufferString("rm 🎉"), name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := io.ReadAll(encoded); err == nil {
+				t.Fatal("EncodeReader sent different text without an error")
+			}
+			wrapped, err := textencoding.Wrap(&memoryStream{}, name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := wrapped.Write([]byte("rm 🎉")); err == nil {
+				t.Fatal("Wrap sent different text without an error")
+			}
+		})
+	}
+}
+
+// decodeAll は、接続先の文字コードのバイトを最後まで読み、UTF-8 にして返す。
+func decodeAll(t *testing.T, encoded io.Reader, name textencoding.Name) string {
+	t.Helper()
+	decoded, err := textencoding.DecodeReader(encoded, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := io.ReadAll(decoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(text)
 }
 
 type memoryStream struct {

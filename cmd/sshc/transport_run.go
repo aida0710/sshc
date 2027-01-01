@@ -289,7 +289,11 @@ func openTransport(ctx context.Context, called transportInvocation, dependencies
 	if err != nil {
 		return nil, err
 	}
-	converted, err := textencoding.Wrap(stream, called.Encoding)
+	wrap := textencoding.WrapInteractive
+	if called.Run {
+		wrap = textencoding.Wrap
+	}
+	converted, err := wrap(stream, called.Encoding)
 	if err != nil {
 		_ = stream.Close()
 		return nil, err

@@ -77,6 +77,20 @@ func TestTelnetEnterReachesTheServerBeforeTheNextKeyInEveryEncoding(t *testing.T
 	}
 }
 
+func TestTypingACharacterTheEncodingLacksKeepsTheConnectionOpen(t *testing.T) {
+	stream, server := openPipedTelnet(t, textencoding.ShiftJIS)
+	forwarded := make(chan error, 1)
+	go func() { forwarded <- forwardTransportInput(stream, []byte("🎉x")) }()
+
+	// 絵文字は「〓」（81 AC）になり、続きの入力も届く。
+	if got := readFromTelnetClient(t, server, 3); got != "\x81\xacx" {
+		t.Fatalf("server received %q", got)
+	}
+	if err := <-forwarded; err != nil {
+		t.Fatal(err)
+	}
+}
+
 // openPipedTelnet は、メモリ上の接続で偽のサーバとつながった Telnet のストリームを開く。
 func openPipedTelnet(t *testing.T, encoding textencoding.Name) (duplexStream, net.Conn) {
 	t.Helper()

@@ -188,7 +188,7 @@ func sendColorTerm(remote *ssh.Session, configured []EnvVar, trace *tracer) {
 // start は、チャンネルの上でターミナルを要求し、シェルかコマンドを起動する。
 func (d Dialer) start(remote *ssh.Session, target Target, session *Session) error {
 	shellWriter := session.shellOutput.tee(session.writer)
-	streams, _, err := encodeStreams(Streams{
+	streams, err := encodeTerminalStreams(Streams{
 		In: session.input, Out: shellWriter, Err: shellWriter,
 	}, target.Encoding)
 	if err != nil {

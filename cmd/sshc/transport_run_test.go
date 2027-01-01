@@ -122,6 +122,31 @@ func TestRunTransportAutomationConvertsLegacyEncodingAtTheStreamBoundary(t *test
 	}
 }
 
+func TestRunTransportAutomationFailsInsteadOfSendingDifferentText(t *testing.T) {
+	called := defaultTransportInvocation(transportSerial, true)
+	called.Target = "/dev/ttyUSB0"
+	called.Encoding = textencoding.ShiftJIS
+	called.Command = []string{"delete", "🎉"}
+	called.Expect = `# `
+	called.JSON = true
+	stream := &fakeDuplex{reader: strings.NewReader("# ")}
+	dependencies := transportDependencies{
+		openSerial: func(context.Context, serialtransport.Config) (duplexStream, error) { return stream, nil },
+	}
+	var stdout, stderr bytes.Buffer
+	code := runTransportAutomation(context.Background(), called, nil, strings.NewReader(""), &stdout, &stderr, dependencies)
+	var report transportRunReport
+	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if code != exitFailure || report.Failure == nil || report.Failure.Kind != string(streamrun.FailureWrite) {
+		t.Fatalf("code = %d, report = %#v", code, report)
+	}
+	if written := stream.written(); strings.HasSuffix(written, "\r") {
+		t.Fatalf("the command was run as %q", written)
+	}
+}
+
 func TestOpenSerialAppliesRequestedModemControls(t *testing.T) {
 	called := defaultTransportInvocation(transportSerial, false)
 	called.Target = "COM3"

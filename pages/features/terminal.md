@@ -285,7 +285,7 @@ prod-*
 - クイックコマンドとスニペット
 - 改行や制御文字を含む貼り付けの送信前レビュー
 - OSC 52クリップボード、Kitty keyboard protocol、JISキーボード（受け取るOSCの一覧は[対応しているエスケープシーケンス](/reference/escape-sequences)）
-- 接続ごとのUTF-8、Shift_JIS、EUC-JP、ISO-2022-JP
+- 接続ごとのUTF-8、Shift_JIS、EUC-JP、ISO-2022-JP（入力した文字が文字コードに無いときは、`〓`に置き換えて送信）
 
 ### フォントサイズ
 
