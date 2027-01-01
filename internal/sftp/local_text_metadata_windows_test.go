@@ -55,6 +55,58 @@ func windowsLocalTextFixtureSecurity(t *testing.T, filename, suffix string) {
 	}
 }
 
+// windowsLocalTextFixtureObjectID は、ファイルにオブジェクト ID を付ける。エクスプローラーなどで
+// ファイルを開くと、Windows がショートカットの追跡のために同じことをする。
+func windowsLocalTextFixtureObjectID(t *testing.T, filename string) {
+	t.Helper()
+	file, err := os.OpenFile(filename, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	// FILE_OBJECTID_BUFFER は、16バイトの ID と48バイトの付加情報である。
+	var objectID [64]byte
+	var returned uint32
+	err = windows.DeviceIoControl(windows.Handle(file.Fd()), windows.FSCTL_CREATE_OR_GET_OBJECT_ID,
+		nil, 0, &objectID[0], uint32(len(objectID)), &returned, nil)
+	if errors.Is(err, windows.ERROR_INVALID_FUNCTION) {
+		t.Skip("the file system of the temporary folder has no object IDs")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWindowsLocalTextOpensAndSavesAFileWithAnObjectID(t *testing.T) {
+	manager, directory := localMutationFixture(t)
+	filename := filepath.Join(directory, "notes.txt")
+	writeLocalMutationFile(t, filename, "before")
+	windowsLocalTextFixtureObjectID(t, filename)
+	opened, err := ReadLocalText(t.Context(), LocalTextReadOptions{Path: filename})
+	if err != nil || opened.Contents != "before" {
+		t.Fatalf("open = %+v, %v", opened, err)
+	}
+	if _, err := manager.SaveLocalText(t.Context(), LocalTextSaveRequest{Path: filename, Contents: "after", ExpectedRevision: opened.Revision}); err != nil {
+		t.Fatalf("save = %v", err)
+	}
+	assertLocalMutationFile(t, filename, "after")
+}
+
+func TestWindowsLocalTextSaveAcceptsAnObjectIDAssignedSinceOpening(t *testing.T) {
+	manager, directory := localMutationFixture(t)
+	filename := filepath.Join(directory, "notes.txt")
+	writeLocalMutationFile(t, filename, "before")
+	opened, err := ReadLocalText(t.Context(), LocalTextReadOptions{Path: filename})
+	if err != nil {
+		t.Fatal(err)
+	}
+	windowsLocalTextFixtureObjectID(t, filename)
+	if _, err := manager.SaveLocalText(t.Context(), LocalTextSaveRequest{Path: filename, Contents: "after", ExpectedRevision: opened.Revision}); err != nil {
+		t.Fatalf("save = %v", err)
+	}
+	assertLocalMutationFile(t, filename, "after")
+}
+
 func TestWindowsLocalTextSaveKeepsOwnerGroupDACLStreamsAndOrdinaryAttributes(t *testing.T) {
 	manager, directory := localMutationFixture(t)
 	filename := filepath.Join(directory, "notes.txt")
