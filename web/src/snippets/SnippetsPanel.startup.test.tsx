@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
+import { ApiError } from "../api/client";
 import { withRoute } from "../testing/withRoute";
 import { SnippetsPanel as SnippetsPanelPage } from "./SnippetsPanel";
 import { snippetsApi } from "./api";
@@ -132,6 +133,17 @@ it("ほかのスニペットを割り当ててある接続先では、置き換�
 
   await user.click(screen.getByRole("button", { name: "Replace with this snippet" }));
   expect(snippetsApi.setStartup).toHaveBeenCalledWith("r100", "one", {});
+});
+
+it("割り当てを断られると、自動実行の節に理由を出す", async () => {
+  vi.mocked(snippetsApi.setStartup).mockRejectedValue(new ApiError("startup_snippet_limit", 409, null));
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["r100"]} />);
+  await chooseAlpha(user);
+
+  await user.click(screen.getByRole("button", { name: "Set startup snippet" }));
+
+  expect(await within(startupSection()).findByRole("alert")).toHaveTextContent(/startup snippet/);
 });
 
 it("割り当ててある接続先を一覧に出し、その接続先を選んだ状態で開く", async () => {

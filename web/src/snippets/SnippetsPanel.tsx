@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslate } from "../i18n/context";
 import { EmptyState } from "../ui/EmptyState";
 import { Icon } from "../ui/icons";
+import { InlinePanel } from "../ui/InlinePanel";
 import { PageBoard } from "../ui/PageBoard";
 import { PageHeader } from "../ui/page";
 import { Button, Notice } from "../ui/surface";
@@ -121,10 +122,15 @@ export function SnippetsPanel({
   // 捨てると、始まったジョブを中止できなくなる。
   const openedGeneration = useRequestGeneration();
   const busy = pending.running !== null;
-  // 保存できなかった理由は、保存の帯に出す。operation.error はどの操作の失敗でも立つので、最後に始めたのが保存だった
-  // かを覚えておく。
+  // 失敗した理由は、押したボタンの所に出す。operation.error はどの操作の失敗でも立つので、最後に始めた操作を覚えておく。
   const [lastStarted, setLastStarted] = useState<SnippetAction | null>(null);
   const saveFailure = lastStarted === "save" ? operation.error : "";
+  // failureBelow は、actions のどれかが失敗したときに、そのボタンの下に出す理由である。保存の失敗は、保存の帯に出す。
+  const failureBelow = (...actions: SnippetAction[]) => (
+    operation.error === "" || lastStarted === null || !actions.includes(lastStarted) ? null : (
+      <InlinePanel className="mt-3"><Notice tone="danger" onDismiss={clearError}>{operation.error}</Notice></InlinePanel>
+    )
+  );
   const describeFailure = (error: unknown) => describeSnippetFailure(t, error);
   const selected = opened.kind === "saved" ? opened.id : null;
   const assignedAliases = selected === null ? [] : startupAliasesOf(startupAssignments, selected);
@@ -235,7 +241,7 @@ export function SnippetsPanel({
     touch();
   }
 
-  // 失敗は operation が文にして編集欄の上に出すので、pending.start は断られても reject しない。
+  // 失敗は operation が文にし、押したボタンの所に出すので、pending.start は断られても reject しない。
   function perform<T>(action: SnippetAction, work: () => Promise<T>, options: Pick<RunOptions<T>, "apply"> = {}) {
     return pending.start(action, () => {
       setLastStarted(action);
@@ -405,8 +411,8 @@ export function SnippetsPanel({
   );
   const emptyLibrary = <EmptyState icon="snippets" title={t("snippets.emptyHeading")} action={addButton} />;
   const detailOpen = opened.kind !== "none";
-  // 広い画面で何も開いておらず知らせることも無いあいだは、一覧に全幅を渡し、右側が「選択」だけで大きく空くのを避ける。
-  const listAlone = !compact && !detailOpen && libraryState === "ready" && snippets.length > 0 && operation.error === "";
+  // 広い画面で何も開いていないあいだは、一覧に全幅を渡し、右側が「選択」だけで大きく空くのを避ける。
+  const listAlone = !compact && !detailOpen && libraryState === "ready" && snippets.length > 0;
 
   return (
     <>
@@ -441,7 +447,6 @@ export function SnippetsPanel({
                 {t("snippets.allSnippets")}
               </Button>
             ) : null}
-            {operation.error === "" || saveFailure !== "" ? null : <div className="mb-4"><Notice tone="danger">{operation.error}</Notice></div>}
             {opened.kind === "none" ? (
               // スマホでは何も開いていないあいだ一覧だけを見せるので、空の状態は一覧の側に出す。
               compact || libraryState !== "ready" ? null : snippets.length === 0 ? emptyLibrary : (
@@ -457,6 +462,7 @@ export function SnippetsPanel({
                   inputErrors={inputErrors}
                   changed={draftChanged}
                   saveFailure={saveFailure}
+                  deleteFailure={failureBelow("remove")}
                   deletable={current !== null}
                   saving={pending.running === "save"}
                   deleting={pending.running === "remove"}
@@ -480,6 +486,8 @@ export function SnippetsPanel({
                       running={pending.running === "run"}
                       cancelling={pending.running === "cancel"}
                       busy={busy}
+                      startFailure={failureBelow("preview", "run")}
+                      cancelFailure={failureBelow("cancel")}
                       onTargetsChange={(next) => {
                         setTargets(next);
                         forgetPreview();
@@ -497,6 +505,7 @@ export function SnippetsPanel({
                       sendsSecrets={draftVariables.some((variable) => variable.type === "secret")}
                       assigning={pending.running === "setStartup"}
                       busy={busy}
+                      failure={failureBelow("setStartup", "clearStartup")}
                       onAliasChange={setChosenStartupAlias}
                       onAssign={() => void updateStartup(current.id)}
                       onClear={() => void updateStartup("")}

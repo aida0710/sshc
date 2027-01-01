@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
 import { FieldRow } from "../ui/FieldRow";
@@ -46,6 +47,7 @@ export function SnippetEditor({
   inputErrors,
   changed,
   saveFailure,
+  deleteFailure,
   deletable,
   saving,
   deleting,
@@ -67,6 +69,8 @@ export function SnippetEditor({
   // changed は、保存した内容から変えたか。変えたあいだ、保存の帯を出す。saveFailure は、保存できなかった理由。
   changed: boolean;
   saveFailure: string;
+  // deleteFailure は、削除できなかった理由の知らせで、［削除］の下に出す。
+  deleteFailure: ReactNode;
   // deletable は、保存済みのスニペットを開いているかである。新しいスニペットには削除が無い。
   deletable: boolean;
   saving: boolean;
@@ -182,6 +186,7 @@ export function SnippetEditor({
           <Button kind="dangerText" busy={deleting} busyLabel={t("busy.deleting")} disabled={busy} onClick={onDelete}>
             {t("snippets.delete")}
           </Button>
+          {deleteFailure}
         </div>
       ) : null}
       {changed ? (

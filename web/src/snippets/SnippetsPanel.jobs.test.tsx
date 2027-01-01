@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
@@ -158,6 +158,20 @@ it.each([
 
   expect(await screen.findByRole("alert")).toHaveTextContent(shown);
   expect(screen.queryByRole("button", { name: "Run on these hosts" })).not.toBeInTheDocument();
+});
+
+it("確認を断られると、［実行内容を確認］のある節に理由を出し、閉じられる", async () => {
+  vi.mocked(snippetsApi.preview).mockRejectedValue(new ApiError("snippet_not_found", 404, null));
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["web-1"]} />);
+  await user.click(await screen.findByRole("button", { name: /Alpha/ }));
+  await user.click(screen.getByRole("checkbox", { name: "web-1" }));
+  await user.click(screen.getByRole("button", { name: "Preview execution" }));
+
+  const runSection = screen.getByRole("region", { name: "Run" });
+  const refusal = await within(runSection).findByRole("alert");
+  await user.click(within(refusal).getByRole("button", { name: "Hide this notice" }));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 it("says in words that the run had finished when a cancel is refused, instead of dropping the refusal", async () => {

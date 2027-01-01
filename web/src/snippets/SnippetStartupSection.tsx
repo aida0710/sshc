@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { FieldRow, FieldRowNote } from "../ui/FieldRow";
@@ -23,6 +24,7 @@ export function SnippetStartupSection({
   sendsSecrets,
   assigning,
   busy,
+  failure,
   onAliasChange,
   onAssign,
   onClear,
@@ -39,6 +41,8 @@ export function SnippetStartupSection({
   assigning: boolean;
   // busy は、このページのどれかの操作を待っている間である。終わるまでボタンを止める。
   busy: boolean;
+  // failure は、割り当てるか解除するのを断られた理由の知らせである。無ければ null。
+  failure: ReactNode;
   onAliasChange: (alias: string) => void;
   onAssign: () => void;
   onClear: () => void;
@@ -92,6 +96,7 @@ export function SnippetStartupSection({
             )}
           </div>
         </FieldRow>
+        {failure === null ? null : <FieldRowNote>{failure}</FieldRowNote>}
         {staleAliases.length === 0 ? null : (
           <FieldRowNote>
             <Notice compact>{t("snippets.startupStaleCount", { count: staleAliases.length })}</Notice>
