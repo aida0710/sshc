@@ -429,6 +429,23 @@ describe("ConnectionsPage", () => {
       expect(screen.getByRole("menuitem", { name: "Hide in Connections" })).toBeEnabled();
     });
 
+    it("waits with renaming a connection while the editor of a group has unsaved changes, because renaming a jump host rewrites the group", async () => {
+      vi.mocked(configApi.overview).mockResolvedValue(threeGroups);
+      await renderPage();
+      const user = await openGroupMenu("lab");
+      await user.click(screen.getByRole("menuitem", { name: "Edit" }));
+      await user.type(await screen.findByLabelText("User"), "deploy");
+
+      await user.click(screen.getByRole("button", { name: "Actions for gpu-01" }));
+      expect(screen.getByRole("menuitem", { name: "Rename" })).toBeDisabled();
+      expect(screen.getByRole("menuitem", { name: "Rename" })).toHaveAttribute("title", "Save or discard your unsaved changes first.");
+      await user.keyboard("{Escape}");
+
+      await user.click(screen.getByRole("button", { name: "Discard changes" }));
+      await user.click(screen.getByRole("button", { name: "Actions for gpu-01" }));
+      expect(screen.getByRole("menuitem", { name: "Rename" })).toBeEnabled();
+    });
+
     it("hides only a group with no connections of its own, and shows hidden groups on request", async () => {
       const hidden = { ...threeGroups, metadata: { schemaVersion: 10, presets: [{ id: "default" }], groups: [{ name: "work", hidden: true }] } };
       vi.mocked(configApi.overview).mockResolvedValueOnce(threeGroups).mockResolvedValue(hidden);

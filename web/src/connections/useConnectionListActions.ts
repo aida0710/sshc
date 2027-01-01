@@ -23,6 +23,7 @@ type ConnectionListActionsOptions = {
   editorBesideList: boolean;
   // groupDraftDirty は、グループの編集に保存していない変更があるかである。横に出せなくなっても、編集を閉じずに残す。
   // 並べ替えと非表示は、編集しているグループの設定も書き換え、編集欄が保存済みの値で作り直されるので、そのあいだは止める。
+  // 接続先の名前の変更も、その接続先を既定の踏み台にしているグループの設定を書き換えるので、同じく止める。
   groupDraftDirty: boolean;
   // connectionReplacesList は、接続先の編集か作成が、一覧の代わりに出ているかである。
   connectionReplacesList: boolean;
@@ -177,6 +178,8 @@ export function useConnectionListActions({
     confirmBeforeLeaving(() => void onOpenSSHSessions(aliases), { connectionDraft: true });
   }
 
+  const groupDraftProblem = groupDraftDirty ? t("settings.saveOrDiscardFirst") : undefined;
+
   // groupActionItems は、グループの「…」に並べる操作。グループの編集欄の中の「…」には［編集］を出さない。
   function groupActionItems(name: string, { inEditor = false }: { inEditor?: boolean } = {}): ActionMenuItem[] {
     const memberCount = groupListings.find((group) => group.name === name)?.count ?? 0;
@@ -192,7 +195,6 @@ export function useConnectionListActions({
     const members = new Set(decorated.filter((item) => belongsToGroup(item, name)).map((item) => item.host.identity.alias)).size;
     const connectProblem = connectAllProblem(members);
     const settingsDisabled = movesDisabled || groupDraftDirty;
-    const draftProblem = groupDraftDirty ? t("settings.saveOrDiscardFirst") : undefined;
     return [
       {
         label: t("tree.connectAll"),
@@ -203,15 +205,15 @@ export function useConnectionListActions({
       { label: t("tree.newSubgroup"), onSelect: () => setGroupDialog({ kind: "create", parent: name }), disabled: movesDisabled },
       { label: t("tree.rename"), onSelect: () => setGroupDialog({ kind: "rename", name }), disabled: movesDisabled },
       ...edit,
-      { label: t("tree.moveGroupUp"), onSelect: () => move("up"), disabled: siblings[0] === name || settingsDisabled, title: draftProblem },
-      { label: t("tree.moveGroupDown"), onSelect: () => move("down"), disabled: siblings.at(-1) === name || settingsDisabled, title: draftProblem },
+      { label: t("tree.moveGroupUp"), onSelect: () => move("up"), disabled: siblings[0] === name || settingsDisabled, title: groupDraftProblem },
+      { label: t("tree.moveGroupDown"), onSelect: () => move("down"), disabled: siblings.at(-1) === name || settingsDisabled, title: groupDraftProblem },
       hidden
-        ? { label: t("tree.showGroup"), onSelect: () => void setGroupHidden(name, false), disabled: settingsDisabled, title: draftProblem }
+        ? { label: t("tree.showGroup"), onSelect: () => void setGroupHidden(name, false), disabled: settingsDisabled, title: groupDraftProblem }
         : {
           label: t("tree.hideGroup"),
           onSelect: () => void setGroupHidden(name, true),
           disabled: directMembers > 0 || settingsDisabled,
-          title: directMembers > 0 ? t("tree.hideNeedsEmptyGroup") : draftProblem,
+          title: directMembers > 0 ? t("tree.hideNeedsEmptyGroup") : groupDraftProblem,
         },
       { label: t("tree.deleteEllipsis"), tone: "danger", onSelect: () => setGroupDialog({ kind: "delete", name, memberCount }), disabled: movesDisabled },
     ];
@@ -220,7 +222,7 @@ export function useConnectionListActions({
   function connectionActionItems(host: HostEntry): ActionMenuItem[] {
     return [
       { label: t("tree.connect"), onSelect: () => void onOpenSSHSession(host.identity.alias) },
-      { label: t("tree.rename"), onSelect: () => setRenamingConnection(host), disabled: movesDisabled },
+      { label: t("tree.rename"), onSelect: () => setRenamingConnection(host), disabled: movesDisabled || groupDraftDirty, title: groupDraftProblem },
       { label: t("tree.duplicate"), onSelect: () => void duplicateAndTell(host.identity), disabled: movesDisabled },
       { label: t("tree.moveToGroup"), onSelect: () => setMoving([host]), disabled: movesDisabled },
       { label: t("tree.deleteEllipsis"), tone: "danger", onSelect: () => setDeleting([host]), disabled: movesDisabled },
