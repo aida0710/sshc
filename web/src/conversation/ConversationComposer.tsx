@@ -40,6 +40,14 @@ const buttonDisc = "flex size-9 items-center justify-center rounded-full";
 // 画像の半分を覆う。
 const removeDisc = "flex size-5 items-center justify-center rounded-full border border-line bg-card shadow-float";
 
+// holdsTextBesideFiles は、貼り付けるものに、ファイルの名前のほかの文字があるかを返す。表計算のセルのコピーなどは、文字と、
+// それを描いた画像の両方を持つので、ターミナルへの貼り付けと同じく文字を貼り付ける。ファイルをコピーしたときは、その名前が
+// 文字としても入ることがある。
+function holdsTextBesideFiles(pasted: DataTransfer): boolean {
+  const fileNames = [...pasted.files].map((file) => file.name);
+  return pasted.getData("text/plain").split(/[\r\n]+/u).some((line) => line !== "" && !fileNames.includes(line));
+}
+
 // ConversationComposer は、チャットの入力欄である。打った文は、ターミナルの Claude Code に貼り付けとして送る。
 // 欄と、画像のボタンと、送信を1枚のカードに入れ、文が2行目に入るとボタンを欄の下の段に分けて、カードごと上へ伸ばす。
 // Claude Code が作業しているあいだは、送信の代わりに止めるボタンが出て、文を打つと送信に戻る（送った文は Claude Code
@@ -104,7 +112,7 @@ export function ConversationComposer({ field, text, sendable, placeholder, enter
 
   function pasted(event: ClipboardEvent<HTMLTextAreaElement>) {
     const pastedImages = [...event.clipboardData.files].filter((file) => attachableImageTypes.includes(file.type));
-    if (pastedImages.length === 0 || !canAttach) return;
+    if (pastedImages.length === 0 || !canAttach || holdsTextBesideFiles(event.clipboardData)) return;
     event.preventDefault();
     onAttachImages(pastedImages);
   }

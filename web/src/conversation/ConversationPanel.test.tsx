@@ -408,6 +408,25 @@ describe("ConversationPanel", () => {
     expect(given.attachImages).toHaveBeenCalledWith([picture]);
   });
 
+  // pasteWithPicture は、画像 picture と文字 text を持つものを、入力欄に貼り付ける。fireEvent は、貼り付けをブラウザに
+  // 任せたとき true を返す。
+  function pasteWithPicture(picture: File, text: string): boolean {
+    return fireEvent.paste(screen.getByRole("textbox"), { clipboardData: { files: [picture], getData: (type: string) => type === "text/plain" ? text : "" } });
+  }
+
+  it.each([["画像だけ", ""], ["画像と、そのファイルの名前", "shot.png"]])("%sを貼り付けると、入力欄に付ける", (_pasted, text) => {
+    const given = renderPanel(conversationOf([]));
+    const picture = new File(["x"], "shot.png", { type: "image/png" });
+    expect(pasteWithPicture(picture, text)).toBe(false);
+    expect(given.attachImages).toHaveBeenCalledWith([picture]);
+  });
+
+  it("文字と画像の両方を持つもの（表計算のセルなど）を貼り付けると、画像を付けずに文字を貼り付ける", () => {
+    const given = renderPanel(conversationOf([]));
+    expect(pasteWithPicture(new File(["x"], "image.png", { type: "image/png" }), "a\tb")).toBe(true);
+    expect(given.attachImages).not.toHaveBeenCalled();
+  });
+
   it("ここで答えられない問いは、ターミナルで答えるよう案内する", async () => {
     const given = renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "確認します" }]), { programStatus: { state: "blocked", kind: "question", version: 1, changedAt: "2026-12-08T09:00:00Z" } });
     expect(screen.getByText("Claude Code is waiting for an answer.")).toBeInTheDocument();
