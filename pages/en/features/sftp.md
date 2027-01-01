@@ -198,7 +198,8 @@ The sshc engine streams the data between the two SFTP connections without a plai
 
 - An uploaded file is given the modification time of its source (browser uploads, the CLI's `put`, host-to-host copies and transfers with the engine's disk).
 - A newly created file gets the server's default permissions (its umask).
-- A replaced file keeps its own permissions.
+- A replaced file keeps its own permissions. It also keeps its owner and group as far as the connected user is allowed to set them. Saving in the editor works the same way.
+- A host-to-host copy gives the file the permissions of its source, whether it creates the file or replaces one.
 
 ### Files on the engine's machine
 
