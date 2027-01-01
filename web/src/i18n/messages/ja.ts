@@ -1306,6 +1306,7 @@ export const ja = {
   "terminal.reconnectStopped": "SSHの接続が切断され、自動再接続を停止しました。",
   "terminal.notReconnecting": "このセッションは再接続待ちではありません。",
   "terminal.openFailed": "ターミナルを開けませんでした。",
+  "terminal.input": "ターミナルへの入力",
   "terminal.keyBar": "画面上のキー",
   "terminal.composer": "送信テキストの入力欄",
   "terminal.composerField": "送信するテキスト",
