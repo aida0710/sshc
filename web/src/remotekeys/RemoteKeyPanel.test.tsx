@@ -327,6 +327,36 @@ describe("RemoteKeyPanel", () => {
     expect(screen.queryByRole("button", { name: "Register the key" })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["host_key_unknown", 422, "The key was not registered. The host key is not in known_hosts. Add it in Known Hosts, then try again."],
+    ["connect_refused", 422, "The key was not registered. The connection was refused."],
+    ["registration_failed", 500, "The key was not registered. The remote host was left as it was."],
+  ])("登録できなかった理由（%s）を、内部のcodeではなく文で伝える", async (code, status, message) => {
+    await fetchPlan(buildApi({ register: vi.fn().mockRejectedValue(new ApiError(code, status, null)) }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Register the key" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(message);
+    expect(alert).not.toHaveTextContent(code);
+  });
+
+  it("登録が途中で止まると、接続先のエラーと手動の手順を出し、接続先を変更していないとは言わない", async () => {
+    await fetchPlan(buildApi({
+      register: vi.fn().mockRejectedValue(new ApiError("registration_incomplete", 422, {
+        code: "registration_incomplete", message: "request rejected", detail: "touch: authorized_keys: Permission denied\n",
+      })),
+    }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Register the key" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The registration did not finish.");
+    expect(alert).toHaveTextContent("Error from the host: touch: authorized_keys: Permission denied");
+    expect(alert).not.toHaveTextContent("left as it was");
+    expect(await screen.findByText(/Append the public key line shown above/)).toBeInTheDocument();
+  });
+
   it("will not register until an unavoidable executable directive is acknowledged", async () => {
     const api = buildApi({
       plan: vi.fn().mockResolvedValue({ ...plan, executableDirectives: [proxyCommand] }),
@@ -363,7 +393,7 @@ describe("RemoteKeyPanel", () => {
     expect(within(confirmation).getByLabelText("実行されるコマンドを確認しました")).toBeVisible();
   });
 
-  it("says the plan failed, without the refusal's internal code, and never offers a confirmation", async () => {
+  it("says the public key line is wrong, without the refusal's internal code, and never offers a confirmation", async () => {
     const api = buildApi({
       plan: vi.fn().mockRejectedValue(
         new ApiError("invalid_public_key", 400, {
@@ -377,7 +407,7 @@ describe("RemoteKeyPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Show what this would do" }));
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("The change could not be described.");
+    expect(alert).toHaveTextContent("The public key line is not in the expected form.");
     expect(alert).not.toHaveTextContent("invalid_public_key");
     expect(screen.queryByRole("region", { name: "Confirm remote registration" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Register the key" })).toBeDisabled();

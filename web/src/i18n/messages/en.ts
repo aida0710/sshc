@@ -3372,8 +3372,24 @@ export const en = {
   "rk.planFailed": "The change could not be described. Nothing was contacted.",
   "rk.configNotConfirmable":
     "The change could not be described because an Include in the SSH configuration cannot be read the way OpenSSH reads it, such as an unreadable file, a path containing ${…}, a cycle or nesting that is too deep, or because the configuration it reads adds up to more than 4 MiB. Fix the configuration and check again. Nothing was contacted.",
+  "rk.invalidPublicKey":
+    "The public key line is not in the expected form. Enter one OpenSSH public key on one line, starting with its type, such as ssh-ed25519.",
   "rk.registerFailed":
     "The key was not registered. The remote host was left as it was.",
+  "rk.notRegisteredBecause": "The key was not registered. {reason}",
+  "rk.hostKeyUnknown":
+    "The host key is not in known_hosts. Add it in Known Hosts, then try again.",
+  "rk.hostKeyChanged":
+    "The host key changed. Find out why it changed, delete the old key in Known Hosts, then try again.",
+  "rk.authenticationRejected":
+    "The server rejected authentication. Registration never asks for a password. Check the key it uses, or assign a password saved in the Vault to this connection, then try again.",
+  "rk.proxyAuthenticationRequired":
+    "The ProxyCommand needs authentication. Connect to this host in a terminal, follow the login instructions, then try again.",
+  "rk.vpnRouteRefused":
+    "The VPN route could not be prepared. Check the settings of the connection's VPN profile.",
+  "rk.registrationIncomplete":
+    "The registration did not finish. ~/.ssh and authorized_keys may already have been created or had their permissions changed on the host.",
+  "rk.withRemoteOutput": "{message} Error from the host: {output}",
   "rk.publicKeyUnreadable":
     "The selected public key could not be read. No connection was attempted.",
   "rk.confirmHeading": "Confirm remote registration",

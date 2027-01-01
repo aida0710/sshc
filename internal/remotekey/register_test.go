@@ -192,6 +192,39 @@ func TestRegisterReportsAnExistingKeyAndAnUnsupportedRemote(t *testing.T) {
 	}
 }
 
+// Routine は途中の行で止まっても、それより前の変更は済んでいる。POSIX シェルが無い接続先とは別の失敗にする。
+func TestRegisterReportsARoutineThatDidNotFinishApartFromAnUnsupportedRemote(t *testing.T) {
+	key, _, err := remotekey.ParsePublicKey(keyLine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registration := remotekey.Registration{Report: effective.Report{}, Alias: "bastion", Key: key}
+
+	stopped := &scriptedRunner{outputs: []sshclient.Output{
+		{Stdout: []byte(remotekey.ProbeMarker + "\n")},
+		{Stderr: []byte("touch: authorized_keys: Permission denied\n"), ExitCode: 1},
+	}}
+	result, err := newService(stopped).Register(context.Background(), registration)
+	if !errors.Is(err, remotekey.ErrRegistrationIncomplete) || errors.Is(err, remotekey.ErrUnsupportedRemote) {
+		t.Fatalf("Register = %v, want ErrRegistrationIncomplete", err)
+	}
+	if !strings.Contains(result.Stderr, "Permission denied") {
+		t.Errorf("stderr = %q, want what the remote reported", result.Stderr)
+	}
+
+	disconnected := errors.New("connection lost")
+	service := newService(&scriptedRunner{})
+	service.Run = func(_ context.Context, _ sshclient.Target, command sshclient.Command) (sshclient.Output, error) {
+		if command.Line == remotekey.ProbeCommand {
+			return sshclient.Output{Stdout: []byte(remotekey.ProbeMarker + "\n")}, nil
+		}
+		return sshclient.Output{}, disconnected
+	}
+	if _, err := service.Register(context.Background(), registration); !errors.Is(err, remotekey.ErrRegistrationIncomplete) || !errors.Is(err, disconnected) {
+		t.Fatalf("Register = %v, want ErrRegistrationIncomplete wrapping the connection's failure", err)
+	}
+}
+
 func TestRegisterRefusesUntilExecutableDirectivesAreAcknowledged(t *testing.T) {
 	runner := &scriptedRunner{}
 	key, _, err := remotekey.ParsePublicKey(keyLine)

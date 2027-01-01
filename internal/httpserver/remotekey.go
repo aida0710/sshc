@@ -84,7 +84,26 @@ func remoteKeyProblem(c *echo.Context, err error) error {
 	case errors.Is(err, validate.ErrUnsafeAlias):
 		return problem(c, http.StatusBadRequest, "unsafe_alias")
 	}
+	// 接続できなかった理由は、ターミナルの接続と同じ語で返す。
+	if code, known := connectProblem(err); known {
+		return problem(c, http.StatusUnprocessableEntity, code)
+	}
+	if code, known := knownConnectFailure(err); known {
+		return problem(c, http.StatusUnprocessableEntity, code)
+	}
 	return unexpectedProblem(c, "registration_failed", err)
+}
+
+// problemRegistrationIncomplete は、接続先で登録のコマンドを始めたが、最後まで走ったことを確かめられなかったことを
+// 表す語である。
+const problemRegistrationIncomplete = "registration_incomplete"
+
+// incompleteRegistration は、途中で止まった登録を、接続先の標準エラーを添えて返す。止まった理由は、そこにしか
+// 書かれていないことが多い。
+func (h RemoteKeyHandlers) incompleteRegistration(c *echo.Context, result remotekey.Result, cause error) error {
+	logUnexpectedFailure(c, problemRegistrationIncomplete, cause)
+	return problemDetail(c, http.StatusUnprocessableEntity, problemRegistrationIncomplete,
+		platform.SanitiseHomePaths(result.Stderr, h.Diagnostics.Home()))
 }
 
 // Plan は接続先に接続せずに変更内容を説明する。
@@ -142,6 +161,9 @@ func (h RemoteKeyHandlers) Register(c *echo.Context) error {
 	result, err := h.Service.Register(c.Request().Context(), remotekey.Registration{
 		Report: prepared.report, Alias: request.Alias, Key: prepared.key, Acknowledged: request.AcknowledgeExecutable,
 	})
+	if errors.Is(err, remotekey.ErrRegistrationIncomplete) {
+		return h.incompleteRegistration(c, result, err)
+	}
 	if err != nil {
 		return remoteKeyProblem(c, err)
 	}
