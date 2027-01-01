@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   listLocal: vi.fn(),
   readText: vi.fn(),
+  saveText: vi.fn(),
   upload: vi.fn(),
   mkdir: vi.fn(),
   createEmptyFile: vi.fn(),
@@ -46,7 +47,11 @@ const clipboard = vi.hoisted(() => ({ writeText: vi.fn(async () => undefined) })
 
 vi.mock("./api", () => ({ sftpApi: api }));
 // The details dialog previews text in the editor; jsdom cannot run Monaco.
-vi.mock("../editor/MonacoEditor", () => ({ MonacoEditor: ({ value }: { value: string }) => <pre>{value}</pre> }));
+vi.mock("../editor/MonacoEditor", () => ({
+  MonacoEditor: ({ value, onChange, readOnly }: { value: string; onChange: (value: string) => void; readOnly: boolean }) => readOnly
+    ? <pre>{value}</pre>
+    : <textarea aria-label="Remote file contents" value={value} onChange={(event) => onChange(event.currentTarget.value)} />,
+}));
 vi.mock("./chmodApi", async (importOriginal) => ({
   ...await importOriginal<typeof import("./chmodApi")>(), chmodApi: permissions,
 }));
@@ -1791,6 +1796,118 @@ describe("SFTPPanel uploads", () => {
     deliver();
     expect(await screen.findByRole("dialog", { name: "edge:/remote/notes.txt" })).toBeVisible();
     expect(screen.queryByText("Opening the file…")).not.toBeInTheDocument();
+  });
+
+  describe("エディタを開いているあいだの、一覧の読み直し", () => {
+    const notes = { name: "notes.txt", path: "/remote/notes.txt", type: "file" as const, size: 5, mode: "0644", modifiedAt: "", revision: "rev" };
+    const old = { ...notes, name: "old.txt", path: "/remote/old.txt", revision: "old" };
+    const openedText = { entry: notes, contents: "hello", revision: "rev" };
+
+    async function chooseAction(name: string, action: string) {
+      await userEvent.click(await screen.findByRole("button", { name }));
+      await userEvent.click(screen.getByRole("button", { name: `Actions for ${name}` }));
+      await userEvent.click(screen.getByRole("menuitem", { name: action }));
+    }
+
+    async function queueDeletion(name: string) {
+      await chooseAction(name, "Delete");
+      const confirmation = screen.getByRole("dialog", { name: "Delete 1 item from edge?" });
+      await userEvent.click(within(confirmation).getByRole("button", { name: "Delete" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    }
+
+    async function finishQueuedDeletion() {
+      for (const job of sftpTransferManager.getSnapshot()) await api.updateTransfer(job.id, "complete");
+      await act(() => sftpTransferManager.reconcile());
+    }
+
+    const findEditedText = () => screen.findByRole("textbox", { name: "Remote file contents" });
+
+    beforeEach(() => {
+      api.list.mockResolvedValue({ path: "/remote", entries: [notes, old] });
+      api.readText.mockResolvedValue(openedText);
+    });
+
+    it("バックグラウンドの削除が完了すると、一覧だけが変わり、読み直しを待つあいだに入力した文字とフォーカスはエディタに残る", async () => {
+      render(<SFTPPanel aliases={["edge"]} showTransfers={false} />);
+      await chooseHost("edge");
+      await queueDeletion("old.txt");
+      await chooseAction("notes.txt", "Edit file");
+      const editedText = await findEditedText();
+
+      let deliverListing: () => void = () => undefined;
+      api.list.mockImplementationOnce(() => new Promise((resolve) => {
+        deliverListing = () => resolve({ path: "/remote", entries: [notes] });
+      }));
+      await finishQueuedDeletion();
+      await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
+      await userEvent.type(editedText, " there");
+      deliverListing();
+
+      await waitFor(() => expect(screen.queryByRole("button", { name: "old.txt" })).toBeNull());
+      expect(screen.getByRole("textbox", { name: "Remote file contents" })).toHaveValue("hello there");
+      expect(editedText).toHaveFocus();
+    });
+
+    it("編集中にバックグラウンドの削除が完了すると、保存したあとに一覧を読み直し、エディタは開いたままになる", async () => {
+      render(<SFTPPanel aliases={["edge"]} showTransfers={false} />);
+      await chooseHost("edge");
+      await queueDeletion("old.txt");
+      await chooseAction("notes.txt", "Edit file");
+      await userEvent.type(await findEditedText(), " there");
+      await finishQueuedDeletion();
+
+      api.saveText.mockResolvedValue({ entry: { ...notes, revision: "saved" }, contents: "hello there", revision: "saved" });
+      api.list
+        // 保存したファイルのフォルダの読み直し。
+        .mockResolvedValueOnce({ path: "/remote", entries: [notes, old] })
+        // 保存で未編集に戻ったあとの、削除の結果の読み直し。
+        .mockResolvedValueOnce({ path: "/remote", entries: [notes] });
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(screen.queryByRole("button", { name: "old.txt" })).toBeNull());
+      expect(await findEditedText()).toHaveValue("hello there");
+    });
+
+    it("ファイルを読み込んでいるあいだにバックグラウンドの削除が完了しても、エディタが開く", async () => {
+      render(<SFTPPanel aliases={["edge"]} showTransfers={false} />);
+      await chooseHost("edge");
+      await queueDeletion("old.txt");
+      let deliverText: () => void = () => undefined;
+      api.readText.mockImplementationOnce(() => new Promise((resolve) => { deliverText = () => resolve(openedText); }));
+      await chooseAction("notes.txt", "Edit file");
+
+      api.list.mockResolvedValue({ path: "/remote", entries: [notes] });
+      await finishQueuedDeletion();
+      await waitFor(() => expect(screen.queryByRole("button", { name: "old.txt" })).toBeNull());
+      deliverText();
+
+      expect(await findEditedText()).toHaveValue("hello");
+    });
+
+    it("名前の変更を取り消しているあいだに開いたエディタは、取り消しが終わっても編集中の内容を残す", async () => {
+      const renamed = { ...old, name: "diary.txt", path: "/remote/diary.txt" };
+      render(<SFTPPanel aliases={["edge"]} showTransfers={false} />);
+      await chooseHost("edge");
+      await chooseAction("old.txt", "Rename");
+      const dialog = screen.getByRole("dialog", { name: "Rename" });
+      fireEvent.change(within(dialog).getByRole("textbox", { name: "New name" }), { target: { value: "diary.txt" } });
+      api.list.mockResolvedValue({ path: "/remote", entries: [notes, renamed] });
+      await userEvent.click(within(dialog).getByRole("button", { name: "Rename" }));
+
+      let finishUndo: () => void = () => undefined;
+      api.rename.mockImplementationOnce(() => new Promise<void>((resolve) => { finishUndo = resolve; }));
+      await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+      await chooseAction("notes.txt", "Edit file");
+      const editedText = await findEditedText();
+      await userEvent.type(editedText, " there");
+      api.list.mockResolvedValue({ path: "/remote", entries: [notes, old] });
+      finishUndo();
+
+      expect(await screen.findByRole("button", { name: "old.txt" })).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Remote file contents" })).toHaveValue("hello there");
+      expect(editedText).toHaveFocus();
+    });
   });
 
   it("opens the transfer manager once for each download or upload request, however many jobs it makes", async () => {

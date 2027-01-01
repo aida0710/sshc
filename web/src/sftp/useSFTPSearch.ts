@@ -81,7 +81,9 @@ export function useSFTPSearch({
   // reloading the directory the user is not looking at would be no answer.
   function refreshAfterChange(directory: string, targetAlias: string): Promise<unknown> {
     if (search !== null) return runSearch(search.query, search.root);
-    return browser.load(directory, { alias: targetAlias });
+    // 表示中のフォルダの読み直しなので、refresh を付ける。付けないとフォルダの移動として扱われ、バックグラウンドの
+    // 削除や、名前の変更の取り消しが終わったときに、そのあいだに開いたエディタが編集中の内容ごと閉じる。
+    return browser.load(directory, { alias: targetAlias, refresh: true });
   }
 
   function refreshCurrent() {
