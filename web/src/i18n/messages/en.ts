@@ -4012,6 +4012,7 @@ export const en = {
   "keys.stateInUse": "in use",
   "keys.stateAttention": "needs attention",
   "keys.usedByNothing": "No connection references this key",
+  "keys.referrerOutsideBlocks": "Outside any Host or Match block",
   "keys.inspectorLabel": "Key details",
   "keys.colActions": "Actions",
   "keys.permissionRisk": "Permissions too open",
@@ -4051,8 +4052,8 @@ export const en = {
   "keys.trashConfirmHeading": "Move {path} to the trash",
   "keys.trashExplain": "These files move together, because they are one key:",
   "keys.trashReferences":
-    "{count} Host block(s) still reference this key. After the move, their IdentityFile lines will reference a missing file. ssh reports the error and then tries other authentication methods.",
-  "keys.trashNoReferences": "No Host block references this key.",
+    "{count} configuration line(s) still reference this key. After the move, they will reference a missing file. ssh reports the error and then tries other authentication methods.",
+  "keys.trashNoReferences": "No configuration line references this key.",
   "keys.trashIsRecoverable":
     "Nothing is deleted. The files move into the trash, which the Trash entry of the group list opens to restore them.",
   "keys.trashConfirm": "Move it to the trash",

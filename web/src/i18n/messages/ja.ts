@@ -4003,6 +4003,7 @@ export const ja = {
   "keys.stateInUse": "使用中",
   "keys.stateAttention": "確認が必要",
   "keys.usedByNothing": "この鍵を参照する接続はありません",
+  "keys.referrerOutsideBlocks": "HostとMatchのブロックの外",
   "keys.inspectorLabel": "鍵の詳細",
   "keys.colActions": "操作",
   "keys.permissionRisk": "ファイル権限が緩すぎます",
@@ -4042,8 +4043,8 @@ export const ja = {
   "keys.trashConfirmHeading": "{path}をゴミ箱へ移動",
   "keys.trashExplain": "同じ鍵に属するため、次のファイルをまとめて移動します：",
   "keys.trashReferences":
-    "{count}件のHostブロックがこの鍵を参照しています。移動後、そのIdentityFile行は存在しないファイルを参照します。sshはエラーを表示した後、他の認証方法を試します。",
-  "keys.trashNoReferences": "この鍵を参照するHostブロックはありません。",
+    "設定の{count}行がこの鍵を参照しています。移動後、これらの行は存在しないファイルを参照します。sshはエラーを表示した後、他の認証方法を試します。",
+  "keys.trashNoReferences": "この鍵を参照する設定はありません。",
   "keys.trashIsRecoverable":
     "ファイルは削除されず、ゴミ箱へ移動します。グループの一覧の「ゴミ箱」から復元できます。",
   "keys.trashConfirm": "ゴミ箱へ移動する",

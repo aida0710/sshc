@@ -1481,6 +1481,21 @@ describe("KeysScreen", () => {
     await waitFor(() => expect(api.trash).toHaveBeenCalled());
   });
 
+  it("names each place that references the key before a trash move, in a Host block or not", async () => {
+    const user = userEvent.setup();
+    const inventory = buildInventory();
+    const [inHost] = inventory.items[0]!.references;
+    inventory.items[0]!.references = [inHost!, { ...inHost!, hostPatterns: [], condition: "", line: 1 }];
+    render(<KeysScreen api={buildApi({ inventory: vi.fn().mockResolvedValue(inventory) })} />);
+
+    const actions = await openKeyActions((await screen.findByRole("button", { name: "id_work" })).closest("tr")!);
+    await user.click(within(actions).getByRole("menuitem", { name: "Move to trash" }));
+
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("build-* · /home/.ssh/config:2")).toBeInTheDocument();
+    expect(dialog.getByText("Outside any Host or Match block · /home/.ssh/config:1")).toBeInTheDocument();
+  });
+
   it("offers to undo moving a key to the trash, and undoing restores it from the trash", async () => {
     const user = userEvent.setup();
     const api = buildApi({

@@ -1,7 +1,7 @@
 import { codeText, type CodeMessages } from "../i18n/codeText";
 import type { Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
-import type { KeyVariant } from "./api";
+import type { KeyReference, KeyVariant } from "./api";
 
 
 export const noteLabels: Record<string, MessageKey> = {
@@ -44,6 +44,18 @@ const unresolvedReasons: CodeMessages = {
 
 export function describeUnresolvedReason(reason: string, t: Translate): string {
   return codeText(t, reason, { messages: unresolvedReasons, fallback: "keys.unresolvedReason.unknown" });
+}
+
+// describeReferrer は、鍵を参照している行が設定のどの部分にあるかを返す。Hostのパターンか、Matchの条件である。
+// どちらのブロックにも入っていない行には名前が無いので、ブロックの外にあると言う。
+export function describeReferrer(reference: KeyReference, t: Translate): string {
+  if (reference.hostPatterns.length > 0) return reference.hostPatterns.join(" ");
+  return reference.condition === "" ? t("keys.referrerOutsideBlocks") : reference.condition;
+}
+
+// describeReferrerWithLocation は、describeReferrer に、その行のファイルと行番号を添える。
+export function describeReferrerWithLocation(reference: KeyReference, t: Translate): string {
+  return `${describeReferrer(reference, t)} · ${reference.configPath}:${reference.line}`;
 }
 
 // The engine names algorithms as internal/keys/material.go does; the page writes them as OpenSSH users
