@@ -2,7 +2,7 @@ import { act, createEvent, fireEvent, render, screen, within } from "@testing-li
 import { fakeSettingsServer } from "../testing/settingsServer";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HostEntry, Overview } from "../api/config";
 import { ConnectionGroupFacets } from "./ConnectionGroupFacets";
 import { ConnectionTree, type ConnectionTreeProps, type HostSelection, type Scope } from "./ConnectionTree";
@@ -519,6 +519,65 @@ describe("the connection list and the list of groups", () => {
           { path: "config", alias: "bastion", group: "" },
         ],
       }, "empty");
+    });
+
+    describe("with a long press", () => {
+      // 長押しとみなされるまで待つ時間。useLongPress の 450 ms より長い。
+      const heldMs = 600;
+
+      function LongPressTree({ compact, onOpen }: { compact: boolean; onOpen: (alias: string) => void }) {
+        const [checked, setChecked] = useState(emptyMultiSelection);
+        const [selectionMode, setSelectionMode] = useState(false);
+        return (
+          <ConnectionLists
+            compact={compact}
+            onSelect={(opened) => onOpen(opened.identity.alias)}
+            checked={checked}
+            onCheckedChange={setChecked}
+            selectionMode={selectionMode}
+            onSelectionModeChange={setSelectionMode}
+          />
+        );
+      }
+
+      function longPress(name: string) {
+        const row = screen.getByRole("button", { name });
+        fireEvent.pointerDown(row, { pointerType: "touch" });
+        act(() => { vi.advanceTimersByTime(heldMs); });
+        fireEvent.pointerUp(row, { pointerType: "touch" });
+        fireEvent.click(row);
+      }
+
+      beforeEach(() => { vi.useFakeTimers(); });
+      afterEach(() => { vi.useRealTimers(); });
+
+      it("starts choosing on a phone, where a tap then chooses instead of opening", () => {
+        const onOpen = vi.fn();
+        render(<LongPressTree compact onOpen={onOpen} />);
+        longPress("nas");
+        fireEvent.click(screen.getByRole("button", { name: "bastion" }));
+        expect(chosen()).toEqual(["nas", "bastion"]);
+        expect(onOpen).not.toHaveBeenCalled();
+      });
+
+      it("opens the connection on a PC with a touch screen, which has no way out of choosing", () => {
+        const onOpen = vi.fn();
+        render(<LongPressTree compact={false} onOpen={onOpen} />);
+        longPress("nas");
+        expect(chosen()).toEqual([]);
+        expect(onOpen).toHaveBeenCalledExactlyOnceWith("nas");
+      });
+
+      it("opens connections again once the window is widened to the PC layout while choosing", () => {
+        const onOpen = vi.fn();
+        const { rerender } = render(<LongPressTree compact onOpen={onOpen} />);
+        longPress("nas");
+        fireEvent.click(screen.getByRole("button", { name: "nas" }));
+
+        rerender(<LongPressTree compact={false} onOpen={onOpen} />);
+        fireEvent.click(screen.getByRole("button", { name: "bastion" }));
+        expect(onOpen).toHaveBeenCalledExactlyOnceWith("bastion");
+      });
     });
   });
 });
