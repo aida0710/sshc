@@ -103,7 +103,7 @@ export function useSFTPSearch({
     return runSearch({ query: current.query, root: current.root, mode: current.mode }, { ...reading, refresh: running?.refresh ?? true });
   }
 
-  // Whether a completed deletion at `target` touches what is on screen.
+  // covers は、target の項目が無くなると（削除か移動）、今見せている行が変わるか。
   function covers(target: string, parentOf: (candidate: string) => string): boolean {
     if (search === null) return parentOf(target) === path;
     return search.root === "/" || target === search.root || target.startsWith(`${search.root}/`);
