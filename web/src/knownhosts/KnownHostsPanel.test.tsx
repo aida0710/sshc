@@ -1,13 +1,12 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KnownHostsPanel } from "./KnownHostsPanel";
 import { ApiError } from "../api/client";
 import { LanguageProvider } from "../i18n/context";
 import { toastVisibleMs } from "../ui/toastContext";
 import { ToastProvider } from "../ui/ToastProvider";
-import type { KnownHostCandidate } from "../api/knownHosts";
-import type { KnownHostsApi, KnownHostsResponse } from "../api/knownHosts";
+import type { KnownHostCandidate, KnownHostEntry, KnownHostsApi, KnownHostsResponse } from "../api/knownHosts";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -23,6 +22,10 @@ const entry = {
   fingerprint: "SHA256:bytFrSjxj2qRszG8sHhWN+YO3b9vDSU3gQtMorwKpEs",
   comment: "admin@example",
 };
+
+// ssh は、@revoked の行の鍵を提示するホストへの接続を拒否し、@cert-authority の行の鍵が署名した証明書を信頼する。
+const revoked = { ...entry, line: 3, digest: "c".repeat(64), marker: "@revoked", hosts: ["*.dunlin.example"] };
+const authority = { ...entry, line: 4, digest: "d".repeat(64), marker: "@cert-authority", hosts: ["*.pelican.example"] };
 
 const candidateFingerprint = "SHA256:bytFrSjxj2qRszG8sHhWN+YO3b9vDSU3gQtMorwKpEs";
 const candidateKey = "AAAAC3NzaC1lZDI1NTE5AAAAIPr0nHGmQb99GXmUofxJM4BXGwGzO0jGsQFBspODbkvS";
@@ -51,6 +54,20 @@ function buildApi(overrides: Partial<KnownHostsApi> = {}): KnownHostsApi {
     addKnownHost: vi.fn().mockResolvedValue({ changed: true, transactionId: "tx-2" }),
     ...overrides,
   };
+}
+
+// apiOverFile は、sshc エンジンと同じく、語に一致する行だけを返し、削除した行を次の一覧から除く。
+function apiOverFile(...lines: KnownHostEntry[]): KnownHostsApi {
+  let entries = lines;
+  return buildApi({
+    knownHosts: vi.fn(async (query: string) => ({
+      path: "~/.ssh/known_hosts", entries: entries.filter((line) => line.hosts.some((host) => host.includes(query))),
+    })),
+    deleteKnownHosts: vi.fn(async (targets: { line: number }[]) => {
+      entries = entries.filter((line) => targets.every((target) => target.line !== line.line));
+      return { changed: true, transactionId: "tx-1" };
+    }),
+  });
 }
 
 async function openAddForm(api: KnownHostsApi) {
@@ -127,6 +144,26 @@ describe("KnownHostsPanel", () => {
     expect(screen.queryByText(/\|1\|/)).toBeNull();
   });
 
+  it("marks a revoked key and a certificate authority, and leaves the revoked one out of the trusted count", async () => {
+    render(<KnownHostsPanel api={buildApi({ knownHosts: vi.fn().mockResolvedValue({ path: "~/.ssh/known_hosts", entries: [entry, revoked, authority] }) })} />);
+
+    expect(within(await screen.findByRole("row", { name: /\*\.dunlin\.example/ })).getByText("revoked")).toBeVisible();
+    expect(within(screen.getByRole("row", { name: /\*\.pelican\.example/ })).getByText("certificate authority")).toBeVisible();
+    expect(within(screen.getByRole("row", { name: /bastion\.example\.com/ })).queryByText(/revoked|authority/)).toBeNull();
+    expect(screen.getByText("Trusted entries").nextSibling).toHaveTextContent("2");
+  });
+
+  it("says that deleting a revoked line lifts the revocation, and says nothing of it for other lines", async () => {
+    render(<KnownHostsPanel api={buildApi({ knownHosts: vi.fn().mockResolvedValue({ path: "~/.ssh/known_hosts", entries: [entry, revoked] }) })} />);
+
+    await userEvent.click(within(await screen.findByRole("row", { name: /\*\.dunlin\.example/ })).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(/Deleting the line lifts the revocation/);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await userEvent.click(within(screen.getByRole("row", { name: /bastion\.example\.com/ })).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByRole("dialog")).not.toHaveTextContent(/revo/);
+  });
+
   it("keeps the listing of the latest query when an earlier search answers last", async () => {
     const path = "~/.ssh/known_hosts";
     const web0 = { ...entry, line: 3, hosts: ["web0.example.com"] };
@@ -146,6 +183,39 @@ describe("KnownHostsPanel", () => {
 
     expect(screen.getByRole("row", { name: /web01\.example\.com/ })).toBeInTheDocument();
     expect(screen.queryByRole("row", { name: /web0\.example\.com/ })).toBeNull();
+  });
+
+  it("keeps the search box and says that nothing matches when a search finds no key", async () => {
+    render(<KnownHostsPanel api={apiOverFile(entry, authority)} />);
+    const search = await screen.findByLabelText("Search");
+
+    await userEvent.type(search, "no-such-host");
+
+    expect(await screen.findByText("No host key matches the search.")).toBeVisible();
+    expect(search).toBeVisible();
+    expect(search).toHaveValue("no-such-host");
+    expect(screen.queryByRole("heading", { name: "No trusted host keys yet" })).toBeNull();
+
+    await userEvent.clear(search);
+    expect(await screen.findByRole("row", { name: /bastion\.example\.com/ })).toBeVisible();
+    expect(screen.queryByText("No host key matches the search.")).toBeNull();
+  });
+
+  it("counts the whole file while a search narrows the list, also after a key found by it is deleted", async () => {
+    const hashed = { ...entry, line: 5, digest: "e".repeat(64), hosts: ["|1|salt|hash"], hashed: true };
+    render(<ToastProvider><KnownHostsPanel api={apiOverFile(entry, authority, hashed)} /></ToastProvider>);
+    await screen.findByRole("row", { name: /bastion\.example\.com/ });
+
+    await userEvent.type(screen.getByLabelText("Search"), "pelican");
+    await waitFor(() => expect(screen.queryByRole("row", { name: /bastion\.example\.com/ })).toBeNull());
+    expect(screen.getByText("Trusted entries").nextSibling).toHaveTextContent("3");
+    expect(screen.getByText("Hashed hosts").nextSibling).toHaveTextContent("1");
+
+    await userEvent.click(within(screen.getByRole("row", { name: /pelican/ })).getByRole("button", { name: "Delete" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Confirm delete" }));
+
+    expect(await screen.findByText("No host key matches the search.")).toBeVisible();
+    expect(screen.getByText("Trusted entries").nextSibling).toHaveTextContent("2");
   });
 
   it("sorts trusted entries from every data-column header", async () => {
@@ -184,6 +254,24 @@ describe("KnownHostsPanel", () => {
     await waitFor(() =>
       expect(api.deleteKnownHosts).toHaveBeenCalledWith([{ line: 2, digest: "a".repeat(64) }], "~/.ssh/known_hosts"),
     );
+  });
+
+  it("names the host whose key is about to be deleted, and says when a hashed name hides it", async () => {
+    const hashed = { ...entry, line: 5, digest: "e".repeat(64), hosts: ["|1|salt|hash"], hashed: true, keyType: "ssh-rsa" };
+    const known = { ...hashed, line: 6, digest: "f".repeat(64), keyType: "ecdsa-sha2-nistp256", aliases: ["bastion"] };
+    render(<KnownHostsPanel api={buildApi({ knownHosts: vi.fn().mockResolvedValue({ path: "~/.ssh/known_hosts", entries: [entry, hashed, known] }) })} />);
+    const confirmationFor = async (row: RegExp) => {
+      await userEvent.click(within(await screen.findByRole("row", { name: row })).getByRole("button", { name: "Delete" }));
+      const said = (await screen.findByRole("dialog")).textContent;
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      return said;
+    };
+
+    expect(await confirmationFor(/ssh-ed25519/)).toContain(`Remove the key for bastion.example.com, 203.0.113.10 (line 2, ${entry.fingerprint})?`);
+    expect(await confirmationFor(/ecdsa/)).toContain("Remove the key for bastion (hashed) (line 6,");
+    const unnamed = await confirmationFor(/ssh-rsa/);
+    expect(unnamed).toContain("Remove the key on line 5");
+    expect(unnamed).toContain("The host name is hashed, so sshc cannot tell which host this key is for.");
   });
 
   it("warns in the screen's language that a scan does not prove the host's identity", async () => {
@@ -278,6 +366,16 @@ describe("KnownHostsPanel", () => {
       ),
     );
     expect(await screen.findByText("Added new.example.com.")).toBeInTheDocument();
+  });
+
+  it("says that a key was already in known_hosts instead of saying it was added", async () => {
+    await openAddForm(buildApi({ addKnownHost: vi.fn().mockResolvedValue({ changed: false, transactionId: "" }) }));
+
+    await userEvent.click(screen.getByLabelText(acknowledgement));
+    await userEvent.click(screen.getByRole("button", { name: "Add to known_hosts" }));
+
+    expect(await screen.findByText("This key for new.example.com is already in known_hosts. Nothing was changed.")).toBeVisible();
+    expect(screen.queryByText(/^Added/)).toBeNull();
   });
 
   it("adds an unverified key only on an explicit acknowledgement and forgets it afterwards", async () => {
@@ -495,6 +593,103 @@ describe("KnownHostsPanel", () => {
   });
 });
 
+describe("what can be scanned", () => {
+  async function scanFor(api: KnownHostsApi, typed: string) {
+    render(<ToastProvider><KnownHostsPanel api={api} /></ToastProvider>);
+    const host = await screen.findByLabelText("Host to scan");
+    // 「[」は userEvent がキーの名前の始まりとして読むので、重ねて書く。
+    if (typed !== "") await userEvent.type(host, typed.replaceAll("[", "[["));
+    await userEvent.click(screen.getByRole("button", { name: "Scan" }));
+    return host;
+  }
+
+  it.each([
+    ["r100", "r100", 22],
+    ["  r100:2222 ", "r100", 2222],
+    ["203.0.113.10:2222", "203.0.113.10", 2222],
+    ["2001:db8::1", "2001:db8::1", 22],
+    ["[2001:db8::1]:2222", "2001:db8::1", 2222],
+  ])("scans %s", async (typed, host, port) => {
+    const api = buildApi();
+    await scanFor(api, typed);
+
+    expect(api.scanKnownHosts).toHaveBeenCalledWith(host, port);
+  });
+
+  it.each([
+    ["", "Enter a host to scan."],
+    ["東京", /This host name cannot be used/],
+    ["pelican@r100", /This host name cannot be used/],
+    ["r100:99999", /Port must be a whole number from 1 to 65535/],
+    ["r100:", /Port must be a whole number from 1 to 65535/],
+  ])("says at the field what is wrong with %j and does not scan it", async (typed, message) => {
+    const api = buildApi();
+    const host = await scanFor(api, typed);
+
+    expect(host).toHaveAccessibleDescription(message);
+    expect(host).toBeInvalid();
+    expect(api.scanKnownHosts).not.toHaveBeenCalled();
+
+    await userEvent.type(host, "1");
+    expect(host).not.toBeInvalid();
+  });
+
+  it("shows the port of a scanned key and adds the key under the port that was scanned", async () => {
+    const api = buildApi({ scanKnownHosts: vi.fn().mockResolvedValue(scanResult({ ...candidate, host: "r100", port: 2222 })) });
+    const host = await scanFor(api, "r100:2222");
+
+    await userEvent.click(within(await screen.findByRole("row", { name: /\[r100\]:2222/ })).getByRole("button", { name: "Add" }));
+    expect(screen.getByText(/presented when connecting to \[r100\]:2222/)).toBeVisible();
+    await userEvent.clear(host);
+    await userEvent.type(host, "mirage");
+    await userEvent.click(screen.getByLabelText(acknowledgement));
+    await userEvent.click(screen.getByRole("button", { name: "Add to known_hosts" }));
+
+    await waitFor(() => expect(api.addKnownHost).toHaveBeenCalledWith(
+      { host: "r100", port: 2222, keyType: "ssh-ed25519", key: candidateKey }, "", true,
+    ));
+    expect(await screen.findByText("Added [r100]:2222.")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["connect_refused", /The connection was refused/],
+    ["connect_timed_out", /does not answer/],
+    ["connect_host_not_found", /This host name has no IP address/],
+    ["connect_no_network", /Cannot reach the network/],
+    ["connect_host_unreachable", /cannot be reached/],
+    ["connect_closed", /closed the connection/],
+    ["connect_closed_before_greeting", /closed before an SSH server answered/],
+    ["unsafe_hostname", /This host name cannot be used/],
+  ])("says which host could not be scanned and why for %s", async (code, reason) => {
+    const refused = new ApiError(code, 422, { code, message: "request rejected" });
+    await scanFor(buildApi({ scanKnownHosts: vi.fn().mockRejectedValue(refused) }), "r100:2222");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("r100:2222 could not be scanned.");
+    expect(alert).toHaveTextContent(reason);
+  });
+
+  it("takes down the failure of the last scan when the next host is refused at the field", async () => {
+    const refused = new ApiError("connect_refused", 422, { code: "connect_refused", message: "request rejected" });
+    const host = await scanFor(buildApi({ scanKnownHosts: vi.fn().mockRejectedValue(refused) }), "mirage");
+    expect(await screen.findByRole("alert")).toHaveTextContent("mirage could not be scanned.");
+
+    await userEvent.clear(host);
+    await userEvent.type(host, "r100:99999");
+    await userEvent.click(screen.getByRole("button", { name: "Scan" }));
+
+    expect(host).toBeInvalid();
+    expect(screen.queryByText(/mirage could not be scanned/)).toBeNull();
+  });
+
+  it("says only that the host could not be scanned when the reason is not known", async () => {
+    const refused = new ApiError("host_keys_not_collected", 422, { code: "host_keys_not_collected", message: "request rejected" });
+    await scanFor(buildApi({ scanKnownHosts: vi.fn().mockRejectedValue(refused) }), "r100");
+
+    expect((await screen.findByRole("alert")).textContent).toBe("r100 could not be scanned.");
+  });
+});
+
 describe("where the scan control sits", () => {
   it("puts the host to scan above the search box and the listing", async () => {
     render(<KnownHostsPanel api={buildApi()} />);
@@ -523,13 +718,27 @@ describe("where the scan control sits", () => {
 });
 
 describe("KnownHostsPanel on a narrow screen", () => {
-  it("shows each key as two lines, opens it whole on a tap and deletes it from its menu", async () => {
+  beforeEach(() => {
     vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
       matches: query === "(max-width: 639px)",
       media: query,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     })));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("marks a revoked key and a certificate authority in their rows", async () => {
+    render(<KnownHostsPanel api={buildApi({ knownHosts: vi.fn().mockResolvedValue({ path: "~/.ssh/known_hosts", entries: [revoked, authority] }) })} />);
+
+    expect(within(await screen.findByRole("button", { name: /^\*\.dunlin\.example/ })).getByText("revoked")).toBeVisible();
+    expect(within(screen.getByRole("button", { name: /^\*\.pelican\.example/ })).getByText("certificate authority")).toBeVisible();
+  });
+
+  it("shows each key as two lines, opens it whole on a tap and deletes it from its menu", async () => {
     const api = buildApi();
     render(<ToastProvider><KnownHostsPanel api={api} /></ToastProvider>);
 
@@ -544,6 +753,5 @@ describe("KnownHostsPanel on a narrow screen", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm delete" }));
     await waitFor(() => expect(api.deleteKnownHosts).toHaveBeenCalledWith([{ line: 2, digest: entry.digest }], "~/.ssh/known_hosts"));
-    vi.unstubAllGlobals();
   });
 });

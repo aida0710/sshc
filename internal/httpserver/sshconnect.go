@@ -74,25 +74,34 @@ const (
 // connectFailureProblem は、接続の失敗の理由を通信形式に変える。分からない失敗は
 // terminal.ProblemReconnectFailed にする。
 func connectFailureProblem(err error) string {
-	switch sshclient.ClassifyConnectFailure(err) {
-	case sshclient.ConnectFailureRefused:
-		return problemConnectRefused
-	case sshclient.ConnectFailureTimedOut:
-		return problemConnectTimedOut
-	case sshclient.ConnectFailureHostNotFound:
-		return problemConnectHostNotFound
-	case sshclient.ConnectFailureNoNetwork:
-		return terminal.ProblemNoNetwork
-	case sshclient.ConnectFailureHostUnreachable:
-		return problemConnectHostUnreachable
-	case sshclient.ConnectFailureClosed:
-		return problemConnectClosed
-	case sshclient.ConnectFailureClosedBeforeGreeting:
-		return problemConnectClosedBeforeGreeting
-	case sshclient.ConnectFailureForwardingProhibited:
-		return problemConnectForwardingProhibited
+	if code, known := knownConnectFailure(err); known {
+		return code
 	}
 	return terminal.ProblemReconnectFailed
+}
+
+// knownConnectFailure は、接続の失敗の理由を通信形式に変える。理由が分からなければ false を返す。ターミナルの接続と
+// ホスト鍵のスキャンが同じ語を返す。
+func knownConnectFailure(err error) (string, bool) {
+	switch sshclient.ClassifyConnectFailure(err) {
+	case sshclient.ConnectFailureRefused:
+		return problemConnectRefused, true
+	case sshclient.ConnectFailureTimedOut:
+		return problemConnectTimedOut, true
+	case sshclient.ConnectFailureHostNotFound:
+		return problemConnectHostNotFound, true
+	case sshclient.ConnectFailureNoNetwork:
+		return terminal.ProblemNoNetwork, true
+	case sshclient.ConnectFailureHostUnreachable:
+		return problemConnectHostUnreachable, true
+	case sshclient.ConnectFailureClosed:
+		return problemConnectClosed, true
+	case sshclient.ConnectFailureClosedBeforeGreeting:
+		return problemConnectClosedBeforeGreeting, true
+	case sshclient.ConnectFailureForwardingProhibited:
+		return problemConnectForwardingProhibited, true
+	}
+	return "", false
 }
 
 // connectProblem は、接続を組み立てられなかった理由を通信形式に変える。
