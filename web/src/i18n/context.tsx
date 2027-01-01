@@ -65,7 +65,7 @@ export function LanguageProvider({ children, initial }: { children: ReactNode; i
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
     copyLocale(next);
-    // A refused save leaves the language on screen; the next read of the settings puts the synced one back.
+    // 保存の失敗はここでは知らせない。設定の店が変更の前の設定に戻すので、画面の言語もその設定に戻る。
     void updateThisMachineGlobalSettings((settings) => ({ ...settings, language: next })).catch(() => undefined);
   }, []);
 

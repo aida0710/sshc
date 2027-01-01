@@ -166,6 +166,23 @@ describe("設定を書けず、読み直しもできないとき", () => {
     expect(vi.mocked(apiClient.mutate)).toHaveBeenCalledTimes(2);
   });
 
+  it("読み直しを待つあいだに定期の読み直しが新しい設定を読めていれば、その設定を使う", async () => {
+    engineRefusing(unreachable);
+    const changedElsewhere = { language: "en", updateNoticeFoldedRelease: "v9.9.9" } as const;
+    let failRead: () => void = () => {};
+    vi.mocked(apiClient.read)
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => { failRead = () => reject(unreachable); }))
+      .mockResolvedValue(settingsDocument({ global: changedElsewhere }));
+
+    const refused = expect(chooseJapanese()).rejects.toThrow();
+    await waitFor(() => expect(vi.mocked(apiClient.read)).toHaveBeenCalledOnce());
+    await refreshSettings();
+    failRead();
+    await refused;
+
+    expect(currentSettings()?.global).toEqual(changedElsewhere);
+  });
+
   it("読み直しを待つあいだに変えた画面の並びは残す", async () => {
     engineRefusing(unreachable);
     let failRead: () => void = () => {};

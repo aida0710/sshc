@@ -75,7 +75,8 @@ export function ThemeProvider({ children, initial }: { children: ReactNode; init
   const setTheme = useCallback((next: Theme) => {
     setThemeState(next);
     copyTheme(next);
-    // A refused save leaves the theme on screen; the next read of the settings puts the synced one back.
+    // 保存の失敗はここでは知らせない。設定の店が変更の前の設定に戻すので、そのプリセットがテーマを選んでいれば、
+    // 画面もそのテーマに戻る。
     void updateScreenPreset((preset) => ({ ...preset, appearance: { ...preset.appearance, theme: next } })).catch(() => undefined);
   }, []);
 
