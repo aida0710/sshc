@@ -76,12 +76,22 @@ func registerVaultRoutes(engine *echo.Echo, handlers VaultHandlers) {
 	engine.GET("/api/v1/passwords/:alias/eligibility", handlers.Eligible)
 	engine.GET("/api/v1/credentials", handlers.ListCredentials)
 	engine.PUT("/api/v1/credentials/:kind/assign", handlers.AssignCredential)
-	engine.DELETE("/api/v1/credentials/:kind/assign/:subject", handlers.UnassignCredential)
-	engine.PUT("/api/v1/credentials/:kind/:name", handlers.SetCredential)
-	engine.PATCH("/api/v1/credentials/:kind/:name", handlers.UpdateCredential)
-	engine.POST("/api/v1/credentials/:kind/:name/reveal", handlers.RevealCredential)
-	engine.POST("/api/v1/credentials/totp/:name/codes", handlers.GenerateTOTPCodes)
-	engine.DELETE("/api/v1/credentials/:kind/:name", handlers.DeleteCredential)
+	engine.DELETE("/api/v1/credentials/:kind/assign/:subject", subjectNamed(handlers.UnassignCredential))
+	engine.PUT("/api/v1/credentials/:kind/:name", credentialNamed(handlers.SetCredential))
+	engine.PATCH("/api/v1/credentials/:kind/:name", credentialNamed(handlers.UpdateCredential))
+	engine.POST("/api/v1/credentials/:kind/:name/reveal", credentialNamed(handlers.RevealCredential))
+	engine.POST("/api/v1/credentials/totp/:name/codes", credentialNamed(handlers.GenerateTOTPCodes))
+	engine.DELETE("/api/v1/credentials/:kind/:name", credentialNamed(handlers.DeleteCredential))
+}
+
+// credentialNamed は、パスの :name を認証情報の名前に戻してから handle を呼ぶ。
+func credentialNamed(handle func(c *echo.Context, name string) error) echo.HandlerFunc {
+	return withDecodedPathParam("name", handle)
+}
+
+// subjectNamed は、パスの :subject を割り当て先（接続名か鍵のパス）に戻してから handle を呼ぶ。
+func subjectNamed(handle func(c *echo.Context, subject string) error) echo.HandlerFunc {
+	return withDecodedPathParam("subject", handle)
 }
 
 // status は Vault の状態を返す。/api/v1/passwords の状態の取得、作成、ロックの解除、
@@ -324,8 +334,10 @@ func credentialProblem(c *echo.Context, err error, uses []string) error {
 		return problem(c, http.StatusNotFound, "unknown_credential")
 	case errors.Is(err, secret.ErrCredentialAlreadyExists):
 		return problem(c, http.StatusConflict, "credential_already_exists")
+	case errors.Is(err, secret.ErrInvalidTOTP):
+		return problem(c, http.StatusBadRequest, "invalid_totp")
 	case errors.Is(err, secret.ErrUnsafeName), errors.Is(err, secret.ErrEmptySecret),
-		errors.Is(err, secret.ErrUnknownKind), errors.Is(err, secret.ErrInvalidTOTP):
+		errors.Is(err, secret.ErrUnknownKind):
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	default:
 		return unexpectedProblem(c, "vault_failed", err)
@@ -419,7 +431,7 @@ func (h VaultHandlers) ListCredentials(c *echo.Context) error {
 	return h.listCredentials(c)
 }
 
-func (h VaultHandlers) SetCredential(c *echo.Context) error {
+func (h VaultHandlers) SetCredential(c *echo.Context, name string) error {
 	kind, ok := kindOf(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "invalid_request")
@@ -428,13 +440,13 @@ func (h VaultHandlers) SetCredential(c *echo.Context) error {
 	if err := decodeJSON(c, &request); err != nil {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
-	if err := h.Service.SetCredential(kind, c.Param("name"), request.Secret); err != nil {
+	if err := h.Service.SetCredential(kind, name, request.Secret); err != nil {
 		return credentialProblem(c, err, nil)
 	}
 	return h.listCredentials(c)
 }
 
-func (h VaultHandlers) UpdateCredential(c *echo.Context) error {
+func (h VaultHandlers) UpdateCredential(c *echo.Context, name string) error {
 	kind, ok := kindOf(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "invalid_request")
@@ -443,18 +455,17 @@ func (h VaultHandlers) UpdateCredential(c *echo.Context) error {
 	if err := decodeJSON(c, &request); err != nil {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
-	if err := h.Service.UpdateCredential(kind, c.Param("name"), request.Name, request.Secret); err != nil {
+	if err := h.Service.UpdateCredential(kind, name, request.Name, request.Secret); err != nil {
 		return credentialProblem(c, err, nil)
 	}
 	return h.listCredentials(c)
 }
 
-func (h VaultHandlers) RevealCredential(c *echo.Context) error {
+func (h VaultHandlers) RevealCredential(c *echo.Context, name string) error {
 	kind, ok := kindOf(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
-	name := c.Param("name")
 	if allowed, response := h.Actions.consume(c, session.ActionRevealCredential, credentialActionTarget(kind, name)); !allowed {
 		return response
 	}
@@ -471,8 +482,7 @@ func (h VaultHandlers) RevealCredential(c *echo.Context) error {
 // GenerateTOTPCodes returns only the short-lived adjacent codes. The
 // provisioning secret remains inside the engine and is never serialized into
 // either the browser or CLI response.
-func (h VaultHandlers) GenerateTOTPCodes(c *echo.Context) error {
-	name := c.Param("name")
+func (h VaultHandlers) GenerateTOTPCodes(c *echo.Context, name string) error {
 	target := credentialActionTarget(secret.KindTOTP, name)
 	if allowed, response := h.Actions.consume(c, session.ActionRevealCredential, target); !allowed {
 		return response
@@ -510,12 +520,11 @@ func addCredentialActions(registry actionRegistry, service *secret.Service) {
 	}
 }
 
-func (h VaultHandlers) DeleteCredential(c *echo.Context) error {
+func (h VaultHandlers) DeleteCredential(c *echo.Context, name string) error {
 	kind, ok := kindOf(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
-	name := c.Param("name")
 	if err := h.Service.DeleteCredential(kind, name); err != nil {
 		uses, _ := h.Service.Credentials()
 		return credentialProblem(c, err, uses[kind][name])
@@ -554,12 +563,12 @@ func (h VaultHandlers) AssignCredential(c *echo.Context) error {
 	return h.listCredentials(c)
 }
 
-func (h VaultHandlers) UnassignCredential(c *echo.Context) error {
+func (h VaultHandlers) UnassignCredential(c *echo.Context, subject string) error {
 	kind, ok := kindOf(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
-	if err := h.Service.UnassignCredential(kind, c.Param("subject")); err != nil {
+	if err := h.Service.UnassignCredential(kind, subject); err != nil {
 		return credentialProblem(c, err, nil)
 	}
 	return h.listCredentials(c)

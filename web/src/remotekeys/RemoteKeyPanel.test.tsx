@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RemoteKeyPanel } from "./RemoteKeyPanel";
 import { ApiError } from "../api/client";
+import { LanguageProvider } from "../i18n/context";
 import type { RemoteKeyPlan, RemoteKeysApi } from "./api";
 import type { KeysApi } from "../keys/api";
 
@@ -326,6 +327,38 @@ describe("RemoteKeyPanel", () => {
     expect(screen.queryByRole("button", { name: "Register the key" })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["host_key_unknown", 422, "The key was not registered. The host key is not in known_hosts. Add it in Known Hosts, then try again."],
+    ["known_hosts_symlink", 422, "The key was not registered. The host key could not be saved because known_hosts is a symbolic link."],
+    ["prompt_unavailable", 422, "The key was not registered. The server asked for a password or code, which cannot be entered during registration."],
+    ["connect_refused", 422, "The key was not registered. The connection was refused."],
+    ["registration_failed", 500, "The key was not registered. The remote host was left as it was."],
+  ])("登録できなかった理由（%s）を、内部のcodeではなく文で伝える", async (code, status, message) => {
+    await fetchPlan(buildApi({ register: vi.fn().mockRejectedValue(new ApiError(code, status, null)) }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Register the key" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(message);
+    expect(alert).not.toHaveTextContent(code);
+  });
+
+  it("登録が途中で止まると、接続先のエラーと手動の手順を出し、接続先を変更していないとは言わない", async () => {
+    await fetchPlan(buildApi({
+      register: vi.fn().mockRejectedValue(new ApiError("registration_incomplete", 422, {
+        code: "registration_incomplete", message: "request rejected", detail: "touch: authorized_keys: Permission denied\n",
+      })),
+    }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Register the key" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The registration did not finish.");
+    expect(alert).toHaveTextContent("Error from the host: touch: authorized_keys: Permission denied");
+    expect(alert).not.toHaveTextContent("left as it was");
+    expect(await screen.findByText(/Append the public key line shown above/)).toBeInTheDocument();
+  });
+
   it("will not register until an unavoidable executable directive is acknowledged", async () => {
     const api = buildApi({
       plan: vi.fn().mockResolvedValue({ ...plan, executableDirectives: [proxyCommand] }),
@@ -349,7 +382,20 @@ describe("RemoteKeyPanel", () => {
     );
   });
 
-  it("says the plan failed, without the refusal's internal code, and never offers a confirmation", async () => {
+  it("接続時に実行されるコマンドを、接続先ではなくクライアントで実行するものとして確認する", async () => {
+    const user = userEvent.setup();
+    const api = buildApi({ plan: vi.fn().mockResolvedValue({ ...plan, executableDirectives: [proxyCommand] }) });
+    render(<LanguageProvider initial="ja"><RemoteKeyPanel api={api} keys={buildKeys()} hosts={["bastion"]} /></LanguageProvider>);
+    await waitFor(() => expect(screen.getByLabelText("~/.sshの公開鍵")).toHaveValue("key-pub"));
+    await user.click(screen.getByRole("checkbox", { name: "bastion" }));
+    await user.click(screen.getByRole("button", { name: "登録内容を確認" }));
+
+    const confirmation = await screen.findByRole("region", { name: "リモート登録の確認" });
+    expect(within(confirmation).getByRole("heading", { name: "接続時にクライアントでコマンドが実行されます" })).toBeVisible();
+    expect(within(confirmation).getByLabelText("実行されるコマンドを確認しました")).toBeVisible();
+  });
+
+  it("says the public key line is wrong, without the refusal's internal code, and never offers a confirmation", async () => {
     const api = buildApi({
       plan: vi.fn().mockRejectedValue(
         new ApiError("invalid_public_key", 400, {
@@ -363,7 +409,7 @@ describe("RemoteKeyPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Show what this would do" }));
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("The change could not be described.");
+    expect(alert).toHaveTextContent("The public key line is not in the expected form.");
     expect(alert).not.toHaveTextContent("invalid_public_key");
     expect(screen.queryByRole("region", { name: "Confirm remote registration" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Register the key" })).toBeDisabled();

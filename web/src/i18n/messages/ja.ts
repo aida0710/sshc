@@ -2144,6 +2144,10 @@ export const ja = {
   "secrets.updateFailed": "変更を保存できませんでした。",
   "secrets.nameExists":
     "同じ名前の認証情報が既にあります。別の名前を指定してください。",
+  "secrets.notFound":
+    "認証情報が見つかりませんでした。ほかの画面で名前が変更されたか、削除された可能性があります。",
+  "secrets.totpInvalid":
+    "セットアップキーを読み取れません。Base32のセットアップキーか、otpauth URIを入力してください。",
   "secrets.closeEditor": "閉じる",
   "secrets.cancel": "キャンセル",
   "secrets.passwordsHeading": "アカウントのパスワード",
@@ -3373,7 +3377,25 @@ export const ja = {
     "登録内容を確認できませんでした。どの接続先にも接続していません。",
   "rk.configNotConfirmable":
     "登録内容を確認できませんでした。SSH設定のIncludeに、OpenSSHと同じように読み込めない箇所（読み込めないファイル、${…}を含むパス、循環、深すぎる入れ子など）があるか、Includeで読み込む設定の合計が4 MiBを超えています。設定を修正してから、もう一度確認してください。どの接続先にも接続していません。",
+  "rk.invalidPublicKey":
+    "公開鍵の行の形式が正しくありません。ssh-ed25519などの種類から始まるOpenSSHの公開鍵を、1行で入力してください。",
   "rk.registerFailed": "鍵は登録されませんでした。接続先は変更していません。",
+  "rk.notRegisteredBecause": "鍵は登録されませんでした。{reason}",
+  "rk.hostKeyUnknown":
+    "接続先のホスト鍵がknown_hostsにありません。Known Hostsでホスト鍵を登録してから、やり直してください。",
+  "rk.hostKeyChanged":
+    "接続先のホスト鍵が変更されています。変更された理由を確認し、Known Hostsで古い鍵を削除してから、やり直してください。",
+  "rk.authenticationRejected":
+    "サーバーが認証を拒否しました。登録中はパスワードなどの入力を求めません。使用する鍵を確認するか、Vaultに保存したパスワードを接続先に割り当ててから、やり直してください。",
+  "rk.promptUnavailable":
+    "サーバーがパスワードなどの入力を要求しました。登録中は入力できないため、Connectionsで接続先を開き、［基本］でパスワードまたはワンタイムパスワードを設定してから、やり直してください。",
+  "rk.proxyAuthenticationRequired":
+    "ProxyCommandの認証が必要です。ターミナルでこの接続先に接続し、案内に従ってログインしてから、やり直してください。",
+  "rk.vpnRouteRefused":
+    "VPNルートを準備できませんでした。接続先のVPNプロファイルの設定を確認してください。",
+  "rk.registrationIncomplete":
+    "鍵の登録を完了できませんでした。接続先の~/.sshとauthorized_keysは、作成や権限の変更が済んでいる可能性があります。",
+  "rk.withRemoteOutput": "{message}接続先のエラー：{output}",
   "rk.publicKeyUnreadable":
     "指定した公開鍵を読み取れませんでした。どこにも接続していません。",
   "rk.confirmHeading": "リモート登録の確認",
@@ -3393,8 +3415,8 @@ export const ja = {
   "rk.remoteRuns":
     "接続先で次のコマンドを実行し、鍵を標準入力へ渡します：",
   "rk.remoteCommandLabel": "リモートコマンド",
-  "rk.connectingRuns": "接続時にリモートコマンドが実行されます",
-  "rk.acknowledgeRuns": "実行されるリモートコマンドを確認しました",
+  "rk.connectingRuns": "接続時に{shownMachine}でコマンドが実行されます",
+  "rk.acknowledgeRuns": "実行されるコマンドを確認しました",
   "rk.manualHeading":
     "sshcからこの接続先へ鍵を登録できません。次の手順を手動で実行してください：",
   "rk.finished": "登録が完了しました",

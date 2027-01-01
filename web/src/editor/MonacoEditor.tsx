@@ -22,8 +22,8 @@ import { useTheme } from "../theme/context";
 import { editorCursorBlinking } from "../ui/reducedMotion";
 import { useReducedMotion } from "../theme/motionContext";
 import { keyboardOwnerProps } from "../ui/useDismissibleLayer";
+import { connectModelValue, type ModelValue } from "./modelValue";
 import { noUnrequestedEditOptions, startWithTabIndenting } from "./monacoEditing";
-import { useModelFollowsValue } from "./useModelFollowsValue";
 
 type MonacoEditorProps = {
   path: string;
@@ -54,10 +54,7 @@ export function MonacoEditor({ path, value, onChange, readOnly = false, initialL
   const container = useRef<HTMLDivElement>(null);
   const callback = useRef(onChange);
   const saveCallback = useRef(onSave);
-  // The contents the editor reported through onChange that have not come back
-  // as `value` yet, oldest first. React can render one of them after the user
-  // has typed more, so `value` is not always the model's latest contents.
-  const pendingReports = useRef<string[]>([]);
+  const modelValue = useRef<ModelValue | null>(null);
   const editor = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const { scheme } = useTheme();
   const reducedMotion = useReducedMotion();
@@ -82,15 +79,12 @@ export function MonacoEditor({ path, value, onChange, readOnly = false, initialL
     startWithTabIndenting(view);
     const saveAction = view.addAction({ id: "sshc.saveFile", label: t("sftp.save"), keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS], run: () => { saveCallback.current?.(); } });
     editor.current = view;
-    pendingReports.current = [];
-    const subscription = model.onDidChangeContent(() => {
-      const next = model.getValue();
-      pendingReports.current.push(next);
-      callback.current(next);
-    });
+    const connection = connectModelValue(model, value, (next) => callback.current(next));
+    modelValue.current = connection;
     return () => {
       saveAction.dispose();
-      subscription.dispose();
+      connection.dispose();
+      modelValue.current = null;
       view.dispose();
       model.dispose();
       editor.current = null;
@@ -100,7 +94,9 @@ export function MonacoEditor({ path, value, onChange, readOnly = false, initialL
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
 
-  useModelFollowsValue(editor, value, pendingReports);
+  useEffect(() => {
+    modelValue.current?.follow(value);
+  }, [value]);
 
   useEffect(() => {
     editor.current?.updateOptions({

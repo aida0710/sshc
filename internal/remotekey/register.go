@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -84,6 +85,9 @@ var (
 	ErrInvalidPublicKey  = errors.New("public key must be exactly one valid OpenSSH public key line")
 	ErrUnsupportedRemote = errors.New("this remote environment does not provide the POSIX shell this operation needs")
 	ErrNotAcknowledged   = errors.New("connecting would run a configured command that has not been acknowledged")
+	// ErrRegistrationIncomplete は、Routine を始めたあと、最後まで走ったことを確かめられなかったことを報告する。
+	// Routine は途中の行で止まるので、~/.ssh と authorized_keys の作成と権限の変更は済んでいることがある。
+	ErrRegistrationIncomplete = errors.New("the registration routine was not seen to finish")
 )
 
 // publicKeyPattern が受け付ける行はひとつの形だけ。既知のアルゴリズム名、base64
@@ -201,7 +205,8 @@ type Registration struct {
 	Acknowledged bool
 }
 
-// Register はリモートのシェルを調べ、そのうえで鍵をインストールする。
+// Register はリモートのシェルを調べ、そのうえで鍵をインストールする。ErrRegistrationIncomplete を返すときは、
+// 接続先の標準エラーが分かれば Result に入れる。
 func (s Service) Register(ctx context.Context, registration Registration) (Result, error) {
 	alias, key := registration.Alias, registration.Key
 	if err := validate.Alias(alias); err != nil {
@@ -237,7 +242,7 @@ func (s Service) Register(ctx context.Context, registration Registration) (Resul
 	// 公開鍵はコマンド引数ではなく標準入力で渡す。
 	output, err := s.Run(ctx, target, sshclient.Command{Line: Routine, Stdin: []byte(key.Line + "\n")})
 	if err != nil {
-		return Result{}, err
+		return Result{}, fmt.Errorf("%w: %w", ErrRegistrationIncomplete, err)
 	}
 	result := Result{
 		ExitCode:  output.ExitCode,
@@ -250,7 +255,7 @@ func (s Service) Register(ctx context.Context, registration Registration) (Resul
 	case strings.Contains(string(output.Stdout), "sshc: added"):
 		result.Outcome = RegistrationAdded
 	default:
-		return result, ErrUnsupportedRemote
+		return result, ErrRegistrationIncomplete
 	}
 	return result, nil
 }
