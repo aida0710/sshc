@@ -122,7 +122,7 @@ describe("closing a session from the screen and undoing it", () => {
     expect(result.current.notices).toEqual([]);
   });
 
-  it("ショートカットからの取り消しを断られても、知らせは閉じた順のまま残る", async () => {
+  it("先に閉じたセッションの取り消しを断られても、知らせは閉じた順のまま残る", async () => {
     const { result, terminalSessions } = setup({ closed: [pelican, dunlin] });
     terminalSessions.close.mockResolvedValueOnce({ kind: "undoable", closed: dunlin });
     act(() => result.current.closing.closeSession("dunlin"));
@@ -131,7 +131,7 @@ describe("closing a session from the screen and undoing it", () => {
     await waitFor(() => expect(result.current.notices).toHaveLength(2));
     terminalSessions.undoClose.mockResolvedValue("failed");
 
-    await act(() => result.current.undoClose("dunlin"));
+    await act(() => result.current.undoNotice("dunlin"));
 
     expect(result.current.notices).toEqual([{ id: "dunlin", sessions: [dunlin] }, { id: "pelican", sessions: [pelican] }]);
   });
