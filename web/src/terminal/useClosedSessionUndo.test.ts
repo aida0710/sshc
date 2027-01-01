@@ -25,9 +25,11 @@ function setup({ closeResult, closed = [pelican] }: { closeResult?: SessionClose
   };
   const splitView = { groups: [split], dispatch: vi.fn() };
   const revealTerminal = vi.fn();
-  const hook = renderHook(({ listed, runTarget = null }: { listed: ClosedSession[]; runTarget?: string | null }) => useClosedSessionUndo({
+  // 型を付けないと、rerender の受け取る型が listed だけに決まり、runTarget を渡せない。
+  const initialProps: { listed: ClosedSession[]; runTarget?: string | null } = { listed: closed };
+  const hook = renderHook(({ listed, runTarget = null }: typeof initialProps) => useClosedSessionUndo({
     terminalSessions: { ...terminalSessions, closed: listed }, splitView, runTarget, revealTerminal,
-  }), { initialProps: { listed: closed } });
+  }), { initialProps });
   return { ...hook, terminalSessions, splitView, revealTerminal };
 }
 
