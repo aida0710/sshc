@@ -1,8 +1,9 @@
 import { useTranslate } from "../i18n/context";
 import type { KeyInventoryResponse } from "./api";
+import { describeUnreadableReason, describeUnresolvedReason } from "./labels";
 
-// KeyInventoryProblems は、種類を判定できなかったファイルと、設定が指している
-// のに見つからない鍵を並べる。一覧から黙って外さないためである。
+// KeyInventoryProblems は、種類を判定できなかったファイルと、場所を確認していない鍵の設定（~/.ssh の外、
+// 相対パス、対応していないトークン）を並べる。一覧から黙って外さないためである。
 export function KeyInventoryProblems({ inventory }: { inventory: KeyInventoryResponse }) {
   const t = useTranslate();
   return (
@@ -16,7 +17,7 @@ export function KeyInventoryProblems({ inventory }: { inventory: KeyInventoryRes
           <ul className="text-sm text-ink-muted">
             {inventory.unreadable.map((file) => (
               <li key={file.relativePath}>
-                {t("keys.unreadableEntry", { path: file.relativePath, reason: file.reason })}
+                {t("keys.unreadableEntry", { path: file.relativePath, reason: describeUnreadableReason(file.reason, t) })}
               </li>
             ))}
           </ul>
@@ -35,7 +36,7 @@ export function KeyInventoryProblems({ inventory }: { inventory: KeyInventoryRes
                   value: reference.value,
                   path: reference.configPath,
                   line: reference.line,
-                  reason: reference.reason,
+                  reason: describeUnresolvedReason(reference.reason, t),
                 })}
               </li>
             ))}

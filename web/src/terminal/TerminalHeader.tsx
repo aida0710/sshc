@@ -9,8 +9,9 @@ import { WorkingMark } from "../ui/WorkingMark";
 import type { StreamLink } from "./streamLink";
 import { SessionTitle } from "./SessionTitle";
 import { desktopHeaderHeight } from "./terminalFrame";
-import { terminalDisplayTitle } from "./terminalPresentation";
+import { terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
 import { IconButton } from "../ui/IconButton";
+import { monospaceTextEms } from "../ui/monospaceTextWidth";
 import { usePhoneTopBarHeight } from "../ui/phoneTopBarHeight";
 import type { NameRoom } from "./useReloadButtonFits";
 import type { HeaderDragHandlers } from "../splitView/paneControls";
@@ -21,6 +22,20 @@ import { readableInkOn } from "../theme/accentColor";
 // 112px より狭いと、VPN のルートも行き先も数文字しか見えず、出しても役に立たない（行き先なら約15字が見える幅）。
 // 並んだものは残りの幅を同じだけ分け合うので、VPN のルートが前に加わると、それまで広がっていた行き先は 112px まで縮む。
 const detailSize = "min-w-0 grow basis-28 max-w-max";
+
+// セッションの名前が接続名でないとき（ユーザーやターミナルが付けた名前、前面のプログラムの名前）は、どの接続先のものかは
+// 行き先にしか出ない。長い名前に押し出されないよう、行き先の幅（全文か、長ければ 112px）を先に取り、名前を縮める。
+// 先に取るのは、ヘッダーの行が 256px 以上のときだけにする。それより狭いと、名前に 112px を残せない。
+const keptDestinationRoom = "@container/details text-xs @min-[16rem]/header:min-w-(--kept-destination-width)";
+// 先に取った幅は見積もり（monospaceTextEms）なので、足りなくても折り返して隠れないよう、行き先は残った幅に合わせて縮める。
+const keptDestinationSize = "@min-[16rem]/header:basis-[min(7rem,100%_-_9px)]";
+// VPN のルートは、行き先と並べてどちらも 112px 以上になる幅（間の 9px を2つ含めて 242px）があるときだけ出す。
+const vpnRouteBesideKeptDestination = "@max-[15.125rem]/details:hidden";
+
+// keptDestinationWidth は、行き先 text のために先に取る幅である。名前との間の 9px と、端数で切れないための 1px を含む。
+function keptDestinationWidth(text: string): string {
+  return `calc(9px + min(7rem, ${monospaceTextEms(text)}em + 1px))`;
+}
 
 // detailRowHeight は、VPNのルートと行き先の行の高さである。低いと字の下が切れ、高いと折り返して隠したはずの次の行の上の端が見える。
 const detailRowHeight = "h-[21px] before:h-[21px]";
@@ -55,6 +70,7 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
   // 見出しが状態を言葉で出すのは、接続中のあいだだけである。接続済みは点が言い、再接続中・終了・ブラウザの
   // リンクが落ちているときは見出しの下の行が1度だけ言う。言葉は、どの場合もスクリーンリーダー向けに残す。
   const saysState = session.state === "connecting" && link.phase === "live";
+  const keepsDestination = session.kind === "ssh" && displayTitle !== terminalSubtitle(session);
   // スマホには言葉を置く幅が無いが、読み上げには残す。
   const stateText = <span role="status" className={!saysState || mobile ? "sr-only" : `shrink-0 text-xs ${sessionStatusTone(session)}`}>{connectionStatus}</span>;
   return (
@@ -75,7 +91,7 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
         </IconButton>
       ) : null}
       <TitleArea title={displayTitle} headerDrag={headerDrag} onOpenOverview={mobile ? onOpenOverview : undefined}>
-        <div className="flex min-w-0 items-center">
+        <div className={`flex min-w-0 items-center ${mobile ? "" : "@container/header"}`}>
           {/* 接続を待っているあいだは、一覧の行と同じく、形の変わる印にする。 */}
           {sessionWaitsForConnection(session) ? <WorkingMark className="mr-[9px] size-2 text-notice-ink" /> : (
             <span
@@ -87,15 +103,18 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
               }`}
             />
           )}
-          {/* 名前は最後に縮める。行き先とバッジは、名前が幅を取った残りにだけ並べる。 */}
+          {/* 接続名は最後に縮める。名前が接続名なら、行き先とバッジは、名前が幅を取った残りにだけ並べる。名前が接続名で
+              ないときは、行き先（接続名）の幅を先に取る（keptDestinationRoom）。 */}
           <p className="min-w-0"><SessionTitle session={session} textRef={nameRoom?.name} textClassName={`font-semibold text-ink ${mobile ? "text-base" : "text-ui"}`} /></p>
           {mobile ? stateText : (
             // 行き先とバッジは1行に入る分だけ出し、入りきらないものは次の行へ折り返して、この行の高さの外で隠す。
             // 行の先頭のものは折り返せないので、幅の無い ::before を先頭に置き、行き先もバッジと同じく隠れるようにする。
             // 名前との間は ::before の後ろの間なので、名前が幅を使い切ったときは、この間も取らない。
-            <div ref={nameRoom?.rest} className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-[9px] overflow-hidden before:content-[''] ${detailRowHeight}`}>
-              <VPNRoute name={vpnProfile} leadsToAddress className={detailSize} />
-              <span title={destination.text} className={`truncate text-xs text-ink-faint ${destination.font} ${detailSize}`}>{destination.text}</span>
+            <div ref={nameRoom?.rest}
+              style={keepsDestination ? { "--kept-destination-width": keptDestinationWidth(destination.text) } as CSSProperties : undefined}
+              className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-[9px] overflow-hidden before:content-[''] ${detailRowHeight} ${keepsDestination ? keptDestinationRoom : ""}`}>
+              <VPNRoute name={vpnProfile} leadsToAddress className={`${detailSize} ${keepsDestination ? vpnRouteBesideKeptDestination : ""}`} />
+              <span title={destination.text} className={`truncate text-xs text-ink-faint ${destination.font} ${detailSize} ${keepsDestination ? keptDestinationSize : ""}`}>{destination.text}</span>
               {stateText}
             </div>
           )}

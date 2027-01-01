@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, openApplication, openLocalShell, test } from "./support/environment";
+import { saveEverything } from "./support/saveBar";
 import { enlargeText } from "./support/systemFontSize";
 import { drawnRows, drawnRowsIn, terminalKeyboard } from "./support/terminal";
 
@@ -37,6 +38,47 @@ for (const width of phoneWidths) for (const factor of enlargements) {
     expect(await overflowingKeys(arranged)).toEqual([]);
   });
 }
+
+// 名前に付けられる上限の8文字。全角の字は、半角の字のおよそ2倍の幅になる。
+const longestKeyNames = ["git pull", "ログを表示します"];
+
+// makeKey は、キーバーの設定で、選んでいるキーの後ろ（選んでいなければ、いつも出す段の最後）にカスタムキーを置く。
+async function makeKey(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "Make a key", exact: true }).click();
+  const making = page.getByRole("dialog", { name: "Your own key" });
+  await making.getByLabel("Text on the key").fill(name);
+  await making.getByLabel("What it sends").fill("uptime");
+  await making.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(making).toHaveCount(0);
+}
+
+test("上限の8文字の名前を付けたキーは、OSのフォントサイズが標準でも2倍でも、名前が全部見える", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openLocalShell(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(new URL("/settings/keybar", page.url()).href);
+  for (const name of longestKeyNames) await makeKey(page, name);
+  // 「…」の中にも置く。
+  await page.getByRole("group", { name: "Behind 「…」", exact: true }).getByRole("button", { name: "Alt", exact: true }).click();
+  for (const name of longestKeyNames) await makeKey(page, name);
+  const arranged = page.locator("[data-key-bar-preview] button");
+  for (const name of longestKeyNames) await expect(arranged.filter({ hasText: name })).toHaveCount(2);
+  expect(await overflowingKeys(arranged)).toEqual([]);
+  await saveEverything(page);
+
+  await page.getByRole("navigation", { name: "Quick navigation" }).getByRole("link", { name: "Terminal", exact: true }).click();
+  const keyBar = page.getByLabel("On-screen keys", { exact: true });
+  await keyBar.getByRole("button", { name: "Extra keys", exact: true }).click();
+  for (const name of longestKeyNames) await expect(keyBar.getByRole("button", { name, exact: true })).toHaveCount(2);
+  expect(await overflowingKeys(keyBar.getByRole("button"))).toEqual([]);
+  await enlargeText(page, 2);
+  expect(await overflowingKeys(keyBar.getByRole("button"))).toEqual([]);
+
+  await page.goto(new URL("/settings/keybar", page.url()).href);
+  for (const name of longestKeyNames) await expect(arranged.filter({ hasText: name })).toHaveCount(2);
+  await enlargeText(page, 2);
+  expect(await overflowingKeys(arranged)).toEqual([]);
+});
 
 test("OSのフォントサイズが標準なら、キーの字の大きさは、キーの幅によらず変わらない", async ({ page, installation }) => {
   await openApplication(page, installation);

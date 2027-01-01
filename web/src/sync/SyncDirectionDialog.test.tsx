@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api/client";
 import type { SyncDirection, SyncPushDraft } from "../api/sync";
 import type { Translate } from "../i18n/context";
 import { SyncDirectionDialog } from "./SyncDirectionDialog";
@@ -14,7 +15,7 @@ const draft: SyncPushDraft = {
   paths: { added: ["id_dunlin"], modified: ["config"], removed: [] },
 };
 
-function open(current: SyncDirection, syncPushDraft: () => Promise<SyncPushDraft>) {
+function open(current: SyncDirection, syncPushDraft: () => Promise<SyncPushDraft>, translate: Translate = t) {
   const onSubmit = vi.fn();
   render(
     <SyncDirectionDialog
@@ -23,7 +24,7 @@ function open(current: SyncDirection, syncPushDraft: () => Promise<SyncPushDraft
       busy={false}
       error=""
       errorCode=""
-      t={t}
+      t={translate}
       onClose={vi.fn()}
       onSubmit={onSubmit}
     />,
@@ -51,6 +52,22 @@ describe("SyncDirectionDialog", () => {
     choose("push");
 
     expect(await within(dialog).findByText("sync.directionDialog.listFailed")).toBeVisible();
+    expect(change).toBeDisabled();
+  });
+
+  it("names the local file that keeps the list from being read", async () => {
+    const refused = new ApiError("sync_local_path_unportable", 409, {
+      code: "sync_local_path_unportable",
+      message: "request rejected",
+      path: "connections/aux.conf",
+    });
+    const describePath: Translate = (key, values) => values?.path === undefined ? key : `${key} ${values.path}`;
+    const { dialog, choose, change } = open("pull", () => Promise.reject(refused), describePath);
+    choose("both");
+
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert).toHaveTextContent("sync.directionDialog.listFailed");
+    expect(alert).toHaveTextContent("sync.localPathUnportableAt connections/aux.conf");
     expect(change).toBeDisabled();
   });
 

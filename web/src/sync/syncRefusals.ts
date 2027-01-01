@@ -10,6 +10,7 @@ export const syncRefusals: Record<string, MessageKey> = {
   passphrase_too_short: "sync.keyTooShort",
   bucket_authentication_failed: "sync.bucketAuthenticationFailed",
   bucket_access_denied: "sync.bucketAccessDenied",
+  bucket_not_found: "sync.bucketNotFound",
   bucket_rate_limited: "sync.bucketRateLimited",
   bucket_unavailable: "sync.bucketUnavailable",
   bucket_refused: "sync.unreachable",
@@ -50,6 +51,9 @@ export const syncRefusals: Record<string, MessageKey> = {
   sync_workspace_busy: "sync.workspaceBusy",
   sync_pending_transaction: "sync.pendingTransaction",
   sync_local_path_unportable: "sync.localPathUnportable",
+  sync_local_file_too_large: "sync.localFileTooLarge",
+  sync_local_path_unreadable: "sync.localPathUnreadable",
+  sync_local_path_blocked: "sync.localPathBlocked",
 };
 
 // Failures whose problem names the local file at fault. The path is relative
@@ -57,4 +61,7 @@ export const syncRefusals: Record<string, MessageKey> = {
 // only the code) the wording in syncRefusals is used.
 export const syncPathRefusals: Record<string, MessageKey> = {
   sync_local_path_unportable: "sync.localPathUnportableAt",
+  sync_local_file_too_large: "sync.localFileTooLargeAt",
+  sync_local_path_unreadable: "sync.localPathUnreadableAt",
+  sync_local_path_blocked: "sync.localPathBlockedAt",
 };

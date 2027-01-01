@@ -1,5 +1,4 @@
 import {
-  conversationFontSizeRange,
   conversationWidths,
   standardConversationFontSize,
   type ConversationFont,
@@ -40,7 +39,7 @@ export function ConversationLookFields(props: TerminalGroupProps) {
         label={t("terminal.conversationFontSizeLabel")} hint={t("terminal.conversationFontSizeHint", standardConversationFontSize)}
         error={problems.conversationFontSize}>
         <FontSizeInput value={draft.conversationFontSize} onChange={(next) => edit({ conversationFontSize: next })}
-          label={t("terminal.conversationFontSizeLabel")} range={conversationFontSizeRange}
+          label={t("terminal.conversationFontSizeLabel")}
           placeholder={String(standardConversationFontSize[mobile ? "mobile" : "desktop"])} />
       </SettingRow>
       <SettingRow setting="conversation-width" reset={fieldReset(props, ["conversationWidth"])} label={t("terminal.conversationWidthLabel")}>

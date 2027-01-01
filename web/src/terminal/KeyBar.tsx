@@ -11,6 +11,7 @@ import type { KeyBarLayout } from "../keybar/keyBarLayout";
 import { isModifierKey, type KeyBarKey, type ModifierKeyName } from "../keybar/keySequences";
 import { KeyFace, spokenKeyName } from "../keybar/KeyFace";
 import { keyBarKeyGap, keyBarKeyWidth } from "../keybar/keyBarStyles";
+import { keyColumns, keyColumnStyle, type KeyGrid } from "../keybar/keyColumns";
 import { playHaptic } from "../android/haptics";
 import { useScrollGoesOn } from "../ui/useScrollGoesOn";
 import { useKeyBarFit } from "./useKeyBarFit";
@@ -22,9 +23,14 @@ const keyShape =
 // ほかの所の押す所の 44px にすると、そのスマホではキーが隠れる。キーバーのキーは、プログラムが待っているあいだに
 // 手を伸ばすものなので、隠さない。幅 412px のスマホでは、行を等しく分けるので、これまでどおり 39px になる。
 const keyBarMinimumKeyWidth = 34;
-// いつも出す段の、スクロールする所。キーの幅は useKeyBarFit が測って --key-bar-key-width に置く。測るまでは下限の
+// キーの字の大きさ（px）。keyShape の text-xs。
+const keyFontSize = 12;
+const alwaysShownGrid: KeyGrid = { minimumColumnWidth: keyBarMinimumKeyWidth, fontSize: keyFontSize };
+// 「…」の中は6列に並べる。幅 320px のスマホでは、左右の余白と枠を除いた 302px を6つに分けた幅になる。
+const moreKeysGrid: KeyGrid = { minimumColumnWidth: 50, fontSize: keyFontSize };
+// いつも出す段の、スクロールする所。1列の幅は useKeyBarFit が測って --key-bar-key-width に置く。測るまでは下限の
 // 幅で並ぶ。収まらないときは横にスクロールし、続きがある側の端を薄くする（index.css の .sshc-key-bar-keys）。
-// 見えている幅はキーの幅で割り切れるので、行の端でキーが途中で切れない。スクロールバーは出さない。
+// 見えている幅は1列の幅で割り切れるので、行の端で1列のキーが途中で切れない。スクロールバーは出さない。
 const keyRowColumns =
   "sshc-key-bar-keys grid min-w-0 flex-1 snap-x snap-mandatory grid-flow-col auto-cols-[var(--key-bar-key-width,minmax(2.125rem,1fr))] overflow-x-auto [scrollbar-width:none]";
 // 入力の切り替え・「…」・キーボードのボタンは、スクロールする所の外の、行の端に置く。スクロールしても見えなくならない。
@@ -113,10 +119,11 @@ export function KeyBar({
       // いつも出す段では、行の左の端に置く（KeysAlwaysShown の start）。
       return <DirectInputButton key={key.key} on={directInput} pinned={!inMore} onTap={() => { onDirectInput(); setMoreOpen(false); }} />;
     }
-    return <BarKeyButton key={key.key ?? `custom-${index}`} barKey={key} onPress={press} />;
+    return <BarKeyButton key={key.key ?? `custom-${index}`} barKey={key} grid={inMore ? moreKeysGrid : alwaysShownGrid} onPress={press} />;
   };
 
   const rowKeys = layout.keys.map((key, index) => ({ pinned: key.key === "DirectInput", button: keyButton(key, index, { inMore: false, onModifier: onTap }) }));
+  const rowKeyColumns = layout.keys.reduce((columns, key) => columns + keyColumns(key, alwaysShownGrid), 0);
   const keyboardButton = onShowKeyboard === undefined ? null : <KeyboardButton onShow={onShowKeyboard} />;
   const moreButton = layout.moreKeys.length === 0 ? null : (
     <button
@@ -141,7 +148,7 @@ export function KeyBar({
       <KeysAlwaysShown
         start={rowKeys.filter((rowKey) => rowKey.pinned).map((rowKey) => rowKey.button)}
         end={<>{moreButton}{keyboardButton}</>}
-        keyCount={layout.keys.length + (moreButton === null ? 0 : 1) + (keyboardButton === null ? 0 : 1)}
+        columnCount={rowKeyColumns + (moreButton === null ? 0 : 1) + (keyboardButton === null ? 0 : 1)}
       >
         {rowKeys.filter((rowKey) => !rowKey.pinned).map((rowKey) => rowKey.button)}
       </KeysAlwaysShown>
@@ -155,12 +162,12 @@ export function KeyBar({
 }
 
 // KeysAlwaysShown は、いつも出す段である。start と end は行の端に置くキー（入力の切り替え、「…」、キーボードのボタン）で、
-// children はそのあいだでスクロールするキー。keyCount は、端のキーも含めた行のキーの数。キーの幅を、行の幅から
-// 決める（useKeyBarFit）。キーバーを出したときに組み立てるので、幅と続きの有無は、出ているあいだだけ測る。
-function KeysAlwaysShown({ start, end, keyCount, children }: { start: ReactNode; end: ReactNode; keyCount: number; children: ReactNode }) {
+// children はそのあいだでスクロールするキー。columnCount は、端のキーも含めて行のキーが使う列の数。1列の幅を、
+// 行の幅から決める（useKeyBarFit）。キーバーを出したときに組み立てるので、幅と続きの有無は、出ているあいだだけ測る。
+function KeysAlwaysShown({ start, end, columnCount, children }: { start: ReactNode; end: ReactNode; columnCount: number; children: ReactNode }) {
   const row = useRef<HTMLDivElement>(null);
   const keys = useRef<HTMLDivElement>(null);
-  const fit = useKeyBarFit({ row, keyCount, minimumKeyWidth: keyBarMinimumKeyWidth });
+  const fit = useKeyBarFit({ row, columnCount, minimumKeyWidth: keyBarMinimumKeyWidth });
   const scrollsBefore = useScrollGoesOn(keys, "left");
   const scrollsAfter = useScrollGoesOn(keys, "right");
   const keyWidth = fit === null ? undefined : { "--key-bar-key-width": `${fit.keyWidth}px` } as CSSProperties;
@@ -257,8 +264,8 @@ function DirectInputButton({ on, pinned, onTap }: { on: boolean; pinned: boolean
   );
 }
 
-// BarKeyButton is a key that sends something when tapped: a named key or a key the person made.
-function BarKeyButton({ barKey, onPress }: { barKey: KeyBarKey; onPress: (key: KeyBarKey) => void }) {
+// BarKeyButton は、押すと何かを送るキー（用意したキーか、カスタムキー）である。grid は、そのキーを置く並び。
+function BarKeyButton({ barKey, grid, onPress }: { barKey: KeyBarKey; grid: KeyGrid; onPress: (key: KeyBarKey) => void }) {
   const t = useTranslate();
   return (
     <button
@@ -268,6 +275,7 @@ function BarKeyButton({ barKey, onPress }: { barKey: KeyBarKey; onPress: (key: K
       onPointerDown={pressKeyDown}
       onMouseDown={keepKeyboardAsIs}
       onClick={() => onPress(barKey)}
+      style={keyColumnStyle(barKey, grid)}
       className={`${keyShape} ${idleKey} truncate`}
     >
       <KeyFace barKey={barKey} iconClassName="size-4" />

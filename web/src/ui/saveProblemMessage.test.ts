@@ -1,8 +1,16 @@
 import { renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Problem } from "../api/client";
 import { useTranslate } from "../i18n/context";
+import { interpolate } from "../i18n/interpolate";
+import { ja } from "../i18n/messages";
 import { saveProblemMessage } from "./saveProblemMessage";
+
+// 今の上限と違う値にして、文の上限が規則の定数から来ることを確かめられるようにする。
+vi.mock("../rules/generated", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../rules/generated")>(),
+  maxAliasLength: 40,
+}));
 
 const said = (problem: Partial<Problem> & { code: string }) => saveProblemMessage({ message: "", ...problem }, renderHook(useTranslate).result.current);
 
@@ -15,6 +23,12 @@ describe("saveProblemMessage", () => {
   it("says what to correct in an edit that was refused", () => {
     expect(said({ code: "invalid_edit", reason: "value_unquotable" })).toContain("Check for a line break or an unbalanced quote.");
     expect(said({ code: "invalid_request", reason: "group_name_invalid" })).toContain("Choose another name.");
+  });
+
+  it("接続名を使用できない理由に、規則で決めた文字数の上限を表示する", () => {
+    const problem = { code: "invalid_edit", message: "", reason: "alias_invalid" };
+    expect(said(problem)).toContain("up to 40 letters");
+    expect(saveProblemMessage(problem, (key, values) => interpolate(ja[key], values))).toContain("40文字まで");
   });
 
   it("asks to reload the screen when the engine gives no reason a person can correct", () => {

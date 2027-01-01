@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "../i18n/context";
@@ -6,7 +6,7 @@ import { ApiError } from "../api/client";
 import type { RemoteEntry } from "./api";
 import { SFTPPanel } from "./SFTPPanel";
 import { localHostAlias } from "./localHost";
-import { sftpTransferManager } from "./transferManager";
+import { sftpTransferManager, type ManagedTransferJob } from "./transferManager";
 
 const api = vi.hoisted(() => ({ listLocal: vi.fn(), listTransfers: vi.fn(), downloadConnections: { whenFreed: vi.fn() } }));
 const localMutations = vi.hoisted(() => ({ mkdir: vi.fn(), rename: vi.fn(), remove: vi.fn() }));
@@ -16,6 +16,12 @@ vi.mock("../api/recentConnections", () => ({ recentConnectionsApi: { recentConne
 
 const notes: RemoteEntry = { name: "notes.txt", path: "C:/Users/engine/notes.txt", type: "file", size: 4, mode: "0600", modifiedAt: "2026-10-07T01:00:00Z", revision: "notes-revision" };
 const link: RemoteEntry = { ...notes, name: "shortcut", path: "C:/Users/engine/shortcut", type: "symlink", revision: "link-revision", linkTarget: "C:/outside/keep.txt", targetType: "file" };
+
+// reconcileTransfers は、sshcエンジンの転送の一覧が jobs になったところを、画面に読み込ませる。
+async function reconcileTransfers(jobs: Partial<ManagedTransferJob>[]) {
+  api.listTransfers.mockResolvedValue({ maxConcurrent: 2, processingStopped: false, autoReconnect: false, maxReconnectAttempts: 0, jobs });
+  await act(() => sftpTransferManager.reconcile());
+}
 
 async function openLocalPanel(language: "en" | "ja" = "en") {
   const queueOpened = vi.fn();
@@ -116,6 +122,28 @@ describe("local entry actions through the shared pane", () => {
     expect(remoteTransfers).not.toHaveBeenCalled();
     expect(queueOpened).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "notes.txt" })).toBeNull();
+  });
+
+  it("削除を待つあいだに受信が完了して一覧を読み直しても、削除が終わると確認を閉じて一覧を読み直す", async () => {
+    await openLocalPanel();
+    let finishRemoval: () => void = () => undefined;
+    localMutations.remove.mockImplementation(() => new Promise<void>((resolve) => { finishRemoval = resolve; }));
+    await userEvent.click(screen.getByRole("button", { name: "notes.txt" }));
+    await askLocalDelete();
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Delete this local entry?" })).getByRole("button", { name: "Delete" }));
+    const fetched = { ...notes, name: "fetched.txt", path: "C:/Users/engine/fetched.txt", revision: "fetched-revision" };
+    api.listLocal.mockResolvedValue({ path: "C:/Users/engine", home: "C:/Users/engine", entries: [notes, link, fetched] });
+    await reconcileTransfers([{
+      id: "get-fetched", batchId: "get-fetched", alias: "edge", sourceAlias: "edge", sourcePath: "/srv/fetched.txt", remotePath: fetched.path,
+      direction: "remote", operation: "get", kind: "file", name: "fetched.txt", status: "completed", attempt: 1, allowedActions: [],
+    }]);
+    await screen.findByRole("button", { name: "fetched.txt" });
+    api.listLocal.mockResolvedValue({ path: "C:/Users/engine", home: "C:/Users/engine", entries: [link, fetched] });
+    await act(async () => finishRemoval());
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "notes.txt" })).toBeNull());
+    await reconcileTransfers([]);
   });
 
   it("keeps a refused deletion open and describes the local conflict", async () => {

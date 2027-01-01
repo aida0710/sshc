@@ -12,15 +12,22 @@ import (
 // ProxyCommand などの行の残りを値にするキーワードは、書かれたとおりの行の残りを
 // ひとつの値にする。引用を外した引数に分けると、画面がそれを二重引用符で書き直し、
 // 保存したときにシェルが読む文字列が変わる。
+//
+// 値の無い行は空の配列にする。nil は JSON で null になり、画面は配列でない values の
+// 応答を断るので、値の無い行が1つあるだけで接続先を開けなくなる。
 func formValues(line config.Line) []string {
-	if !effective.TakesRestOfLine(line.Keyword) {
-		return line.Values()
+	if effective.TakesRestOfLine(line.Keyword) {
+		text := effective.ArgumentText(line)
+		if text == "" {
+			return []string{}
+		}
+		return []string{text}
 	}
-	text := effective.ArgumentText(line)
-	if text == "" {
-		return nil
+	values := line.Values()
+	if values == nil {
+		return []string{}
 	}
-	return []string{text}
+	return values
 }
 
 // rebuildRestOfLine は、行の残りを値にするキーワードの行を、values を引用せずに

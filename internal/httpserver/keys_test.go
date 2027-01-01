@@ -675,6 +675,23 @@ func TestDeregisterReportsAnAgentThatIsNotThere(t *testing.T) {
 	}
 }
 
+func TestDeregisterSaysThatThePublicKeyIsMissing(t *testing.T) {
+	service := newRevealService()
+	service.deregisterErr = keys.ErrNoPublicKey
+	engine, _, credentials := newKeyServer(t, service)
+
+	response := sendKeyRequest(t, engine, credentials, http.MethodDelete,
+		"/api/v1/keys/key-one/agent", nil, "")
+
+	var refusal api.Problem
+	if err := json.Unmarshal(response.Body.Bytes(), &refusal); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if response.Code != http.StatusUnprocessableEntity || refusal.Code != "public_key_missing" {
+		t.Fatalf("deregister without a public key = %d %s, want 422 public_key_missing", response.Code, response.Body.String())
+	}
+}
+
 // 確認トークンの target は、OpenAPI の上限と同じ長さまでサーバーも受け付ける。SFTP の
 // 削除と権限変更は `alias:絶対パス` を target にするので、旧上限 128 では深いパスの
 // 操作がブラウザから出せなかった。長さで断るのは上限を超えたときだけである。

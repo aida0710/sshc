@@ -17,7 +17,7 @@ const optionSeparator = " · ";
 export function claudeCodeShownQuestion(screenText: string, message: string): ConversationQuestion | null {
   const shown = claudeCodeQuestionRows(screenText);
   const asked = report.exec(message)?.groups?.asked;
-  if (shown === null || shown.tabs !== null || asked === undefined) return null;
+  if (shown === null || shown.omitsOptions || shown.tabs !== null || asked === undefined) return null;
   // 最後の選択肢は、Claude Code がどの問いにも足す、自分で書く欄である。
   const shownOptions = shown.options.slice(0, -1);
   // 問いの文にも選択肢の文にも括弧が入ることがあるので、画面と合う所で分ける。

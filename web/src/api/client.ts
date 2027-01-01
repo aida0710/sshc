@@ -300,7 +300,7 @@ export const apiClient = {
     try {
       response = await requestWithSession(path, init, csrfToken);
     } catch (error) {
-      if (!options.locallyHandledCodes?.includes("network_request_failed")) notifyNetworkFailure(method, path);
+      if (!init.signal?.aborted && !options.locallyHandledCodes?.includes("network_request_failed")) notifyNetworkFailure(method, path);
       throw error;
     }
     if (!response.ok) {

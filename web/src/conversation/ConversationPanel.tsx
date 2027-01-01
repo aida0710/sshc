@@ -21,6 +21,7 @@ import { ConversationImages } from "./ConversationImages";
 import { ConversationMarkdown } from "./ConversationMarkdown";
 import { conversationLookVariables, standardConversationLook, type ConversationLook } from "./conversationLook";
 import { PendingPromptCard } from "./PendingPromptCard";
+import { ReadingPlaceKeeper } from "./ReadingPlaceKeeper";
 import { useConversationFontZoom } from "./useConversationFontZoom";
 import { answersOneAtOnce } from "./questionAnswerSteps";
 import type { TerminalScreen } from "./terminalScreen";
@@ -80,7 +81,8 @@ export type ConversationActions = {
   questionPage: QuestionPageControl;
   choosingPermissionOption: boolean;
   choosePermissionOption: (index: number) => void;
-  chooseOption: (index: number) => void;
+  // chooseOption は、1つの問いから1つ選ぶ形の問いに、index 番目（0 から）の選択肢 label で答える。
+  chooseOption: (index: number, label: string) => void;
   showTerminal: () => void;
 };
 
@@ -194,15 +196,6 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   const [readBackFrom, setReadBackFrom] = useState<string | null>(null);
   // 前のスクロールのときの位置と高さ。ユーザーがさかのぼったのかを見分けるのに使う。
   const lastScrollPlace = useRef<{ top: number; contentHeight: number; height: number } | null>(null);
-  // 前の部分を読み足すと、会話は始めの側へ伸びる。読んでいた発言が動かないよう、伸びた分だけ送る。
-  const heightBeforeEarlier = useRef<number | null>(null);
-  const firstEntry = conversation.entries[0]?.id;
-  useLayoutEffect(() => {
-    const element = scroller.current;
-    if (element === null || heightBeforeEarlier.current === null) return;
-    element.scrollTop += element.scrollHeight - heightBeforeEarlier.current;
-    heightBeforeEarlier.current = null;
-  }, [firstEntry]);
 
   // 上の端に重ねたものが出たり消えたりして区画の上の端が動いても、さかのぼって読んでいる発言は動かさない。
   const lastTopInset = useRef(topInset);
@@ -215,7 +208,6 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   function loadEarlier() {
     // 読み足すのは前を読みたいときなので、終わりを追うのをやめる。
     atEnd.current = false;
-    heightBeforeEarlier.current = scroller.current?.scrollHeight ?? null;
     onLoadEarlier();
   }
   function showLatest() {
@@ -288,8 +280,10 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   return (
     <div ref={panel} className="relative h-full min-h-0 bg-conversation-ground" style={style}
       {...(image === null ? {} : { "data-conversation-background": "" })} {...(canvasColor === null ? {} : { "data-conversation-canvas": "" })}>
+      <ReadingPlaceKeeper conversation={conversation} scroller={scroller} followsEnd={atEnd} />
       {/* 会話の高さが変わったとき、ブラウザに位置を合わせ直させない（overflow-anchor）。合わせ直しは
-          終わりを見ていた人の位置を途中で止める。終わりを追うのは上の effect だけにする。
+          終わりを見ていた人の位置を途中で止める。終わりを追うのは上の effect だけにし、さかのぼって読んでいる人の位置は
+          ReadingPlaceKeeper が保つ。
           終わりの余白は transition-none で移さない。動きを減らす設定の規則（index.css）は、どの要素の値も 0.01ms かけて
           移すので、余白が次の描画まで前の高さのままになり、effect が入力欄の高さぶん手前までしか送れない。 */}
       <div ref={scroller} className={`absolute inset-0 overflow-y-auto py-3 transition-none [overflow-anchor:none] ${mobile ? "px-4.5" : "px-3"}`} style={{ top: topInset, paddingBottom: composerHeight + conversationEndGapPx }}
@@ -320,7 +314,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
               </div>
             )}
           {blocks.length === 0 ? <p className="text-center text-xs text-ink-faint">{t("conversation.empty")}</p> : null}
-          {blocks.map((block) => <Block key={block.id} block={block} mobile={mobile} isNew={isNew} />)}
+          {blocks.map((block) => <div key={block.id} data-conversation-block=""><Block block={block} mobile={mobile} isNew={isNew} /></div>)}
           {blocked ? (
             // 切れているあいだに押した答えは、Claude Code に届かずに消える。カードは残し、押せなくする。
             <div inert={offline}>
@@ -339,7 +333,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
                 questionPage={actions.questionPage}
                 choosingPermissionOption={actions.choosingPermissionOption}
                 onChoosePermissionOption={(index) => actThenType(() => actions.choosePermissionOption(index))}
-                onChoose={(index) => actThenType(() => actions.chooseOption(index))}
+                onChoose={(index, label) => actThenType(() => actions.chooseOption(index, label))}
                 answersDraft={actions.questionAnswers.draftOf(askedKey)}
                 onChooseAnswers={(chosen) => actions.questionAnswers.choose(askedKey, chosen)}
                 onSendAnswers={() => actThenType(() => void actions.questionAnswers.send(askedKey, askedCall?.questions ?? []))}

@@ -3,8 +3,10 @@ package keys
 import (
 	"context"
 	"path/filepath"
+	"runtime"
 
 	"sshc/internal/platform"
+	"sshc/internal/platform/shellquote"
 )
 
 // このプロセス内でその variant を生成しない理由を説明する理由コード。
@@ -79,9 +81,10 @@ func (reader CatalogueReader) Read(context.Context) Catalogue {
 // 実行しなければならない引数リストを、そのまま返す。
 //
 // このパッケージが Terminal を起動することは決してない。コマンドは画面に表示し、
-// ユーザーが自分で実行する。各要素はシェルの引用を必要としない文字集合に対して
-// 検査されるので、表示される行は曖昧さがなく、どの要素もオプションとして読み直され
-// えず、ここにあるものがあとで AppleScript やシェルの構文になることもない。
+// ユーザーが自分で実行する。ファイル名とコメントは、シェルの引用を必要としない文字だけに
+// 限る。鍵のパスは、ホームフォルダの名前に空白や日本語が入ることがあるので、その文字だけで
+// できていなければ引用する。だから各要素は1語のまま届き、オプションやシェルの構文として
+// 読み直されない。
 func HardwareCommand(algorithm Algorithm, fileName, comment, sshDirectory string) ([]string, error) {
 	var keyType string
 	switch algorithm {
@@ -108,11 +111,13 @@ func HardwareCommand(algorithm Algorithm, fileName, comment, sshDirectory string
 	if comment != "" {
 		command = append(command, "-C", comment)
 	}
-	command = append(command, "-f", filepath.Join(sshDirectory, fileName))
-	for _, argument := range command {
-		if !safeArgumentPattern.MatchString(argument) {
-			return nil, ErrInvalidFileName
-		}
+	return append(command, "-f", pathArgument(filepath.Join(sshDirectory, fileName))), nil
+}
+
+// pathArgument は、path を、表示するコマンドラインの1語にする。
+func pathArgument(path string) string {
+	if unquotedPathPattern.MatchString(path) {
+		return path
 	}
-	return command, nil
+	return shellquote.Quote(runtime.GOOS, path)
 }

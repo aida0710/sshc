@@ -358,9 +358,6 @@ func reachedByInclude(graph *config.Graph, absolute string) bool {
 }
 
 func unresolvedKeyRisk(unresolved keys.UnresolvedReference, members []keys.Item) string {
-	if unresolved.Directive == "IdentityAgent" {
-		return ""
-	}
 	switch unresolved.Reason {
 	case keys.ReasonOutsideWorkspace:
 		return ""

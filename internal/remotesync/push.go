@@ -238,14 +238,18 @@ func (s *Service) uploadSnapshot(ctx context.Context, upload snapshotUpload, res
 	if err != nil {
 		return "", err
 	}
-	if _, err := client.Put(ctx, dated, upload.sealed, "", "*"); err != nil {
+	if _, err := putConditionally(ctx, client, conditionalPut{
+		objectKey: dated, body: upload.sealed, ifNoneMatch: "*",
+	}); err != nil {
 		return "", err
 	}
 	result.ObjectCount++
 	result.UploadedBytes += int64(len(upload.sealed))
 
 	ifMatch, ifNoneMatch := upload.liveWriteCondition()
-	etag, err := client.Put(ctx, upload.objectKey, upload.sealed, ifMatch, ifNoneMatch)
+	etag, err := putConditionally(ctx, client, conditionalPut{
+		objectKey: upload.objectKey, body: upload.sealed, ifMatch: ifMatch, ifNoneMatch: ifNoneMatch,
+	})
 	if errors.Is(err, objectstore.ErrPreconditionFailed) {
 		if cleanupErr := client.Delete(ctx, dated); cleanupErr != nil {
 			return "", errors.Join(ErrRemoteMoved, fmt.Errorf("remove the rejected history candidate: %w", cleanupErr))

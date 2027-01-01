@@ -14,6 +14,7 @@ import { maxAliasLength } from "../rules/generated";
 import { vaultStatus } from "../testing/vaultStatus";
 import { ToastProvider } from "../ui/ToastProvider";
 import { WithDeletionUndo } from "../testing/deletionUndo";
+import { captureNavigationBlocker } from "../testing/navigationBlocker";
 import { withRoute } from "../testing/withRoute";
 
 vi.mock("../api/config", async () => {
@@ -904,6 +905,34 @@ describe("ConnectionsPage", () => {
     const confirmedDialog = await screen.findByRole("dialog", { name: "Discard changes" });
     await user.click(within(confirmedDialog).getByRole("button", { name: "Discard changes" }));
     await waitFor(() => expect(onNavigationBlockerChange).toHaveBeenLastCalledWith(null));
+  });
+
+  it("リモートセッションの切り替えで下書きを破棄すると、ターミナルへ移る代わりに切り替えを続ける", async () => {
+    const user = userEvent.setup();
+    const navigation = captureNavigationBlocker();
+    const onNavigateLocation = vi.fn();
+    render(
+      <ConnectionsPage onOpenLocalShell={vi.fn()}
+        {...terminalSessionProps}
+        onInspector={() => undefined}
+        onNavigateLocation={onNavigateLocation}
+        onNavigationBlockerChange={navigation.onNavigationBlockerChange}
+      />,
+    );
+    await user.click(await screen.findByRole("button", { name: "bastion" }));
+    await user.clear(screen.getByLabelText("Port"));
+    await user.type(screen.getByLabelText("Port"), "2222");
+    await waitFor(() => expect(navigation.registered()).toBe(true));
+    const switchRunTarget = vi.fn();
+    onNavigateLocation.mockClear();
+
+    expect(navigation.askToLeave(switchRunTarget)).toBe(false);
+    const dialog = await screen.findByRole("dialog", { name: "Discard changes" });
+    expect(switchRunTarget).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "Discard changes" }));
+
+    expect(switchRunTarget).toHaveBeenCalledOnce();
+    expect(onNavigateLocation).not.toHaveBeenCalled();
   });
 
   it("does not bring back a connection being created after it was discarded by leaving the page", async () => {

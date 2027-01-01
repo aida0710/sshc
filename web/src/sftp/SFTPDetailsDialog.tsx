@@ -14,9 +14,11 @@ import { FilePreviewBody } from "./FilePreviewBody";
 import { FilePreviewArea, FilePreviewFrame, useFilePreviewOverlay } from "./FilePreviewFrame";
 import { FilePreviewHeader } from "./FilePreviewHeader";
 import { useFilePreview } from "./useFilePreview";
+import { usePreviewDownload } from "./usePreviewDownload";
 import { usePreviewStepping } from "./usePreviewStepping";
 import { useLoad } from "../ui/useLoad";
 import { ActionArea } from "../ui/ActionArea";
+import { Banner } from "../ui/Banner";
 
 function Property({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -53,8 +55,9 @@ export function SFTPDetailsDialog({
   busy: boolean;
   onClose: () => void;
   onEdit: (entry: RemoteEntry) => void;
+  // onDownload と canDownload は、接続先の項目のダウンロード。保存先はペインが決める（ブラウザか、隣のペインの
+  // ローカルのフォルダ）。ローカルのファイルは、このダイアログがブラウザで保存する。
   onDownload: (entries: RemoteEntry[]) => void;
-  // Whether "send it over" can take an entry; the pane knows where it goes.
   canDownload: (entry: RemoteEntry) => boolean;
   onRename: (entry: RemoteEntry) => void;
   onChangeLinkTarget?: ((entry: RemoteEntry) => void) | undefined;
@@ -82,6 +85,8 @@ export function SFTPDetailsDialog({
   };
   const swipes = usePreviewStepping({ position: stepPosition, count: stepCount, onStep: stepTo, onClose });
   const overlay = useFilePreviewOverlay(preview);
+  const { download: saveLocalFile, problemFor: saveProblemFor } = usePreviewDownload(alias);
+  const saveProblem = entry === null ? "" : saveProblemFor(entry.path);
   const windowName = entry === null ? t("sftp.detailsForCount", { count: entries.length }) : t("sftp.detailsFor", { name: entry.name });
 
   // Only a remote directory has its size counted; anything else reads nothing.
@@ -141,7 +146,12 @@ export function SFTPDetailsDialog({
 
   // A picture or a recording is not edited as text, so only other files offer the editor.
   const pictured = preview.kind === "image" || preview.kind === "media";
-  const download = entries.some(canDownload) ? () => onDownload(entries) : undefined;
+  function downloadAction(): (() => void) | undefined {
+    if (!local) return entries.some(canDownload) ? () => onDownload(entries) : undefined;
+    // sshcエンジンは、ローカルの項目のうち通常のファイルだけをブラウザへ送る（リンクとフォルダは断る）。
+    return entry?.type === "file" ? () => saveLocalFile(entry.path) : undefined;
+  }
+  const download = downloadAction();
   // What the entries offer besides the download. A PC lists them under the details, the editor first; a
   // phone keeps the screen for the preview and puts them in the header's "…", beside the download.
   const editAction = entry !== null && kind === "file" && !pictured ? [{ label: t("sftp.editFile"), disabled: busy, run: () => onEdit(entry) }] : [];
@@ -154,23 +164,26 @@ export function SFTPDetailsDialog({
   const otherActions = [...editAction, ...entryActions];
 
   const header = (
-    <FilePreviewHeader
-      headingId={headingId}
-      heading={entry === null ? windowName : entry.name}
-      {...(entry === null ? {} : { path: entry.path })}
-      accessibleName={windowName}
-      position={stepPosition}
-      count={stepCount}
-      onStep={stepTo}
-      onDownload={download}
-      downloadDisabled={busy}
-      menu={mobileViewport && otherActions.length > 0 ? {
-        label: t("sftp.selectedActions", { name: entry?.name ?? windowName }),
-        items: otherActions.map(({ label, disabled, run }) => ({ label, disabled, onSelect: run })),
-      } : undefined}
-      overlay={overlay}
-      onClose={onClose}
-    />
+    <>
+      <FilePreviewHeader
+        headingId={headingId}
+        heading={entry === null ? windowName : entry.name}
+        {...(entry === null ? {} : { path: entry.path })}
+        accessibleName={windowName}
+        position={stepPosition}
+        count={stepCount}
+        onStep={stepTo}
+        onDownload={download}
+        downloadDisabled={busy}
+        menu={mobileViewport && otherActions.length > 0 ? {
+          label: t("sftp.selectedActions", { name: entry?.name ?? windowName }),
+          items: otherActions.map(({ label, disabled, run }) => ({ label, disabled, onSelect: run })),
+        } : undefined}
+        overlay={overlay}
+        onClose={onClose}
+      />
+      {saveProblem === "" ? null : <Banner tone={overlay ? "overlay" : "plain"} role="alert"><p className="text-danger">{saveProblem}</p></Banner>}
+    </>
   );
 
   return (

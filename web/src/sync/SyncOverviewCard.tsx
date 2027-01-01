@@ -21,6 +21,7 @@ export function SyncOverviewCard({
   busy,
   failure,
   autoSyncFailure,
+  autoFailureWithPath,
   onToggleAuto,
   onSyncNow,
   onPreviewRemoteHead,
@@ -33,6 +34,8 @@ export function SyncOverviewCard({
   // 失敗の知らせ。failure は下のボタン（と、そこから開くダイアログ）、autoSyncFailure は自動同期の切り替えのもの。
   failure: ReactNode;
   autoSyncFailure: ReactNode;
+  // 自動同期が失敗した理由の、原因のファイルを示せる文。自動同期の状態は診断コードだけなので、分かるときに渡す。
+  autoFailureWithPath?: string | undefined;
   onToggleAuto: (enabled: boolean) => void;
   onSyncNow: () => Promise<unknown>;
   onPreviewRemoteHead: () => Promise<unknown>;
@@ -87,7 +90,7 @@ export function SyncOverviewCard({
           </div>
         ) : status.auto.phase === "failed" ? (
           <SyncErrorNotice
-            message={t(
+            message={autoFailureWithPath ?? t(
               status.auto.detail === "wrong_passphrase"
                 ? "sync.autoFailedWrongKey"
                 : status.auto.detail === "snapshot_schema_unsupported"

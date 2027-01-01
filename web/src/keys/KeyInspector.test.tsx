@@ -49,6 +49,17 @@ describe("KeyInspector", () => {
     expect(screen.queryByText("private_key")).not.toBeInTheDocument();
   });
 
+  it("says where the key is referenced from when the line is in no Host block", () => {
+    const [reference] = item.references;
+    const references = [
+      { ...reference!, hostPatterns: [], condition: "Match host dunlin", line: 5 },
+      { ...reference!, hostPatterns: [], condition: "", line: 1 },
+    ];
+    render(<KeyInspector item={{ ...item, references }} related={[]} now={0} />);
+
+    expect(screen.getByText("Match host dunlin · config:5, Outside any Host or Match block · config:1")).toBeInTheDocument();
+  });
+
   it("says so when nothing names the key", () => {
     render(<KeyInspector item={{ ...item, references: [] }} related={[]} now={0} />);
 

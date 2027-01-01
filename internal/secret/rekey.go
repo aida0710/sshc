@@ -214,10 +214,22 @@ func (s *Service) reSealKeyBoundArtifacts(reSeal keyBoundReSeal) ([]storage.Chan
 			}
 			return err
 		}
-		// クラッシュで残った一時ファイルはバックアップではない。どの鍵でも開けない
-		// ことがあり、暗号化し直そうとすると以後のマスターパスワード変更が毎回失敗する。
-		if entry.IsDir() || storage.IsTemporaryName(entry.Name()) {
+		// クラッシュで残った一時ファイルと、ほかのプログラムが backups に置いたファイルは
+		// バックアップではない。どの鍵でも開けないので、暗号化し直そうとすると以後の
+		// マスターパスワード変更が毎回失敗する。
+		if entry.IsDir() || storage.IsTemporaryName(entry.Name()) || !s.workspace.IsBackupPath(path) {
 			return nil
+		}
+		if isFileManagerMetadata(entry.Name()) {
+			sealed, prefixErr := startsWithEnvelopeMagic(path)
+			if prefixErr != nil {
+				return prefixErr
+			}
+			// 名前だけでは飛ばさない。~/.ssh にある同じ名前のファイルを sshc が控えたものなら、
+			// 暗号化してあり、前の鍵のまま残すと開けなくなる。
+			if !sealed {
+				return nil
+			}
 		}
 		body, readErr := s.workspace.ReadTransactionFile(path)
 		if readErr != nil {
@@ -251,6 +263,31 @@ func (s *Service) reSealKeyBoundArtifacts(reSeal keyBoundReSeal) ([]storage.Chan
 		travel[index].SkipBackup = reSeal.SkipBackup
 	}
 	return append(changes, travel...), nil
+}
+
+// fileManagerMetadataNames は、macOS の Finder と Windows のエクスプローラーが、開いたフォルダの中に作る
+// ファイルの名前である。
+var fileManagerMetadataNames = []string{".DS_Store", "Thumbs.db", "desktop.ini"}
+
+// isFileManagerMetadata は、name が fileManagerMetadataNames のどれかかを返す。これらの OS は名前の大文字と
+// 小文字を区別しないので、区別せずに比べる。
+func isFileManagerMetadata(name string) bool {
+	return slices.ContainsFunc(fileManagerMetadataNames, func(metadata string) bool {
+		return strings.EqualFold(metadata, name)
+	})
+}
+
+// startsWithEnvelopeMagic は、path のファイルが envelope の magic で始まるかを返す。
+//
+// workspace を通さずに読む。Windows の workspace は、sshc のフォルダの下のファイルを、DACL が保護されて
+// いなければ断る。エクスプローラーが作るファイルの DACL は親から継承したもので、必ず断られるため、
+// sshc の書いたファイルかを見分けられない。
+func startsWithEnvelopeMagic(path string) (bool, error) {
+	prefix, err := storage.ReadFilePrefix(storage.OSFileSystem{}, path, envelope.MagicLength)
+	if err != nil {
+		return false, err
+	}
+	return envelope.HasMagic(prefix), nil
 }
 
 func openWithKnownGeneration(sealed []byte, previous envelope.Key, passphrase string) ([]byte, error) {

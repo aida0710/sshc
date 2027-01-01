@@ -23,12 +23,23 @@ export function toProblem(error: unknown): Problem {
 
 // issueAction asks the engine for the one-time token that confirms an operation it gates. base is the API of the
 // engine that will do the operation (engineApiBase): a token is checked by the engine that issued it.
-export async function issueAction(kind: string, target: string, base = "/api/v1"): Promise<string> {
+export function issueAction(kind: string, target: string, base = "/api/v1"): Promise<string> {
+  return issueActionExplainedLocally({ kind, target, base, locallyHandledCodes: [] });
+}
+
+// issueActionExplainedLocally は、locallyHandledCodes の断りを画面が自分で説明する操作のための issueAction である。
+// 確認のトークンを作るときも、確認する操作と同じ理由で断られることがある。
+export async function issueActionExplainedLocally({ kind, target, base, locallyHandledCodes }: {
+  kind: string;
+  target: string;
+  base: string;
+  locallyHandledCodes: readonly string[];
+}): Promise<string> {
   const response = await apiClient.mutate<unknown>(`${base}/actions`, {
     method: "POST",
     headers: jsonHeaders,
     body: JSON.stringify({ kind, target }),
-  });
+  }, { locallyHandledCodes });
   return asString(asRecord(response).token);
 }
 

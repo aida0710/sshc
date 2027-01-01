@@ -18,12 +18,12 @@ const plan: ChmodPlan = { revision: "plan-revision", selectionCount: 1, files: 1
 const entry: RemoteEntry = { name: "file", path: "/srv/file", type: "file", size: 1, mode: "-rw-------", modifiedAt: "2026-10-07T12:00:00Z", revision: "original-revision" };
 
 function permissionFixture() {
-  const isCurrent = vi.fn(() => true);
-  const browser = { alias: "edge", path: "/srv", source: { can: { chmod: true } }, generation: { observe: () => isCurrent }, setProblem: vi.fn() } as unknown as SFTPBrowserModel;
+  const shows = vi.fn(() => true);
+  const browser = { alias: "edge", path: "/srv", source: { can: { chmod: true } }, shows, setProblem: vi.fn() } as unknown as SFTPBrowserModel;
   const refreshAfterChange = vi.fn(async () => undefined);
   const offerUndo = vi.fn<(label: string, run: () => Promise<void>) => void>();
   const rendered = renderHook(() => useSFTPPermissions({ browser, refreshAfterChange, offerUndo, onInteract: vi.fn() }));
-  return { ...rendered, browser, isCurrent, refreshAfterChange, offerUndo };
+  return { ...rendered, browser, shows, refreshAfterChange, offerUndo };
 }
 
 describe("permissions confirmation", () => {
@@ -44,7 +44,7 @@ describe("permissions confirmation", () => {
     await act(() => fixture.result.current.review(selectedOptions));
     selectedOptions.fileMode = "777";
     fixture.browser.alias = "another-host";
-    fixture.isCurrent.mockReturnValue(false);
+    fixture.shows.mockReturnValue(false);
     await act(() => fixture.result.current.apply());
     expect(permissions.apply).toHaveBeenCalledWith({ alias: "edge", plan, selection: {
       entries: [{ path: "/srv/file", expectedRevision: "original-revision" }], options,

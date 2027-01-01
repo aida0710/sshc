@@ -1011,6 +1011,40 @@ func TestHardwareCommandNamesTheGroupDirectory(t *testing.T) {
 	}
 }
 
+// ssh-keygen は保存先のフォルダを作らない。鍵をまだ置いていないグループのコマンドも、そのまま実行できる。
+func TestHardwareCommandCreatesTheGroupDirectoryItNames(t *testing.T) {
+	t.Parallel()
+	service, workspace := newGroupKeyService(t, "work")
+	directory := filepath.Join(workspace.Root(), "keys", "work")
+
+	for range 2 {
+		if _, err := service.HardwareCommand(AlgorithmEd25519SK, "id_yubikey", "work", ""); err != nil {
+			t.Fatalf("HardwareCommand error = %v", err)
+		}
+	}
+
+	assertKeyDirectoryIsPrivate(t, directory)
+	history, err := service.transactions.History()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(history) != 1 {
+		t.Errorf("history = %#v, want the one change that created the directory", history)
+	}
+}
+
+func TestARefusedHardwareCommandCreatesNoDirectory(t *testing.T) {
+	t.Parallel()
+	service, workspace := newGroupKeyService(t, "work")
+
+	if _, err := service.HardwareCommand(AlgorithmEd25519SK, "id_yubikey", "work", "work laptop"); !errors.Is(err, ErrInvalidComment) {
+		t.Fatalf("HardwareCommand error = %v, want ErrInvalidComment", err)
+	}
+	if _, err := os.Lstat(filepath.Join(workspace.Root(), "keys")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a refused command created the keys directory: %v", err)
+	}
+}
+
 // ソフトウェア鍵のコメントは ssh.MarshalPrivateKey が埋め込むもので、コマンドライン
 // には届かない。したがって、ハードウェア鍵の処理が必要とするシェル引用のルールは
 // これには当てはまらない。"work laptop" は、ユーザーが実際に打ち込むものである。
@@ -1082,6 +1116,24 @@ func TestDeregisterRefusesAKeyThatIsNotThere(t *testing.T) {
 
 	if err := service.Deregister(context.Background(), ItemID("nope")); !errors.Is(err, ErrUnknownKey) {
 		t.Errorf("Deregister error = %v, want ErrUnknownKey", err)
+	}
+}
+
+// エージェントからの削除は公開鍵で鍵を指定するので、公開鍵のファイルが無い鍵では何も頼めない。
+func TestDeregisterTouchesNoAgentWithoutThePublicKey(t *testing.T) {
+	t.Parallel()
+	agent := &fakeAgent{available: true}
+	service, workspace := newServiceWithAgent(t, agent)
+	generateWorkKey(t, service)
+	if err := os.Remove(filepath.Join(workspace.Root(), "id_work.pub")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := service.Deregister(context.Background(), ItemID("id_work")); !errors.Is(err, ErrNoPublicKey) {
+		t.Errorf("Deregister error = %v, want ErrNoPublicKey", err)
+	}
+	if len(agent.removed) != 0 {
+		t.Errorf("removed = %q, want nothing asked of the agent", agent.removed)
 	}
 }
 

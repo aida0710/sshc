@@ -382,6 +382,71 @@ describe("CommandPalette", () => {
     expect(window.localStorage).toHaveLength(0);
   });
 
+  describe("接続先のアドレスを入力したとき", () => {
+    const savedConnection = (alias: string, address: { hostName: string; port: string }) => ({
+      ...paletteProps().hosts[0]!, identity: { path: "conf.d/lab.conf", alias }, patterns: [alias], user: "ops", ...address,
+    });
+    const pelican = savedConnection("pelican", { hostName: "birds.example.com", port: "2222" });
+    const dunlin = savedConnection("dunlin", { hostName: "2001:db8::1", port: "22" });
+    const foundConnections = () => screen.queryAllByRole("option", { name: /Connect to/ }).map((option) => option.textContent);
+
+    it.each([
+      { typed: "birds.example.com", found: "pelican" },
+      { typed: "BIRDS", found: "pelican" },
+      { typed: "2222", found: "pelican" },
+      { typed: "birds 2222", found: "pelican" },
+      { typed: "ops@birds.example.com:2222", found: "pelican" },
+      { typed: "2001:db8::1", found: "dunlin" },
+    ])("$typed で、そのアドレスの接続先だけが見つかる", ({ typed, found }) => {
+      renderPalette({ hosts: [pelican, dunlin] });
+
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value: typed } });
+
+      expect(foundConnections()).toEqual([expect.stringContaining(`Connect to ${found}`)]);
+    });
+
+    it("アドレスに書かない既定のポートでは見つからない", () => {
+      renderPalette({ hosts: [dunlin] });
+
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value: "22" } });
+
+      expect(foundConnections()).toEqual([]);
+    });
+
+    describe("ユーザー名と同じ名前のスニペットがあるとき", () => {
+      const deploySnippet = {
+        id: "deploy", name: "deploy", description: "", command: "make release", variables: [],
+        createdAt: "2026-08-27T00:00:00Z", updatedAt: "2026-08-27T00:00:00Z",
+      };
+      const deployedBy = (alias: string) => ({ ...savedConnection(alias, { hostName: `${alias}.example.com`, port: "22" }), user: "deploy" });
+
+      beforeEach(() => {
+        vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [deploySnippet], startup: [] });
+      });
+
+      it("Enterで、接続せずにスニペットを開く", async () => {
+        const user = userEvent.setup();
+        const { onConnect, onOpenSnippet } = renderPalette({ hosts: [deployedBy("pelican"), deployedBy("dunlin")] });
+        // スニペットの一覧が届く前に打つと、先に見つかった接続先が選ばれたままになる。
+        await screen.findByText("deploy");
+
+        await user.type(screen.getByRole("searchbox"), "deploy{Enter}");
+
+        expect(onOpenSnippet).toHaveBeenCalledExactlyOnceWith(deploySnippet);
+        expect(onConnect).not.toHaveBeenCalled();
+      });
+
+      it("見つかった接続先が表示の上限より多くても、スニペットを表示する", async () => {
+        const moreThanShown = 120;
+        renderPalette({ hosts: Array.from({ length: moreThanShown }, (_, index) => deployedBy(`pelican-${index}`)) });
+
+        fireEvent.change(screen.getByRole("searchbox"), { target: { value: "deploy" } });
+
+        expect(await screen.findByText("deploy")).toBeInTheDocument();
+      });
+    });
+  });
+
   it("opens the selected result with the keyboard and closes", async () => {
     const user = userEvent.setup();
     const onConnect = vi.fn();

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { KeyBarKey } from "../keybar/keySequences";
 import { isClaudeCodeQuestionShown } from "./claudeCodeQuestionScreen";
+import { isPastQuestionStart } from "./claudeCodeQuestionStart";
 import type { ConversationQuestion } from "./conversationBlocks";
 import { questionAnswerSteps, type AnswerStep } from "./questionAnswerSteps";
 import type { TerminalScreen } from "./terminalScreen";
@@ -32,7 +33,8 @@ const nothingChosen: QuestionAnswersDraft = { chosen: [], state: "choosing" };
 // である。
 //
 // キーは1つずつ、Claude Code が描き直すのを待ってから次を送る。まとめて送ると、Claude Code は選んだものを
-// 取りこぼす（2.1.335 で確認）。
+// 取りこぼす（2.1.335 で確認）。どのキーも、始めから答えるときのものなので、ターミナルで先に手を付けてある問いには、
+// 1つも送らない。
 export function useQuestionAnswers({ screen, sendInput, sendKey, onStuck }: {
   screen: Pick<TerminalScreen, "redrawn" | "shownText">;
   sendInput: (text: string) => void;
@@ -71,7 +73,7 @@ export function useQuestionAnswers({ screen, sendInput, sendKey, onStuck }: {
       if (state !== "choosing") return;
       setDraft({ callId, chosen, state: "sending" });
       const steps = questionAnswerSteps(questions, chosen);
-      const sentSteps = await sendSteps(steps);
+      const sentSteps = isPastQuestionStart(screen.shownText(), questions) ? 0 : await sendSteps(steps);
       setDraft({ callId, chosen, state: sentSteps === 0 ? "choosing" : "sent" });
       if (sentSteps < steps.length) onStuck();
     },

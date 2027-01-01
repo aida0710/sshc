@@ -20,7 +20,7 @@ export function TransferExclusionSettings({ patterns, onChange }: {
     text: patterns.join("\n"),
     parse: (text): ParsedSetting<string[]> => {
       const rules = rulesIn(text);
-      return validTransferExclusionPatterns(rules) ? { value: rules } : { problem: t("sftp.manager.exclusionsInvalid") };
+      return validTransferExclusionPatterns(rules) ? { value: rules } : { problem: t("sftp.manager.exclusionsInvalid", { bytes: maximumExclusionPatternBytes }) };
     },
     onChange,
   });
@@ -28,7 +28,7 @@ export function TransferExclusionSettings({ patterns, onChange }: {
   return (
     <FieldRow
       label={<>{t("sftp.manager.exclusionsLabel")}<small className="mt-[3px] block text-xs font-normal leading-[17px] text-ink-faint">{t("sftp.manager.exclusionsLabelNote")}</small></>}
-      hint={t("sftp.manager.exclusionsSyntax")}
+      hint={t("sftp.manager.exclusionsSyntax", { count: maximumExclusionPatterns })}
       error={typed.problem === "" ? undefined : typed.problem}
       interactiveChildren
     >

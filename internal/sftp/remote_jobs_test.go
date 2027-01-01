@@ -3,6 +3,7 @@ package sftp_test
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"slices"
 	"sync"
 	"testing"
@@ -262,5 +263,30 @@ func TestMoveThatRemovedTheSourceWhilePausedOffersOnlyCancel(t *testing.T) {
 		if actions := sftp.AllowedTransferActions(job); !slices.Equal(actions, []sftp.TransferControlAction{sftp.TransferCancelControl}) {
 			t.Fatalf("actions after the move finished = %v, want only cancel", actions)
 		}
+	}
+}
+
+func TestAServerJobThatFailsSaysWhyTheServerRefusedIt(t *testing.T) {
+	refusingDeletes := remoteWith(map[string]node{"/report.txt": file("report.txt", "payload", 0o644)})
+	refusingDeletes.removeErr = fs.ErrPermission
+	for problem, remote := range map[string]*fakeRemote{
+		"sftp_permission_denied": refusingDeletes,
+		"sftp_not_found":         remoteWith(nil),
+	} {
+		t.Run(problem, func(t *testing.T) {
+			service := &sftp.Service{Open: func(context.Context, string) (sftp.Remote, error) { return fakeConnection{remote}, nil }}
+			manager := newTestTransferManager(t, service)
+			const id = "delete_refused_01"
+			if _, err := manager.CreateJob(sftp.CreateTransferJob{
+				ID: id, BatchID: "batch_" + id, Alias: "edge", RemotePath: "/report.txt",
+				SourceAlias: "edge", SourcePath: "/report.txt", Operation: sftp.RemoteDelete,
+				Direction: sftp.TransferRemote, Kind: sftp.TransferFile, Name: "report.txt", TotalBytes: -1,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if job := waitForJob(t, manager, id, hasStatus(sftp.TransferFailed)); job.Problem != problem {
+				t.Fatalf("problem = %q, want %q", job.Problem, problem)
+			}
+		})
 	}
 }

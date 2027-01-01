@@ -6,6 +6,7 @@ import { menuGroupClass, menuItemClass, menuSurface } from "../ui/menuStyle";
 import { isSafeHttpURL, urlHost, type TerminalLinkMatch } from "./links";
 import type { LinkOpenChoice, LinkOpening } from "./localhostLinks";
 import { useDismissibleLayer } from "../ui/useDismissibleLayer";
+import { hiddenFrameStyle, useHiddenWithSection } from "../ui/useHiddenWithSection";
 import { useToast } from "../ui/useToast";
 
 export type TerminalLinkSelection = {
@@ -46,6 +47,7 @@ export function TerminalLinkPopover({
   const panel = useRef<HTMLDivElement>(null);
   const firstAction = useRef<HTMLButtonElement>(null);
 
+  useHiddenWithSection(panel, true);
   // キーボードやスクリーンリーダーでも操作を選べるように、開いたら最初の操作へ
   // フォーカスを移し、Tab をパネルの中で回す。外へ出すと xterm が Tab をシェルへ
   // 送ってしまう。閉じたら、開く前にフォーカスのあったターミナルへ戻る。
@@ -90,7 +92,7 @@ export function TerminalLinkPopover({
       ref={panel}
       role="dialog"
       aria-label={t("terminal.linkActions")}
-      style={{ left: Math.min(selection.x, Math.max(8, window.innerWidth - 260)), top: Math.min(selection.y, Math.max(8, window.innerHeight - 220)) }}
+      style={{ ...hiddenFrameStyle, left: Math.min(selection.x, Math.max(8, window.innerWidth - 260)), top: Math.min(selection.y, Math.max(8, window.innerHeight - 220)) }}
       className={`fixed z-above-dialog w-64 ${menuSurface}`}
     >
       {/* 行き先は切り詰めずに折り返し、ホストも別の行に出す。@ の前のユーザー名や長いサブドメインで、開く先のホストが

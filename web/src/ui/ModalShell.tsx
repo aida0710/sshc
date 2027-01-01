@@ -1,6 +1,7 @@
 import { useRef, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useDismissibleLayer, type DismissReason } from "./useDismissibleLayer";
+import { hiddenFrameStyle, useHiddenWithSection } from "./useHiddenWithSection";
 
 type ModalPlacement = "center" | "sheet" | "palette" | "fullscreen";
 
@@ -61,9 +62,11 @@ export function ModalShell({
   backdropClassName?: string;
   zIndexClassName?: string;
 }) {
+  const frameRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const firstFocusRef = focusesPanel ? panelRef : initialFocusRef;
 
+  useHiddenWithSection(frameRef, open);
   useDismissibleLayer({
     open,
     containerRefs: [panelRef],
@@ -81,7 +84,9 @@ export function ModalShell({
 
   return createPortal(
     <div
+      ref={frameRef}
       data-modal-placement={placement}
+      style={hiddenFrameStyle}
       className={`sshc-modal-frame fixed inset-0 ${zIndexClassName} flex bg-canvas/80 backdrop-blur-[2px] ${placementClasses[placement]} ${backdropClassName}`}
     >
       <section

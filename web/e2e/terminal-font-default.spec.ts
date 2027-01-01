@@ -73,9 +73,9 @@ test("キーで変えた大きさを［既定にする］で確かめると、�
   expect(metadata.presets[0]).toEqual(expect.objectContaining({ id: "default", terminal: expect.objectContaining({ fontSize: 16 }) }));
 
   await page.goto(new URL("/settings/terminal", page.url()).href);
-  await expect(page.getByRole("spinbutton", { name: "Font size", exact: true })).toHaveValue("16");
+  await expect(page.getByRole("textbox", { name: "Font size", exact: true })).toHaveValue("16");
   await page.reload();
-  await expect(page.getByRole("spinbutton", { name: "Font size", exact: true })).toHaveValue("16");
+  await expect(page.getByRole("textbox", { name: "Font size", exact: true })).toHaveValue("16");
   // 分割は読み込み直すと解けるので、出ているターミナルを見る。
   await page.goto(new URL("/terminal", page.url()).href);
   await expect.poll(() => drawnFontSizeIn(page.locator("[data-split-view-pane]"))).toBe(16);

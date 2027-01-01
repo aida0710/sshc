@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -58,6 +59,13 @@ type fakeBucket struct {
 	refuseGets               int
 	listStarted              chan struct{}
 	releaseList              chan struct{}
+
+	// bucketMissing は、バケットそのものが無いストアの代わりを務める。
+	bucketMissing bool
+	// vanishesBeforeGet は、HEADと一覧には出るのに、GETするまでに消えるオブジェクトのキー。
+	vanishesBeforeGet string
+	// losesResponseUnder は、次のPUTを保存したあとで応答だけを1回失う、キーの接頭辞。
+	losesResponseUnder string
 }
 
 type storedObject struct {
@@ -120,6 +128,14 @@ func (b *fakeBucket) failAfterNextConditionalPut() {
 	b.failAfterConditional = true
 }
 
+// loseNextPutResponse は、keyPrefix の下の次のPUTを保存し、応答だけを1回失う。SDKが同じ条件で
+// 送り直すと、自分の書き込みのせいで断られる。
+func (b *fakeBucket) loseNextPutResponse(keyPrefix string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.losesResponseUnder = keyPrefix
+}
+
 func (b *fakeBucket) restoreConditionalResponses() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -130,6 +146,18 @@ func (b *fakeBucket) refuseObjectGets(count int) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.refuseGets = count
+}
+
+// datedSnapshotKey は、bucket にある日付付きの履歴の、いちばん古いキーを返す。
+func datedSnapshotKey(t *testing.T, bucket *fakeBucket) string {
+	t.Helper()
+	for _, key := range bucket.keys() {
+		if strings.HasPrefix(key, remotesync.SnapshotPrefix) {
+			return key
+		}
+	}
+	t.Fatal("the bucket holds no dated snapshot")
+	return ""
 }
 
 func (b *fakeBucket) object(key string) []byte {
@@ -163,6 +191,10 @@ func (b *fakeBucket) handler() http.HandlerFunc {
 		}
 		b.mu.Lock()
 		defer b.mu.Unlock()
+		if b.bucketMissing {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
 		if b.objects == nil {
 			b.objects = map[string]storedObject{}
 		}
@@ -207,7 +239,7 @@ func (b *fakeBucket) handler() http.HandlerFunc {
 		stored, present := b.objects[key]
 		switch r.Method {
 		case http.MethodGet, http.MethodHead:
-			if !present {
+			if !present || (r.Method == http.MethodGet && key == b.vanishesBeforeGet) {
 				w.WriteHeader(http.StatusNotFound)
 				return
 			}
@@ -269,6 +301,11 @@ func (b *fakeBucket) handler() http.HandlerFunc {
 				etag = `"` + storage.Digest(body) + `"`
 			}
 			b.objects[key] = storedObject{body: body, etag: etag}
+			if b.losesResponseUnder != "" && strings.HasPrefix(key, b.losesResponseUnder) {
+				b.losesResponseUnder = ""
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
 			if b.failAfterConditional && (ifMatch != "" || ifNone != "") {
 				b.failAfterConditional = false
 				// Keep every automatic SDK retry ambiguous as well. The test
@@ -748,6 +785,65 @@ func TestAPullThatReplacesSnippetsKeepsThePreviousCiphertextAsABackup(t *testing
 	}
 }
 
+// 受信で消すsnippetの暗号文も、世代バックアップに残る。ほかのファイルと同じく、Historyから戻せる。
+func TestAPullThatRemovesSnippetsKeepsTheirCiphertextAsABackup(t *testing.T) {
+	bucket := &fakeBucket{}
+	document := []byte(`{"schemaVersion":1,"snippets":[{"command":"uptime"}]}`)
+	// 送るマシンは、途中でsnippetを全部消す。受け取るマシンは、適用した文書をそのまま開ける。
+	sent, received := document, []byte(nil)
+
+	sender := newInstallation(t, bucket, map[string]string{"config": "Host pelican\n"})
+	sender.replaceIntegrations(t, func(hooks *remotesync.IntegrationHooks) {
+		hooks.OpenSnippets = func() ([]byte, error) { return sent, nil }
+	})
+	if _, err := sender.service.PushUsing(context.Background(), keyOf(syncPassphrase), ""); err != nil {
+		t.Fatal(err)
+	}
+	receiver := newInstallation(t, bucket, map[string]string{})
+	receiver.replaceIntegrations(t, func(hooks *remotesync.IntegrationHooks) {
+		hooks.OpenSnippets = func() ([]byte, error) { return received, nil }
+		hooks.SealSnippets = func(applied []byte) ([]byte, error) {
+			received = applied
+			return append([]byte("sealed:"), applied...), nil
+		}
+	})
+	pullAndApply := func() remotesync.PullResult {
+		t.Helper()
+		preview, err := receiver.service.Pull(context.Background(), syncPassphrase, remotesync.ResolveNone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := applyPreview(receiver.service, remotesync.ResolveNone, "", preview); err != nil {
+			t.Fatal(err)
+		}
+		return preview
+	}
+	pullAndApply()
+
+	sent = nil
+	if _, err := sender.service.PushUsing(context.Background(), keyOf(syncPassphrase), "Remove the snippets"); err != nil {
+		t.Fatal(err)
+	}
+	if removing := pullAndApply(); !slices.Contains(removing.Removed, remotesync.SnippetsPath) {
+		t.Fatalf("pull removes %v, want the snippets", removing.Removed)
+	}
+
+	history, err := receiver.manager.History()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(history) == 0 || history[0].Operation != "sync.pull" {
+		t.Fatalf("latest transaction = %#v, want sync.pull", history)
+	}
+	backup, err := os.ReadFile(filepath.Join(history[0].BackupDir, filepath.FromSlash(remotesync.SnippetsPath)))
+	if err != nil {
+		t.Fatalf("the pull kept no backup of the removed snippets: %v", err)
+	}
+	if want := "sealed:" + string(document); string(backup) != want {
+		t.Fatalf("snippet backup = %q, want %q", backup, want)
+	}
+}
+
 func TestCollectDoesNotFollowSymbolicLinks(t *testing.T) {
 	installation := newInstallation(t, &fakeBucket{}, map[string]string{"config": "Host bastion\n"})
 	outsideDirectory := t.TempDir()
@@ -791,14 +887,49 @@ func TestCollectRefusesAPathWindowsCannotRepresent(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			installation := newInstallation(t, &fakeBucket{}, map[string]string{"config": "Host portable\n", name: "x"})
 			_, _, err := installation.service.Collect()
-			var unportable *remotesync.UnportablePathError
-			if !errors.As(err, &unportable) || unportable.Path != name {
-				t.Fatalf("Collect = %v, want the unportable local path %q", err, name)
-			}
+			requireLocalFileError(t, err, remotesync.LocalFileError{Path: name, Reason: remotesync.ErrLocalPathUnportable})
 			if got := remotesync.Classify(err).Code; got != "sync_local_path_unportable" {
 				t.Fatalf("Classify = %q, want a local name failure rather than a rejected snapshot", got)
 			}
 		})
+	}
+}
+
+// 上限を超えたファイルは同期できない。どのファイルかを示し、除外すれば残りを送れる。
+func TestCollectNamesAFileOverTheSizeLimitUntilItIsExcluded(t *testing.T) {
+	const oversized = "backups/connections.tar"
+	installation := newInstallation(t, &fakeBucket{}, map[string]string{
+		"config": "Host pelican\n", oversized: strings.Repeat("x", storage.MaxFileSize+1),
+	})
+	_, _, err := installation.service.Collect()
+	requireLocalFileError(t, err, remotesync.LocalFileError{Path: oversized, Reason: remotesync.ErrLocalFileTooLarge})
+	// 送信の下書きは中身を持たずに集めるので、別の読み方でも同じ失敗になることを確かめる。
+	_, err = installation.service.PushDraft()
+	requireLocalFileError(t, err, remotesync.LocalFileError{Path: oversized, Reason: remotesync.ErrLocalFileTooLarge})
+
+	if _, err := installation.service.SaveExclusions(remotesync.DefaultIgnoreDocument + "/" + oversized + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := installation.service.Collect(); err != nil {
+		t.Fatalf("Collect after excluding the file = %v", err)
+	}
+}
+
+func TestPullNamesALocalFileOverTheSizeLimitUntilItIsMovedAway(t *testing.T) {
+	bucket := &fakeBucket{}
+	sender := newInstallation(t, bucket, map[string]string{"config": "Host pelican\n", "notes.txt": "short\n"})
+	if _, err := sender.service.PushUsing(context.Background(), keyOf(syncPassphrase), ""); err != nil {
+		t.Fatal(err)
+	}
+	receiver := newInstallation(t, bucket, map[string]string{"notes.txt": strings.Repeat("x", storage.MaxFileSize+1)})
+	_, err := receiver.service.Pull(context.Background(), syncPassphrase, remotesync.ResolveNone)
+	requireLocalFileError(t, err, remotesync.LocalFileError{Path: "notes.txt", Reason: remotesync.ErrLocalFileTooLarge})
+
+	// 受信は、受信するスナップショットの除外ルールを使うので、このマシンで除外しても進まない。そのため画面は、
+	// ~/.ssh の外への移動を案内する。
+	receiver.remove(t, "notes.txt")
+	if _, err := receiver.service.Pull(context.Background(), syncPassphrase, remotesync.ResolveNone); err != nil {
+		t.Fatalf("Pull after moving the file away = %v", err)
 	}
 }
 
@@ -1842,6 +1973,21 @@ func TestInspectSetupTargetRefusesABucketThatWillNotAnswer(t *testing.T) {
 	}
 }
 
+// バケット名を間違えると、接続の確認も送信も、分類できない失敗ではなくバケットが無いことを伝える。
+func TestAMissingBucketIsNamedAsTheCause(t *testing.T) {
+	machine := newInstallation(t, &fakeBucket{bucketMissing: true}, map[string]string{"config": "Host pelican\n"})
+
+	if _, err := remotesync.InspectSetupTarget(context.Background(), machine.client, machine.config); !errors.Is(err, remotesync.ErrBucketNotFound) {
+		t.Errorf("InspectSetupTarget = %v, want ErrBucketNotFound", err)
+	}
+	if _, err := machine.service.PushUsing(context.Background(), keyOf(syncPassphrase), ""); !errors.Is(err, remotesync.ErrBucketNotFound) {
+		t.Errorf("Push = %v, want ErrBucketNotFound", err)
+	}
+	if _, err := machine.service.BucketStatus(context.Background()); !errors.Is(err, remotesync.ErrBucketNotFound) {
+		t.Errorf("BucketStatus = %v, want ErrBucketNotFound", err)
+	}
+}
+
 // エンドポイントが正規化される前に保存された設定も正しく表示される。サービスは、
 // 与えられたものがどこから来たかを信用せず、自分で切り詰めるからだ。
 func TestAStoredTrailingSlashIsTrimmedWhenItIsConfigured(t *testing.T) {
@@ -2203,6 +2349,34 @@ func TestHistoryRejectsAnObjectChangedAfterListing(t *testing.T) {
 	}
 }
 
+// 一覧に出た履歴が、開くまでにバケットのルールなどで消えたら、読み直すよう伝える。
+func TestHistoryReportsAnObjectDeletedAfterListingAsARemoteChange(t *testing.T) {
+	bucket := &fakeBucket{}
+	machine := newInstallation(t, bucket, map[string]string{"config": "Host one\n"})
+	if _, err := machine.service.PushUsing(context.Background(), keyOf(syncPassphrase), "Initial setup"); err != nil {
+		t.Fatal(err)
+	}
+	bucket.vanishesBeforeGet = datedSnapshotKey(t, bucket)
+	if _, err := machine.service.History(context.Background(), syncPassphrase); !errors.Is(err, remotesync.ErrRemoteMoved) {
+		t.Fatalf("History = %v, want ErrRemoteMoved", err)
+	}
+}
+
+func TestDiffHistorySaysThereIsNoSnapshotWhenEitherSideIsGone(t *testing.T) {
+	bucket := &fakeBucket{}
+	machine := newInstallation(t, bucket, map[string]string{"config": "Host one\n"})
+	if _, err := machine.service.PushUsing(context.Background(), keyOf(syncPassphrase), "Initial setup"); err != nil {
+		t.Fatal(err)
+	}
+	dated := datedSnapshotKey(t, bucket)
+	for _, gone := range []string{dated, remotesync.ObjectName} {
+		bucket.vanishesBeforeGet = gone
+		if _, err := machine.service.DiffHistory(context.Background(), syncPassphrase, dated); !errors.Is(err, remotesync.ErrNoSnapshot) {
+			t.Errorf("DiffHistory without %s = %v, want ErrNoSnapshot", gone, err)
+		}
+	}
+}
+
 func TestHistorySerializesRemoteDerivationAndDiscardsItsStaleGraph(t *testing.T) {
 	bucket := &fakeBucket{}
 	machine := newInstallation(t, bucket, map[string]string{"config": "Host one\n"})
@@ -2459,6 +2633,46 @@ func TestReplaceKeyCommitsLocallyOnlyAfterRemoteCAS(t *testing.T) {
 	}
 }
 
+// 別のマシンで置き換えたキーを入力すると、リモートを書き換えずに、そのキーで同期を続けられる。
+func TestEnteringTheKeyAnotherMachineReplacedItWithLetsThisMachineKeepSyncing(t *testing.T) {
+	bucket := &fakeBucket{}
+	first := newInstallation(t, bucket, map[string]string{"config": "Host pelican\n"})
+	if _, err := first.service.PushUsing(context.Background(), keyOf(syncPassphrase), "Initial setup"); err != nil {
+		t.Fatal(err)
+	}
+	second := newInstallation(t, bucket, map[string]string{})
+	preview, err := second.service.Pull(context.Background(), syncPassphrase, remotesync.ResolveNone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := applyPreview(second.service, remotesync.ResolveNone, "", preview); err != nil {
+		t.Fatal(err)
+	}
+	const next = "a different strong shared synchronization key"
+	if err := first.service.ReplaceKeyUsing(context.Background(), next, true,
+		replacing(syncPassphrase, func() error { return nil })); err != nil {
+		t.Fatal(err)
+	}
+	resealed := bucket.object(remotesync.ObjectName)
+
+	committed := false
+	commit := func() error { committed = true; return nil }
+	if err := second.service.ReplaceKeyUsing(context.Background(), "a key that no machine has ever used", true,
+		replacing(syncPassphrase, commit)); !errors.Is(err, remotesync.ErrRemoteMoved) || committed {
+		t.Fatalf("ReplaceKey with an unrelated key = %v, committed=%v, want ErrRemoteMoved", err, committed)
+	}
+	if err := second.service.ReplaceKeyUsing(context.Background(), next, true,
+		replacing(syncPassphrase, commit)); err != nil || !committed {
+		t.Fatalf("ReplaceKey with the other machine's key = %v, committed=%v", err, committed)
+	}
+	if !bytes.Equal(resealed, bucket.object(remotesync.ObjectName)) {
+		t.Fatal("entering the other machine's key rewrote the remote snapshot")
+	}
+
+	second.write(t, "config", "Host dunlin\n")
+	joinAndSend(t, second, next)
+}
+
 func TestReplaceKeyRequiresExplicitHistoryLossConfirmation(t *testing.T) {
 	bucket := &fakeBucket{}
 	machine := newInstallation(t, bucket, map[string]string{"config": "Host one\n"})
@@ -2665,6 +2879,72 @@ func TestPreparedKeyJournalRecoversWhenTheInitialPutResponseIsLost(t *testing.T)
 	if _, err := reader.service.Pull(context.Background(), next, remotesync.ResolveNone); err != nil {
 		t.Fatalf("response-loss recovery did not adopt the observed ETag: %v", err)
 	}
+}
+
+// sshc が作ったキーは、置き換えが終わるまで誰にも表示しない。途中で止まったら、次に作るときに同じ
+// キーを返し、別のキーを入力されても失わない。
+func TestAnInterruptedReplacementIsFinishedWithTheKeySshcMade(t *testing.T) {
+	bucket := &fakeBucket{}
+	machine := newInstallation(t, bucket, map[string]string{"config": "Host one\n"})
+	if _, err := machine.service.PushUsing(context.Background(), keyOf(syncPassphrase), "Initial setup"); err != nil {
+		t.Fatal(err)
+	}
+	made := newReplacementKey(t, machine)
+	bucket.failAfterNextConditionalPut()
+	if err := machine.service.ReplaceKeyUsing(context.Background(), made, true,
+		replacing(syncPassphrase, func() error { return nil })); !errors.Is(err, remotesync.ErrRecoveryRequired) {
+		t.Fatalf("ReplaceKey = %v, want ErrRecoveryRequired", err)
+	}
+	bucket.restoreConditionalResponses()
+	if err := machine.service.ReplaceKeyUsing(context.Background(), "wrong but sufficiently long candidate key", true,
+		replacing(syncPassphrase, func() error { return nil })); !errors.Is(err, remotesync.ErrWrongPassphrase) {
+		t.Fatalf("recovery with another key = %v, want ErrWrongPassphrase", err)
+	}
+
+	again := newReplacementKey(t, machine)
+	if again != made {
+		t.Fatal("the interrupted replacement is offered another key")
+	}
+	committed := false
+	if err := machine.service.ReplaceKeyUsing(context.Background(), again, true, replacing(syncPassphrase, func() error {
+		committed = true
+		return nil
+	})); err != nil || !committed {
+		t.Fatalf("recovery with the same key = %v, committed=%v", err, committed)
+	}
+	if newReplacementKey(t, machine) == made {
+		t.Fatal("the next replacement reuses the key of the finished one")
+	}
+}
+
+// 途中で止まったキーはメモリにだけ持ち、Vault のロックと一緒に捨てる。
+func TestForgettingTheTargetDropsTheKeyOfAnInterruptedReplacement(t *testing.T) {
+	bucket := &fakeBucket{}
+	machine := newInstallation(t, bucket, map[string]string{"config": "Host one\n"})
+	if _, err := machine.service.PushUsing(context.Background(), keyOf(syncPassphrase), "Initial setup"); err != nil {
+		t.Fatal(err)
+	}
+	made := newReplacementKey(t, machine)
+	bucket.failAfterNextConditionalPut()
+	if err := machine.service.ReplaceKeyUsing(context.Background(), made, true,
+		replacing(syncPassphrase, func() error { return nil })); !errors.Is(err, remotesync.ErrRecoveryRequired) {
+		t.Fatalf("ReplaceKey = %v, want ErrRecoveryRequired", err)
+	}
+
+	machine.service.Forget()
+
+	if newReplacementKey(t, machine) == made {
+		t.Fatal("the interrupted key outlived the locked vault")
+	}
+}
+
+func newReplacementKey(t *testing.T, machine installation) string {
+	t.Helper()
+	made, err := machine.service.NewReplacementKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return made
 }
 
 func TestKeyRecoveryFailsClosedWhenTheLiveCiphertextMatchesNeitherGeneration(t *testing.T) {

@@ -3,6 +3,7 @@ import { FloatNotice } from "./FloatNotice";
 import { ToastContext, toastVisibleMs, type ShowToast, type ToastTone } from "./toastContext";
 import { Presence } from "./Presence";
 import { ToastStackContext } from "./toastStack";
+import { noticeStackProps } from "./useDismissibleLayer";
 import { mobileViewportQuery, useMediaQuery } from "./useMediaQuery";
 
 // key は ShowToast の key。turn は、出すたび・文を替えるたびに替わる値で、消えるまでの時間を数え直すのに使う
@@ -46,12 +47,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <div
           ref={setTopStack}
           role="status"
+          {...noticeStackProps}
           className="pointer-events-none fixed inset-x-0 top-below-phone-top-bar z-above-dialog flex flex-col items-center gap-2 px-4"
         />
       ) : null}
       <div
         ref={setStack}
         role="status"
+        {...noticeStackProps}
         className={`pointer-events-none fixed inset-x-0 bottom-[calc(var(--notice-stack-lift,0px)+max(1rem+var(--mobile-navigation-inset),1rem+env(safe-area-inset-bottom,0px)))] z-above-dialog flex flex-col-reverse gap-2 px-4 ${stackAlignment}`}
       >
         <Presence>

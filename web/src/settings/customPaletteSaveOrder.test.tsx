@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "../api/client";
+import { holdDraftsForLock, releaseHeldDrafts } from "../routing/draftsAcrossLock";
 import type { TerminalPalette } from "../terminal/paletteColors";
 import { samplePalette } from "../testing/samplePalette";
 import { saveBar, saveSettings, SettingsWithBar } from "../testing/settingsDraft";
@@ -32,7 +33,10 @@ beforeEach(() => {
     },
   });
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  releaseHeldDrafts();
+  vi.restoreAllMocks();
+});
 
 const storedPalette = () => server.document().presets[0]?.terminal?.appearance?.palette;
 const storedPaletteIds = () => storedPalettes.map((palette) => palette.id);
@@ -58,9 +62,13 @@ function PaletteEditor() {
   );
 }
 
-async function press(name: string) {
+async function openEditor() {
   render(<SettingsWithBar><CustomPaletteDraftProvider><PaletteEditor /></CustomPaletteDraftProvider></SettingsWithBar>);
-  await waitFor(() => expect(screen.getByRole("button", { name })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: "add moss and use it" })).toBeEnabled());
+}
+
+async function press(name: string) {
+  await openEditor();
   fireEvent.click(screen.getByRole("button", { name }));
 }
 
@@ -96,5 +104,17 @@ describe("作った配色と、それを選ぶプリセットの保存", () => {
 
     expect(storedPalette()).toBe("moss");
     expect(storedPaletteIds()).toEqual(["moss"]);
+  });
+
+  it("保存する前にロックしても、解除したあとの保存で、作った配色とそれを選ぶプリセットの両方を書く", async () => {
+    await press("add moss and use it");
+    expect(holdDraftsForLock()).toBe("nothing");
+    cleanup();
+    await openEditor();
+
+    await saveSettings();
+
+    expect(storedPalette()).toBe("moss");
+    expect(storedPaletteIds()).toEqual(["harbour", "moss"]);
   });
 });

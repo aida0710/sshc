@@ -229,6 +229,7 @@ func TestATerminalOperationIsForwardedToTheSamePathOnTheRemoteEngine(t *testing.
 		{http.MethodGet, "/api/v1/engines/r100/connections/recent", "r100 /api/v1/connections/recent"},
 		{http.MethodPost, "/api/v1/engines/r100/actions", "r100 /api/v1/actions"},
 		{http.MethodGet, "/api/v1/engines/r100/config/host", "r100 /api/v1/config/host"},
+		{http.MethodGet, "/api/v1/engines/r100/config/unincluded-files", "r100 /api/v1/config/unincluded-files"},
 		{http.MethodGet, "/api/v1/engines/r100/passwords/web/eligibility", "r100 /api/v1/passwords/web/eligibility"},
 		{http.MethodDelete, "/api/v1/engines/r100/credentials/password/assign/web", "r100 /api/v1/credentials/password/assign/web"},
 		{http.MethodPost, "/api/v1/engines/r100/keys/k1/reveal", "r100 /api/v1/keys/k1/reveal"},

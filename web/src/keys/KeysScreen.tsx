@@ -39,6 +39,7 @@ import type {
 import { FolderPane } from "./FolderPane";
 import type { InspectorContent } from "../ui/Inspector";
 import { useCurrentTime } from "../ui/useCurrentTime";
+import { usePendingAction } from "../ui/usePendingAction";
 import { KeyInspector } from "./KeyInspector";
 import {
   folderRows,
@@ -46,6 +47,7 @@ import {
   itemsInFolder,
   keyItemGroups,
   moveInto,
+  openFolderOf,
   relocateStem,
   shownItems,
   type MoveTarget,
@@ -157,7 +159,9 @@ export function KeysScreen({
     agentForm,
     storedPassphraseForm,
   });
-  const { pendingTrash, setPendingTrash, trashMembers, moveToTrash, restore, purge } = useKeyTrash({
+  const bulkMove = usePendingAction<"move">();
+  const moving = bulkMove.running !== null;
+  const { pendingTrash, setPendingTrash, cancelTrash, trashMembers, moveToTrash, restoringEntry, restore, purge } = useKeyTrash({
     api,
     inventory,
     refresh,
@@ -174,6 +178,9 @@ export function KeysScreen({
     closeAgentForm();
     closeStoredPassphraseForm();
     closeRelocateForm();
+    // 移動のフォームを開いているあいだの relocated は、そのフォームで移動できなかった理由である。残すと、フォームを
+    // 閉じたあとのページに出る。
+    if (relocateForm.relocating !== null) setRelocated(null);
     setRowPanel(null);
   }
 
@@ -274,6 +281,12 @@ export function KeysScreen({
     }, "keys.relocateFailed");
   }
 
+  // startMove は、前の移動が終わるまで次を始めない。移動の済んだ鍵は id が変わっているので、続けて押された2回目は
+  // 断られ、その結果が、成功した1回目の結果の代わりに表示される。
+  function startMove(keyIds: ReadonlySet<string>, target: MoveTarget) {
+    void bulkMove.start("move", () => moveKeys(keyIds, target));
+  }
+
   function beginDrag(event: DragEvent<HTMLSpanElement>, item: KeyItem) {
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", item.relativePath);
@@ -328,7 +341,8 @@ export function KeysScreen({
   // be restored from the list, so what counts as nothing here is no key anywhere.
   const noKeys = shownItems(inventory.items, "keys").length === 0 && trash.entries.length === 0;
   const rows = folderRows(shown, groups, trash.entries.length);
-  const visibleItems = searchKeyItems(itemsInFolder(shown, folder), keyQuery);
+  const openFolder = openFolderOf(rows, folder);
+  const visibleItems = searchKeyItems(itemsInFolder(shown, openFolder), keyQuery);
   const keyAttention =
     inventory.unreadable.length +
     inventory.unresolvedReferences.length +
@@ -401,8 +415,8 @@ export function KeysScreen({
           {keyAttention === 0 ? null : <SummaryStat label={t("keys.metricAttention")} value={keyAttention} attention />}
         </SummaryStats>
       )}
-      {/* 行の下に開いたフォームの失敗は、そのフォームの中に出す。 */}
-      {failure !== "" && formItem === null && <KeyOperationFailure failure={failure} />}
+      {/* 行の下に開いたフォームの失敗はそのフォームの中に、ゴミ箱へ移動できなかった理由は確認のダイアログの中に出す。 */}
+      {failure !== "" && formItem === null && pendingTrash === null && <KeyOperationFailure failure={failure} />}
 
       {creating ? (
         <KeyGenerationSection
@@ -421,8 +435,9 @@ export function KeysScreen({
           count={chosen.size}
           groups={groups}
           target={moveTarget}
+          moving={moving}
           onTargetChange={setMoveTarget}
-          onMove={(target) => void moveKeys(chosen, target)}
+          onMove={(target) => startMove(chosen, target)}
           onClear={() => setChosen(new Set())}
         />
       )}
@@ -445,7 +460,7 @@ export function KeysScreen({
       ) : <PageSection
         heading={t("keys.listHeading")}
         meta="~/.ssh"
-        actions={folder.kind === "trash" ? undefined : (
+        actions={openFolder.kind === "trash" ? undefined : (
           <KeyListToolbar
             listFilter={listFilter}
             onListFilterChange={setListFilter}
@@ -460,19 +475,22 @@ export function KeysScreen({
           <div className="flex flex-col gap-3 @3xl/keylist:flex-row @3xl/keylist:items-start @3xl/keylist:gap-5">
             <FolderPane
               rows={rows}
-              selected={folder}
-              dragging={dragged !== null}
+              selected={openFolder}
+              dragging={dragged !== null && !moving}
               onSelect={(next) => {
+                // 開いたフォームの行は次のフォルダには無いことがある。開いたままにすると、その画面の操作の失敗が、
+                // 見えないフォームの中に出る。
+                closeAllForms();
                 setFolder(next);
                 setMoveOutcome(null);
               }}
               onDropInto={(target) => {
-                if (dragged !== null) void moveKeys(dragged, target);
+                if (dragged !== null) startMove(dragged, target);
               }}
             />
             <div className="@container/keytable min-w-0 grow">
-              {folder.kind === "trash" ? (
-                <KeyTrashTable trash={trash} onRestore={restore} onPurge={purge} />
+              {openFolder.kind === "trash" ? (
+                <KeyTrashTable trash={trash} restoringEntry={restoringEntry} onRestore={restore} onPurge={purge} />
               ) : (
                 <KeyTable
                   items={visibleItems}
@@ -492,10 +510,10 @@ export function KeysScreen({
 
       <KeyTrashConfirmation
         item={pendingTrash}
-        members={pendingTrash === null ? [] : trashMembers(pendingTrash)}
+        members={trashMembers}
         error={failure}
         onConfirm={moveToTrash}
-        onCancel={() => setPendingTrash(null)}
+        onCancel={cancelTrash}
       />
 
       <KeyInventoryProblems inventory={inventory} />

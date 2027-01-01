@@ -141,7 +141,7 @@ func newEngineServices(dependencies Dependencies) (*engineServices, error) {
 	// プロセス内 SSH クライアントの依存関係をここで一度だけ組み立てる。
 	inProcessSSH := newSSHParts(sshDependencies{
 		config: configService, knownHosts: knownHostsService, home: workspace.Home(),
-		passphrase:      storedPassphrase(vault, workspace.Root()),
+		passphrase:      passphraseByKeyPath(workspace, vault.KeyPassphraseFor),
 		password:        storedPassword(vault),
 		passwordStopped: storedPasswordStopped(vault),
 		oneTimeCode:     storedTOTP(vault),

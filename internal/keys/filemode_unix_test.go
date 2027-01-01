@@ -42,6 +42,17 @@ func assertGeneratedKeyIsPrivate(t *testing.T, path string) {
 	}
 }
 
+func assertKeyDirectoryIsPrivate(t *testing.T, path string) {
+	t.Helper()
+	info, err := os.Lstat(path)
+	if err != nil {
+		t.Fatalf("key directory missing: %v", err)
+	}
+	if !info.IsDir() || info.Mode().Perm() != 0o700 {
+		t.Errorf("%s mode = %v, want a directory with 0700", path, info.Mode())
+	}
+}
+
 func tightenTrashSourceKey(t *testing.T, path string) {
 	t.Helper()
 	if err := os.Chmod(path, 0o400); err != nil {

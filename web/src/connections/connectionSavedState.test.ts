@@ -129,6 +129,7 @@ describe("connection saved state", () => {
     const saved: ConnectionSavedState = {
       detail,
       keys: { status: "ready", value: [privateKey] },
+      identityFileMissing: false,
       vault: { status: "ready", value: { ...unlockedVault, aliases: [] } },
       credentials: { status: "ready", value: [] },
       eligibility: { status: "ready", value: eligibility },
@@ -146,6 +147,18 @@ describe("connection saved state", () => {
     expect(saved.vault).toEqual({ status: "ready", value: unlockedVault });
     expect(saved.credentials).toEqual({ status: "ready", value: credentials });
     expect(saved.eligibility).toEqual({ status: "ready", value: eligibility });
+  });
+
+  it("says the configured key is missing only when the key inventory was read without it", async () => {
+    const detail = detailWithIdentityFile();
+    const load = async (readInventory: KeysApi["inventory"]) => {
+      const dependencies = apis({ inventory: readInventory });
+      return (await loadConnectionSavedState(detail, dependencies.keys, dependencies.secrets)).identityFileMissing;
+    };
+
+    expect(await load(vi.fn().mockResolvedValue({ ...inventory, items: [] }))).toBe(true);
+    expect(await load(vi.fn().mockResolvedValue(inventory))).toBe(false);
+    expect(await load(vi.fn().mockRejectedValue(new Error("unreadable")))).toBe(false);
   });
 
   it("reports credential failure as unavailable instead of no saved password", async () => {
@@ -175,6 +188,7 @@ describe("connection saved state", () => {
     const saved: ConnectionSavedState = {
       detail: detailWithIdentityFile(),
       keys: { status: "ready", value: [privateKey] },
+      identityFileMissing: false,
       vault: { status: "ready", value: unlockedVault },
       credentials: { status: "ready", value: credentials },
       eligibility: { status: "ready", value: eligibility },
@@ -199,6 +213,7 @@ describe("connection saved state", () => {
     const dedicated: ConnectionSavedState = {
       detail: detailWithIdentityFile(),
       keys: { status: "ready", value: [privateKey] },
+      identityFileMissing: false,
       vault: {
         status: "ready",
         value: { ...unlockedVault, aliases: ["edge"], dedicatedKeyPassphrases: ["id_work"] },

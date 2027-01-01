@@ -8,6 +8,7 @@ import { DraftSaveBar } from "../ui/DraftSaveBar";
 import { hintText, sectionHeading } from "../ui/form";
 import { Notice } from "../ui/surface";
 import { useAsyncOperation } from "../ui/useAsyncOperation";
+import { useRequestGeneration } from "../ui/useRequestGeneration";
 import { useToast } from "../ui/useToast";
 import { PanelState } from "../ui/PanelState";
 import { SearchField } from "../ui/SearchField";
@@ -15,11 +16,16 @@ import { SearchField } from "../ui/SearchField";
 type Props = {
   api: Pick<SyncApi, "syncExclusions" | "saveSyncExclusions">;
   initial?: SyncExclusions;
+  // lastSyncedAt は、最後に同期した時刻。受信は .sshcignore も書き換えるので、変わったら読み直す。
+  lastSyncedAt?: string | undefined;
   onSaved?: (value: SyncExclusions) => void;
   onDirtyChange?: (dirty: boolean) => void;
   // onDiscardReady receives the function that gives up the changes.
   onDiscardReady?: (discard: (() => void) | null) => void;
 };
+
+// RulesChangedSinceRead は、読み込んだあとに .sshcignore が変わっていたので、保存しなかったことを表す。
+class RulesChangedSinceRead extends Error {}
 
 function exactPattern(path: string): string {
   const escaped = path.replace(/([\\*?\[\]#!])/g, "\\$1");
@@ -31,29 +37,51 @@ function appendRule(document: string, rule: string): string {
   return `${document}${document.endsWith("\n") ? "" : "\n"}${rule}\n`;
 }
 
-export function SyncExclusionsPanel({ api, initial, onSaved, onDirtyChange, onDiscardReady }: Props) {
+export function SyncExclusionsPanel({ api, initial, lastSyncedAt, onSaved, onDirtyChange, onDiscardReady }: Props) {
   const { t } = useLanguage();
   const showToast = useToast();
   const [view, setView] = useState<SyncExclusions | null>(initial ?? null);
   const [document, setDocument] = useState(initial?.document ?? "");
-  const [loaded, setLoaded] = useState(initial !== undefined);
+  // newer は、保存の前に読み直して見つけた、view より新しい内容。変更を破棄するとこれを表示する。
+  const [newer, setNewer] = useState<SyncExclusions | null>(null);
   const [search, setSearch] = useState("");
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
-  const operation = useAsyncOperation();
+  const reading = useAsyncOperation();
+  const saving = useAsyncOperation();
+  const reads = useRequestGeneration();
 
-  async function load() {
-    if (loaded || operation.busy) return;
-    await operation.run(() => api.syncExclusions(), {
+  const changed = view !== null && document !== view.document;
+  const latestChanged = useRef(changed);
+  latestChanged.current = changed;
+
+  function show(next: SyncExclusions) {
+    setView(next);
+    setDocument(next.document);
+    setNewer(null);
+    setOverrides({});
+  }
+
+  // refresh は、今の .sshcignore と一覧を読む。変更の途中なら、入力を消さないよう読まない。
+  async function refresh() {
+    if (changed || reading.busy || saving.busy) return;
+    const isCurrent = reads.begin();
+    await reading.run(() => api.syncExclusions(), {
       apply: (next) => {
-        setView(next);
-        setDocument(next.document);
-        setLoaded(true);
+        if (isCurrent() && !latestChanged.current) show(next);
       },
       describe: () => t("sync.exclusions.loadFailed"),
     });
   }
+  const latestRefresh = useRef(refresh);
+  latestRefresh.current = refresh;
+  // まだ一度も開いていなければ、開いたときに読む。
+  const loaded = view !== null;
+  const latestLoaded = useRef(loaded);
+  latestLoaded.current = loaded;
+  useEffect(() => {
+    if (latestLoaded.current) void latestRefresh.current();
+  }, [lastSyncedAt]);
 
-  const changed = view !== null && document !== view.document;
   // What was edited here is given up when the page goes away, so a panel that goes away has no changes.
   useLayoutEffect(() => {
     onDirtyChange?.(changed);
@@ -62,9 +90,8 @@ export function SyncExclusionsPanel({ api, initial, onSaved, onDirtyChange, onDi
 
   function discard() {
     if (view === null) return;
-    setDocument(view.document);
-    setOverrides({});
-    operation.clearError();
+    show(newer ?? view);
+    saving.clearError();
   }
   // The page asks to give up the changes when it goes on to another one.
   const latestDiscard = useRef(discard);
@@ -74,19 +101,32 @@ export function SyncExclusionsPanel({ api, initial, onSaved, onDirtyChange, onDi
     return () => onDiscardReady?.(null);
   }, [onDiscardReady]);
 
+  // saveUnlessChanged は、読み込んだあとに .sshcignore が変わっていなければ保存する。保存はファイル全体を置き換えるので、
+  // 確かめないと、受信した別のマシンの除外ルールが消え、除外したはずのファイルがまた送信の対象になる。
+  async function saveUnlessChanged(shown: SyncExclusions): Promise<SyncExclusions> {
+    const current = await api.syncExclusions();
+    if (current.document !== shown.document) {
+      setNewer(current);
+      throw new RulesChangedSinceRead();
+    }
+    return api.saveSyncExclusions(document);
+  }
+
+  function describeSaveFailure(caught: unknown): string {
+    if (caught instanceof RulesChangedSinceRead) return t("sync.exclusions.changedSinceRead");
+    return t(failureCode(caught) === "sync_ignore_invalid" ? "sync.exclusions.invalid" : "sync.exclusions.saveFailed");
+  }
+
   async function save() {
-    await operation.run(() => api.saveSyncExclusions(document), {
+    if (view === null) return;
+    reads.retire();
+    await saving.run(() => saveUnlessChanged(view), {
       apply: (next) => {
-        setView(next);
-        setDocument(next.document);
-        setOverrides({});
+        show(next);
         showToast(t("draft.saved"), { tone: "success" });
         onSaved?.(next);
       },
-      describe: (caught) =>
-        failureCode(caught) === "sync_ignore_invalid"
-          ? t("sync.exclusions.invalid")
-          : t("sync.exclusions.saveFailed"),
+      describe: describeSaveFailure,
     });
   }
 
@@ -117,7 +157,7 @@ export function SyncExclusionsPanel({ api, initial, onSaved, onDirtyChange, onDi
     <details
       className="border-t border-line pt-4"
       onToggle={(event) => {
-        if (event.currentTarget.open) void load();
+        if (event.currentTarget.open) void refresh();
       }}
     >
       <DisclosureSummary>
@@ -132,10 +172,10 @@ export function SyncExclusionsPanel({ api, initial, onSaved, onDirtyChange, onDi
         </span>
       </DisclosureSummary>
       <div className="flex flex-col gap-4 border-t border-line p-4">
-        {operation.busy && !loaded ? (
+        {reading.busy && !loaded ? (
           <PanelState layout="line" tone="loading" title={t("sync.exclusions.loading")} />
         ) : view === null ? (
-          operation.error === "" ? null : <Notice tone="danger">{operation.error}</Notice>
+          reading.error === "" ? null : <Notice tone="danger">{reading.error}</Notice>
         ) : (
           <>
             <div>
@@ -212,7 +252,7 @@ export function SyncExclusionsPanel({ api, initial, onSaved, onDirtyChange, onDi
             </details>
             <p className={hintText}>{t("sync.exclusions.shared")}</p>
             {changed ? (
-              <DraftSaveBar saving={operation.busy} failure={operation.error} onDiscard={discard} onSave={() => void save()} />
+              <DraftSaveBar saving={saving.busy} failure={saving.error} onDiscard={discard} onSave={() => void save()} />
             ) : null}
           </>
         )}

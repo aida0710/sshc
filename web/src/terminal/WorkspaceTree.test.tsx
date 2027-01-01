@@ -39,7 +39,7 @@ function sessionsState(overrides: Partial<TerminalSessionsState> = {}): Terminal
     sessions: [], closed: [], maxSessions: 50, busy: false, problem: "", dismissProblem: vi.fn(), remoteRefusal: null, remoteRefusalAt: null, openingRefused: false, opening: false, loaded: true, listReceived: true, restoreOffer: undefined,
     rename: vi.fn(async () => true), open: vi.fn(async () => null), openEach: vi.fn(async () => []), reconnect: vi.fn(async () => true),
     stopReconnect: vi.fn(async () => true), answerHostKey: vi.fn(async () => true), answerPasswordSave: vi.fn(async () => true),
-    close: vi.fn(async () => ({ kind: "closed" as const })), undoClose: vi.fn(async () => true), closeAll: vi.fn(async () => []),
+    close: vi.fn(async () => ({ kind: "closed" as const })), undoClose: vi.fn(async () => "restored" as const), closeAll: vi.fn(async () => []),
     refresh: vi.fn(async () => undefined), markExited: vi.fn(), programStateChanged: vi.fn(), moveSession: vi.fn(async () => true),
     ...overrides,
   };

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { apiClient } from "./client";
+import { apiClient, whenRequestFailed } from "./client";
 import { syncApi } from "./sync";
 import { sentJson } from "../testing/requests";
 
@@ -18,6 +18,7 @@ beforeEach(() => {
 
 afterEach(() => {
   apiClient.clear();
+  whenRequestFailed(null);
   vi.unstubAllGlobals();
 });
 
@@ -375,4 +376,57 @@ describe("syncApi.setSyncKey", () => {
       confirmHistoryLoss: true,
     });
   });
+});
+
+describe("bucket failures the sync screen explains", () => {
+  const unreachable = () => jsonResponse({ code: "bucket_unreachable", message: "request rejected" }, 502);
+
+  it.each([
+    ["sending", () => syncApi.pushSnapshot("Update config")],
+    ["confirming a force send", () => syncApi.forcePushSnapshot("Replace remote workspace")],
+    ["syncing now", () => syncApi.syncNow()],
+    ["replacing the key", () => syncApi.setSyncKey(undefined, true)],
+    ["reading the bucket status", () => syncApi.syncBucketStatus()],
+    ["reading the history", () => syncApi.syncHistory()],
+    ["comparing a snapshot", () => syncApi.diffSyncHistory("snapshots/one.tar.gz.enc")],
+  ])("leaves the cause to the screen when %s fails", async (_operation, request) => {
+    const reported = vi.fn();
+    whenRequestFailed(reported);
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => unreachable()));
+
+    await expect(request()).rejects.toMatchObject({ code: "bucket_unreachable" });
+
+    expect(reported).not.toHaveBeenCalled();
+  });
+
+  it("leaves the cause to the screen when a confirmed force send fails", async () => {
+    const reported = vi.fn();
+    whenRequestFailed(reported);
+    const token = { token: "a".repeat(43), expiresAt: "2026-08-12T01:04:04Z" };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(jsonResponse(token, 201)).mockResolvedValueOnce(unreachable()));
+
+    await expect(syncApi.forcePushSnapshot("Replace remote workspace")).rejects.toMatchObject({ code: "bucket_unreachable" });
+
+    expect(reported).not.toHaveBeenCalled();
+  });
+
+  it("still reports an unclassified failure of an operation, so that it can be reported", async () => {
+    const reported = vi.fn();
+    whenRequestFailed(reported);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ code: "sync_internal_failed", message: "request rejected" }, 500)));
+
+    await expect(syncApi.syncNow()).rejects.toMatchObject({ code: "sync_internal_failed" });
+
+    expect(reported).toHaveBeenCalledWith(expect.objectContaining({ code: "sync_internal_failed" }));
+  });
+});
+
+it("leaves the reason the next push cannot be read to the sync screen, which keeps showing it", async () => {
+  const reported = vi.fn();
+  whenRequestFailed(reported);
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ code: "sync_internal_failed", message: "request rejected" }, 500)));
+
+  await expect(syncApi.syncPushDraft()).rejects.toMatchObject({ code: "sync_internal_failed" });
+
+  expect(reported).not.toHaveBeenCalled();
 });

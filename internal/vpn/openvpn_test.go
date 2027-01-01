@@ -38,8 +38,8 @@ func validOpenVPNSecrets() Secrets {
 	return Secrets{OpenVPN: &OpenVPNSecrets{Config: testOpenVPNConfig}}
 }
 
-// 設定ファイルは、そのままコンテナへ渡る。サーバーの並びは、コンテナが先に名前解決を
-// 確かめるのに使う。
+// Windows だけの指示を含まない設定ファイルは、そのままコンテナへ渡る。サーバーの並びは、
+// コンテナが先に名前解決を確かめるのに使う。
 func TestTheOpenVPNConfigIsHandedToTheContainer(t *testing.T) {
 	document := decodeAgentDocument(t, validOpenVPNProfile(), validOpenVPNSecrets())
 
@@ -51,6 +51,27 @@ func TestTheOpenVPNConfigIsHandedToTheContainer(t *testing.T) {
 	}
 	if document.OpenVPN.Username != "" || document.OpenVPN.Password != "" {
 		t.Fatalf("ユーザー名の無いプロファイルで認証情報を渡した: %+v", document.OpenVPN)
+	}
+}
+
+// Windows だけの指示を含む設定ファイルは、その指示を OpenVPN に読み飛ばさせる行を先頭に
+// 足して渡す。コンテナの Linux の OpenVPN は、知らない指示があると起動せずに終わる。
+func TestWindowsOnlyDirectivesAreSkippedByTheOpenVPNOfTheContainer(t *testing.T) {
+	const windowsLines = "block-outside-dns\nsetenv opt register-dns\nblock-outside-dns\nroute-method exe\n"
+	for _, test := range []struct{ name, config string }{
+		{"BOM の無い設定ファイル", testOpenVPNConfig + windowsLines},
+		{"BOM のある設定ファイル", utf8ByteOrderMark + testOpenVPNConfig + windowsLines},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			secrets := Secrets{OpenVPN: &OpenVPNSecrets{Config: test.config}}
+
+			document := decodeAgentDocument(t, validOpenVPNProfile(), secrets)
+
+			want := "ignore-unknown-option block-outside-dns register-dns\n" + testOpenVPNConfig + windowsLines
+			if document.OpenVPN.Config != want {
+				t.Fatalf("config = %q, want %q", document.OpenVPN.Config, want)
+			}
+		})
 	}
 }
 

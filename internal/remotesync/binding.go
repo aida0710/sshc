@@ -64,7 +64,8 @@ func (s *Service) SetDirection(direction Direction, persist func() error) error 
 	return nil
 }
 
-// Forget は、同期先の接続一式（アクセスキーとシークレットを含む）を手放す。
+// Forget は、同期先の接続一式（アクセスキーとシークレットを含む）と、置き換えの途中で
+// 止まっているキーを手放す。
 //
 // 同期の設定は Vault の中にあり、Vault が閉じているあいだは読めない。Vault が
 // ロックされたらここを呼び、その平文をメモリに残さない。ロックを解除したあとは、自動同期の
@@ -78,6 +79,7 @@ func (s *Service) Forget() {
 	defer s.mutex.Unlock()
 	s.binding = remoteBinding{}
 	s.bindingVersion++
+	s.interruptedKey = ""
 }
 
 func normalizeConfig(config Config) Config {

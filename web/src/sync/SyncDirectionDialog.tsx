@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { failureCode } from "../api/client";
 import type { SyncApi, SyncDirection } from "../api/sync";
 import type { Translate } from "../i18n/context";
 import { ActionArea } from "../ui/ActionArea";
@@ -9,6 +10,7 @@ import { Button, Notice } from "../ui/surface";
 import { SyncChangedPaths } from "./SyncChangedPaths";
 import { SyncDirectionField } from "./SyncDirectionField";
 import { SyncErrorNotice } from "./SyncErrorNotice";
+import { describeSyncRefusal } from "./describeSyncRefusal";
 import { directionChange } from "./syncDirectionChange";
 import { useNextPushDraft, type NextPushDraft } from "./useNextPushDraft";
 import { DialogHeading } from "../ui/DialogHeading";
@@ -79,7 +81,7 @@ function ChangesAtStake({ change, nextPush, t }: {
   }
   if (nextPush.phase === "failed") {
     // 送るのをやめるときは、一覧が無くても変えてよい。送り始めるときは、変えるボタンを押せない理由になる。
-    return change === "startsSending" ? <Notice tone="danger">{t("sync.directionDialog.listFailed")}</Notice> : null;
+    return change === "startsSending" ? <ListFailedNotice caught={nextPush.caught} t={t} /> : null;
   }
   const { draft } = nextPush;
   if (draft.added + draft.modified + draft.removed === 0) {
@@ -93,4 +95,14 @@ function ChangesAtStake({ change, nextPush, t }: {
       <SyncChangedPaths paths={draft.paths} className="grid gap-2 text-xs sm:grid-cols-3" t={t} />
     </div>
   );
+}
+
+// ListFailedNotice は、送る変更を読めず、方向を変えられないことと、分かればその理由を言う。
+function ListFailedNotice({ caught, t }: { caught: unknown; t: Translate }) {
+  const listFailed = t("sync.directionDialog.listFailed");
+  const reason = describeSyncRefusal(t, caught, "");
+  const code = failureCode(caught);
+  return reason === ""
+    ? <SyncErrorNotice message={listFailed} code={code} />
+    : <SyncErrorNotice title={listFailed} message={reason} code={code} />;
 }

@@ -23,10 +23,12 @@ export type RunTargetsState = {
   retryProblem: () => Promise<void>;
   // adding は、追加している途中の接続先。null なら追加していない。接続先が応答しないと、SSH の接続の上限時間まで続く。
   adding: string | null;
-  // select は、画面が使う sshc エンジンを替える。保存していない下書きがあって、それを残すと決めたときは替えずに
-  // false を返す（同じものを選んだときは true）。
-  select: (alias: string | null) => boolean;
-  add: (alias: string) => Promise<boolean>;
+  // select は、画面が使う sshc エンジンを替えて、whenSelected を行う（同じものを選んだときも行う）。保存していない
+  // 下書きがあれば、替えずに false を返す。画面が破棄してよいかを確かめ、破棄すると決めたら、そのとき替えて
+  // whenSelected を行う。選んだあとに続けることは、戻り値を見て行わず、whenSelected に渡す。
+  select: (alias: string | null, whenSelected?: () => void) => boolean;
+  // add は、リモートセッションに足して、select と同じように選ぶ。足せたら true を返す。
+  add: (alias: string, whenSelected?: () => void) => Promise<boolean>;
   remove: (alias: string) => Promise<void>;
   // api and localVersion are what the engine information dialog asks with.
   api: RemoteEnginesApi;
@@ -69,9 +71,9 @@ export function useRunTargets({
   translate: Translate;
   enabled: boolean;
   localVersion: string;
-  // mayChange says whether the engine the screens work with may change now. The screens of an engine are made anew
-  // for another one, so a screen holding an unsaved draft says no, and asks the person about the draft.
-  mayChange?: () => boolean;
+  // mayChange は、画面が使うエンジンを今替えてよいかを返す。画面はエンジンごとに作り直すので、保存していない下書きを
+  // 持つ画面があれば false を返し、画面が破棄してよいかを確かめる。破棄すると決めたら afterDiscard を行う。
+  mayChange?: (afterDiscard: () => void) => boolean;
   api?: RemoteEnginesApi;
   // otherSessionsShown は、状態ごとの並びが、選んでいないエンジンのセッションを出しているか。出しているあいだは
   // 短い間隔で読む。
@@ -113,11 +115,16 @@ export function useRunTargets({
   const selected = chosen !== null && (!loaded || engines.includes(chosen)) ? chosen : null;
   const { unread, others } = useOtherRunTargetSessions({ api, selected, enabled: enabled && engines.length > 0, listShown: otherSessionsShown });
 
-  const select = useCallback((alias: string | null) => {
-    if (alias !== selected && !mayChange()) return false;
-    setProblem(null);
-    chooseTabRunTarget(alias);
-    return true;
+  const select = useCallback((alias: string | null, whenSelected?: () => void) => {
+    // 下書きが2つ以上の所（SFTP のタブなど）にあれば、1つ破棄したあとも次の下書きで止まるので、もう一度尋ねる。
+    const selectUnlessDrafted = (): boolean => {
+      if (alias !== selected && !mayChange(selectUnlessDrafted)) return false;
+      setProblem(null);
+      chooseTabRunTarget(alias);
+      whenSelected?.();
+      return true;
+    };
+    return selectUnlessDrafted();
   }, [mayChange, selected]);
 
   // report shows why a request about an engine failed. A different version is
@@ -131,13 +138,13 @@ export function useRunTargets({
     setProblem({ ...runTargetFailure(translate, error, alias), alias, action });
   }, [translate]);
 
-  const add = useCallback(async (alias: string) => {
+  const add = useCallback(async (alias: string, whenSelected?: () => void) => {
     setAdding(alias);
     try {
       await api.add(alias);
       setEngines((current) => current.includes(alias) ? current : [...current, alias]);
       setProblem(null);
-      select(alias);
+      select(alias, whenSelected);
       return true;
     } catch (error) {
       report(error, alias, "add");

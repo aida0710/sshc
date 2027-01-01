@@ -6,6 +6,7 @@ import { useQuestionPage } from "./useQuestionPage";
 const rule = "─".repeat(60);
 const pages = {
   color: [rule, " Ask  Color   Sizes   Submit", " Which color?", " ❯ 1. Red", "      About red", "   2. Blue", "      About blue", "   3. Type something else", " esc to cancel"],
+  colorOnOwnAnswer: [rule, " Ask  Color   Sizes   Submit", " Which color?", "   1. Red", "      About red", "   2. Blue", "      About blue", " ❯ 3. Type something else", " esc to cancel"],
   sizes: [rule, " Ask  Color ✔   Sizes   Submit", " Which sizes?", " ❯ 1. [ ] Small", "   2. [ ] Large", "   3. [ ] Type something else", "      Next", " esc to cancel"],
   sizesChosen: [rule, " Ask  Color ✔   Sizes ✔   Submit", " Which sizes?", " ❯ 1. [ ] Small", "   2. [✔] Large", "   3. [ ] Type something else", "      Next", " esc to cancel"],
   review: [rule, " Ask  Color ✔   Sizes ✔   Submit", " Color:  Blue", " Sizes:  Large", " ❯ 1. Submit answers", "   2. Cancel", " esc to cancel"],
@@ -51,6 +52,14 @@ describe("useQuestionPage", () => {
     expect(control().page).toMatchObject({ kind: "review", answers: ["Color:  Blue", "Sizes:  Large"] });
     await act(async () => { control().submit(); });
     expect(claudeCode.sent).toEqual(["2", "ArrowRight", "1"]);
+  });
+
+  it("❯ が自分で書く欄にあれば、番号が文字として入らないよう、選択肢へ移してから番号を送る", async () => {
+    const claudeCode = claudeCodeStandIn(pages.colorOnOwnAnswer, { ArrowUp: pages.color, "1": pages.sizes });
+    const { control } = renderPage(claudeCode);
+    await act(async () => { control().choose(0); });
+    expect(claudeCode.sent).toEqual(["ArrowUp", "ArrowUp", "1"]);
+    expect(control().page).toMatchObject({ text: "Which sizes?" });
   });
 
   it("押したときに画面が別のページに替わっていれば、キーを送らず、いまのページを出す", async () => {
