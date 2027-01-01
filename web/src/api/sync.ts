@@ -1,7 +1,7 @@
 import { apiClient } from "./client";
 import { readOptions, type ReadScope } from "./readScope";
 import { localApiBase } from "./remoteEngines";
-import { issueAction, postEmpty, postJSON, putJSON } from "./guards";
+import { issueActionExplainedLocally, postEmpty, postJSON, putJSON } from "./guards";
 import type { components } from "./schema";
 import { unattendedRequest } from "./unattendedRequest";
 import { validateOpenAPISchema } from "./validators.generated";
@@ -47,9 +47,13 @@ const locallyExplainedSyncFailures = [
   "sync_ignore_invalid",
 ] as const;
 
-// 画面は、次に送る変更を読めない理由を、診断コードと一緒に送信のボタンの下へ出し続ける。定期の読み直しのたびに、閉じた共通の
-// 知らせを出し直さない。
-const pushDraftExplainedFailures = [...unattendedRequest.locallyHandledCodes, "sync_internal_failed"] as const;
+// 画面は、定期に読み直すもの（次に送る変更とバケットの状態）を読めない理由を、それぞれの場所に出し続ける。定期の読み直しの
+// たびに、閉じた共通の知らせを出し直さない。
+const polledReadExplainedFailures = [
+  ...unattendedRequest.locallyHandledCodes,
+  ...locallyExplainedSyncFailures,
+  "sync_internal_failed",
+] as const;
 
 const SYNC_FORCE_PUSH_ACTION_KIND = "sync.force_push";
 const SYNC_FORCE_PUSH_TARGET = "remote-workspace";
@@ -181,35 +185,42 @@ export function createSyncApi(base: string, reads?: ReadScope): SyncApi {
     },
     async syncPushDraft() {
       return validateSyncPushDraft(
-        await apiClient.read(`${base}/sync/push`, { ...readOptions(reads), locallyHandledCodes: pushDraftExplainedFailures }),
+        await apiClient.read(`${base}/sync/push`, { ...readOptions(reads), locallyHandledCodes: polledReadExplainedFailures }),
       );
     },
     async pushSnapshot(message) {
       return validatePushResponse(
-        await postJSON<unknown>(`${base}/sync/push`, { message }),
+        await postJSON<unknown>(`${base}/sync/push`, { message }, { locallyHandledCodes: locallyExplainedSyncFailures }),
       );
     },
     async forcePushSnapshot(message) {
-      const token = await issueAction(
-        SYNC_FORCE_PUSH_ACTION_KIND,
-        SYNC_FORCE_PUSH_TARGET,
+      // 確認のトークンを作るときも、エンジンはバケットの今の世代を読む。
+      const token = await issueActionExplainedLocally({
+        kind: SYNC_FORCE_PUSH_ACTION_KIND,
+        target: SYNC_FORCE_PUSH_TARGET,
         base,
-      );
+        locallyHandledCodes: locallyExplainedSyncFailures,
+      });
       return validatePushResponse(
-        await postJSON<unknown>(`${base}/sync/force-push`, { message }, { actionToken: token }),
+        await postJSON<unknown>(`${base}/sync/force-push`, { message }, {
+          actionToken: token,
+          locallyHandledCodes: locallyExplainedSyncFailures,
+        }),
       );
     },
     async syncBucketStatus() {
       return validateSyncBucketStatus(
-        await apiClient.read(`${base}/sync/bucket`, { ...readOptions(reads), ...unattendedRequest }),
+        await apiClient.read(`${base}/sync/bucket`, { ...readOptions(reads), locallyHandledCodes: polledReadExplainedFailures }),
       );
     },
     async syncHistory() {
-      return validateSyncHistory(await apiClient.read(`${base}/sync/history`, readOptions(reads)));
+      return validateSyncHistory(
+        await apiClient.read(`${base}/sync/history`, { ...readOptions(reads), locallyHandledCodes: locallyExplainedSyncFailures }),
+      );
     },
     async diffSyncHistory(key) {
       return validateSyncHistoryDiff(
-        await postJSON<unknown>(`${base}/sync/history/diff`, { key }),
+        await postJSON<unknown>(`${base}/sync/history/diff`, { key }, { locallyHandledCodes: locallyExplainedSyncFailures }),
       );
     },
     async pullSnapshot({ apply, resolve, historyKey, expected, acceptRemoteHead }) {
@@ -242,7 +253,7 @@ export function createSyncApi(base: string, reads?: ReadScope): SyncApi {
         await putJSON<unknown>(`${base}/sync/key`, {
           ...(key === undefined ? {} : { key }),
           ...(confirmHistoryLoss === undefined ? {} : { confirmHistoryLoss }),
-        }),
+        }, locallyExplainedSyncFailures),
       );
     },
     async setAutoSync(enabled) {
@@ -256,7 +267,9 @@ export function createSyncApi(base: string, reads?: ReadScope): SyncApi {
       );
     },
     async syncNow() {
-      return validateSyncStatus(await postEmpty<unknown>(`${base}/sync/now`));
+      return validateSyncStatus(
+        await postEmpty<unknown>(`${base}/sync/now`, { locallyHandledCodes: locallyExplainedSyncFailures }),
+      );
     },
   };
 }

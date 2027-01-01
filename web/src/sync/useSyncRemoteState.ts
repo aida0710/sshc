@@ -50,8 +50,8 @@ export function useSyncRemoteState(api: Pick<SyncApi, "syncPushDraft" | "syncBuc
     try {
       const value = await api.syncBucketStatus();
       if (isCurrent()) setBucketState({ phase: "ready", value });
-    } catch {
-      if (isCurrent()) setBucketState({ phase: "error", message: t("sync.bucketStatusFailed") });
+    } catch (caught) {
+      if (isCurrent()) setBucketState({ phase: "error", message: describeSyncRefusal(t, caught, t("sync.bucketStatusFailed")) });
     }
   }, [api, bucketGeneration, t]);
 
@@ -66,8 +66,8 @@ export function useSyncRemoteState(api: Pick<SyncApi, "syncPushDraft" | "syncBuc
           ? current
           : null,
       );
-    } catch {
-      setHistoryState({ phase: "error", message: t("sync.historyFailed") });
+    } catch (caught) {
+      setHistoryState({ phase: "error", message: describeSyncRefusal(t, caught, t("sync.historyFailed")) });
     }
   }, [api, t]);
 

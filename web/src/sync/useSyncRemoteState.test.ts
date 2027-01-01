@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api/client";
 import type { SyncBucketStatus, SyncPushDraft } from "../api/sync";
 import { useSyncRemoteState } from "./useSyncRemoteState";
 
@@ -31,6 +32,28 @@ describe("useSyncRemoteState", () => {
     });
 
     expect(result.current.bucketState).toEqual({ phase: "ready", value: bucketCheckedAt("after-push") });
+  });
+
+  it("says why the bucket and the history could not be read, when the engine knows", async () => {
+    const refused = new ApiError("bucket_access_denied", 502, null);
+    const api = {
+      syncBucketStatus: vi.fn().mockRejectedValueOnce(refused).mockRejectedValueOnce(new Error("offline")),
+      syncHistory: vi.fn().mockRejectedValueOnce(refused).mockRejectedValueOnce(new Error("offline")),
+      syncPushDraft: vi.fn(),
+    };
+    const { result } = renderHook(() => useSyncRemoteState(api, (key) => key));
+
+    await act(async () => {
+      await Promise.all([result.current.refreshBucket(), result.current.refreshHistory()]);
+    });
+    expect(result.current.bucketState).toEqual({ phase: "error", message: "sync.bucketAccessDenied" });
+    expect(result.current.historyState).toEqual({ phase: "error", message: "sync.bucketAccessDenied" });
+
+    await act(async () => {
+      await Promise.all([result.current.refreshBucket(), result.current.refreshHistory()]);
+    });
+    expect(result.current.bucketState).toEqual({ phase: "error", message: "sync.bucketStatusFailed" });
+    expect(result.current.historyState).toEqual({ phase: "error", message: "sync.historyFailed" });
   });
 
   it("shows the latest draft even when an earlier read answers after it", async () => {
