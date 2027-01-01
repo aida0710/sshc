@@ -3405,6 +3405,8 @@ export const en = {
   "explorer.summary": "Loaded files {files} · Editable {editable} · Diagnostics {diagnostics}",
   "explorer.allFiles": "All files",
   "explorer.hierarchy": "Include hierarchy",
+  "explorer.unincludedFiles": "Files not included: {count}",
+  "explorer.unincludedFilesNotRead": "OpenSSH does not read these files.",
   "explorer.externalFile":
     "This file is outside ~/.ssh. It is read and shown, never written.",
   "explorer.insideCondition": "inside {condition}",

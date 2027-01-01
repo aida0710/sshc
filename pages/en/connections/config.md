@@ -22,7 +22,11 @@ The editor shows loaded files and their Include relationships. A changed file is
 
 ### Files and directories
 
-**Create file** in the heading creates a new configuration file inside `~/.ssh`. A path such as `conf.d/30-lab.conf` also creates the directories that do not exist yet. To have OpenSSH read it, reference it from an `Include` in `~/.ssh/config`. The "…" menu in the heading of an open file offers:
+**Create file** in the heading creates a new configuration file inside `~/.ssh`. A path such as `conf.d/30-lab.conf` also creates the directories that do not exist yet. To have OpenSSH read it, reference it from an `Include` in `~/.ssh/config`.
+
+Files that no `Include` reads are listed under **Files not included** in the file list, and open for editing like any other configuration file. Only files whose names end in `.conf` are listed.
+
+The "…" menu in the heading of an open file offers:
 
 - **Rename file**: also rewrites the `Include` lines that name this file directly. Wildcard patterns are left alone, with a warning when the new path no longer matches them.
 - **Create directory**: creates a directory inside `~/.ssh`. Manage group folders from the group list in Connections.
