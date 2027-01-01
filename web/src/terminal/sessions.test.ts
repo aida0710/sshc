@@ -860,9 +860,9 @@ describe("closing a session that can be brought back", () => {
   });
 
   it.each([
-    ["terminal_close_not_undoable", 404, "terminal.undoCloseExpired", "expired"],
-    ["terminal_session_limit", 409, "terminal.undoCloseLimit", "failed"],
-  ] as const)("says why the undo was refused and whether it can be asked again (%s)", async (code, status, said, outcome) => {
+    { code: "terminal_close_not_undoable", status: 404, said: "terminal.undoCloseExpired", outcome: "expired" },
+    { code: "terminal_session_limit", status: 409, said: "terminal.undoCloseLimit", outcome: "failed" },
+  ])("says why the undo was refused and whether it can be asked again ($code)", async ({ code, status, said, outcome }) => {
     const client = api({
       terminalSessions: vi.fn().mockResolvedValue({ sessions: [], maxSessions: 50, closed: [{ id: "a", title: "pelican", undoSeconds: 1 }] }),
       undoCloseTerminalSession: vi.fn().mockRejectedValue(new ApiError(code, status, { code, message: "refused" })),
