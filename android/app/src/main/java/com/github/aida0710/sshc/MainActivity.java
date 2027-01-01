@@ -498,7 +498,8 @@ public final class MainActivity extends ComponentActivity {
                 return;
             }
             try {
-                OutputStream output = getContentResolver().openOutputStream(data.getData(), "w");
+                // 既にあるファイルも選べる。Android 10 からの "w" は前の中身を切り詰めないので、"t" も付ける。
+                OutputStream output = getContentResolver().openOutputStream(data.getData(), "wt");
                 if (!nativeBridge.openSave(requestId, output)) {
                     if (output != null) output.close();
                     reportSaveDestination(requestId, "failed");

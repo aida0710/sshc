@@ -257,6 +257,8 @@ func TestTheAndroidShellBridgesDeviceSpecificWebFeatures(t *testing.T) {
 		"chosenFolder.open(",
 		"setServiceWorkerClient(",
 		"Intent.ACTION_CREATE_DOCUMENT",
+		// "t" が無いと、既にあるファイルへ短い内容を保存したとき、前の内容の残りが後ろに付く。
+		`openOutputStream(data.getData(), "wt")`,
 		`addJavascriptInterface(nativeBridge, "sshcAndroid")`,
 		"onRenderProcessGone(",
 		"POST_NOTIFICATIONS",
