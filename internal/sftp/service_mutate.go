@@ -176,5 +176,5 @@ func (s Service) temporaryPath(target string) (string, error) {
 	if _, err := rand.Read(suffix[:]); err != nil {
 		return "", err
 	}
-	return path.Join(path.Dir(target), "."+path.Base(target)+".sshc-"+hex.EncodeToString(suffix[:])+".tmp"), nil
+	return temporarySiblingPath(target, ".sshc-"+hex.EncodeToString(suffix[:])+".tmp"), nil
 }
