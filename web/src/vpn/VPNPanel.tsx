@@ -84,7 +84,7 @@ export function VPNPanel({ api: apiOverride, onNavigationBlockerChange, onNaviga
   // 別のプロファイルの編集を開くと、いま開いている編集のフォームは閉じて入力が消えるので、
   // その入力を変えていれば先に確かめる。作成のフォームは残るので、その入力では確かめない。
   function openEditor(name: string) {
-    if (editFormDirty) draftDiscard.confirmBefore(() => setEditingProfile(name));
+    if (editFormDirty) draftDiscard.confirmBefore(() => setEditingProfile(name), { staysOnScreen: true });
     else setEditingProfile(name);
   }
 
@@ -333,7 +333,7 @@ export function VPNPanel({ api: apiOverride, onNavigationBlockerChange, onNaviga
                       onSave={updateProfile}
                       onClose={(forget) => {
                         const close = () => { forget(); setEditingProfile(""); };
-                        if (editFormDirty) draftDiscard.confirmBefore(close);
+                        if (editFormDirty) draftDiscard.confirmBefore(close, { staysOnScreen: true });
                         else close();
                       }}
                       onDirtyChange={setEditFormDirty}

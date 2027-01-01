@@ -1240,4 +1240,22 @@ describe("VPNPanel", () => {
 
     expect(onNavigateLocation).toHaveBeenCalledWith("/keys");
   });
+
+  it("追加のフォームに入力があれば、ほかのプロファイルの編集を破棄したあとも、画面を離れる前に確かめる", async () => {
+    const user = userEvent.setup();
+    const navigation = captureNavigationBlocker();
+    render(<VPNPanel api={buildApi()} onNavigationBlockerChange={navigation.onNavigationBlockerChange} onNavigateLocation={vi.fn()} />);
+    const addForm = await screen.findByRole("region", { name: "Add a VPN profile" });
+    await user.type(within(addForm).getByLabelText("Name"), "lab");
+
+    await chooseRowAction(user, screen.getByRole("article", { name: "tundra" }), "Edit");
+    const editForm = screen.getByRole("region", { name: "Edit tundra" });
+    await user.type(within(editForm).getByLabelText("VPN username"), "2");
+    await user.click(within(editForm).getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+
+    expect(screen.queryByRole("region", { name: "Edit tundra" })).toBeNull();
+    expect(within(addForm).getByLabelText("Name")).toHaveValue("lab");
+    expect(navigation.tryNavigate("/keys")).toBe(false);
+  });
 });
