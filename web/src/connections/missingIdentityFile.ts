@@ -7,9 +7,13 @@ const sshDirectory = "~/.ssh/";
 // stateDirectory は、鍵の一覧が読まない sshc の状態フォルダ（internal/keys/inventory.go の StateDirectoryName）。
 const stateDirectory = "sshc";
 
-// isIdentityFileMissing は、接続先に指定した鍵のファイルが ~/.ssh に無いかを返す。鍵をゴミ箱へ移動しても、接続先の
-// IdentityFile は残る。鍵の一覧から確かめられないとき（~/.ssh の外のパス、%h などのトークン、一覧が読まなかった
-// フォルダの中）は、無いとはみなさない。
+// publicKeySuffixes は、接続が鍵の隣で探す公開鍵と証明書の、ファイル名の末尾（internal/sshclient/identity_file.go）。
+// 秘密鍵が ssh-agent にだけあるときは、隣のファイルだけで、対応する鍵を使って接続できる。
+const publicKeySuffixes = [".pub", "-cert.pub"];
+
+// isIdentityFileMissing は、接続先に指定した鍵のファイルが、隣の公開鍵と証明書も含めて ~/.ssh に無いかを返す。鍵を
+// ゴミ箱へ移動しても、接続先の IdentityFile は残る。鍵の一覧から確かめられないとき（~/.ssh の外のパス、%h などの
+// トークン、一覧が読まなかったフォルダの中）は、無いとはみなさない。
 export function isIdentityFileMissing(
   detail: HostDetail,
   { items, unreadable }: Pick<KeyInventoryResponse, "items" | "unreadable">,
@@ -18,7 +22,10 @@ export function isIdentityFileMissing(
   if (path === null) return false;
   // ファイルが多すぎて途中までしか読まなかった一覧には、あるファイルも載っていないことがある。
   if (unreadable.some((file) => file.reason === "too_many_files")) return false;
-  return ![...items, ...unreadable].some((listed) => isSameOrInside(path, listed.relativePath));
+  const usablePaths = [path, ...publicKeySuffixes.map((suffix) => path + suffix)];
+  return ![...items, ...unreadable].some((listed) =>
+    usablePaths.some((usablePath) => isSameOrInside(usablePath, listed.relativePath)),
+  );
 }
 
 // configuredPathInSSHDirectory は、接続先に指定した鍵の、~/.ssh からの相対パスを返す。鍵を1つだけ、書いてあるとおりの

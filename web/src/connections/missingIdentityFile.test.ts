@@ -74,6 +74,15 @@ describe("isIdentityFileMissing", () => {
     expect(isIdentityFileMissing(connectionUsing("~/.ssh/id_legacy"), listing({ items }))).toBe(false);
   });
 
+  it.each([
+    { situation: "公開鍵", relativePath: "id_agent.pub", kind: "public_key" },
+    { situation: "証明書", relativePath: "id_agent-cert.pub", kind: "certificate" },
+  ])("秘密鍵がssh-agentにだけあり、隣に$situationを置いた鍵を、無いとはみなさない", ({ relativePath, kind }) => {
+    const items = [file(relativePath, { kind })];
+
+    expect(isIdentityFileMissing(connectionUsing("~/.ssh/id_agent"), listing({ items }))).toBe(false);
+  });
+
   it("一覧が中を読まなかったフォルダの鍵を、無いとはみなさない", () => {
     const items = [file("shared", { kind: "other", notes: ["symbolic_link"] })];
     const unreadable = [{ relativePath: "keys/a/b/c/d/e/f/g", reason: "depth_exceeded" }];
