@@ -66,6 +66,8 @@ export type Declared = {
   groups: string[];
   knownAliases: string[];
   hosts: HostEntry[];
+  // read は、画面が扱う sshc エンジンの SSH の設定を読み終えたかである。読み終えるまで、ほかの値は空である。
+  read: boolean;
   // hostVPN は、alias ごとに通るVPNルートの名前である。
   hostVPN: Map<string, string>;
   hostLook: Map<string, HostLook>;
