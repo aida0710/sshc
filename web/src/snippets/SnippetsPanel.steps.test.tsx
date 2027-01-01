@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { withRoute } from "../testing/withRoute";
@@ -79,6 +79,23 @@ it("carries a command over as the first step, and does not save a step that type
   await user.clear(screen.getByRole("textbox", { name: "Step 1: send" }));
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   expect(screen.getByRole("textbox", { name: "Step 1: send" })).toHaveAccessibleDescription(/Step 1: Enter a text to send/);
+});
+
+it("複数行のコマンドを手順に替えると、1行が1つの手順になり、コマンドに戻すと元の行に戻る", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [], startup: [] });
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["router"]} />);
+  await user.click((await screen.findAllByRole("button", { name: "Add snippet" }))[0]!);
+  fireEvent.change(screen.getByRole("textbox", { name: "Command" }), { target: { value: "cd /srv/app\n\ngit pull\n" } });
+
+  await user.click(screen.getByRole("button", { name: "Steps" }));
+  expect(screen.getByRole("textbox", { name: "Step 1: send" })).toHaveValue("cd /srv/app");
+  expect(screen.getByRole("textbox", { name: "Step 2: send" })).toHaveValue("");
+  expect(screen.getByRole("textbox", { name: "Step 3: send" })).toHaveValue("git pull");
+  expect(screen.queryByRole("textbox", { name: "Step 4: send" })).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Command" }));
+  expect(screen.getByRole("textbox", { name: "Command" })).toHaveValue("cd /srv/app\n\ngit pull");
 });
 
 it("offers a snippet of steps for connection startup only, not to run on hosts", async () => {

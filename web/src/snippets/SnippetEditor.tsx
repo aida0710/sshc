@@ -21,15 +21,18 @@ const defaultWaitSeconds = 10;
 
 type SnippetKind = "command" | "steps";
 
-// asKind turns a draft into the other kind and carries over what it says: a command becomes the first step, and the
-// steps become a command of their lines, which a shell types one by one.
+const trailingEmptyLines = /(\r?\n)+$/;
+
+// asKind は、下書きをもう一方の種類に替え、書いた内容を引き継ぐ。コマンドの1行が1つの手順になる。手順の欄は1行なので、
+// 改行を含む文字列を入れると、編集したときに行がつながる。途中の空の行は、ヒアドキュメントなどの内容なので残す。
 function asKind(draft: SnippetDraft, kind: SnippetKind): SnippetDraft {
   if (kind === "steps") {
     const { waitSeconds: _waitSeconds, ...rest } = draft;
-    return { ...rest, command: "", steps: [newStep(draft.command)] };
+    const lines = draft.command.replace(trailingEmptyLines, "").split(/\r?\n/);
+    return { ...rest, command: "", steps: lines.map((line) => newStep(line)) };
   }
   const { steps = [], waitSeconds: _waitSeconds, ...rest } = draft;
-  return { ...rest, command: steps.map((step) => step.send).filter((send) => send !== "").join("\n") };
+  return { ...rest, command: steps.map((step) => step.send).join("\n").replace(trailingEmptyLines, "") };
 }
 
 // shownError は、欄の下に出す誤りである。誤りの無い欄には、行（FieldRow）に何も渡さない。
