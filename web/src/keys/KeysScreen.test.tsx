@@ -1658,6 +1658,19 @@ describe("taking a key back out of the agent", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 
+  it("says that the public key is missing when that is why the key cannot be removed", async () => {
+    const api = buildApi({
+      inventory: vi.fn().mockResolvedValue(inventoryWithLoadedKey()),
+      deregisterFromAgent: vi.fn().mockRejectedValue(new ApiError("public_key_missing", 422, null)),
+    });
+    render(<KeysScreen api={api} />);
+
+    const actions = await openKeyActions(await screen.findByRole("row", { name: /id_work/ }));
+    await userEvent.click(within(actions).getByRole("menuitem", { name: "Remove from ssh-agent" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("because its public key (.pub) is not in ~/.ssh");
+  });
+
   it("offers nothing to remove when the agent is not holding this key", async () => {
     const api = buildApi({ inventory: vi.fn().mockResolvedValue(inventoryWithAgent()) });
     render(<KeysScreen api={api} />);

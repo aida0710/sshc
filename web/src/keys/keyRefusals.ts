@@ -50,6 +50,7 @@ export function agentAdditionRefusalMessages({ typedPassphrase }: { typedPassphr
 
 export const agentRemovalRefusalMessages: CodeMessages = {
   agent_unavailable: "keys.agentRemoveUnavailable",
+  public_key_missing: "keys.agentRemovePublicKeyMissing",
 };
 
 export const storedPassphraseRefusalMessages: CodeMessages = {

@@ -1119,6 +1119,24 @@ func TestDeregisterRefusesAKeyThatIsNotThere(t *testing.T) {
 	}
 }
 
+// エージェントからの削除は公開鍵で鍵を指定するので、公開鍵のファイルが無い鍵では何も頼めない。
+func TestDeregisterTouchesNoAgentWithoutThePublicKey(t *testing.T) {
+	t.Parallel()
+	agent := &fakeAgent{available: true}
+	service, workspace := newServiceWithAgent(t, agent)
+	generateWorkKey(t, service)
+	if err := os.Remove(filepath.Join(workspace.Root(), "id_work.pub")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := service.Deregister(context.Background(), ItemID("id_work")); !errors.Is(err, ErrNoPublicKey) {
+		t.Errorf("Deregister error = %v, want ErrNoPublicKey", err)
+	}
+	if len(agent.removed) != 0 {
+		t.Errorf("removed = %q, want nothing asked of the agent", agent.removed)
+	}
+}
+
 func TestDeregisterSaysSoWhenThereIsNoAgent(t *testing.T) {
 	t.Parallel()
 	agent := &fakeAgent{available: false}

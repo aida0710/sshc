@@ -4043,7 +4043,9 @@ export const en = {
   "keys.addToAgent": "Add to ssh-agent",
   "keys.removeFromAgent": "Remove from ssh-agent",
   "keys.agentRemoveFailed":
-    "The key could not be removed from ssh-agent. It may already have been removed, or the required public key may be missing.",
+    "The key could not be removed from ssh-agent. It may already have been removed.",
+  "keys.agentRemovePublicKeyMissing":
+    "The key could not be removed from ssh-agent because its public key (.pub) is not in ~/.ssh.",
   "keys.agentRemoveUnavailable":
     "The key could not be removed because sshc cannot reach ssh-agent. Check that ssh-agent is running.",
   "keys.trashConfirmHeading": "Move {path} to the trash",

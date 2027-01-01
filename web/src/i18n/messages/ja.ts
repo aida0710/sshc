@@ -4034,7 +4034,9 @@ export const ja = {
   "keys.addToAgent": "ssh-agentに追加",
   "keys.removeFromAgent": "ssh-agentから削除",
   "keys.agentRemoveFailed":
-    "ssh-agentから鍵を削除できませんでした。鍵がすでに削除されているか、削除に必要な公開鍵が存在しない可能性があります。",
+    "ssh-agentから鍵を削除できませんでした。鍵がすでに削除されている可能性があります。",
+  "keys.agentRemovePublicKeyMissing":
+    "この鍵の公開鍵（.pub）が~/.sshに無いため、ssh-agentから削除できませんでした。",
   "keys.agentRemoveUnavailable":
     "ssh-agentに接続できないため、鍵を削除できませんでした。ssh-agentが起動しているか確認してください。",
   "keys.trashConfirmHeading": "{path}をゴミ箱へ移動",
