@@ -1315,6 +1315,16 @@ describe("KeysScreen", () => {
     expect(screen.getByLabelText("Name")).toHaveValue("id_build");
   });
 
+  it("takes down why a key could not be moved once its form is closed by opening the trash", async () => {
+    const refused = { ...await buildApi().relocate("key-one", {}), blockers: ["key_destination_occupied:id_build"] };
+    await submitNewName(buildApi({ relocate: vi.fn().mockResolvedValue(refused) }), "id_build");
+    expect(await screen.findByText("id_build already exists")).toBeInTheDocument();
+
+    await openTrash();
+
+    expect(screen.queryByText("id_build already exists")).not.toBeInTheDocument();
+  });
+
   async function submitNewName(api: KeysApi, newName: string) {
     render(<KeysScreen api={api} />);
     const actions = await openKeyActions(await screen.findByRole("row", { name: /id_work\b/ }));

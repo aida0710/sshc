@@ -175,6 +175,9 @@ export function KeysScreen({
     closeAgentForm();
     closeStoredPassphraseForm();
     closeRelocateForm();
+    // 移動のフォームを開いているあいだの relocated は、そのフォームで移動できなかった理由である。残すと、フォームを
+    // 閉じたあとのページに出る。
+    if (relocateForm.relocating !== null) setRelocated(null);
     setRowPanel(null);
   }
 
