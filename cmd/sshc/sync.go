@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -197,7 +198,15 @@ func runSyncPush(ctx context.Context, engine *engineAPI, force bool) (api.PushRe
 func finishSyncFailure(asJSON bool, err error, stdout, stderr io.Writer) int {
 	return finishCommandFailure(commandFailureReport{
 		cause: err, failure: classifySyncFailure(err),
-		asJSON: asJSON, stdout: stdout, stderr: stderr, writeHuman: writeHumanSyncFailure,
+		asJSON: asJSON, stdout: stdout, stderr: stderr,
+		writeHuman: func(stderr io.Writer, failure commandFailure) {
+			var blocked syncBlockedError
+			if errors.As(err, &blocked) {
+				fmt.Fprintf(stderr, "sshc: nothing was synced: %s\n", blocked.advice())
+				return
+			}
+			writeHumanSyncFailure(stderr, failure)
+		},
 	})
 }
 

@@ -13,10 +13,45 @@ import (
 var errSyncNotConfigured = errors.New("sync is not configured")
 
 // syncBlockedError は、同期がユーザーの判断を待って、何も変更せずに止まったことを表す。
-type syncBlockedError struct{ kind syncBlockedKind }
+type syncBlockedError struct {
+	kind syncBlockedKind
+	// direction は、このマシンの同期方向である。次に使える操作が方向で変わる。
+	direction api.SyncDirection
+}
 
 func (blocked syncBlockedError) Error() string {
 	return fmt.Sprintf("sync stopped without changing anything (%s)", blocked.kind)
+}
+
+// advice は、止まった理由と次の操作を人向けに述べる。
+func (blocked syncBlockedError) advice() string {
+	switch blocked.kind {
+	case syncBlockedConflicts:
+		return "the same files changed on this machine and on the remote; run sshc sync pull to list them, then " + blocked.allowedChoices()
+	case syncBlockedRemovals:
+		return "receiving would delete files on this machine; run sshc sync pull to list them, then " + blocked.allowedChoices()
+	case syncBlockedRemoteMoved:
+		return "another machine changed the remote snapshot; " + blocked.allowedChoices()
+	case syncBlockedRemoteDeleted:
+		return "the remote snapshot this machine last synced was deleted from the bucket; check the bucket before syncing again"
+	default:
+		return "sync is waiting for your decision; open Sync in the web UI to see why"
+	}
+}
+
+// allowedChoices は、どちらの内容を正とするかの操作のうち、この同期方向で使えるものを述べる。
+// エンジンは、受信専用のマシンからの送信と、送信専用のマシンでの受信を --force でも断る。
+func (blocked syncBlockedError) allowedChoices() string {
+	const acceptRemote = "accept the remote state with sshc sync pull --force"
+	const replaceRemote = "replace the remote with this machine's files with sshc sync push --force"
+	switch blocked.direction {
+	case api.SyncDirectionPull:
+		return acceptRemote
+	case api.SyncDirectionPush:
+		return replaceRemote + " (this machine only sends; to receive instead, change the direction in the web UI first)"
+	default:
+		return acceptRemote + ", or " + replaceRemote
+	}
 }
 
 // syncBlockedKind は、--json の kind にそのまま使う、止まった理由である。エンジンの
@@ -47,7 +82,7 @@ func runSyncNow(ctx context.Context, engine *engineAPI) (api.SyncStatus, error) 
 	case !status.Configured || !status.KeyConfigured:
 		return status, errSyncNotConfigured
 	case status.Auto.Phase == api.AutoSyncPhaseBlocked:
-		return status, syncBlockedError{kind: syncBlockedKindOf(status.Auto.Detail)}
+		return status, syncBlockedError{kind: syncBlockedKindOf(status.Auto.Detail), direction: status.Direction}
 	}
 	return status, nil
 }
