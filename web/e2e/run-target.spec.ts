@@ -1469,8 +1469,8 @@ test("asks the chosen engine, not this machine, for the Vault, the SSH keys and 
   expect(asked.filter((path) => ["/api/v1/credentials", "/api/v1/keys", "/api/v1/vpn"].includes(path))).toEqual([]);
 });
 
-// 画面はまるごと選んでいる sshc エンジンのもの。Snippets、Sync、Settings、About も、このマシンではなく bastion へ尋ねる。
-test("asks the chosen engine, not this machine, for the snippets, the sync, the settings and the version", async ({ page, installation }) => {
+// 画面はまるごと選んでいる sshc エンジンのもの。Snippets、Sync、About も、このマシンではなく bastion へ尋ねる。
+test("asks the chosen engine, not this machine, for the snippets, the sync and the version", async ({ page, installation }) => {
   await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
   await openApplication(page, installation);
   await chooseBastion(page);
@@ -1487,10 +1487,23 @@ test("asks the chosen engine, not this machine, for the snippets, the sync, the 
     await openSection(page, section);
     await expect.poll(() => asked).toContain(path);
   }
-  // ターミナルの設定の背景の画像も、bastion のライブラリのもの。
+  expect(asked.filter((path) => ["/api/v1/snippets", "/api/v1/sync", "/api/v1/about"].includes(path))).toEqual([]);
+});
+
+// Settings の Terminal のページは、このマシンのプリセットを編集する。プリセットが選ぶ背景の画像も、このマシンの
+// ライブラリのもの（docs/design.md「設定の置き場所」）。
+test("asks this machine, not the chosen engine, for the background images its own terminal settings choose from", async ({ page, installation }) => {
+  await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
+  await openApplication(page, installation);
+  await chooseBastion(page);
+  await expect(page.locator("[data-remote-session-frame]")).toBeVisible();
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+
   await openSettingsPage(page, "Terminal");
-  await expect.poll(() => asked).toContain("/api/v1/engines/bastion/terminal/backgrounds");
-  expect(asked.filter((path) => ["/api/v1/snippets", "/api/v1/sync", "/api/v1/terminal/backgrounds", "/api/v1/about"].includes(path))).toEqual([]);
+
+  await expect.poll(() => asked).toContain("/api/v1/terminal/backgrounds");
+  expect(asked).not.toContain("/api/v1/engines/bastion/terminal/backgrounds");
 });
 
 test("asks about an unsaved connection before the engine changes under it, and keeps it when told to", async ({ page, installation }) => {

@@ -12,6 +12,7 @@ import {
   type SettingsPart,
   type SettingsPreset,
   type SettingsState,
+  type UnsavedChange,
 } from "./settingsDocumentStore";
 
 export {
@@ -22,6 +23,7 @@ export {
   type MachineSettings,
   type SettingsDocument,
   type SettingsPreset,
+  type UnsavedChange,
 } from "./settingsDocumentStore";
 
 // 画面が描く設定と、このマシンの画面の状態。
@@ -206,8 +208,8 @@ function presetPart(id: string): SettingsPart<SettingsPreset> {
 
 // updateThisMachinePreset は、このマシンのエンジンのプリセットを1つ変える。Settings の外で、画面だけが読む設定を
 // 変える操作（テーマの切り替え、ターミナルの［…］のタッチ操作）が使う。
-export function updateThisMachinePreset(id: string, change: (preset: SettingsPreset) => SettingsPreset): Promise<void> {
-  return thisMachineSettings.changePart(presetPart(id), change);
+export function updateThisMachinePreset(id: string, change: (preset: SettingsPreset) => SettingsPreset, unsaved?: UnsavedChange): Promise<void> {
+  return thisMachineSettings.changePart(presetPart(id), change, unsaved);
 }
 
 const presetsPart: SettingsPart<SettingsPreset[]> = {
@@ -240,8 +242,8 @@ export function updateGlobalSettings(change: (settings: GlobalSettings) => Globa
 
 // updateThisMachineGlobalSettings は、このマシンのエンジンの全体の設定を変える。画面の言語のように、画面だけが読む
 // 全体の設定を Settings の外で変える操作が使う。
-export function updateThisMachineGlobalSettings(change: (settings: GlobalSettings) => GlobalSettings): Promise<void> {
-  return thisMachineSettings.changePart(globalPart, change);
+export function updateThisMachineGlobalSettings(change: (settings: GlobalSettings) => GlobalSettings, unsaved?: UnsavedChange): Promise<void> {
+  return thisMachineSettings.changePart(globalPart, change, unsaved);
 }
 
 function machinePart(id: string): SettingsPart<MachineSettings> {

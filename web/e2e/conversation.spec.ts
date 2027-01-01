@@ -1216,7 +1216,7 @@ test("with nothing chosen, the chat's text keeps its sizes on a PC and a phone",
 // chooseChatLook は、Settings → Terminal でチャットの見た目を選んで保存する。
 async function chooseChatLook(page: Page, look: { fontSize: string; width: string; font: string; spacing: string }) {
   await openChatSettings(page);
-  await page.getByRole("spinbutton", { name: "Chat font size" }).fill(look.fontSize);
+  await page.getByRole("textbox", { name: "Chat font size" }).fill(look.fontSize);
   await page.getByRole("combobox", { name: "Chat width" }).selectOption({ label: look.width });
   await page.getByRole("combobox", { name: "Chat font family" }).selectOption({ label: look.font });
   await page.getByRole("combobox", { name: "Chat spacing" }).selectOption({ label: look.spacing });

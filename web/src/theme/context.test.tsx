@@ -1,11 +1,12 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, apiClient } from "../api/client";
 import { ThemeProvider, useTheme } from "./context";
 import { localStorageKeys } from "../ui/browserStorageKeys";
 import { keepChosenScreenPresets, resetChosenScreenPresetsForTests } from "../settings/remoteSessionScreenPresets";
-import { resetSettingsForTests, showRunTargetForTests } from "../settings/settingsStore";
+import { refreshSettings, resetSettingsForTests, showRunTargetForTests } from "../settings/settingsStore";
 import { settingsDocument } from "../testing/settingsServer";
 
 let prefersDark = false;
@@ -25,6 +26,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   resetChosenScreenPresetsForTests();
   window.localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
@@ -123,6 +125,28 @@ describe("ThemeProvider", () => {
 
     expect(screen.getByText("choice dark resolved dark")).toBeInTheDocument();
     expect(window.localStorage.getItem(localStorageKeys.theme)).toBe("dark");
+  });
+
+  // ロックの前に読んだ設定は、ロック画面でも残っている。ロック中は、設定を書くことも読み直すこともできない。
+  it("ロック画面で選んだテーマは、次に設定を読めるまで画面に残る", async () => {
+    const stored = settingsDocument({ presets: [{ id: "default", appearance: { theme: "light" } }] });
+    const locked = new ApiError("vault_locked", 409, null);
+    const write = vi.spyOn(apiClient, "mutate").mockRejectedValue(locked);
+    const read = vi.spyOn(apiClient, "read").mockRejectedValue(locked);
+    resetSettingsForTests(stored);
+    render(<ThemeProvider><Probe /></ThemeProvider>);
+    expect(screen.getByText("choice light resolved light")).toBeInTheDocument();
+
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "go dark" })); });
+
+    expect(write).toHaveBeenCalledOnce();
+    expect(read).toHaveBeenCalledOnce();
+    expect(screen.getByText("choice dark resolved dark")).toBeInTheDocument();
+
+    read.mockResolvedValue(stored);
+    await act(() => refreshSettings());
+
+    expect(screen.getByText("choice light resolved light")).toBeInTheDocument();
   });
 
   it("starts in the dark product theme when nothing was chosen", () => {

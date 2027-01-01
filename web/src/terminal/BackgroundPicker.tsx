@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { failureCode } from "../api/client";
-import type { SettingsApi, TerminalBackground } from "../api/settings";
+import { settingsApi, type SettingsApi, type TerminalBackground } from "../api/settings";
 import { useEngineApis } from "../shell/engineApis";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
@@ -14,6 +14,7 @@ import { usePendingAction } from "../ui/usePendingAction";
 import { defaultTint } from "./appearance";
 import { BackgroundCapacity } from "./BackgroundCapacity";
 import { BackgroundCard } from "./BackgroundCard";
+import type { BackgroundLibrary } from "./backgroundImage";
 import { BackgroundThumbnail } from "./BackgroundThumbnail";
 import { ActionArea } from "../ui/ActionArea";
 import { DialogHeading } from "../ui/DialogHeading";
@@ -33,6 +34,9 @@ type BackgroundPickerProps = {
   // onNameChange は、ライブラリの画像の名前が変わった（消えたなら next は空）ことを知らせる。同じライブラリから選ぶ
   // 欄がほかにあるとき、そちらの値も直せるようにする。
   onNameChange?: (previous: string, next: string) => void;
+  // imageLibrary は、どの sshc エンジンの画像から選ぶか。選んだ名前を保存する設定と同じエンジンのものにする。
+  imageLibrary?: BackgroundLibrary;
+  // api は、テストがライブラリの代わりに渡す。
   api?: BackgroundApi;
 };
 
@@ -55,11 +59,10 @@ function addFailureMessage(code: string): MessageKey {
 // 回転の印を出す。
 type LibraryOperation = "add" | "capacity" | "rename" | "delete";
 
-export function BackgroundPicker({ label, value, onChange, tint, onTintChange, unchosen, onNameChange, api: givenApi }: BackgroundPickerProps) {
+export function BackgroundPicker({ label, value, onChange, tint, onTintChange, unchosen, onNameChange, imageLibrary = "shownEngine", api: givenApi }: BackgroundPickerProps) {
   const t = useTranslate();
-  // 背景の画像は、選んでいる sshc エンジン（リモートセッション）のもの。
-  const engineSettings = useEngineApis().settings;
-  const api = givenApi ?? engineSettings;
+  const shownEngineApi = useEngineApis().settings;
+  const api = givenApi ?? (imageLibrary === "thisMachine" ? settingsApi : shownEngineApi);
   const [stored, setStored] = useState<TerminalBackground[]>([]);
   const [used, setUsed] = useState(0);
   const [capacity, setCapacity] = useState(16 * MiB);
@@ -173,7 +176,7 @@ export function BackgroundPicker({ label, value, onChange, tint, onTintChange, u
       <div className="flex min-w-0 items-stretch gap-2">
         <span className={`${sizedControl("w-[220px]")} flex min-w-0 shrink items-center gap-2`}>
           {selected === undefined ? null : (
-            <span aria-hidden="true" className="shrink-0"><BackgroundThumbnail name={selected.name} chosen className="size-5 rounded-sm" /></span>
+            <span aria-hidden="true" className="shrink-0"><BackgroundThumbnail name={selected.name} imageLibrary={imageLibrary} chosen className="size-5 rounded-sm" /></span>
           )}
           <span title={selected?.name ?? unchosen} className={`truncate ${selected === undefined ? "text-ink-faint" : "text-ink"}`}>{selected?.name ?? unchosen}</span>
         </span>
@@ -229,6 +232,7 @@ export function BackgroundPicker({ label, value, onChange, tint, onTintChange, u
                 <BackgroundCard
                   key={background.name}
                   background={background}
+                  imageLibrary={imageLibrary}
                   chosen={draft === background.name}
                   onChoose={() => setDraft(background.name)}
                   onRename={() => { setRenameProblem(""); setRenameTarget(background); }}
