@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TerminalSession } from "../api/terminalSessions";
 import { en } from "../i18n/messages";
 import type { Translate } from "../i18n/context";
+import type { RunTargetSessions } from "./useOtherRunTargetSessions";
 import { useTerminalNotifications } from "./useTerminalNotifications";
 import { fakeAndroidBridge } from "../android/fakeAndroidBridge";
 
@@ -13,6 +14,7 @@ const initial: TerminalSession = {
   notificationVersion: 0,
 };
 const translate = ((key) => en[key]) as Translate;
+const noOthers: readonly RunTargetSessions[] = [];
 
 // jsdom never gives the document focus; a person looking at sshc does.
 beforeEach(() => {
@@ -27,7 +29,7 @@ describe("useTerminalNotifications", () => {
   it("marks only a new notification unread and clears it when that pane is focused", async () => {
     const { result, rerender } = renderHook(
       ({ current, active }: { current: TerminalSession[]; active: string | null }) =>
-        useTerminalNotifications(current, { activeSessionId: active, sessionsLoaded: true, runTarget: null, t: translate, openNotifiedSession: vi.fn() }),
+        useTerminalNotifications(current, { activeSessionId: active, sessionsLoaded: true, runTarget: null, others: noOthers, t: translate, openNotifiedSession: vi.fn() }),
       { initialProps: { current: [initial], active: null as string | null } },
     );
 
@@ -44,6 +46,62 @@ describe("useTerminalNotifications", () => {
     await waitFor(() => expect(result.current.has("one")).toBe(false));
   });
 
+  describe("リモートセッションを切り替えたとき", () => {
+    const at = (id: string, version: number): TerminalSession => ({
+      ...initial, id, notificationVersion: version, lastNotification: { title: "", body: "done", occurredAt: "" },
+    });
+    const on = (runTarget: string | null, sessions: TerminalSession[]): RunTargetSessions => ({ runTarget, sessions, workspaces: [] });
+    type Shown = { engine: string | null; current: TerminalSession[]; others: readonly RunTargetSessions[]; active?: string | null };
+
+    function show(initialProps: Shown) {
+      return renderHook(
+        ({ engine, current, others, active = null }: Shown) =>
+          useTerminalNotifications(current, { activeSessionId: active, sessionsLoaded: true, runTarget: engine, others, t: translate, openNotifiedSession: vi.fn() }),
+        { initialProps },
+      );
+    }
+
+    it("ほかのエンジンに切り替えて戻っても、開いていないセッションの未読の印が残る", () => {
+      const { result, rerender } = show({ engine: null, current: [at("one", 0)], others: [on("mirage", [at("two", 0)])] });
+      rerender({ engine: null, current: [at("one", 1)], others: [on("mirage", [at("two", 0)])] });
+      expect([...result.current]).toEqual(["one"]);
+
+      rerender({ engine: "mirage", current: [at("two", 0)], others: [on(null, [at("one", 1)])] });
+      expect([...result.current]).toEqual([]);
+
+      rerender({ engine: null, current: [at("one", 1)], others: [on("mirage", [at("two", 0)])] });
+      expect([...result.current]).toEqual(["one"]);
+    });
+
+    it("選んでいないエンジンのセッションが通知を受けると、そのエンジンを選んだときに、そのセッションに未読の印が付く", () => {
+      const { result, rerender } = show({ engine: null, current: [at("one", 0)], others: [on("mirage", [at("two", 0), at("three", 0)])] });
+      rerender({ engine: null, current: [at("one", 0)], others: [on("mirage", [at("two", 1), at("three", 0)])] });
+      expect([...result.current]).toEqual([]);
+
+      rerender({ engine: "mirage", current: [at("two", 1), at("three", 0)], others: [on(null, [at("one", 0)])] });
+      expect([...result.current]).toEqual(["two"]);
+
+      rerender({ engine: "mirage", current: [at("two", 1), at("three", 0)], others: [on(null, [at("one", 0)])], active: "two" });
+      expect([...result.current]).toEqual([]);
+    });
+
+    it("最後に読んでから選ぶまでに届いた通知も、選んだあとに未読の印になる", () => {
+      const { result, rerender } = show({ engine: null, current: [], others: [on("mirage", [at("two", 0)])] });
+
+      rerender({ engine: "mirage", current: [at("two", 1)], others: [on("mirage", [at("two", 0)])] });
+
+      expect([...result.current]).toEqual(["two"]);
+    });
+
+    it("最初に読んだときに既にあった通知は、未読にしない", () => {
+      const { result, rerender } = show({ engine: null, current: [], others: [on("mirage", [at("two", 3)])] });
+
+      rerender({ engine: "mirage", current: [at("two", 3)], others: noOthers });
+
+      expect([...result.current]).toEqual([]);
+    });
+  });
+
   describe("while the person is away", () => {
     afterEach(() => {
       delete window.sshcAndroid;
@@ -58,7 +116,7 @@ describe("useTerminalNotifications", () => {
       window.sshcAndroid = bridge;
       vi.spyOn(document, "hasFocus").mockReturnValue(false);
       const { result, rerender } = renderHook(
-        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: "one", sessionsLoaded: true, runTarget: null, t: translate, openNotifiedSession: vi.fn() }),
+        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: "one", sessionsLoaded: true, runTarget: null, others: noOthers, t: translate, openNotifiedSession: vi.fn() }),
         { initialProps: { current: [initial] } },
       );
 
@@ -74,7 +132,7 @@ describe("useTerminalNotifications", () => {
       const focused = vi.spyOn(document, "hasFocus").mockReturnValue(false);
       const { rerender } = renderHook(
         ({ current, active }: { current: TerminalSession[]; active: string | null }) =>
-          useTerminalNotifications(current, { activeSessionId: active, sessionsLoaded: true, runTarget: null, t: translate, openNotifiedSession: vi.fn() }),
+          useTerminalNotifications(current, { activeSessionId: active, sessionsLoaded: true, runTarget: null, others: noOthers, t: translate, openNotifiedSession: vi.fn() }),
         { initialProps: { current: [initial], active: null as string | null } },
       );
       rerender({ current: [notified(1)], active: null });
@@ -93,7 +151,7 @@ describe("useTerminalNotifications", () => {
       window.sshcAndroid = bridge;
       vi.spyOn(document, "hasFocus").mockReturnValue(false);
       const { rerender } = renderHook(
-        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: null, sessionsLoaded: true, runTarget: null, t: translate, openNotifiedSession: vi.fn() }),
+        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: null, sessionsLoaded: true, runTarget: null, others: noOthers, t: translate, openNotifiedSession: vi.fn() }),
         { initialProps: { current: [initial] } },
       );
       rerender({ current: [notified(1)] });
@@ -109,7 +167,7 @@ describe("useTerminalNotifications", () => {
       vi.spyOn(document, "hasFocus").mockReturnValue(false);
       const done = { state: "done", version: 4, changedAt: "2026-12-08T09:00:00Z" } as const;
       const { rerender } = renderHook(
-        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: null, sessionsLoaded: true, runTarget: null, t: translate, openNotifiedSession: vi.fn() }),
+        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: null, sessionsLoaded: true, runTarget: null, others: noOthers, t: translate, openNotifiedSession: vi.fn() }),
         { initialProps: { current: [{ ...initial, mainProgramStatus: done }] as TerminalSession[] } },
       );
       rerender({ current: [{ ...notified(1), mainProgramStatus: done }] });
@@ -129,7 +187,7 @@ describe("useTerminalNotifications", () => {
       vi.spyOn(document, "hasFocus").mockReturnValue(false);
       const working = (version: number) => ({ state: "working", message: `step ${version}`, version, changedAt: "2026-12-08T09:00:00Z" }) as const;
       const { rerender } = renderHook(
-        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: null, sessionsLoaded: true, runTarget: null, t: translate, openNotifiedSession: vi.fn() }),
+        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: null, sessionsLoaded: true, runTarget: null, others: noOthers, t: translate, openNotifiedSession: vi.fn() }),
         { initialProps: { current: [{ ...initial, mainProgramStatus: working(1) }] as TerminalSession[] } },
       );
       rerender({ current: [{ ...notified(1), mainProgramStatus: working(1) }] });
@@ -145,7 +203,7 @@ describe("useTerminalNotifications", () => {
       window.sshcAndroid = bridge;
       vi.spyOn(document, "hasFocus").mockReturnValue(false);
       const { rerender } = renderHook(
-        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: null, sessionsLoaded: true, runTarget: null, t: translate, openNotifiedSession: vi.fn() }),
+        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: null, sessionsLoaded: true, runTarget: null, others: noOthers, t: translate, openNotifiedSession: vi.fn() }),
         { initialProps: { current: [initial] } },
       );
       rerender({ current: [notified(1)] });
@@ -163,7 +221,7 @@ describe("useTerminalNotifications", () => {
       const other: TerminalSession = { ...initial, id: "two" };
       const { rerender } = renderHook(
         ({ current, loaded, engine }: { current: TerminalSession[]; loaded: boolean; engine: string | null }) =>
-          useTerminalNotifications(current, { activeSessionId: null, sessionsLoaded: loaded, runTarget: engine, t: translate, openNotifiedSession: vi.fn() }),
+          useTerminalNotifications(current, { activeSessionId: null, sessionsLoaded: loaded, runTarget: engine, others: noOthers, t: translate, openNotifiedSession: vi.fn() }),
         { initialProps: { current: [initial], loaded: true, engine: null as string | null } },
       );
       rerender({ current: [notified(1)], loaded: true, engine: null });

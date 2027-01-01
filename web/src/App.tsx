@@ -481,6 +481,7 @@ export function App({
     sessionsLoaded: terminalSessions.loaded,
     activeSessionId: terminalFace ? activeSessionId : null,
     runTarget: runTargets.selected,
+    others: runTargets.others,
     t,
     openNotifiedSession,
   });
