@@ -139,19 +139,30 @@ func (m *TransferManager) copyServerFile(run *remoteRun, job TransferJob) (opera
 	}
 	// Once publication is attempted, a missing acknowledgement cannot prove
 	// whether rename succeeded. Even a transport failure must stop here.
-	if job.Operation == RemoteCopy {
-		if err := target.remote.Chmod(target.part, before.Mode().Perm()); err != nil {
-			return err
-		}
-	} else if job.Overwrite {
-		if err := target.inheritReplacedAttributes(); err != nil {
-			return err
-		}
+	if err := settlePartAttributes(job, target, before); err != nil {
+		return err
 	}
 	if err := target.publish(job.Overwrite, before.ModTime()); err != nil {
 		return err
 	}
 	return nil
+}
+
+// settlePartAttributes は、公開する直前の part の所有者と権限を決める。接続先の間のコピーは転送元の権限を写し、
+// ローカルとの転送は、置き換えるファイルの権限を保つ。
+func settlePartAttributes(job TransferJob, target *serverFileEnd, source fs.FileInfo) error {
+	if job.Operation != RemoteCopy {
+		if !job.Overwrite {
+			return nil
+		}
+		return target.inheritReplacedAttributes()
+	}
+	if job.Overwrite {
+		if err := inheritReplacedOwnership(target.remote, target.part, target.name); err != nil {
+			return err
+		}
+	}
+	return target.remote.Chmod(target.part, source.Mode().Perm())
 }
 
 type remoteFileCheckpointRequest struct {

@@ -412,6 +412,11 @@ func (c *remoteCopy) copyFile(ctx context.Context, sourcePath, targetPath string
 		return err
 	}
 	output = closedWriter{}
+	if c.overwrite {
+		if err := inheritReplacedOwnership(c.target, temporary, targetPath); err != nil {
+			return err
+		}
+	}
 	if err := c.target.Chmod(temporary, before.Mode().Perm()); err != nil {
 		return err
 	}

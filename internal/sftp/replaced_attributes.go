@@ -38,11 +38,52 @@ func replacedRemoteFile(remote Remote, target string) (fs.FileInfo, error) {
 	return info, nil
 }
 
-// inheritReplacedAttributes は、replacedRemoteFile の返した replaced の属性を temporary に付ける。replaced が nil
-// （新しいファイル）なら何もせず、サーバーの既定の権限のままにする。
-func inheritReplacedAttributes(remote Remote, temporary string, replaced fs.FileInfo) error {
-	if replaced == nil {
-		return nil
+// inheritReplacedAttributes は、target にある通常のファイルの所有者・グループと権限を、公開する前の temporary に付ける。
+// target に無ければ何もせず、新しいファイルとしてサーバーの既定のままにする。
+func inheritReplacedAttributes(remote Remote, temporary, target string) error {
+	replaced, err := replacedRemoteFile(remote, target)
+	if err != nil || replaced == nil {
+		return err
+	}
+	// chown は setuid・setgid を落とすことがあるので、権限はそのあとに付ける。
+	if err := inheritOwnership(remote, temporary, replaced); err != nil {
+		return err
 	}
 	return remote.Chmod(temporary, replaced.Mode().Perm())
+}
+
+// inheritReplacedOwnership は、target にある通常のファイルの所有者とグループだけを temporary に付ける。権限を転送元に
+// 合わせる、接続先の間のコピーが使う。
+func inheritReplacedOwnership(remote Remote, temporary, target string) error {
+	replaced, err := replacedRemoteFile(remote, target)
+	if err != nil || replaced == nil {
+		return err
+	}
+	return inheritOwnership(remote, temporary, replaced)
+}
+
+// inheritOwnership は、replaced の所有者とグループを temporary に付ける。root でない接続ユーザーは所有者を変えられず、
+// グループは自分の入っているものにだけ変えられるので、所有者を変えられなければグループだけを合わせる。
+//
+// それも断られたとき（サーバーが所有者の変更に対応しないときも）は、失敗にせず、接続ユーザーのファイルとして公開する。
+// 失敗にすると、ほかのユーザーのファイルを編集して保存することが、まったくできなくなる。
+func inheritOwnership(remote Remote, temporary string, replaced fs.FileInfo) error {
+	ownerRemote, supported := optionalRemote(remote).(OwnershipRemote)
+	wanted, known := ownershipFrom(replaced)
+	if !supported || !known {
+		return nil
+	}
+	created, err := remote.Lstat(temporary)
+	if err != nil {
+		return err
+	}
+	current, known := ownershipFrom(created)
+	if !known || current == wanted {
+		return nil
+	}
+	if err := ownerRemote.Chown(temporary, wanted.UID, wanted.GID); err == nil || current.GID == wanted.GID {
+		return nil
+	}
+	_ = ownerRemote.Chown(temporary, current.UID, wanted.GID)
+	return nil
 }

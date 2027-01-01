@@ -62,12 +62,11 @@ func (m *TransferManager) completeUploadPart(ctx context.Context, completion Upl
 		}
 		return Transfer{}, ErrConflict
 	}
-	mode, err := verifyTargetRevision(ctx, remote, cleaned, expectedRevision)
-	if err != nil {
+	if err := verifyTargetRevision(ctx, remote, cleaned, expectedRevision); err != nil {
 		return Transfer{}, err
 	}
-	if mode.replaceExisting {
-		if err := remote.Chmod(part, mode.perm); err != nil {
+	if expectedRevision != AbsentRevision {
+		if err := inheritReplacedAttributes(remote, part, cleaned); err != nil {
 			return Transfer{}, err
 		}
 	}
@@ -155,42 +154,35 @@ func expectedTargetRevision(ctx context.Context, remote Remote, target string, o
 	}
 }
 
-// publishedMode is what the published upload's permissions become: those of
-// the file it replaces, or, for a new file, whatever the server gave the part
-// (its umask), as WinSCP leaves it by default.
-type publishedMode struct {
-	replaceExisting bool
-	perm            fs.FileMode
-}
-
-func verifyTargetRevision(ctx context.Context, remote Remote, target, expected string) (publishedMode, error) {
+// verifyTargetRevision は、公開する直前の target が、expected の内容のままかを確かめる。
+func verifyTargetRevision(ctx context.Context, remote Remote, target, expected string) error {
 	info, err := remote.Lstat(target)
 	if expected == AbsentRevision {
 		if errors.Is(err, fs.ErrNotExist) {
-			return publishedMode{}, nil
+			return nil
 		}
 		if err != nil {
-			return publishedMode{}, err
+			return err
 		}
-		return publishedMode{}, ErrAlreadyExists
+		return ErrAlreadyExists
 	}
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return publishedMode{}, ErrConflict
+			return ErrConflict
 		}
-		return publishedMode{}, err
+		return err
 	}
 	if !info.Mode().IsRegular() {
-		return publishedMode{}, ErrConflict
+		return ErrConflict
 	}
-	current, revisionErr := targetContentRevision(ctx, remote, target, info)
-	if revisionErr != nil {
-		return publishedMode{}, revisionErr
+	current, err := targetContentRevision(ctx, remote, target, info)
+	if err != nil {
+		return err
 	}
 	if current != expected {
-		return publishedMode{}, ErrConflict
+		return ErrConflict
 	}
-	return publishedMode{replaceExisting: true, perm: info.Mode().Perm()}, nil
+	return nil
 }
 
 // jobLastModified is the modification time the source had, when the client

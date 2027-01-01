@@ -170,11 +170,7 @@ func (end *serverFileEnd) revision() (string, error) {
 // inheritReplacedAttributes は、公開すると置き換わるファイルの属性を part に付ける。
 func (end *serverFileEnd) inheritReplacedAttributes() error {
 	if end.root == nil {
-		replaced, err := replacedRemoteFile(end.remote, end.name)
-		if err != nil {
-			return err
-		}
-		return inheritReplacedAttributes(end.remote, end.part, replaced)
+		return inheritReplacedAttributes(end.remote, end.part, end.name)
 	}
 	replaced, err := end.stat(end.name)
 	if errors.Is(err, fs.ErrNotExist) {

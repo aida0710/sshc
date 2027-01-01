@@ -384,11 +384,7 @@ func (c *localCopy) publishRemote(temporary, target string) error {
 	if !c.overwrite {
 		return c.remote.Rename(temporary, target)
 	}
-	replaced, err := replacedRemoteFile(c.remote, target)
-	if err != nil {
-		return err
-	}
-	if err := inheritReplacedAttributes(c.remote, temporary, replaced); err != nil {
+	if err := inheritReplacedAttributes(c.remote, temporary, target); err != nil {
 		return err
 	}
 	return c.remote.Replace(temporary, target)

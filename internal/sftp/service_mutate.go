@@ -117,7 +117,6 @@ func (s Service) replace(
 	remote Remote,
 	target string,
 	source io.Reader,
-	mode fs.FileMode,
 	maxBytes int64,
 	verify func() error,
 ) (written int64, resultErr error) {
@@ -151,7 +150,7 @@ func (s Service) replace(
 	if closeErr != nil {
 		return written, closeErr
 	}
-	if err := remote.Chmod(temporary, mode.Perm()); err != nil {
+	if err := inheritReplacedAttributes(remote, temporary, target); err != nil {
 		return written, err
 	}
 	if verify != nil {
