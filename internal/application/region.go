@@ -2,6 +2,8 @@ package application
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 
 	"sshc/internal/config"
@@ -13,13 +15,18 @@ const (
 	regionNote        = "# Edit through the UI; lines between these markers are replaced on the next save."
 )
 
-var (
-	// ErrRegionDamaged は、2 個のマーカーのうち片方しか持たない生成領域を報告する。
-	ErrRegionDamaged = errors.New("the generated group region has only one of its markers")
-	// ErrRegionIncludeAlreadyPresent は、connections tree か生成したグループのファイルに
-	// 既に届く、ユーザーが書いた Include を報告する。
-	ErrRegionIncludeAlreadyPresent = errors.New("an existing Include already reaches the generated group files")
-)
+// ErrRegionDamaged は、2 個のマーカーのうち片方しか持たない生成領域を報告する。
+var ErrRegionDamaged = errors.New("the generated group region has only one of its markers")
+
+// RegionIncludeExistsError は、connections/ か生成したグループのファイルを既に読み込んでいる、生成領域の外の Include を
+// 報告する。生成領域と重なると、同じファイルが 2 回読まれる。Line は入口のファイルの行番号（1 始まり）である。
+type RegionIncludeExistsError struct {
+	Line int
+}
+
+func (e *RegionIncludeExistsError) Error() string {
+	return fmt.Sprintf("the Include on line %d already reaches the generated group files", e.Line)
+}
 
 // NoticeRegionDamaged は、生成領域 planner が生成する Notice code である。
 const NoticeRegionDamaged = "generated_region_damaged"
@@ -108,29 +115,23 @@ func PlanRegion(file *config.File, groups []string, groupsFile string) (RegionPl
 	}
 	lines = append(lines, config.Line{Kind: config.LineComment, Text: RegionEndMarker, Ending: ending})
 
+	if found && file.Condition(file.BlockAt(start)) == "" {
+		return RegionPlan{ReplaceFrom: start, ReplaceTo: end + 1, Replacing: true, Lines: lines}, nil
+	}
+	if includeErr := checkExistingIncludes(file, append(groupPatterns(groups), groupsFile)); includeErr != nil {
+		return RegionPlan{}, includeErr
+	}
 	if found {
-		if file.Condition(file.BlockAt(start)) == "" {
-			return RegionPlan{ReplaceFrom: start, ReplaceTo: end + 1, Replacing: true, Lines: lines}, nil
-		}
 		// 生成領域が Host または Match ブロックの内側にあると、その Include は、そのブロックが
 		// match する接続でしか読まれない。同じ場所で置き換えても内側に残るので、取り除いて、
 		// 無条件に読まれる位置へ入れ直す。ApplyRegion は取り除いてから挿入するので、位置は
 		// 生成領域を除いたファイルで計算する。
-		without := withoutLines(file, start, end+1)
-		insertAt, positionErr := regionPosition(without, groups, groupsFile)
-		if positionErr != nil {
-			return RegionPlan{}, positionErr
-		}
 		return RegionPlan{
 			RemoveFrom: start, RemoveTo: end + 1, Removing: true,
-			InsertAt: insertAt, Lines: lines,
+			InsertAt: regionPosition(withoutLines(file, start, end+1)), Lines: lines,
 		}, nil
 	}
-	insertAt, err := regionPosition(file, groups, groupsFile)
-	if err != nil {
-		return RegionPlan{}, err
-	}
-	return RegionPlan{InsertAt: insertAt, Lines: lines}, nil
+	return RegionPlan{InsertAt: regionPosition(file), Lines: lines}, nil
 }
 
 // withoutLines は、1 個の半開区間を取り除いてファイルをコピーする。
@@ -155,11 +156,8 @@ func groupPatterns(groups []string) []string {
 // Include もほかのディレクティブと同じく、書かれたブロックに属する。OpenSSH は、ブロックが
 // match するときにしかそのブロックの Include を読まない。無条件に読まれるのは最初の
 // ブロックの見出しより上の行だけなので、生成領域はそこに置く。
-func regionPosition(file *config.File, groups []string, groupsFile string) (int, error) {
-	if err := checkExistingIncludes(file, groups, groupsFile); err != nil {
-		return 0, err
-	}
-	return file.CommentRun(firstBlockHeader(file)), nil
+func regionPosition(file *config.File) int {
+	return file.CommentRun(firstBlockHeader(file))
 }
 
 // firstBlockHeader は、最初の Host または Match 行の位置である。どちらも無ければファイルの末尾である。
@@ -175,11 +173,9 @@ func firstBlockHeader(file *config.File) int {
 	return len(file.Lines)
 }
 
-func checkExistingIncludes(file *config.File, groups []string, groupsFile string) error {
-	claimed := make(map[string]bool, len(groups)+1)
-	for _, pattern := range append(groupPatterns(groups), groupsFile) {
-		claimed[pattern] = true
-	}
+// checkExistingIncludes は、生成領域に書くパターン generated か connections/ を読み込む Include が、最初の Host・Match より
+// 上にあれば断る。ブロックの内側にある Include は、そのブロックが match する接続でしか読まれないので、重なりに数えない。
+func checkExistingIncludes(file *config.File, generated []string) error {
 	for index, line := range file.Lines {
 		if line.Kind != config.LineDirective || !config.EqualKeyword(line.Keyword, "Include") {
 			continue
@@ -188,8 +184,8 @@ func checkExistingIncludes(file *config.File, groups []string, groupsFile string
 			continue
 		}
 		for _, value := range line.Values() {
-			if claimed[value] || strings.HasPrefix(value, ConnectionsDirectory+"/") {
-				return ErrRegionIncludeAlreadyPresent
+			if slices.Contains(generated, value) || strings.HasPrefix(value, ConnectionsDirectory+"/") {
+				return &RegionIncludeExistsError{Line: index + 1}
 			}
 		}
 	}

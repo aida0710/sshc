@@ -80,6 +80,8 @@ export function saveProblemMessage(problem: Problem, t: Translate): string {
     case "invalid_edit":
     case "invalid_request":
       return t(reasonKeys[problem.reason ?? ""] ?? "refusal.invalid_edit");
+    case "region_include_exists":
+      return t("refusal.region_include_exists", { line: problem.line ?? 0 });
     case "path_not_editable":
       return t(reasonKeys[problem.reason ?? ""] ?? "refusal.path_not_editable");
     default:
