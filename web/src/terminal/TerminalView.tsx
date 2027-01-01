@@ -620,6 +620,12 @@ export function TerminalView({
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [session.id, api, backgroundConfigured, webglEnabled, reloads]);
 
+  // xterm.js は、キーを受け取る入力欄に英語の名前を付ける。スクリーンリーダーが画面の言語で読むよう付け直す。組み立てた
+  // あとに言語を変えたときと、組み立て直したときも付け直すので、組み立てる effect のあとに置く。
+  useEffect(() => {
+    terminal.current?.textarea?.setAttribute("aria-label", t("terminal.input"));
+  }, [t, session.id, api, backgroundConfigured, webglEnabled, reloads]);
+
   // ターミナルを組み立てる effect のあとに宣言し、同じ値をキーにするので、新しいターミナルごとに付け直す。
   // タッチとマウスの切り替えで変わるのはここだけで、接続は変わらない。
   useEffect(() => {

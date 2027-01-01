@@ -56,6 +56,12 @@ const session: TerminalSession = {
   id: "a", kind: "shell", workspaceId: "default", title: "zsh", startedAt: "2026-08-14T09:00:00Z", state: "connected", problem: "",
 };
 
+// ChooseJapanese は、画面の言語を日本語に変えるボタンである。
+function ChooseJapanese() {
+  const { setLocale } = useLanguage();
+  return <button type="button" onClick={() => setLocale("ja")}>Japanese</button>;
+}
+
 function renderView(terminalStreamTicket = vi.fn(async () => ({ streamTicket: "one-time" }))) {
   render(<TerminalView session={session} api={{ streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket }} />);
   return terminalStreamTicket;
@@ -1035,11 +1041,22 @@ describe("TerminalView", () => {
     expect(savedNames[0]).toMatch(/^build-/);
   });
 
+  it("入力欄の読み上げ名を画面の言語で付け、開いたあとに言語を変えると付け直す", async () => {
+    const api = { streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket: vi.fn(async () => ({ streamTicket: "one-time" })) };
+    render(
+      <LanguageProvider initial="en">
+        <ChooseJapanese />
+        <TerminalView session={session} api={api} />
+      </LanguageProvider>,
+    );
+    const input = screen.getByRole("textbox", { name: "Terminal input" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Japanese" }));
+
+    expect(input).toHaveAccessibleName("ターミナルへの入力");
+  });
+
   it("says what happens in the terminal in the language chosen after it was opened", async () => {
-    function ChooseJapanese() {
-      const { setLocale } = useLanguage();
-      return <button type="button" onClick={() => setLocale("ja")}>Japanese</button>;
-    }
     const api = { streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket: vi.fn(async () => ({ streamTicket: "one-time" })) };
     render(
       <LanguageProvider initial="en">

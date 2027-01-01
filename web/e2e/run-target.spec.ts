@@ -250,6 +250,11 @@ function sshSession(alias: string) {
   return { ...terminalSession(alias, alias), kind: "ssh", alias };
 }
 
+// renamedSession は、接続先 alias のセッションに、ユーザーが name という名前を付けたものである。
+function renamedSession(name: string, alias: string) {
+  return { ...sshSession(alias), title: name, presentation: { displayTitle: name, titleSource: "user", titlePinned: true } };
+}
+
 // answerVPNRouteOnBastion は、bastion の SSH の設定が、aliases の接続先に VPN ルート vpnRoute を付けていると答える。
 // 設定のほかの部分は、このマシンの答えのままにする。stubRunTarget のあとに呼ぶと、こちらの答えが先に使われる。
 async function answerVPNRouteOnBastion(page: Page, { aliases, vpnRoute }: { aliases: readonly string[]; vpnRoute: string }) {
@@ -622,6 +627,29 @@ test("keeps the connection names in narrow panes' headers whole, and hides the a
     expect(await isShortened(name!)).toBe(true);
     for (const detail of details) expect((await visibleBox(detail)).width).toBe(0);
   }
+});
+
+test("長い名前を付けたセッションのヘッダーは、名前を「…」で省略し、接続名は全部見せる", async ({ page, installation }) => {
+  const longName = "watching the replica lag and the job queue after the nightly rollout";
+  const shortName = "deploy logs";
+  const aliases = ["mirage-api", "dunlin-db"];
+  await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [renamedSession(longName, "mirage-api"), renamedSession(shortName, "dunlin-db")] });
+  await answerVPNRouteOnBastion(page, { aliases, vpnRoute });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openApplication(page, installation);
+  const [long, short] = await splitRemoteSessionsInRow(page, [longName, shortName]);
+  for (const [terminal, alias] of [[long!, "mirage-api"], [short!, "dunlin-db"]] as const) {
+    const connectionName = terminal.getByText(alias, { exact: true });
+    await expectWhole(connectionName);
+    const find = (await terminal.getByRole("button", { name: "Find", exact: true }).boundingBox())!;
+    const visible = await visibleBox(connectionName);
+    expect(visible.width).toBeGreaterThan(0);
+    expect(visible.right).toBeLessThanOrEqual(find.x);
+  }
+  expect(await isShortened(long!.getByText(longName, { exact: true }))).toBe(true);
+  await expectWhole(short!.getByText(shortName, { exact: true }));
+  // VPN のルートは、名前を縮めてまでは出さない。
+  expect((await visibleBox(vpnRouteIn(long!))).width).toBe(0);
 });
 
 // visibleBox は、要素の見えている部分の右端と幅・高さ（px）と、切られる前の要素の高さ（wholeHeight）である。はみ出しを

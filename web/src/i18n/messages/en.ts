@@ -1302,6 +1302,7 @@ export const en = {
   "terminal.reconnectStopped": "The SSH connection was lost and automatic reconnecting was stopped.",
   "terminal.notReconnecting": "This session is not waiting to reconnect.",
   "terminal.openFailed": "The terminal could not be opened.",
+  "terminal.input": "Terminal input",
   "terminal.keyBar": "On-screen keys",
   "terminal.composer": "Text to send",
   "terminal.composerField": "Text to send to the terminal",
