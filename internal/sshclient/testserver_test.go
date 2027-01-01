@@ -105,6 +105,9 @@ type serverOptions struct {
 	KeyboardEcho        bool
 	KeyboardName        string
 	KeyboardInstruction string
+	// KeyboardRefusalMessage は、Keyboard の答えが違うときに、断る前に問いを付けずに送る文である。PAM が断った理由を
+	// 伝える形である。空なら送らない。
+	KeyboardRefusalMessage string
 	// ExitCode はシェルの終了コード。
 	ExitCode int
 	// IgnoreKeepAlives は、keepalive に返事をしない相手を再現する。NAT が状態を
@@ -237,7 +240,7 @@ func newTestServer(t *testing.T, options serverOptions) *testServer {
 			server.noteKeyboardAnswers(answers)
 			for index, question := range questions {
 				if index >= len(answers) || answers[index] != server.keyboard[question] {
-					return nil, errors.New("wrong answer")
+					return nil, refuseKeyboardAnswer(challenge, options.KeyboardRefusalMessage)
 				}
 			}
 			return &ssh.Permissions{}, nil
@@ -277,6 +280,16 @@ func newTestServer(t *testing.T, options serverOptions) *testServer {
 	server.options = options
 	go server.accept()
 	return server
+}
+
+// refuseKeyboardAnswer は、message があれば問いを付けずに送ってから、答えを断るエラーを返す。
+func refuseKeyboardAnswer(challenge ssh.KeyboardInteractiveChallenge, message string) error {
+	if message != "" {
+		if _, err := challenge("", message, nil, nil); err != nil {
+			return err
+		}
+	}
+	return errors.New("wrong answer")
 }
 
 // askForNewPassword は、1問に答えたあとの password 認証で、新しいパスワードを求める。

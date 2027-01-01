@@ -89,6 +89,8 @@ Even at **None**, sshc shows these two, as OpenSSH does. For a host with `LogLev
 - The server banner, the text a server sends before you sign in
 - That a host key missing from known_hosts was saved without asking, for a host whose `StrictHostKeyChecking` is `accept-new` or `no`
 
+Messages a server sends during keyboard-interactive sign-in without a question, such as why it refused you (a locked account, for example), appear at every setting, whatever `LogLevel` says.
+
 Up to **Keys, hops and timings (-vv)**, the log appears only while connecting and when the session ends. **Everything (-vvv)** also logs each keepalive in the middle of a session, as OpenSSH's `-vvv` does. Those lines interrupt the command you are typing and garble full-screen programs such as htop and vim. To avoid this, choose **Keys, hops and timings (-vv)** or lower and reconnect.
 
 When sshc disconnects because keepalives went unanswered, **Keys, hops and timings (-vv)** and above list each unanswered keepalive after the disconnect.
