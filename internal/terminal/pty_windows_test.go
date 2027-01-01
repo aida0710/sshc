@@ -26,6 +26,7 @@ const (
 	idleHelperEnvironment       = "SSHC_TERMINAL_IDLE_HELPER"
 	exitHelperEnvironment       = "SSHC_TERMINAL_EXIT_HELPER"
 	markerHelperEnvironment     = "SSHC_TERMINAL_MARKER_HELPER"
+	lineHelperEnvironment       = "SSHC_TERMINAL_LINE_HELPER"
 )
 
 func TestMain(m *testing.M) {
@@ -44,6 +45,9 @@ func TestMain(m *testing.M) {
 	if os.Getenv(markerHelperEnvironment) != "" {
 		fmt.Println("sshc-marker-9f2c")
 		os.Exit(0)
+	}
+	if os.Getenv(lineHelperEnvironment) != "" {
+		os.Exit(runLineHelper())
 	}
 	os.Exit(m.Run())
 }
@@ -92,6 +96,16 @@ func runDescendantHelper() int {
 func runIdleHelper() int {
 	// sleep-allowed: 親に止められるまで、子のヘルパープロセスを残す。
 	time.Sleep(10 * time.Minute)
+	return 0
+}
+
+// runLineHelper は、1行を受け取るまで動き続け、受け取ったら正常に終わる。
+func runLineHelper() int {
+	fmt.Println("waiting-for-a-line")
+	if _, err := bufio.NewReader(os.Stdin).ReadString('\n'); err != nil {
+		fmt.Printf("error %v\n", err)
+		return 1
+	}
 	return 0
 }
 
@@ -184,6 +198,28 @@ func TestWindowsConsoleReachesEOFWhenTheChildExitsOnItsOwn(t *testing.T) {
 	info := process.Wait()
 	if info.Code != 7 || info.Signal != "" {
 		t.Fatalf("exit = %#v, want code 7 and no signal", info)
+	}
+}
+
+func TestWindowsExitTimeIsWhenTheProgramEndedNotWhenItStarted(t *testing.T) {
+	process, err := terminal.NewStarter().Start(context.Background(),
+		selfCommand(t, lineHelperEnvironment), terminal.Size{Cols: 80, Rows: 24})
+	if err != nil {
+		t.Fatalf("Start = %v", err)
+	}
+	t.Cleanup(func() { _ = process.Close() })
+
+	readUntil(t, process, "waiting-for-a-line", 30*time.Second)
+	stillRunning := time.Now()
+	if _, err := process.Write([]byte("\r\n")); err != nil {
+		t.Fatalf("Write = %v", err)
+	}
+	info := process.Wait()
+	if info.Code != 0 || info.Signal != "" {
+		t.Fatalf("exit = %#v, want code 0 and no signal", info)
+	}
+	if info.At.Before(stillRunning) {
+		t.Fatalf("exit time = %v, but the program was still running at %v", info.At, stillRunning)
 	}
 }
 

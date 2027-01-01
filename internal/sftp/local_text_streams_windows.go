@@ -22,6 +22,7 @@ const (
 	windowsLocalTextBackupData      = 1
 	windowsLocalTextBackupExtended  = 2
 	windowsLocalTextBackupAlternate = 4
+	windowsLocalTextBackupObjectID  = 7
 	windowsLocalTextStreamModified  = 1
 	windowsLocalTextStreamSparse    = 8
 )
@@ -133,9 +134,22 @@ func readWindowsLocalTextStreams(file *os.File) (streams map[string][]byte, err 
 			}
 			continue
 		}
+		if kind == windowsLocalTextBackupObjectID && nameBytes == 0 {
+			// オブジェクト ID は、ショートカットの追跡に使う番号で、エクスプローラーなどで開いた
+			// だけのファイルにも Windows が付けることがある。ほかのファイルへは写せないが、必要に
+			// なれば Windows が付け直すので、保持する属性に数えない。数えると、開いているあいだに
+			// 付いただけで、保存が競合になる。
+			if size > remaining {
+				return nil, ErrUnsupportedEntry
+			}
+			if _, err := io.CopyN(io.Discard, &backup, int64(size)); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		if kind != windowsLocalTextBackupExtended && kind != windowsLocalTextBackupAlternate {
-			// Object IDs, hardlink topology, reparse data and transactional
-			// streams cannot safely be cloned onto an ordinary sibling.
+			// ハードリンクのつながり、再解析ポイント、トランザクションのストリームは、保存で作る
+			// 別のファイルへ安全に写せない。
 			return nil, ErrUnsupportedEntry
 		}
 		if nameBytes%windowsUTF16CodeUnitBytes != 0 || uint64(nameBytes)+windowsLocalTextStreamHeaderBytes > remaining {

@@ -281,7 +281,7 @@ On Windows:
 | --- | --- |
 | Owner, group, DACL, integrity label, resource attributes, named streams, extended attributes, creation time and ordinary file attributes | Retained |
 | Unsupported attributes such as encryption, compression and read-only state | Saving is refused |
-| Ordinary audit SACLs | Outside the preservation guarantee |
+| Ordinary audit SACLs and NTFS object IDs | Outside the preservation guarantee |
 
 ## Thumbnails and the grid
 
