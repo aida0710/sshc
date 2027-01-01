@@ -53,7 +53,9 @@ var (
 	errSFTPRevisionMismatch = errors.New("downloaded contents do not match the revision the engine sent")
 	// sshc エンジンが、中継していたダウンロードを送り終える前に打ち切った（リモートのファイルが
 	// 読んでいるあいだに変わった、接続が切れたなど）。
-	errSFTPRelayCutShort  = errors.New("the engine stopped the download before it sent the whole file")
+	errSFTPRelayCutShort = errors.New("the engine stopped the download before it sent the whole file")
+	// 受け取った大きさが、計画で一覧したときの大きさと違う。
+	errSFTPRemoteChanged  = fmt.Errorf("the remote file changed size after it was listed: %w", io.ErrUnexpectedEOF)
 	errSFTPRemotePath     = errors.New("remote path must be absolute or start with ~/")
 	errSFTPRecursiveLimit = errors.New("recursive download safety limit exceeded")
 	// A remote entry whose name cannot be one file name on this machine, such
@@ -298,6 +300,19 @@ func finishSFTPFailure(asJSON bool, err error, stdout, stderr io.Writer) int {
 // classifySFTPFailure は、SFTP の転送に固有の失敗を種別に分け、ほかは共通の分け方に任せる。
 func classifySFTPFailure(err error) commandFailure {
 	switch {
+	case errors.As(err, new(sftpLocalFileError)):
+		return commandFailure{Kind: "local_file_failed", Retryable: false}
+	case errors.Is(err, errSFTPLocalName):
+		return commandFailure{Kind: "unsupported_local_name", Retryable: false}
+	// ここから3つは、もう一度実行すれば、変わったあとのファイルを初めから転送できる。
+	case errors.Is(err, errLocalSourceChanged):
+		return commandFailure{Kind: "local_file_changed", Retryable: true}
+	case errors.Is(err, errSFTPRemoteChanged):
+		return commandFailure{Kind: "remote_file_changed", Retryable: true}
+	case errors.Is(err, errSFTPRelayCutShort), errors.Is(err, errSFTPRevisionMismatch):
+		return commandFailure{Kind: "download_incomplete", Retryable: true}
+	case errors.Is(err, errSFTPMissingRevision):
+		return commandFailure{Kind: "invalid_engine_response", Retryable: false}
 	case errors.Is(err, errSFTPRecursiveRequired):
 		return commandFailure{Kind: "recursive_required", Retryable: false}
 	case errors.Is(err, errSFTPExisting):
@@ -319,11 +334,35 @@ func classifySFTPFailure(err error) commandFailure {
 	}
 }
 
-// writeHumanSFTPFailure は、SFTP の転送に固有の失敗の種別を人向けの文で書く。一部の文は、
-// どのファイルかを示すために元の失敗 cause を含める。cause には SFTP サーバーが決めたパスが
-// 入ることがあるので、ターミナルの制御文字として解釈されない形にして書く。
+// writeHumanSFTPFailure は、SFTP の転送に固有の失敗を人向けの文で書き、どのファイルで止まったかが
+// 分かっていれば続けて書く。中断したときは、止まった場所はユーザーが決めたので書かない。
 func writeHumanSFTPFailure(stderr io.Writer, failure commandFailure, cause error) {
+	var stopped sftpFailedFile
+	if !errors.As(cause, &stopped) {
+		writeSFTPFailureReason(stderr, failure, cause)
+		return
+	}
+	writeSFTPFailureReason(stderr, failure, stopped.err)
+	if failure.Kind != "canceled" {
+		fmt.Fprintf(stderr, "sshc: the transfer stopped at %s\n", safeTerminalCell(stopped.file))
+	}
+}
+
+// writeSFTPFailureReason は、失敗の種別を1行の文で書く。一部の文は、どのファイルかを示すために
+// 元の失敗 cause を含める。cause には SFTP サーバーが決めたパスが入ることがあるので、ターミナルの
+// 制御文字として解釈されない形にして書く。
+func writeSFTPFailureReason(stderr io.Writer, failure commandFailure, cause error) {
 	switch failure.Kind {
+	case "local_file_failed":
+		fmt.Fprintf(stderr, "sshc: could not read or write a file on this machine: %s\n", safeTerminalCell(cause.Error()))
+	case "unsupported_local_name":
+		fmt.Fprintf(stderr, "sshc: %s\n", safeTerminalCell(cause.Error()))
+	case "local_file_changed":
+		fmt.Fprintln(stderr, "sshc: the local file changed while it was being read; run the command again")
+	case "remote_file_changed":
+		fmt.Fprintln(stderr, "sshc: the remote file changed size after the transfer was planned; run the command again")
+	case "download_incomplete":
+		fmt.Fprintln(stderr, "sshc: the whole file did not arrive intact, so it was not saved; the remote file changed or the connection dropped; run the command again")
 	case "recursive_required":
 		fmt.Fprintln(stderr, "sshc: the source is a directory; rerun with --recursive")
 	case "destination_exists":
