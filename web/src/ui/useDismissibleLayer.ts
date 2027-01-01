@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
+import { isElementVisible } from "./elementVisibility";
 import { isImeComposing } from "./imeComposition";
 import { focusRaisesKeyboard } from "./softKeyboard";
 import { notifyAndroidBackClosersChanged } from "./androidBackClosers";
@@ -49,19 +50,10 @@ export function isDismissibleLayerOpen(): boolean {
   return layers.length > 0;
 }
 
-function visible(element: HTMLElement): boolean {
-  if (element.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
-  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
-    const style = getComputedStyle(node);
-    if (style.display === "none" || style.visibility === "hidden") return false;
-  }
-  return true;
-}
-
 function focusableElements(container: HTMLElement): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>(
     'a[href], button, input, select, textarea, [tabindex]',
-  )].filter((element) => !element.hasAttribute("disabled") && element.tabIndex >= 0 && visible(element));
+  )].filter((element) => !element.hasAttribute("disabled") && element.tabIndex >= 0 && isElementVisible(element));
 }
 
 // The element to focus in a layer that opens. In place of a text field on a phone it is the panel, so a form or a

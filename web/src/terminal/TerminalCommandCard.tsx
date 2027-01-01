@@ -6,6 +6,7 @@ import { formatTimeOfDay } from "../ui/format";
 import { Button } from "../ui/surface";
 import { useCurrentTime } from "../ui/useCurrentTime";
 import { useDismissibleLayer } from "../ui/useDismissibleLayer";
+import { useHiddenWithSection } from "../ui/useHiddenWithSection";
 import type { CommandBlock } from "./commandBlocks";
 import { commandClockMs, commandName, commandResult } from "./commandResult";
 import { homeRelativeDirectory } from "./homeRelativeDirectory";
@@ -34,6 +35,7 @@ export function TerminalCommandCard({ block, home, mark, onCopy, onSave, onClose
   const { t, locale } = useLanguage();
   const now = useCurrentTime(commandClockMs);
   const card = useRef<HTMLDivElement>(null);
+  useHiddenWithSection(card, true);
   useDismissibleLayer({ open: true, containerRefs: [card], onDismiss: onClose });
   const name = commandName(block, t);
   const where = [

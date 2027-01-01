@@ -696,6 +696,26 @@ describe("TerminalView", () => {
     expect(streams[0]!.stream.send).not.toHaveBeenCalled();
   });
 
+  it("hides a paste under review while another section is shown, and keeps what was edited in it", async () => {
+    const api = { streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket: async () => ({ streamTicket: "one-time" }) };
+    const terminalOnScreen = (onScreen: boolean) => <TerminalView session={session} api={api} onScreen={onScreen} />;
+    const { rerender } = render(terminalOnScreen(true));
+    await waitFor(() => expect(streams).toHaveLength(1));
+    fireEvent.paste(document.querySelector<HTMLElement>("[data-terminal-host]")!, { clipboardData: { getData: () => "echo one\necho two" } });
+    const review = await screen.findByRole("dialog", { name: "Review paste to localhost" });
+    const edited = within(review).getByRole("textbox");
+    fireEvent.change(edited, { target: { value: "echo one\necho three" } });
+
+    rerender(terminalOnScreen(false));
+    expect(review).not.toBeVisible();
+
+    rerender(terminalOnScreen(true));
+    expect(review).toBeVisible();
+    expect(edited).toHaveValue("echo one\necho three");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Review paste to localhost" })).toBeNull();
+  });
+
   it("keeps a pending paste while the program in the terminal redraws", async () => {
     renderView();
     await waitFor(() => expect(streams).toHaveLength(1));

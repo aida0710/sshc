@@ -6,6 +6,7 @@ import { menuGroupClass, menuItemClass, menuSurface } from "../ui/menuStyle";
 import { isSafeHttpURL, urlHost, type TerminalLinkMatch } from "./links";
 import type { LinkOpenChoice, LinkOpening } from "./localhostLinks";
 import { useDismissibleLayer } from "../ui/useDismissibleLayer";
+import { useHiddenWithSection } from "../ui/useHiddenWithSection";
 import { useToast } from "../ui/useToast";
 
 export type TerminalLinkSelection = {
@@ -46,6 +47,7 @@ export function TerminalLinkPopover({
   const panel = useRef<HTMLDivElement>(null);
   const firstAction = useRef<HTMLButtonElement>(null);
 
+  useHiddenWithSection(panel, true);
   // キーボードやスクリーンリーダーでも操作を選べるように、開いたら最初の操作へ
   // フォーカスを移し、Tab をパネルの中で回す。外へ出すと xterm が Tab をシェルへ
   // 送ってしまう。閉じたら、開く前にフォーカスのあったターミナルへ戻る。
