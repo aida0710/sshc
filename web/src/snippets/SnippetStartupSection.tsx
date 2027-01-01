@@ -20,6 +20,7 @@ export function SnippetStartupSection({
   alias,
   assignment,
   assignedAliases,
+  unlistedAliases,
   staleAliases,
   sendsSecrets,
   assigning,
@@ -33,8 +34,11 @@ export function SnippetStartupSection({
   alias: string;
   // assignment は、選んでいる接続先（alias）の今の割り当て。
   assignment: StartupAssignment;
-  // assignedAliases は、開いているスニペットを割り当ててある接続先。
+  // assignedAliases は、開いているスニペットを割り当ててある接続先のうち、aliases にあるもの。
   assignedAliases: string[];
+  // unlistedAliases は、開いているスニペットを割り当ててあるのに、aliases にない接続先。設定ファイルをsshcの外で編集して
+  // 接続先を消すか名前を変えると残る。選択肢に出ないので、ここで解除できるようにする。
+  unlistedAliases: string[];
   staleAliases: string[];
   // sendsSecrets は、スニペットにシークレットの変数があるかである。あるときは値が残ることを知らせる。
   sendsSecrets: boolean;
@@ -45,7 +49,7 @@ export function SnippetStartupSection({
   failure: ReactNode;
   onAliasChange: (alias: string) => void;
   onAssign: () => void;
-  onClear: () => void;
+  onClear: (alias: string) => void;
 }) {
   const t = useTranslate();
   function warning(): string | undefined {
@@ -89,13 +93,27 @@ export function SnippetStartupSection({
                 type="button"
                 disabled={busy}
                 className="rounded-md px-2 py-1 text-xs text-ink-muted transition-colors hover:text-ink"
-                onClick={onClear}
+                onClick={() => onClear(alias)}
               >
                 {t("snippets.clearStartup")}
               </button>
             )}
           </div>
         </FieldRow>
+        {unlistedAliases.length === 0 ? null : (
+          <FieldRow label={t("snippets.startupUnlisted")} hint={t("snippets.startupUnlistedHint")} interactiveChildren>
+            <ul className="flex flex-col gap-1">
+              {unlistedAliases.map((unlisted) => (
+                <li key={unlisted} className="flex min-w-0 items-center gap-2">
+                  <span className="min-w-0 truncate font-name text-sm">{unlisted}</span>
+                  <Button small disabled={busy} aria-label={t("snippets.clearStartupOf", { alias: unlisted })} onClick={() => onClear(unlisted)}>
+                    {t("snippets.clearStartup")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </FieldRow>
+        )}
         {failure === null ? null : <FieldRowNote>{failure}</FieldRowNote>}
         {staleAliases.length === 0 ? null : (
           <FieldRowNote>

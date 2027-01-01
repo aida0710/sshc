@@ -146,6 +146,36 @@ it("割り当てを断られると、自動実行の節に理由を出す", asyn
   expect(await within(startupSection()).findByRole("alert")).toHaveTextContent(/startup snippet/);
 });
 
+it("接続先の一覧にない割り当ては、選ばせる案内に数えず、接続名ごとに解除できる", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue({
+    snippets,
+    startup: [{ alias: "r100", snippetId: "one", stale: false }, { alias: "pelican", snippetId: "one", stale: true }],
+  } as never);
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["r100", "mirage"]} />);
+  await openCheckDisk(user);
+
+  expect(screen.queryByText(/Stopped assignments/)).not.toBeInTheDocument();
+  await user.selectOptions(screen.getByRole("combobox", { name: "Host for the startup snippet" }), "mirage");
+  await user.click(screen.getByRole("button", { name: "Clear the startup snippet of pelican" }));
+
+  expect(snippetsApi.setStartup).toHaveBeenCalledWith("pelican", "", {});
+  expect(screen.getByRole("combobox", { name: "Host for the startup snippet" })).toHaveValue("mirage");
+});
+
+it("接続先の一覧を読み終えるまでは、割り当てを一覧にない接続先のものとして出さない", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue({
+    snippets, startup: [{ alias: "r100", snippetId: "one", stale: false }],
+  } as never);
+  const user = userEvent.setup();
+  const { rerender } = render(<SnippetsPanel aliases={[]} aliasesRead={false} />);
+  await openCheckDisk(user);
+  expect(screen.queryByText("Hosts not in the list")).not.toBeInTheDocument();
+
+  rerender(<SnippetsPanel aliases={["mirage"]} aliasesRead />);
+  expect(screen.getByText("Hosts not in the list")).toBeInTheDocument();
+});
+
 it("割り当ててある接続先を一覧に出し、その接続先を選んだ状態で開く", async () => {
   vi.mocked(snippetsApi.library).mockResolvedValue({
     snippets: twoSnippets,

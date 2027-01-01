@@ -84,11 +84,14 @@ function draftOf(snippet: Snippet | null): SnippetDraft {
 
 export function SnippetsPanel({
   aliases,
+  aliasesRead = true,
   location,
   onNavigationBlockerChange,
   onNavigateLocation,
 }: {
   aliases: string[];
+  // aliasesRead は、aliases を設定から読み終えたかである。読み終えるまで、割り当ての接続先が一覧にないとは判断しない。
+  aliasesRead?: boolean;
   location: BrowserLocation;
   onNavigationBlockerChange?: ((blocker: NavigationBlocker | null) => void) | undefined;
   onNavigateLocation: (url: string, options?: NavigateLocationOptions) => void;
@@ -133,6 +136,7 @@ export function SnippetsPanel({
   );
   const describeFailure = (error: unknown) => describeSnippetFailure(t, error);
   const selected = opened.kind === "saved" ? opened.id : null;
+  const isUnlisted = (alias: string) => aliasesRead && !aliases.includes(alias);
   const assignedAliases = selected === null ? [] : startupAliasesOf(startupAssignments, selected);
   // ホストの一覧は後から届くので、選んだホストが一覧に無いあいだは、割り当ててあるホスト、無ければ先頭を選んでいると
   // みなす。select が表示するホストと、ボタンで送るホストを同じ値にする。
@@ -144,7 +148,7 @@ export function SnippetsPanel({
     [snippets, selected],
   );
   const staleStartupAliases = startupAssignments
-    .filter((assignment) => assignment.stale)
+    .filter((assignment) => assignment.stale && !isUnlisted(assignment.alias))
     .map((assignment) => assignment.alias);
   const draftVariables = variablesFor(templateText(draft), draft.variables);
   const detailPane = useRef<HTMLDivElement>(null);
@@ -387,18 +391,23 @@ export function SnippetsPanel({
     });
   }
 
-  async function updateStartup(snippetId: string) {
+  async function assignStartup(snippetId: string) {
     if (startupAlias === "") return;
     clearError();
-    if (snippetId !== "" && stopForInputs(savedVariables)) return;
+    if (stopForInputs(savedVariables)) return;
     // 割り当てが変わっても、操作した接続先を選んだままにする。
     setChosenStartupAlias(startupAlias);
-    await perform(snippetId === "" ? "clearStartup" : "setStartup", async () => {
-      await snippetsApi.setStartup(
-        startupAlias,
-        snippetId,
-        snippetId === "" ? {} : sentInputs,
-      );
+    await perform("setStartup", async () => {
+      await snippetsApi.setStartup(startupAlias, snippetId, sentInputs);
+      await reload();
+    });
+  }
+
+  async function clearStartup(alias: string) {
+    // 一覧にない接続先は選択肢にないので、選んである接続先を変えない。
+    if (!isUnlisted(alias)) setChosenStartupAlias(alias);
+    await perform("clearStartup", async () => {
+      await snippetsApi.setStartup(alias, "", {});
       await reload();
     });
   }
@@ -500,15 +509,16 @@ export function SnippetsPanel({
                       aliases={aliases}
                       alias={startupAlias}
                       assignment={startupAssignmentOf({ snippets, startup: startupAssignments }, startupAlias, current.id)}
-                      assignedAliases={assignedAliases}
+                      assignedAliases={assignedAliases.filter((alias) => !isUnlisted(alias))}
+                      unlistedAliases={assignedAliases.filter(isUnlisted)}
                       staleAliases={staleStartupAliases}
                       sendsSecrets={draftVariables.some((variable) => variable.type === "secret")}
                       assigning={pending.running === "setStartup"}
                       busy={busy}
                       failure={failureBelow("setStartup", "clearStartup")}
                       onAliasChange={setChosenStartupAlias}
-                      onAssign={() => void updateStartup(current.id)}
-                      onClear={() => void updateStartup("")}
+                      onAssign={() => void assignStartup(current.id)}
+                      onClear={(alias) => void clearStartup(alias)}
                     />
                   </>
                 )}
