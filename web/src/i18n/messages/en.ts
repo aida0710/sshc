@@ -3183,7 +3183,7 @@ export const en = {
   "sync.previewStale": "The remote snapshot changed after this preview. Close it and check again before applying.",
   "sync.remoteDeleted": "The live remote snapshot was deleted before apply. Use Refresh bucket status to see what is there now.",
   "sync.keyRecoveryRequired":
-    "Synchronization key replacement was interrupted. Enter the same new synchronization key again to recover.",
+    "Synchronization key replacement was interrupted. Use Replace the key in Manage sync settings again to recover. If you chose the key yourself, enter the same key.",
   "sync.keyRecoveryTargetChange":
     "Finish the interrupted key replacement before changing the bucket or path.",
   "sync.keyHistoryLossConfirm":

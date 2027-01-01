@@ -35,6 +35,37 @@ type keyRecoveryJournal struct {
 	NewCiphertextSHA256 string `json:"newCiphertextSHA256"`
 }
 
+// NewReplacementKey は、キーの置き換えに使うキーを作る。
+//
+// 前の置き換えが成否の分からないまま止まっていれば、作らずに、そのときの新しいキーを返す。
+// リモートはもうそのキーで暗号化されているかもしれないので、別のキーでは復旧できない。
+func (s *Service) NewReplacementKey() (string, error) {
+	s.mutex.Lock()
+	interrupted := s.interruptedKey
+	s.mutex.Unlock()
+	if interrupted != "" {
+		return interrupted, nil
+	}
+	return NewKey()
+}
+
+// keepInterruptedKey は、復旧の記録を書いた置き換えの新しいキーを、記録を消すまで持つ。
+// bindingVersion は置き換えを始めたときの接続一式の世代で、そのあとに Vault がロックされて
+// 手放されていれば、キーも残さない。
+func (s *Service) keepInterruptedKey(newKey string, bindingVersion uint64) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if s.bindingVersion == bindingVersion {
+		s.interruptedKey = newKey
+	}
+}
+
+func (s *Service) dropInterruptedKey() {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	s.interruptedKey = ""
+}
+
 func (s *Service) ReplaceKeyUsing(ctx context.Context, newKey string, confirmHistoryLoss bool, provider KeyReplacementProvider) error {
 	s.operationMutex.Lock()
 	defer s.operationMutex.Unlock()
@@ -55,7 +86,7 @@ func (s *Service) replaceKey(ctx context.Context, oldKey, newKey string, confirm
 	if !s.Configured() {
 		return commit()
 	}
-	binding, err := s.configuredBinding()
+	binding, bindingVersion, err := s.configuredBindingVersion()
 	if err != nil {
 		return err
 	}
@@ -120,6 +151,7 @@ func (s *Service) replaceKey(ctx context.Context, oldKey, newKey string, confirm
 	if err := s.writeKeyRecovery(recovery); err != nil {
 		return err
 	}
+	s.keepInterruptedKey(newKey, bindingVersion)
 	newETag, err := putConditionally(ctx, binding.client, conditionalPut{
 		objectKey: objectKey, body: resealed, ifMatch: object.ETag,
 	})
@@ -310,19 +342,23 @@ func (s *Service) writeKeyRecovery(journal keyRecoveryJournal) error {
 func (s *Service) removeKeyRecovery() error {
 	body, err := s.workspace.FileSystem().ReadFile(s.keyRecoveryPath())
 	if errors.Is(err, fs.ErrNotExist) {
+		s.dropInterruptedKey()
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	_, err = s.transactions.Commit(storage.Request{
+	if _, err := s.transactions.Commit(storage.Request{
 		Operation: "sync.key-recovery.clear",
 		Removals: []storage.Removal{{
 			Path:         s.keyRecoveryPath(),
 			Precondition: storage.Precondition{Exists: true, Digest: storage.Digest(body)},
 		}},
-	})
-	return err
+	}); err != nil {
+		return err
+	}
+	s.dropInterruptedKey()
+	return nil
 }
 
 // ensureNoKeyRecovery resolves only the outcome which can be proven without

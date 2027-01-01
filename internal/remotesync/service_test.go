@@ -2891,6 +2891,72 @@ func TestPreparedKeyJournalRecoversWhenTheInitialPutResponseIsLost(t *testing.T)
 	}
 }
 
+// sshc が作ったキーは、置き換えが終わるまで誰にも表示しない。途中で止まったら、次に作るときに同じ
+// キーを返し、別のキーを入力されても失わない。
+func TestAnInterruptedReplacementIsFinishedWithTheKeySshcMade(t *testing.T) {
+	bucket := &fakeBucket{}
+	machine := newInstallation(t, bucket, map[string]string{"config": "Host one\n"})
+	if _, err := machine.service.PushUsing(context.Background(), keyOf(syncPassphrase), "Initial setup"); err != nil {
+		t.Fatal(err)
+	}
+	made := newReplacementKey(t, machine)
+	bucket.failAfterNextConditionalPut()
+	if err := machine.service.ReplaceKeyUsing(context.Background(), made, true,
+		replacing(syncPassphrase, func() error { return nil })); !errors.Is(err, remotesync.ErrRecoveryRequired) {
+		t.Fatalf("ReplaceKey = %v, want ErrRecoveryRequired", err)
+	}
+	bucket.restoreConditionalResponses()
+	if err := machine.service.ReplaceKeyUsing(context.Background(), "wrong but sufficiently long candidate key", true,
+		replacing(syncPassphrase, func() error { return nil })); !errors.Is(err, remotesync.ErrWrongPassphrase) {
+		t.Fatalf("recovery with another key = %v, want ErrWrongPassphrase", err)
+	}
+
+	again := newReplacementKey(t, machine)
+	if again != made {
+		t.Fatal("the interrupted replacement is offered another key")
+	}
+	committed := false
+	if err := machine.service.ReplaceKeyUsing(context.Background(), again, true, replacing(syncPassphrase, func() error {
+		committed = true
+		return nil
+	})); err != nil || !committed {
+		t.Fatalf("recovery with the same key = %v, committed=%v", err, committed)
+	}
+	if newReplacementKey(t, machine) == made {
+		t.Fatal("the next replacement reuses the key of the finished one")
+	}
+}
+
+// 途中で止まったキーはメモリにだけ持ち、Vault のロックと一緒に捨てる。
+func TestForgettingTheTargetDropsTheKeyOfAnInterruptedReplacement(t *testing.T) {
+	bucket := &fakeBucket{}
+	machine := newInstallation(t, bucket, map[string]string{"config": "Host one\n"})
+	if _, err := machine.service.PushUsing(context.Background(), keyOf(syncPassphrase), "Initial setup"); err != nil {
+		t.Fatal(err)
+	}
+	made := newReplacementKey(t, machine)
+	bucket.failAfterNextConditionalPut()
+	if err := machine.service.ReplaceKeyUsing(context.Background(), made, true,
+		replacing(syncPassphrase, func() error { return nil })); !errors.Is(err, remotesync.ErrRecoveryRequired) {
+		t.Fatalf("ReplaceKey = %v, want ErrRecoveryRequired", err)
+	}
+
+	machine.service.Forget()
+
+	if newReplacementKey(t, machine) == made {
+		t.Fatal("the interrupted key outlived the locked vault")
+	}
+}
+
+func newReplacementKey(t *testing.T, machine installation) string {
+	t.Helper()
+	made, err := machine.service.NewReplacementKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return made
+}
+
 func TestKeyRecoveryFailsClosedWhenTheLiveCiphertextMatchesNeitherGeneration(t *testing.T) {
 	bucket := &fakeBucket{}
 	machine := newInstallation(t, bucket, map[string]string{"config": "Host one\n"})

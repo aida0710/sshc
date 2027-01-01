@@ -271,6 +271,10 @@ type Service struct {
 	mutex          sync.Mutex
 	binding        remoteBinding
 	bindingVersion uint64
+	// interruptedKey は、成否の分からないまま止まっている置き換えの新しいキー。復旧の記録
+	// （KeyRecoveryPath）があるあいだだけ持つ。sshc が作ったキーはまだ誰にも表示していないので、
+	// 失うと復旧できない。平文のファイルには書かず、Vault がロックされたら Forget が捨てる。
+	interruptedKey string
 }
 
 // IntegrationHooks binds remote synchronization to the encrypted local

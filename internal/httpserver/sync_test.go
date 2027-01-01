@@ -1255,6 +1255,51 @@ func TestReplacingASyncKeyRequiresHistoryLossConfirmation(t *testing.T) {
 	}
 }
 
+// unansweredPuts は、PUT を保存しても、SDK の送り直しも含めて、応答を返せない bucket である。
+type unansweredPuts struct{ bucket *measuredSyncBucket }
+
+func (b unansweredPuts) ServeHTTP(w http.ResponseWriter, request *http.Request) {
+	if request.Method != http.MethodPut {
+		b.bucket.ServeHTTP(w, request)
+		return
+	}
+	b.bucket.ServeHTTP(httptest.NewRecorder(), request)
+	w.WriteHeader(http.StatusBadGateway)
+}
+
+// sshc が作ったキーへの置き換えが途中で止まっても、もう一度キーを指定せずに置き換えれば、同じキーで
+// 復旧が終わり、そのキーが応答に入る。
+func TestReplacingWithAGeneratedKeyAgainFinishesTheInterruptedReplacement(t *testing.T) {
+	bucket := &measuredSyncBucket{}
+	installation := newMeasuredSyncInstallation(t, bucket, map[string]string{"config": "Host pelican\n"})
+	if _, err := installation.service.PushUsing(context.Background(), keyOf(measuredSyncKey), "Initial snapshot"); err != nil {
+		t.Fatal(err)
+	}
+	const generateKey = `{"confirmHistoryLoss":true}`
+
+	installation.client.HTTP = inProcessBucket(unansweredPuts{bucket})
+	interrupted := sendSync(t, installation.engine, http.MethodPut, "/api/v1/sync/key", generateKey)
+	if interrupted.Code != http.StatusConflict || !strings.Contains(interrupted.Body.String(), `"code":"sync_key_recovery_required"`) {
+		t.Fatalf("interrupted replacement = %d: %s", interrupted.Code, interrupted.Body.String())
+	}
+
+	installation.client.HTTP = inProcessBucket(bucket)
+	finished := sendSync(t, installation.engine, http.MethodPut, "/api/v1/sync/key", generateKey)
+	if finished.Code != http.StatusOK {
+		t.Fatalf("replacement after the interruption = %d: %s", finished.Code, finished.Body.String())
+	}
+	var replaced api.SyncKeyResponse
+	if err := json.Unmarshal(finished.Body.Bytes(), &replaced); err != nil {
+		t.Fatal(err)
+	}
+	if settings, err := installation.secrets.SyncSettings(); err != nil || settings.Key != replaced.Key {
+		t.Fatalf("the vault does not hold the key shown to the user (%v)", err)
+	}
+	if _, err := installation.service.History(context.Background(), replaced.Key); err != nil {
+		t.Fatalf("the remote snapshot does not open with the key shown to the user: %v", err)
+	}
+}
+
 // 設定は保持される前に試される。
 //
 // 応答しない bucket は、ユーザーが打ち間違えた bucket である。その

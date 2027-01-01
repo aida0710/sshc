@@ -1683,7 +1683,7 @@ describe("SyncPanel", () => {
     expect(screen.queryByText("a key chosen by hand")).not.toBeInTheDocument();
   });
 
-  it("tells the user to re-enter the same new key after an interrupted rotation", async () => {
+  it("tells the user to replace the key again, with the same key if they chose it, after an interrupted replacement", async () => {
     const setSyncKey = vi
       .fn()
       .mockRejectedValue(new ApiError("sync_key_recovery_required", 409, null));
@@ -1713,7 +1713,7 @@ describe("SyncPanel", () => {
       ),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      /same new synchronization key again/i,
+      /Replace the key in Manage sync settings again.*If you chose the key yourself, enter the same key/i,
     );
   });
 
