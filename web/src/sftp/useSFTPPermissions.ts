@@ -14,7 +14,7 @@ import type { ConfirmedPermissions, PermissionsIntent } from "./permissionsInten
 // cancelling during a read cannot move its response into another confirmation.
 export function useSFTPPermissions({ browser, refreshAfterChange, offerUndo, onInteract }: {
   browser: SFTPBrowserModel;
-  refreshAfterChange: (directory: string, alias: string) => Promise<unknown>;
+  refreshAfterChange: () => Promise<unknown>;
   offerUndo: (label: string, run: () => Promise<void>) => void;
   onInteract: () => void;
 }) {
@@ -89,8 +89,9 @@ export function useSFTPPermissions({ browser, refreshAfterChange, offerUndo, onI
 
   async function refreshAfterApply(selected: PermissionsIntent, options: ChmodOptions, complete: boolean) {
     try {
-      await refreshAfterChange(selected.directory, selected.alias);
-      if (complete) offerPermissionUndo(selected, options);
+      await refreshAfterChange();
+      // 読み直しを待つあいだにペインが移っていたら、移った先に元の場所の［取り消す］を出さない。
+      if (complete && browser.shows({ alias: selected.alias, path: selected.directory })) offerPermissionUndo(selected, options);
     } catch (error) {
       browser.setProblem(sftpProblemText(t, error));
     }

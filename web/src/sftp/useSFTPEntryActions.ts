@@ -44,7 +44,7 @@ export function useSFTPEntryActions({
     "selectedEntries" | "selectedEntry" | "rowKeys" | "setSelectedPaths" | "focusAfterReload" | "cancelPendingFocus">;
   // Re-reads whatever the rows currently show, which is the search results
   // rather than a directory while a search is open.
-  refreshAfterChange: (directory: string, alias: string) => Promise<unknown>;
+  refreshAfterChange: () => Promise<unknown>;
   onQueueOpen: () => void;
   // Called before a dialog opens, so that an open menu can close.
   onInteract?: () => void;
@@ -153,19 +153,23 @@ export function useSFTPEntryActions({
 
   function rename(target: SFTPSource, entry: RemoteEntry, name: string) {
     const isCurrent = generation.observe();
-    const targetAlias = alias;
-    const targetPath = target.parentOf(entry.path);
-    const renamed = target.join(targetPath, name);
+    const place = { alias, path };
+    const renamed = target.join(target.parentOf(entry.path), name);
     return changeFromDialog({
       change: () => target.rename(entry, name),
       afterChange: async (updated) => {
         if (!isCurrent()) return;
         focusAfterReload(renamed);
-        await refreshAfterChange(targetPath, targetAlias);
+        await refreshAfterChange();
+        // 読み直しを待つあいだにペインが移っていたら、移った先に元の場所の［取り消す］を出さない。
+        if (!browser.shows(place)) return;
         offerUndo(t("sftp.renamedTo", { name }), async () => {
           await target.rename({ ...entry, path: renamed, name, revision: updated?.revision ?? entry.revision }, entry.name);
+          // 取り消しを待つあいだにペインが移っていたら、移った先の表示のままにする。元の接続先の一覧を出すと、その行への
+          // 操作が、移った先の接続先の同じパスに届く。
+          if (!browser.shows(place)) return;
           focusAfterReload(entry.path);
-          await refreshAfterChange(targetPath, targetAlias);
+          await refreshAfterChange();
         });
       },
     });
@@ -293,7 +297,7 @@ export function useSFTPEntryActions({
       if (!intent.isCurrent()) return;
       setDeleteIntent(null);
       setSelectedPaths(new Set());
-      await refreshAfterChange(intent.path, intent.source.alias);
+      await refreshAfterChange();
     } catch (error) {
       if (intent.isCurrent()) setDeleteProblem(localMutationProblemText(t, error, "sftp.problem.deleteFailed"));
     } finally {

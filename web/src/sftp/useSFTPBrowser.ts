@@ -69,6 +69,8 @@ export function useSFTPBrowser({
   // which only this pane can answer.
   const connecting = useRef<{ watch: ConnectionAttemptWatch; abort: AbortController } | null>(null);
   const requestedPath = useRef("");
+  // leaving は、今見せているのとは別のフォルダか接続先の一覧を待っているか。
+  const leaving = useRef(false);
   const openedInitialLocation = useRef(false);
   const reportLocation = useRef(onLocationChange);
   reportLocation.current = onLocationChange;
@@ -91,12 +93,20 @@ export function useSFTPBrowser({
 
   function beginRequest() {
     abandonConnecting();
+    leaving.current = false;
     return loadGeneration.begin();
   }
 
   function retireRequests() {
     abandonConnecting();
+    leaving.current = false;
     loadGeneration.retire();
+  }
+
+  // shows は、ペインが今その接続先のそのフォルダを見せていて、ほかへ移る途中でもないか。変更を待ったあとで、ユーザーが
+  // 移っていないかを確かめるのに使う。要求の番号（generation）では見分けられない。同じフォルダの読み直しでも進むため。
+  function shows(place: SFTPLocation): boolean {
+    return latest.current.alias === place.alias && latest.current.path === place.path && !leaving.current;
   }
 
   // Taking the pane down (closing its tab, opening another section) ends a listing still connecting. StrictMode in
@@ -117,6 +127,7 @@ export function useSFTPBrowser({
     }
     const refresh = options.refresh === true;
     const record = options.record ?? !refresh;
+    leaving.current = nextPath !== latest.current.path || targetAlias !== latest.current.alias;
     requestedPath.current = nextPath;
     setBusy(true);
     setPendingPath(nextPath);
@@ -140,6 +151,8 @@ export function useSFTPBrowser({
       connecting.current = null;
       setConnection(null);
       const changed = listing.path !== latest.current.path || targetAlias !== latest.current.alias;
+      // 次の描画を待たずに、shows が移った先を答えるようにする。
+      latest.current = { ...latest.current, path: listing.path, connected: true };
       setPath(listing.path);
       setHome(listing.home);
       setConnected(true);
@@ -172,6 +185,7 @@ export function useSFTPBrowser({
       return null;
     } finally {
       if (isCurrent()) {
+        leaving.current = false;
         setBusy(false);
         setPendingPath(null);
       }
@@ -299,6 +313,7 @@ export function useSFTPBrowser({
     // check it after, so that a host switched mid-flight cannot receive the
     // result.
     generation: loadGeneration,
+    shows,
     selectHost,
     resetForHost,
     answerHostKey,

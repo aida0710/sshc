@@ -257,12 +257,12 @@ export function SFTPPanel({
   const actions = useSFTPEntryActions({
     browser,
     list,
-    refreshAfterChange: search.refreshAfterChange,
+    refreshAfterChange: search.refreshCurrent,
     onQueueOpen: () => transfers.openQueue(),
     onInteract: () => setMenu(null),
   });
-  const metadataActions = useSFTPMetadataActions(browser, search.refreshAfterChange);
-  const permissions = useSFTPPermissions({ browser, refreshAfterChange: search.refreshAfterChange, offerUndo: actions.offerUndo, onInteract: () => setMenu(null) });
+  const metadataActions = useSFTPMetadataActions(browser, search.refreshCurrent);
+  const permissions = useSFTPPermissions({ browser, refreshAfterChange: search.refreshCurrent, offerUndo: actions.offerUndo, onInteract: () => setMenu(null) });
   const transfers = useSFTPTransfers({
     browser,
     selectedEntries,
@@ -341,7 +341,7 @@ export function SFTPPanel({
       search.covers(job.remotePath, remoteParentOf) && !refreshedDeletes.current.has(job.id));
     if (completed.length === 0) return;
     for (const job of completed) refreshedDeletes.current.add(job.id);
-    void search.refreshAfterChange(path, alias);
+    void search.refreshCurrent();
     // useSFTPSearch returns a new object on every render, so `search` itself is
     // not watched; its search root (search.search) is what decides which rows a
     // deletion covers. remoteParentOf is a module function.
@@ -449,7 +449,7 @@ export function SFTPPanel({
     if (mobileInteraction) return folderOperations();
     return [
       ...folderOperations(),
-      { key: "refresh", label: t("sftp.refreshDirectory"), disabled: busy || dirty || !connected, run: () => { setMenu(null); search.refreshCurrent(); } },
+      { key: "refresh", label: t("sftp.refreshDirectory"), disabled: busy || dirty || !connected, run: () => { setMenu(null); void search.refreshCurrent(); } },
       { key: "forward", label: t("sftp.forward"), disabled: busy || dirty || !browser.canForward, run: () => { setMenu(null); void browser.forward(); } },
       { key: "home", label: t("sftp.homeDirectory"), disabled: busy || dirty || !connected, run: () => { void load(""); } },
       { key: "root", label: t("sftp.rootDirectory"), disabled: busy || dirty || !connected || browser.atRoot, run: () => { setMenu(null); void browser.goRoot(); } },
@@ -506,7 +506,7 @@ export function SFTPPanel({
           hosts={hosts}
           vpnProfile={hostVPN?.get(browser.alias) ?? ""}
           onHostChange={browser.selectHost}
-          onRefresh={() => { if (!busy && !dirty && connected) search.refreshCurrent(); }}
+          onRefresh={() => { if (!busy && !dirty && connected) void search.refreshCurrent(); }}
           busy={busy}
           locked={dirty}
           mobile={mobileInteraction}
@@ -654,7 +654,7 @@ export function SFTPPanel({
             ) : null}
           </div>
           {mobileInteraction && connected && search.search?.mode !== "content" ? (
-            <SFTPPhoneListHeader sort={sort} columns={sortColumns} onSort={changeSort} entryView={entryView} onEntryViewChange={onEntryViewChange} onRefresh={search.refreshCurrent} refreshDisabled={busy || dirty} />
+            <SFTPPhoneListHeader sort={sort} columns={sortColumns} onSort={changeSort} entryView={entryView} onEntryViewChange={onEntryViewChange} onRefresh={() => void search.refreshCurrent()} refreshDisabled={busy || dirty} />
           ) : null}
           {waitingFor === null ? null : <SFTPWaitingOverlay label={waitingFor.label} detail={waitingFor.detail} />}
           <div data-testid="sftp-file-list" className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain" inert={connected && busy} onKeyDown={list.handleListKeys}>

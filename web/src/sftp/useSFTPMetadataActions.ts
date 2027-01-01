@@ -14,7 +14,7 @@ export type MetadataIntent =
 export type MetadataValues = { name: string; target: string; uid: number; gid: number };
 
 // A dialog holds the host and directory where it opened until its operation completes.
-export function useSFTPMetadataActions(browser: SFTPBrowserModel, refreshAfterChange: (path: string, alias: string) => Promise<unknown>) {
+export function useSFTPMetadataActions(browser: SFTPBrowserModel, refreshAfterChange: () => Promise<unknown>) {
   const { sftp: { remoteMetadata: remoteMetadataApi } } = useEngineApis();
   const t = useTranslate();
   const [opened, setOpened] = useState<{
@@ -37,7 +37,7 @@ export function useSFTPMetadataActions(browser: SFTPBrowserModel, refreshAfterCh
         await remoteMetadataApi.changeOwnership(alias, { path: intent.entry.path, uid: values.uid, gid: values.gid, expectedRevision: intent.entry.revision });
       }
       setOpened(null);
-      if (isCurrent()) await refreshAfterChange(directory, alias);
+      if (isCurrent()) await refreshAfterChange();
     } catch (error) {
       setProblem(sftpProblemText(t, error));
     } finally {

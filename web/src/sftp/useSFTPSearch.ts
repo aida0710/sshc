@@ -5,6 +5,7 @@ import type { SFTPBrowserModel } from "./useSFTPBrowser";
 import type { SearchMode } from "./contentToolTypes";
 
 type SearchResult = RemoteSearchResult & { root: string; mode: SearchMode };
+type SearchQuery = Pick<SearchResult, "query" | "root" | "mode">;
 
 // The filter box and the recursive search behind it. While a search is
 // showing, the rows are its results rather than one directory; everything
@@ -20,16 +21,18 @@ export function useSFTPSearch({
   const { sftp: { files: sftpApi } } = useEngineApis();
   const { alias, path, entries } = browser;
   const [search, setSearch] = useState<SearchResult | null>(null);
+  const latestSearch = useRef(search);
+  latestSearch.current = search;
   const [filter, setFilter] = useState("");
   const [remoteMode, setMode] = useState<SearchMode>("name");
   // Sources without recursive search retain their existing name filter.
   const mode: SearchMode = browser.source?.can.search === true ? remoteMode : "name";
   const [searching, setSearching] = useState(false);
-  const request = useRef<AbortController | null>(null);
+  const request = useRef<SearchQuery & { controller: AbortController } | null>(null);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
 
-  useEffect(() => () => { request.current?.abort(); }, [alias, path]);
+  useEffect(() => () => { request.current?.controller.abort(); }, [alias, path]);
 
   useEffect(() => {
     if (mobileSearchOpen) searchInput.current?.focus();
@@ -45,31 +48,37 @@ export function useSFTPSearch({
     ? rows.filter((entry) => entry.name.toLocaleLowerCase().includes(normalizedFilter))
     : rows;
 
-  async function runSearch(query = filter, root = search?.root ?? path) {
-    const needle = mode === "name" ? query.trim() : query;
+  function abortRequest() {
+    request.current?.controller.abort();
+  }
+
+  async function runSearch(searchQuery: SearchQuery = { query: filter, root: search?.root ?? path, mode }) {
+    const { query, root } = searchQuery;
+    const needle = searchQuery.mode === "name" ? query.trim() : query;
     if (!browser.source?.can.search || alias === "" || needle.trim() === "" || root === "") return;
-    request.current?.abort();
+    abortRequest();
     const controller = new AbortController();
-    request.current = controller;
+    const started = { ...searchQuery, controller };
+    request.current = started;
     setSearching(true);
     const found = await browser.track(root, async () => {
       try {
-        return await sftpApi.search({ alias, path: root, query: needle, mode, signal: controller.signal });
+        return await sftpApi.search({ alias, path: root, query: needle, mode: searchQuery.mode, signal: controller.signal });
       } catch (error) {
         if (controller.signal.aborted) return null;
         throw error;
       }
     });
-    if (request.current !== controller) return;
+    if (request.current !== started) return;
     setSearching(false);
     request.current = null;
     if (found === null || controller.signal.aborted) return;
-    setSearch({ ...found, root: found.path, mode });
+    setSearch({ ...found, root: found.path, mode: searchQuery.mode });
     onResults?.();
   }
 
   function endSearch() {
-    request.current?.abort();
+    abortRequest();
     if (search === null) return;
     const root = search.root;
     setSearch(null);
@@ -77,19 +86,14 @@ export function useSFTPSearch({
     void browser.load(root);
   }
 
-  // A rename or a delete made from the results has to be reflected there;
-  // reloading the directory the user is not looking at would be no answer.
-  function refreshAfterChange(directory: string, targetAlias: string): Promise<unknown> {
-    if (search !== null) return runSearch(search.query, search.root);
-    // 表示中のフォルダの読み直しなので、refresh を付ける。付けないとフォルダの移動として扱われ、バックグラウンドの
-    // 削除や、名前の変更の取り消しが終わったときに、そのあいだに開いたエディタが編集中の内容ごと閉じる。
-    // 取り消しを待つあいだに別のフォルダへ移っていると、元のフォルダへの移動になる。［戻る］で移った先へ行けるように、
-    // 履歴には残す（表示中のフォルダなら、履歴は変わらない）。
-    return browser.load(directory, { alias: targetAlias, refresh: true, record: true });
-  }
-
-  function refreshCurrent() {
-    void (search !== null ? runSearch(search.query, search.root) : browser.refresh());
+  // refreshCurrent は、ペインが今見せているものを読み直す。検索結果の項目の名前を変えたり削除したりしたときに、見ていない
+  // フォルダを読み直しても、結果の行は変わらない。
+  // 変更を待ったあとの、古い描画のコールバックからも呼ばれる。そのあいだに始めた検索や終えた検索に合わせるため、描画の時点の
+  // search ではなく今の検索を見る。
+  function refreshCurrent(): Promise<unknown> {
+    const running = request.current?.controller.signal.aborted === false ? request.current : null;
+    const current = running ?? latestSearch.current;
+    return current === null ? browser.refresh() : runSearch({ query: current.query, root: current.root, mode: current.mode });
   }
 
   // Whether a completed deletion at `target` touches what is on screen.
@@ -99,7 +103,7 @@ export function useSFTPSearch({
   }
 
   function clear() {
-    request.current?.abort();
+    abortRequest();
     setSearch(null);
     setFilter("");
     setMobileSearchOpen(false);
@@ -107,9 +111,9 @@ export function useSFTPSearch({
 
   return {
     mode,
-    setMode: (next: SearchMode) => { request.current?.abort(); setMode(next); setSearch(null); },
+    setMode: (next: SearchMode) => { abortRequest(); setMode(next); setSearch(null); },
     searching,
-    cancelSearch: () => request.current?.abort(),
+    cancelSearch: abortRequest,
     search,
     setSearch,
     filter,
@@ -123,7 +127,6 @@ export function useSFTPSearch({
     searchInput,
     runSearch,
     endSearch,
-    refreshAfterChange,
     refreshCurrent,
     covers,
     clear,

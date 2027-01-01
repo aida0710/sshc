@@ -19,7 +19,7 @@ const entry: RemoteEntry = { name: "file", path: "/srv/file", type: "file", size
 
 function permissionFixture() {
   const isCurrent = vi.fn(() => true);
-  const browser = { alias: "edge", path: "/srv", source: { can: { chmod: true } }, generation: { observe: () => isCurrent }, setProblem: vi.fn() } as unknown as SFTPBrowserModel;
+  const browser = { alias: "edge", path: "/srv", source: { can: { chmod: true } }, generation: { observe: () => isCurrent }, shows: () => true, setProblem: vi.fn() } as unknown as SFTPBrowserModel;
   const refreshAfterChange = vi.fn(async () => undefined);
   const offerUndo = vi.fn<(label: string, run: () => Promise<void>) => void>();
   const rendered = renderHook(() => useSFTPPermissions({ browser, refreshAfterChange, offerUndo, onInteract: vi.fn() }));
