@@ -2,10 +2,12 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -312,4 +314,50 @@ func TestPutReportsATakenNameThatIsNotAFolder(t *testing.T) {
 	if !sftpIsExists(err) {
 		t.Fatalf("sftpEnsureRemoteDirectory() = %v, want sftp_exists", err)
 	}
+}
+
+// 2万件の一覧の応答は、ほかの API の応答の上限（maxEngineAPIResponse）より大きい。sshc エンジンは
+// 1 つのフォルダの 10万項目までを返すので、CLI もそのフォルダの中のファイルを転送できる。
+func TestPlansWorkInARemoteDirectoryWithTwentyThousandFiles(t *testing.T) {
+	const fileCount = 20_000
+	entries := make([]api.SFTPEntry, fileCount)
+	for index := range entries {
+		name := fmt.Sprintf("measurement-%05d.csv", index)
+		entries[index] = api.SFTPEntry{
+			Name: name, Path: "/data/" + name, Type: api.File, Size: 5, Mode: "-rw-r--r--",
+			ModifiedAt: time.Date(2019, 5, 6, 7, 8, 9, 0, time.UTC), Revision: strings.Repeat("0", 64),
+		}
+	}
+	var calls atomic.Int32
+	engine := listingEngine(t, map[string][]api.SFTPEntry{
+		"/":     {{Name: "data", Path: "/data", Type: api.Directory}},
+		"/data": entries,
+	}, &calls)
+	lastFile := entries[fileCount-1]
+
+	for name, called := range map[string]sftpInvocation{
+		"one file":         {Source: lastFile.Path, Destination: t.TempDir()},
+		"the whole folder": {Source: "/data", Destination: t.TempDir(), Recursive: true, MaxEntries: fileCount + 1},
+	} {
+		t.Run("get "+name, func(t *testing.T) {
+			called.Action, called.Alias = sftpGet, "pelican"
+			if _, err := buildSFTPGetPlan(t.Context(), engine, called); err != nil {
+				t.Fatalf("buildSFTPGetPlan() = %v", err)
+			}
+		})
+	}
+
+	t.Run("put one file", func(t *testing.T) {
+		source := filepath.Join(t.TempDir(), lastFile.Name)
+		if err := os.WriteFile(source, []byte("one"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		plan, err := buildSFTPPutPlan(t.Context(), engine, sftpInvocation{Action: sftpPut, Alias: "pelican", Source: source, Destination: lastFile.Path})
+		if err != nil {
+			t.Fatalf("buildSFTPPutPlan() = %v", err)
+		}
+		if len(plan.Files) != 1 || !plan.Files[0].Exists {
+			t.Fatalf("planned files = %+v, want the one file that already exists remotely", plan.Files)
+		}
+	})
 }

@@ -533,10 +533,18 @@ func resolveSFTPLocalPath(typed string) (string, error) {
 	return filepath.Abs(expanded)
 }
 
+// maxSFTPListingResponse は、リモートのフォルダ 1 つの一覧の応答の上限である。sshc エンジンは
+// 10万項目まで返し、項目ごとに名前、フォルダのパスを含むパス、revision などを繰り返す。すべての
+// 項目が 255 バイトの名前を持ち、フォルダのパスが 1 KiB あっても（1項目およそ 1.8 KiB）収まる
+// 大きさにする。
+const maxSFTPListingResponse = 256 << 20
+
 func sftpList(ctx context.Context, engine *engineAPI, alias, remotePath string) (httpserver.SFTPListing, error) {
 	var listing httpserver.SFTPListing
 	requestPath := "/api/v1/sftp/" + url.PathEscape(alias) + "/entries?" + url.Values{"path": {remotePath}}.Encode()
-	err := engine.getJSON(ctx, requestPath, &listing)
+	err := engine.exchange(ctx, engineCall{
+		method: http.MethodGet, path: requestPath, into: &listing, limit: maxSFTPListingResponse,
+	})
 	return listing, err
 }
 

@@ -18,8 +18,6 @@ cmd/sshc/confirmation.go	confirmAction	params	4
 cmd/sshc/engine.go	runEngine	params	5
 cmd/sshc/engine.go	runEngineApp	params	5
 cmd/sshc/engine.go	runEngineWithDependencies	params	6
-cmd/sshc/engine_api.go	engineAPI.doAPI	params	4
-cmd/sshc/engine_api.go	engineAPI.doAPIWithAction	params	5
 cmd/sshc/engine_api.go	engineAPI.doRaw	params	4
 cmd/sshc/engine_api.go	engineAPI.sendJSON	params	4
 cmd/sshc/engine_api.go	engineAPI.sendJSONWithAction	params	5
