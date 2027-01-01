@@ -4261,6 +4261,7 @@ export const ja = {
   "conversation.previousQuestion": "前の質問に戻る",
   "conversation.reviewAnswers": "この回答を送信しますか？",
   "conversation.sendAnswers": "回答を送信",
+  "conversation.answerNotSent": "回答を送信できませんでした。ターミナルで回答してください。",
   "conversation.answersStuck": "回答を最後まで送信できませんでした。残りはターミナルで回答してください。",
   "conversation.attachImage": "画像を添付",
   "conversation.attachedImages": "添付した画像",

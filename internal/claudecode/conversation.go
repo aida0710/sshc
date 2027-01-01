@@ -101,8 +101,8 @@ type Conversation struct {
 	Entries  []Entry
 	// Earlier は、Entries より前の発言が記録にあるかである。
 	Earlier bool
-	// Start は、Entries の最初の項目が書かれた、記録の中の位置（バイト）である。それより前を読むとき
-	// （ReadEarlier）に渡す。
+	// Start は、Entries の最初の項目が書かれた、記録の中の位置（バイト）である。Entries が空なら、読んだ部分の
+	// 始まりの位置である。それより前を読むとき（ReadEarlier）に渡す。
 	Start int64
 	// Queued は、Claude Code が作業しているあいだにユーザーが送り、順番を待っている発言である。送った順に並ぶ。
 	// 記録の終わりの部分（ReadConversation）にだけ入る。
@@ -113,6 +113,9 @@ const (
 	// maximumTranscriptTailBytes は、記録の終わりから読む大きさである。記録は数十 MiB になるので、全部は
 	// 読まない。画面を何枚もさかのぼれるだけの量にする。
 	maximumTranscriptTailBytes = 4 << 20
+	// maximumWidenedBytes は、読んだ所に会話の項目が1つも無いときに、前へ広げて読む大きさの上限である。読み飛ばす
+	// 大きい行がいくつか続いても項目に届く長さにし、記録をまるごとメモリに読み込むことは避ける。
+	maximumWidenedBytes = 64 << 20
 	// maximumEntries は、返す項目の数の上限である。ブラウザが1度に描く量を抑える。
 	maximumEntries = 300
 	// maximumConversationBytes は、返す項目の文字を合わせた大きさの上限である。超える分は古い項目から落とす。
@@ -166,7 +169,11 @@ func (t Transcript) ReadEarlier(before int64) (Conversation, error) {
 // endOfTranscript は、readWindow に、記録の終わりまでを読ませる。
 const endOfTranscript = -1
 
-// readWindow は、記録の位置 end（endOfTranscript なら終わり）より前の、maximumTranscriptTailBytes までを読む。
+// readWindow は、記録の位置 end（endOfTranscript なら終わり）より前の、maximumTranscriptTailBytes までを読む。画像を
+// 含む行は、1行でそれを超えることがある。会話の項目が1つも無ければ、見つかるか、記録の先頭か maximumWidenedBytes に
+// 届くまで、読む所を前へ倍に広げる。
+//
+// Earlier が true なら、Start は必ず end より前にある。続けて ReadEarlier を呼べば、記録の先頭まで進む。
 func (t Transcript) readWindow(end int64) (Conversation, error) {
 	info, err := t.files.Stat(t.path)
 	if err != nil {
@@ -175,11 +182,33 @@ func (t Transcript) readWindow(end int64) (Conversation, error) {
 	if end == endOfTranscript || end > info.Size() {
 		end = info.Size()
 	}
-	start := max(end-maximumTranscriptTailBytes, 0)
-	window, err := t.readRange(start, end)
-	if err != nil {
-		return Conversation{}, errors.Join(ErrNoTranscript, err)
+	start := end
+	var window []byte
+	for size := int64(maximumTranscriptTailBytes); ; size *= 2 {
+		widenedStart := max(end-size, 0)
+		// SSH の接続先の記録では往復が要るので、前に読んだ所は読み直さない。
+		widened, err := t.readRange(widenedStart, start)
+		if err != nil {
+			return Conversation{}, errors.Join(ErrNoTranscript, err)
+		}
+		// 足りなければ、読んでいるあいだに記録が縮んだので、前に読んだ後ろの部分はもう無い。
+		if int64(len(widened)) == start-widenedStart {
+			widened = append(widened, window...)
+		}
+		window, start = widened, widenedStart
+		conversation, err := conversationIn(window, start)
+		if err != nil {
+			return Conversation{}, err
+		}
+		if len(conversation.Entries) > 0 || start == 0 || size >= maximumWidenedBytes {
+			conversation.Revision = revisionOf(info)
+			return conversation, nil
+		}
 	}
+}
+
+// conversationIn は、記録の位置 start から読んだ window を会話にする。Revision は入れない。
+func conversationIn(window []byte, start int64) (Conversation, error) {
 	reader := bufio.NewReaderSize(bytes.NewReader(window), 64<<10)
 	position := start
 	if start > 0 {
@@ -217,14 +246,15 @@ func (t Transcript) readWindow(end int64) (Conversation, error) {
 		entries = kept
 		earlier = true
 	}
-	// 会話の項目が1つも無い部分でも、それより前へ進めるように、読み始めた位置を返す。
+	// 会話の項目が1つも無い部分でも、それより前へ進めるように、最初の行の位置を返す。1行の途中しか無い部分では、
+	// 最初の行の位置が部分の終わりになって進まないので、部分の先頭を返す。
 	conversationStart := firstLine
 	if len(entries) > 0 {
 		conversationStart = entries[0].Offset
+	} else if firstLine == position {
+		conversationStart = start
 	}
-	return Conversation{
-		Revision: revisionOf(info), Entries: entries, Earlier: earlier, Start: conversationStart, Queued: builder.queue.humanPrompts(),
-	}, nil
+	return Conversation{Entries: entries, Earlier: earlier, Start: conversationStart, Queued: builder.queue.humanPrompts()}, nil
 }
 
 // readRange は、記録の位置 start から end の手前までを読む。SFTP で読むときに往復を重ねられるように、1度に

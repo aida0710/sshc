@@ -14,8 +14,8 @@ const tailOverlapBytes = 512
 // transcriptTail は、SSH の接続先の会話の記録の、終わりの部分の写しである。画面は数秒ごとに記録を読み直すが、
 // 記録は追記だけなので、前に読んだ所は SFTP で読み直さず、伸びた所だけを読み足す。
 //
-// 写しは、ReadConversation が読む量（maximumTranscriptTailBytes）までにする。それより前を読む ReadEarlier は、
-// 写さずに接続先から読む。
+// 写しは、ReadConversation がふだん読む量（maximumTranscriptTailBytes）までにする。それより前を読む ReadEarlier と、
+// 会話の項目が見つからずに前へ広げた ReadConversation は、写さずに接続先から読む。
 type transcriptTail struct {
 	mutex sync.Mutex
 	path  string
