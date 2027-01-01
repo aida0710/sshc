@@ -81,8 +81,11 @@ When SSH needs an unsaved password, key passphrase, or hidden keyboard-interacti
   - The TCP local and remote addresses
   - The agent keys by fingerprint
   - Each keyboard-interactive question
+  - Each keepalive sent and how long the reply took (also shown in the middle of a session)
 
-The log appears only while connecting and when the session ends. Nothing is written in the middle of a session, at any level. When sshc disconnects because keepalives went unanswered, **Keys, hops and timings (-vv)** and above list each unanswered keepalive after the disconnect.
+Up to **Keys, hops and timings (-vv)**, the log appears only while connecting and when the session ends. **Everything (-vvv)** also logs each keepalive in the middle of a session, as OpenSSH's `-vvv` does. Those lines interrupt the command you are typing and garble full-screen programs such as htop and vim. To avoid this, choose **Keys, hops and timings (-vv)** or lower and reconnect.
+
+When sshc disconnects because keepalives went unanswered, **Keys, hops and timings (-vv)** and above list each unanswered keepalive after the disconnect.
 
 Passwords, passphrases, TOTP codes, setup keys and environment variable values are never logged. `sshc ssh <alias> --non-interactive` uses the same setting.
 

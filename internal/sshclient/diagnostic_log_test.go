@@ -81,7 +81,7 @@ const observedKeepAlives = 3
 
 // openShellWaitingForKeepAlives は、keepalive が observedKeepAlives 回届くまで動き続けるシェルを開き、その出力を
 // 終わりまで読む。
-func openShellWaitingForKeepAlives(t *testing.T, options serverOptions) (output string, exit terminal.ExitInfo) {
+func openShellWaitingForKeepAlives(t *testing.T, options serverOptions, level connectionlog.Level) (output string, exit terminal.ExitInfo) {
 	t.Helper()
 	enough := make(chan struct{})
 	options.OnShell = func(channel ssh.Channel) {
@@ -92,7 +92,7 @@ func openShellWaitingForKeepAlives(t *testing.T, options serverOptions) (output 
 	}
 	server, dialer, target := streamSetup(t, options)
 	target.KeepAlive, target.KeepAliveMax = diagnosticKeepAliveInterval, 1000
-	process := openWithLog(t, dialer, target, connectionlog.Full)
+	process := openWithLog(t, dialer, target, level)
 	go func() {
 		defer close(enough)
 		testwait.Reached(func() bool { return server.KeepAlives() >= observedKeepAlives })
@@ -107,21 +107,10 @@ func openShellWaitingForKeepAlives(t *testing.T, options serverOptions) (output 
 	return string(contents), process.Wait()
 }
 
-// シェルが動いているあいだに書くと、全画面のプログラム（htop、vim）の表示が崩れ、プロンプトに入力中の
-// コマンドの途中にも割り込む。
-func TestKeepAlivesAreNotLoggedOnTheScreenOfARunningShell(t *testing.T) {
-	output, _ := openShellWaitingForKeepAlives(t, serverOptions{})
-	for _, line := range []string{"keepaliveを送信します。", "keepaliveの応答を受信しました"} {
-		if strings.Contains(output, line) {
-			t.Errorf("output = %q; %q was written on the screen of the running program", output, line)
-		}
-	}
-}
-
-// 応答が戻った接続は、あとで別の理由で終わる。そのときに、関係のない前の抜けを理由のように出さない。
-func TestAKeepAliveThatWasAnsweredLateIsNotGivenAsAReasonWhenTheShellEnds(t *testing.T) {
+// answeringTheFirstKeepAliveLate は、最初の keepalive にだけ、応答なしと数えられるほど遅れて答えるサーバーの設定を返す。
+func answeringTheFirstKeepAliveLate() serverOptions {
 	var first sync.Once
-	output, exit := openShellWaitingForKeepAlives(t, serverOptions{
+	return serverOptions{
 		OnGlobalRequest: func(_ ssh.Conn, request *ssh.Request) bool {
 			answersLate := false
 			first.Do(func() {
@@ -130,7 +119,30 @@ func TestAKeepAliveThatWasAnsweredLateIsNotGivenAsAReasonWhenTheShellEnds(t *tes
 			})
 			return answersLate
 		},
-	})
+	}
+}
+
+func TestTheFullLogShowsEachKeepAliveWhileTheShellRuns(t *testing.T) {
+	output, _ := openShellWaitingForKeepAlives(t, serverOptions{}, connectionlog.Full)
+	expectLines(t, output, "[sshc][debug3] keepaliveを送信します。", "[sshc][debug3] keepaliveの応答を受信しました")
+}
+
+// -vv までは、keepalive が全画面のプログラム（htop、vim）の表示や、プロンプトに入力中のコマンドに割り込まない。
+// 応答が遅れた回があっても同じである。
+func TestTheDetailedLogLeavesTheScreenOfARunningShellAlone(t *testing.T) {
+	output, _ := openShellWaitingForKeepAlives(t, answeringTheFirstKeepAliveLate(), connectionlog.Detailed)
+	_, afterConnecting, found := strings.Cut(output, "keepalive：")
+	if !found {
+		t.Fatalf("output = %q, want the keepalive interval among the lines about connecting", output)
+	}
+	if strings.Contains(afterConnecting, "keepalive") {
+		t.Fatalf("output = %q; a keepalive was written on the screen of the running program", output)
+	}
+}
+
+// 応答が戻った接続は、あとで別の理由で終わる。そのときに、関係のない前の抜けを理由のように出さない。
+func TestAKeepAliveThatWasAnsweredLateIsNotGivenAsAReasonWhenTheShellEnds(t *testing.T) {
+	output, exit := openShellWaitingForKeepAlives(t, answeringTheFirstKeepAliveLate(), connectionlog.Full)
 	const unanswered = "keepaliveの応答がありません"
 	if seen := output + exit.Notice; strings.Contains(seen, unanswered) {
 		t.Fatalf("output and notice = %q; the late answer was reported although the connection recovered", seen)

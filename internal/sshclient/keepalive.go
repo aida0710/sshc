@@ -19,11 +19,11 @@ type keepAliveSettings struct {
 	// disconnect は、上限に達したときに、踏み台も含めて接続を閉じる。最後の接続先だけを閉じても、応答しないのが
 	// 踏み台なら、その上に載った接続の待ちは終わらない。
 	disconnect func()
-	// trace は、接続ログの行の書き先である。
+	// trace は、接続ログの行をその場で書く書き先である。
 	trace *tracer
-	// logsOnlyWhenDisconnecting は、上限に達して輸送を閉じるときにだけ、その理由の行を書くことを表す。
-	// 対話の Session は、動いているプログラムの画面に割り込まないように、こうする（session_trace.go の closingLog）。
-	logsOnlyWhenDisconnecting bool
+	// closingTrace は、切断の理由の行（応答が無かった回と、上限に達したこと）を溜める書き先である。対話の Session が
+	// 渡し、上限に達したときにだけまとめて書く（session_trace.go の closingLog）。nil なら、理由も trace へその場で書く。
+	closingTrace *tracer
 }
 
 // defaultKeepAliveInterval は、ServerAliveInterval が書かれていない接続先へ keepalive を送る間隔である。OpenSSH は
@@ -52,11 +52,6 @@ func keepAliveLoop(client *ssh.Client, settings keepAliveSettings) func() {
 		return nil
 	}
 	count := keepAliveCount(settings.count)
-	// runningTrace は、接続が続いているあいだの行の書き先である。nil の tracer は何も書かない。
-	runningTrace := settings.trace
-	if settings.logsOnlyWhenDisconnecting {
-		runningTrace = nil
-	}
 	return func() {
 		ticker := time.NewTicker(settings.interval)
 		defer ticker.Stop()
@@ -69,10 +64,10 @@ func keepAliveLoop(client *ssh.Client, settings keepAliveSettings) func() {
 			case <-ticker.C:
 			}
 			started := settings.trace.now()
-			runningTrace.say(connectionlog.Full, "keepaliveを送信します。")
+			settings.trace.say(connectionlog.Full, "keepaliveを送信します。")
 			err := keepAliveReply(client, settings.interval, settings.done)
 			if err == nil {
-				runningTrace.say(connectionlog.Full, "keepaliveの応答を受信しました（%s）。", connectionlog.Elapsed(settings.trace.since(started)))
+				settings.trace.say(connectionlog.Full, "keepaliveの応答を受信しました（%s）。", connectionlog.Elapsed(settings.trace.since(started)))
 				unanswered = nil
 				continue
 			}
@@ -81,14 +76,18 @@ func keepAliveLoop(client *ssh.Client, settings keepAliveSettings) func() {
 			}
 			line := fmt.Sprintf("keepaliveの応答がありません（連続%d/%d回、%s）：%v", len(unanswered)+1, count, connectionlog.Elapsed(settings.trace.since(started)), err)
 			unanswered = append(unanswered, line)
-			runningTrace.say(connectionlog.Detailed, "%s", line)
+			if settings.closingTrace == nil {
+				settings.trace.say(connectionlog.Detailed, "%s", line)
+			}
 			if len(unanswered) < count {
 				continue
 			}
-			if settings.logsOnlyWhenDisconnecting {
-				settings.trace.say(connectionlog.Detailed, "%s", strings.Join(unanswered, "\n"))
+			reasonTrace := settings.trace
+			if settings.closingTrace != nil {
+				reasonTrace = settings.closingTrace
+				reasonTrace.say(connectionlog.Detailed, "%s", strings.Join(unanswered, "\n"))
 			}
-			settings.trace.say(connectionlog.Brief, "keepaliveの連続失敗が上限に達したため、SSH接続を切断します。")
+			reasonTrace.say(connectionlog.Brief, "keepaliveの連続失敗が上限に達したため、SSH接続を切断します。")
 			settings.disconnect()
 			return
 		}
