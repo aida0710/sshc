@@ -5,9 +5,10 @@ import { describe, expect, it, vi } from "vitest";
 import { AnchoredMenu } from "./AnchoredMenu";
 import { ModalShell } from "./ModalShell";
 
-// SectionWith は、ほかの区画の後ろに隠せる区画（KeptSections）を表す。
+// SectionWith は、ほかの区画の後ろに隠せる区画（KeptSections）を表す。区画の要素で包むのは、React が Activity の直下に
+// ある portal の中身は隠し、要素の中から出した portal の中身だけを残すためである。
 function SectionWith({ shown, children }: { shown: boolean; children: ReactNode }) {
-  return <Activity mode={shown ? "visible" : "hidden"}>{children}</Activity>;
+  return <Activity mode={shown ? "visible" : "hidden"}><section>{children}</section></Activity>;
 }
 
 describe("隠した区画で開いたままのもの", () => {
