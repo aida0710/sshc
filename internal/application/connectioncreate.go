@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"sshc/internal/config"
+	"sshc/internal/effective"
 	"sshc/internal/keys"
 	"sshc/internal/platform/nativepath"
 	"sshc/internal/secret"
@@ -218,9 +219,9 @@ func (s *Service) planCreateConnection(
 		return planned{}, HostIdentity{}, err
 	}
 
-	port := 22
-	if request.Port != nil {
-		port = *request.Port
+	port, err := s.portForCreate(request)
+	if err != nil {
+		return planned{}, HostIdentity{}, err
 	}
 	identityFile := ""
 	if request.Authentication.Kind == CreateAuthenticationIdentityFile {
@@ -303,13 +304,45 @@ func (s *Service) planCreateConnection(
 	return prepared, identity, nil
 }
 
+// portForCreate は、作る接続先の Host ブロックに書くポートを返す。ポートが空欄で、`Host *` や Match に書いた Port が
+// 接続先に効くなら、空を返す。作るブロックはそれらの上に入る（insertConnectionBlock）ので、22 を書くと、その Port が効かない。
+func (s *Service) portForCreate(request CreateConnectionRequest) (string, error) {
+	if request.Port != nil {
+		return strconv.Itoa(*request.Port), nil
+	}
+	entry, _, err := s.readFile(s.entryPath)
+	if err != nil {
+		return "", err
+	}
+	// `Match host` は HostName で決まるので、ポートのほかを書いたブロックを入れた設定で確かめる。
+	file := config.Parse(entry)
+	block, err := createHostBlock(hostBlockValues{
+		alias: request.Alias, hostName: request.HostName, user: request.User,
+	}, dominantEnding(file))
+	if err != nil {
+		return "", err
+	}
+	insertConnectionBlock(file, block.Lines)
+	graph, err := s.resolveOverlay(map[string][]byte{filepath.Clean(s.entryPath): file.Render()}, nil)
+	if err != nil {
+		return "", err
+	}
+	resolution := effective.Resolve(graph, request.Alias, s.localFacts())
+	writesPort := func(accepted effective.Accepted) bool { return config.EqualKeyword(accepted.Keyword, "Port") }
+	if slices.ContainsFunc(resolution.Accepted, writesPort) {
+		return "", nil
+	}
+	return effective.DefaultPort, nil
+}
+
 // hostBlockValues は、新しい接続の Host ブロックに書く値である。
 type hostBlockValues struct {
 	alias    string
 	hostName string
 	// user が空なら、User の行を書かない。
 	user string
-	port int
+	// port が空なら、Port の行を書かない。
+	port string
 	// proxyJump が空なら、ProxyJump の行を書かない。
 	proxyJump string
 	// identityFile が空なら、IdentityFile の行を書かない。
@@ -338,8 +371,10 @@ func createHostBlock(values hostBlockValues, ending string) (*config.File, error
 			return nil, err
 		}
 	}
-	if err := appendLine("\t", "Port", strconv.Itoa(values.port)); err != nil {
-		return nil, err
+	if values.port != "" {
+		if err := appendLine("\t", "Port", values.port); err != nil {
+			return nil, err
+		}
 	}
 	if values.proxyJump != "" {
 		if err := appendLine("\t", "ProxyJump", values.proxyJump); err != nil {

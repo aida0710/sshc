@@ -89,6 +89,36 @@ func TestCreateConnection最後にHostのワイルドカードがあっても入
 	}
 }
 
+// 作るブロックは `Host *` などの上に入るので、空欄のポートを 22 と書くと、そこに書いた Port が効かなくなる。
+func TestCreateConnectionポートが空欄ならほかのブロックのPortでつながる(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		settings string
+		port     *int
+		want     string
+	}{
+		{name: "ワイルドカードのPort", settings: "Host *\n\tPort 2222\n", want: "2222"},
+		{name: "HostNameで決まるMatchのPort", settings: "Match host 203.0.113.20\n\tPort 2222\n", want: "2222"},
+		{name: "効かないブロックのPort", settings: "Host *.example.com\n\tPort 2222\n", want: "22"},
+		{name: "22を入力したとき", settings: "Host *\n\tPort 2222\n", port: pointerTo(22), want: "22"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			harness := newConnectionCreateHarness(t)
+			writeEntry(t, harness.workspace, connectionCreateConfig+"\n"+test.settings)
+			request := askOnConnectRequest()
+			request.Port = test.port
+
+			if _, err := harness.service.CreateConnection(harness.inventory, request); err != nil {
+				t.Fatal(err)
+			}
+
+			if got := connectedTarget(t, harness, request.Alias).Port; got != test.want {
+				t.Errorf("port = %s, want %s\n%s", got, test.want, readFile(t, harness.workspace, entryFileName))
+			}
+		})
+	}
+}
+
 func TestInsertConnectionBlock接続先に効くブロックの上に入れる(t *testing.T) {
 	const added = "Host r100\n\tUser alice\n"
 	for _, test := range []struct{ name, source, want string }{
