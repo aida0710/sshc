@@ -41,7 +41,8 @@ export function FilePreviewDialog({
   const [position, setPosition] = useState(() => steps.indexOf(path));
   const shown = steps[position] ?? path;
   const preview = useFilePreview(alias, shown);
-  const { download, problem } = usePreviewDownload(alias);
+  const { download, problemFor } = usePreviewDownload(alias);
+  const problem = problemFor(shown);
   const swipes = usePreviewStepping({ position, count: steps.length, onStep: setPosition, onClose });
   const overlay = useFilePreviewOverlay(preview);
 

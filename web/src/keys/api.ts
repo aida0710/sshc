@@ -6,6 +6,7 @@ import type { components } from "../api/schema";
 import { validateOpenAPISchema } from "../api/validators.generated";
 
 export type KeyItem = components["schemas"]["KeyItem"];
+export type KeyReference = components["schemas"]["KeyReference"];
 export type KeyCertificate = components["schemas"]["KeyCertificate"];
 export type KeyVariant = components["schemas"]["KeyVariant"];
 export type KeyInventoryResponse = components["schemas"]["KeyInventoryResponse"];

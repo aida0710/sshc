@@ -1,11 +1,10 @@
 import { useCallback, useState } from "react";
-import { failureCode, failurePath } from "../api/client";
+import { failureCode } from "../api/client";
 import type { Translate } from "../i18n/context";
-import type { MessageKey } from "../i18n/messages";
+import { describeSyncRefusal } from "./describeSyncRefusal";
 import type { SyncResultView } from "./SyncResultCard";
 import { useToast } from "../ui/useToast";
 
-type Refusals = Readonly<Partial<Record<string, MessageKey>>>;
 type Recover = (code: string) => Promise<boolean>;
 
 // SyncFailurePlace は、操作を始めたボタンのある所。失敗は、そのボタンのすぐ下に出す。ダイアログの中の操作は、
@@ -42,11 +41,7 @@ type SyncExecuteOptions<T> = SyncRunOptions<T> & {
   recover?: Recover;
 };
 
-export function useSyncOperation(
-  t: Translate,
-  refusals: Refusals,
-  pathRefusals: Refusals,
-) {
+export function useSyncOperation(t: Translate) {
   const [resultView, setResultView] = useState<SyncResultView | null>(null);
   // 済んだ操作の結果（送信した、適用した）はトーストで知らせ、画面に出し続けない。
   const showToast = useToast();
@@ -56,18 +51,6 @@ export function useSyncOperation(
   const [running, setRunning] = useState<{ createsKey: boolean } | null>(null);
 
   const clearError = useCallback(() => setCurrentFailure(null), []);
-
-  // engine がファイルを示した失敗は、そのパスを入れた文で説明する。
-  function describeRefusal(
-    code: string,
-    path: string,
-    failure: string,
-  ): string {
-    const namedWithPath = path === "" ? undefined : pathRefusals[code];
-    if (namedWithPath !== undefined) return t(namedWithPath, { path });
-    const named = refusals[code];
-    return named === undefined ? failure : t(named);
-  }
 
   async function execute<T>(operation: () => Promise<T>, options: SyncExecuteOptions<T>) {
     const { place, createsKey = false, apply, failure, explain, recover } = options;
@@ -81,7 +64,7 @@ export function useSyncOperation(
       setCurrentFailure({
         place,
         code,
-        message: explain?.(code) || describeRefusal(code, failurePath(caught), failure),
+        message: explain?.(code) || describeSyncRefusal(t, caught, failure),
       });
     } finally {
       setRunning(null);

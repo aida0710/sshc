@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePageVisible } from "../ui/usePageVisible";
 import { usePolling } from "../ui/usePolling";
 import type { Conversation } from "./conversationBlocks";
-import { withEarlierPart, withNewestPart, type ConversationHistory } from "./conversationHistory";
+import { startsPastHeld, withEarlierPart, withNewestPart, withPartBefore, type ConversationHistory } from "./conversationHistory";
 
 // conversationPollMs は、エンジンが会話の変化を知らせないときに、会話の記録を確かめ直す間隔である。変わって
 // いなければエンジンは記録を読み直さないので、打った発言が1〜2秒で出る短さにできる。
@@ -67,11 +67,25 @@ export function useConversation({ api, sessionId, claudeCodeReported, shown, not
   const pageVisible = usePageVisible();
   const watching = reading && pageVisible;
 
+  // readPartBefore は、終わりの部分 newest に、そのすぐ前の部分を読んで足す。持っている会話との抜けを埋めるためで、
+  // 足してもつながらなければ、別の会話か、間が空くほど進んだ会話なので、それより前は読まない。前の部分を読めなければ、
+  // 届いた発言は出せるように、newest だけを返す。
+  const readPartBefore = async (newest: Conversation): Promise<Conversation> => {
+    if (newest.cursor === undefined) return newest;
+    const before = await api.terminalSessionConversation(sessionId, { before: newest.cursor }).catch(() => null);
+    return before === null ? newest : withPartBefore(newest, before);
+  };
+
   const readNewest = async (isCurrent: () => boolean) => {
     const answer = await api.terminalSessionConversation(sessionId, { revision: held.current?.revision });
     if (!isCurrent()) return;
-    if (answer === null) setHistory(null);
-    else if (!answer.unchanged) setHistory((current) => withNewestPart(current, answer));
+    if (answer === null) {
+      setHistory(null);
+      return;
+    }
+    if (answer.unchanged) return;
+    const newest = startsPastHeld(held.current, answer) ? await readPartBefore(answer) : answer;
+    if (isCurrent()) setHistory((current) => withNewestPart(current, newest));
   };
   const latestReadNewest = useRef(readNewest);
   latestReadNewest.current = readNewest;

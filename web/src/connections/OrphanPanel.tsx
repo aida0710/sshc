@@ -8,6 +8,9 @@ import { identityKey } from "./connectionBrowser";
 type OrphanPanelProps = {
   metadata: Metadata;
   hosts: HostEntry[];
+  // draftOpen は、開いている接続先に保存していない変更があるかである。保存すると開いている接続先を読み直し、打った
+  // ものが消えるので、そのあいだは保存を止める。
+  draftOpen: boolean;
   // onSave は、orphan の entry 1 件（base）を next に置き換える。next が null なら消す。
   onSave: (base: HostMetadata, next: HostMetadata | null) => void;
 };
@@ -19,7 +22,7 @@ function describe(entry: HostMetadata, t: Translate): string {
   return parts.length === 0 ? t("orphan.noSettings") : parts.join(" · ");
 }
 
-export function OrphanPanel({ metadata, hosts, onSave }: OrphanPanelProps) {
+export function OrphanPanel({ metadata, hosts, draftOpen, onSave }: OrphanPanelProps) {
   const t = useTranslate();
   const [targets, setTargets] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -75,6 +78,7 @@ export function OrphanPanel({ metadata, hosts, onSave }: OrphanPanelProps) {
         {t("orphan.heading")}
       </h3>
       <p className={hintText}>{t("orphan.explain")}</p>
+      {draftOpen ? <p className="text-xs text-notice-ink">{t("settings.saveOrDiscardFirst")}</p> : null}
       {error === "" ? null : (
         <Notice tone="danger" compact>{error}</Notice>
       )}
@@ -94,6 +98,7 @@ export function OrphanPanel({ metadata, hosts, onSave }: OrphanPanelProps) {
                 <select
                   id={`orphan-target-${key}`}
                   value={targets[key] ?? ""}
+                  disabled={draftOpen}
                   onChange={(event) => setTargets({ ...targets, [key]: event.target.value })}
                   className={sizedControl("min-w-48")}
                 >
@@ -105,11 +110,12 @@ export function OrphanPanel({ metadata, hosts, onSave }: OrphanPanelProps) {
                   ))}
                 </select>
                 <Button
+                  disabled={draftOpen}
                   onClick={() => reassociate(entry)}
                 >
                   {t("orphan.reassociate", { alias: entry.identity.alias })}
                 </Button>
-                <Button kind="danger" onClick={() => discard(entry)}>
+                <Button kind="danger" disabled={draftOpen} onClick={() => discard(entry)}>
                   {t("orphan.discard", { alias: entry.identity.alias })}
                 </Button>
               </div>

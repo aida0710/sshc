@@ -7,7 +7,7 @@ import { unattendedRequest } from "../api/unattendedRequest";
 import { validateOpenAPISchema } from "../api/validators.generated";
 import { usePolling } from "../ui/usePolling";
 import { currentScreenInterface, presetInterfaceOf, updatePresetInterface, updateScreenInterface, useScreenInterface, type InterfaceChange } from "./presetInterface";
-import { currentSettings, useSettings, type InterfaceSettings, type SettingsDocument } from "./settingsStore";
+import { currentThisMachineSettings, useThisMachineSettings, type InterfaceSettings, type SettingsDocument } from "./settingsStore";
 
 // A preset library is a list of named presets synced in the metadata (the shortcut presets, the key bar
 // presets), of which each settings preset chooses one by id. Every library is read from one request for the
@@ -143,15 +143,15 @@ export function createPresetLibrary<Preset extends LibraryPreset>({ endpoint, re
   // idIn は、保存してある選択。そのあと消されたプリセットを指していることもある。
   const idIn = (settings: InterfaceSettings) => settings[choice] ?? defaultPresetId;
   // currentChosenId は、Settings のページが編集しているプリセット（settingsPresetId）か、無ければこの画面が選んだ
-  // ものである。
+  // ものである。一覧と選択を書く先（libraryBase、updatePresetInterface）と同じ、このマシンの設定から読む。
   const currentChosenId = (settingsPresetId?: string) =>
-    idIn(settingsPresetId === undefined ? currentScreenInterface() : presetInterfaceOf(currentSettings(), settingsPresetId));
+    idIn(settingsPresetId === undefined ? currentScreenInterface() : presetInterfaceOf(currentThisMachineSettings(), settingsPresetId));
   const savedIn = (presets: Preset[], id: string) => presets.find((preset) => preset.id === id);
   const chosenIn = (presets: Preset[], id: string) => savedIn(presets, id) ?? builtIn.find((preset) => preset.id === id);
 
   // useChosenId は、currentChosenId を画面から読む。document は、Settings のページの下書き（無ければ保存したもの）。
   function useChosenId(settingsPresetId?: string, document?: SettingsDocument | null): string {
-    const saved = useSettings().document;
+    const saved = useThisMachineSettings().document;
     const screen = useScreenInterface();
     return idIn(settingsPresetId === undefined ? screen : presetInterfaceOf(document === undefined ? saved : document, settingsPresetId));
   }

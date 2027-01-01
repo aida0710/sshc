@@ -24,6 +24,7 @@ import { useSessionClosing } from "./sessionClosingContext";
 import { sessionMotionAttributes } from "./sessionMotion";
 import { isImeComposing } from "../ui/imeComposition";
 import { selectAllOnFocus } from "../ui/selectAllOnFocus";
+import { hasBidirectionalControl } from "../ui/unicodeFormatCharacters";
 import { usePendingResult } from "../ui/usePendingResult";
 import { maxSessionTitleLength, withinSessionTitleLength } from "./sessionTitleLength";
 import { useSessionHoverCardEnabled, useSessionHoverCardRows } from "./sessionHoverCardContext";
@@ -198,6 +199,10 @@ export function SessionList({
     const current = sessions.find((session) => session.id === id)?.title ?? "";
     if (wanted === "" || wanted === current) {
       stopRename();
+      return;
+    }
+    if (hasBidirectionalControl(wanted)) {
+      setRenameProblem(t("nameProblem.bidirectionalControl"));
       return;
     }
     if (await renameSave.wait(onRename(id, wanted))) stopRename();

@@ -263,7 +263,7 @@ describe("ConversationPanel", () => {
       { id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", questions: [scope] }) },
     ]), { programStatus: { state: "blocked", kind: "question", version: 1, changedAt: "2026-12-08T09:00:00Z" } });
     await userEvent.click(screen.getByRole("button", { name: /両方/ }));
-    expect(given.chooseOption).toHaveBeenCalledWith(1);
+    expect(given.chooseOption).toHaveBeenCalledWith(1, "両方");
   });
 
   const severalQuestions = conversationOf([
@@ -355,7 +355,7 @@ describe("ConversationPanel", () => {
 
     expect(screen.getByText("好きな果物はどれですか？")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /みかん/ }));
-    expect(given.chooseOption).toHaveBeenCalledWith(1);
+    expect(given.chooseOption).toHaveBeenCalledWith(1, "みかん");
     expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", "Write another answer and send");
   });
 
@@ -408,6 +408,25 @@ describe("ConversationPanel", () => {
     expect(given.attachImages).toHaveBeenCalledWith([picture]);
   });
 
+  // pasteWithPicture は、画像 picture と文字 text を持つものを、入力欄に貼り付ける。fireEvent は、貼り付けをブラウザに
+  // 任せたとき true を返す。
+  function pasteWithPicture(picture: File, text: string): boolean {
+    return fireEvent.paste(screen.getByRole("textbox"), { clipboardData: { files: [picture], getData: (type: string) => type === "text/plain" ? text : "" } });
+  }
+
+  it.each([["画像だけ", ""], ["画像と、そのファイルの名前", "shot.png"]])("%sを貼り付けると、入力欄に付ける", (_pasted, text) => {
+    const given = renderPanel(conversationOf([]));
+    const picture = new File(["x"], "shot.png", { type: "image/png" });
+    expect(pasteWithPicture(picture, text)).toBe(false);
+    expect(given.attachImages).toHaveBeenCalledWith([picture]);
+  });
+
+  it("文字と画像の両方を持つもの（表計算のセルなど）を貼り付けると、画像を付けずに文字を貼り付ける", () => {
+    const given = renderPanel(conversationOf([]));
+    expect(pasteWithPicture(new File(["x"], "image.png", { type: "image/png" }), "a\tb")).toBe(true);
+    expect(given.attachImages).not.toHaveBeenCalled();
+  });
+
   it("ここで答えられない問いは、ターミナルで答えるよう案内する", async () => {
     const given = renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "確認します" }]), { programStatus: { state: "blocked", kind: "question", version: 1, changedAt: "2026-12-08T09:00:00Z" } });
     expect(screen.getByText("Claude Code is waiting for an answer.")).toBeInTheDocument();
@@ -449,6 +468,24 @@ describe("ConversationPanel", () => {
     const given = renderPanel(conversationOf([
       { id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", questions: [scope] }) },
     ]), { programStatus: { state: "blocked", kind: "question", version: 1, changedAt: "2026-12-08T09:00:00Z" }, given: actions({ text: "どちらでもない" }) });
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(given.submit).toHaveBeenCalledOnce();
+  });
+
+  it.for([
+    ["空", ""],
+    ["空白と改行だけ", " \n"],
+  ] as const)("問いへの返事を待っているあいだは、入力欄が%sなら、送信を押しても Enter を押しても送らない", async ([, text]) => {
+    const given = renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", questions: [scope] }) },
+    ]), { programStatus: { state: "blocked", kind: "question", version: 1, changedAt: "2026-12-08T09:00:00Z" }, given: actions({ text }) });
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Text to send to Claude Code" }), "{Enter}");
+    expect(given.submit).not.toHaveBeenCalled();
+  });
+
+  it("付けた画像があれば、文が無くても送れる", async () => {
+    const given = renderPanel(conversationOf([]), { given: actions({ attachedImages: [{ id: 1, contents: new Blob(), previewURL: "blob:shot" }] }) });
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(given.submit).toHaveBeenCalledOnce();
   });
@@ -681,40 +718,97 @@ describe("チャットの送信のキー", () => {
   });
 });
 
+// phonePanelOf は、スマホのチャットである。会話を替えて描き直すのに使う。
+const phonePanelOf = (conversation: ConversationHistory) => (
+  <ConversationPanel conversation={conversation} composerField={createRef()} focusComposerField={vi.fn()} loadingEarlier={false} onLoadEarlier={vi.fn()} programStatus={undefined} mainProgramStatus={undefined} mobile enterSends={false} actions={actions()} />
+);
+
+// scrolled は、会話の区画を、中身の高さと位置がこの値のときに、スクロールの知らせが来た状態にする。
+function scrolled({ contentHeight, top }: { contentHeight: number; top: number }) {
+  const scroller = screen.getByRole("log").parentElement!;
+  Object.defineProperties(scroller, {
+    scrollTop: { value: top, configurable: true, writable: true },
+    scrollHeight: { value: contentHeight, configurable: true },
+    clientHeight: { value: 600, configurable: true },
+  });
+  fireEvent.scroll(scroller);
+  return scroller;
+}
+
 describe("会話の終わりの追いかけ", () => {
   const reply = (revision: string) => conversationOf([{ id: "a1", kind: "reply", text: "直しました。" }], { revision });
-  const panelOf = (conversation: ConversationHistory) => (
-    <ConversationPanel conversation={conversation} composerField={createRef()} focusComposerField={vi.fn()} loadingEarlier={false} onLoadEarlier={vi.fn()} programStatus={undefined} mainProgramStatus={undefined} mobile enterSends={false} actions={actions()} />
-  );
-  // scrolled は、会話の区画を、中身の高さと位置がこの値のときに、スクロールの知らせが来た状態にする。
-  function scrolled({ contentHeight, top }: { contentHeight: number; top: number }) {
-    const scroller = screen.getByRole("log").parentElement!;
-    Object.defineProperties(scroller, {
-      scrollTop: { value: top, configurable: true, writable: true },
-      scrollHeight: { value: contentHeight, configurable: true },
-      clientHeight: { value: 600, configurable: true },
-    });
-    fireEvent.scroll(scroller);
-    return scroller;
-  }
 
   it("終わりへ送った知らせが届く前に中身が伸びても、終わりを追い続ける", () => {
-    const { rerender } = render(panelOf(reply("r1")));
+    const { rerender } = render(phonePanelOf(reply("r1")));
     scrolled({ contentHeight: 2000, top: 1400 });
     const scroller = scrolled({ contentHeight: 2300, top: 1400 });
-    rerender(panelOf(reply("r2")));
+    rerender(phonePanelOf(reply("r2")));
     expect(scroller.scrollTop).toBe(2300);
   });
 
   it("ユーザーが上へスクロールしたら追うのをやめ、終わりに戻ったら、また追う", () => {
-    const { rerender } = render(panelOf(reply("r1")));
+    const { rerender } = render(phonePanelOf(reply("r1")));
     scrolled({ contentHeight: 2000, top: 1400 });
     const scroller = scrolled({ contentHeight: 2000, top: 900 });
-    rerender(panelOf(reply("r2")));
+    rerender(phonePanelOf(reply("r2")));
     expect(scroller.scrollTop).toBe(900);
     scrolled({ contentHeight: 2000, top: 1400 });
-    rerender(panelOf(reply("r3")));
+    rerender(phonePanelOf(reply("r3")));
     expect(scroller.scrollTop).toBe(2000);
+  });
+});
+
+describe("さかのぼって読んでいる位置", () => {
+  const rowHeight = 100;
+  const contentHeight = 3000;
+  const said = (from: number, to: number): ConversationEntry[] => Array.from({ length: to - from }, (_, index) => ({ id: `u${from + index}`, kind: "prompt", text: `依頼 ${from + index}` }));
+  const ran = (...ids: string[]): ConversationEntry[] => ids.map((id) => ({ id, kind: "tool", tool: call("Grep", { summary: id }) }));
+  const topOf = (text: string) => screen.getByText(text).closest("[data-conversation-block]")!.getBoundingClientRect().top;
+
+  // readBackTo は、会話を始めから top の位置までさかのぼって読んでいる状態にする。jsdom は並べないので、会話の中の要素が
+  // どれも rowHeight の高さで縦に並んでいることにする。
+  function readBackTo(top: number) {
+    const log = screen.getByRole("log");
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const row = [...log.children].indexOf(this);
+      const place = row < 0 ? { top: 0, height: 0 } : { top: row * rowHeight - log.parentElement!.scrollTop, height: rowHeight };
+      return { ...place, bottom: place.top + place.height, y: place.top, x: 0, left: 0, right: 0, width: 0, toJSON: () => place };
+    });
+    scrolled({ contentHeight, top: contentHeight - 600 });
+    scrolled({ contentHeight, top });
+  }
+
+  it("前の発言の読み込みを待つあいだに終わりへ発言が足されても、読んでいる発言は動かない", () => {
+    const { rerender } = render(phonePanelOf(conversationOf(said(10, 30), { earlier: true, cursor: "4096" })));
+    readBackTo(40);
+    const readAt = topOf("依頼 10");
+    rerender(phonePanelOf(conversationOf(said(10, 33), { earlier: true, cursor: "4096", revision: "r2" })));
+    expect(topOf("依頼 10")).toBe(readAt);
+    rerender(phonePanelOf(conversationOf(said(0, 33), { revision: "r2" })));
+    expect(topOf("依頼 10")).toBe(readAt);
+  });
+
+  it("持ちきれない発言が始めの側から落ちても、読んでいる発言は動かない", () => {
+    const { rerender } = render(phonePanelOf(conversationOf(said(0, 30), { earlier: true })));
+    readBackTo(1100);
+    const readAt = topOf("依頼 12");
+    rerender(phonePanelOf(conversationOf(said(3, 33), { earlier: true, revision: "r2" })));
+    expect(topOf("依頼 12")).toBe(readAt);
+  });
+
+  it("読んでいる道具のまとまりが前の部分の呼び出しとつながっても、その下の発言は動かない", () => {
+    const { rerender } = render(phonePanelOf(conversationOf([...ran("t3", "t4"), ...said(10, 30)], { earlier: true, cursor: "4096" })));
+    readBackTo(120);
+    const readAt = topOf("依頼 10");
+    rerender(phonePanelOf(conversationOf([...said(0, 5), ...ran("t1", "t2", "t3", "t4"), ...said(10, 30)])));
+    expect(topOf("依頼 10")).toBe(readAt);
+  });
+
+  it("終わりを見ているあいだは、前の発言が足されても、終わりを見せ続ける", () => {
+    const { rerender } = render(phonePanelOf(conversationOf(said(10, 30), { earlier: true })));
+    const scroller = scrolled({ contentHeight, top: contentHeight - 600 });
+    rerender(phonePanelOf(conversationOf(said(0, 33), { revision: "r2" })));
+    expect(scroller.scrollTop).toBe(contentHeight);
   });
 });
 

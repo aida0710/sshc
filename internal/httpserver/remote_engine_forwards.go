@@ -45,6 +45,7 @@ var forwardedRoutes = []forwardedRoute{
 	{method: http.MethodGet, path: "/config/overview"},
 	{method: http.MethodGet, path: "/config/host"},
 	{method: http.MethodGet, path: "/config/file"},
+	{method: http.MethodGet, path: "/config/unincluded-files"},
 	{method: http.MethodPost, path: "/config/preview"},
 	{method: http.MethodPost, path: "/config/save"},
 	{method: http.MethodPost, path: "/config/groups/rename"},

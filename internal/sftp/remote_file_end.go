@@ -167,6 +167,32 @@ func (end *serverFileEnd) revision() (string, error) {
 	return metadataRevision(info) + ":" + digest, nil
 }
 
+// inheritReplacedAttributes は、公開すると置き換わるファイルの属性を part に付ける。
+func (end *serverFileEnd) inheritReplacedAttributes() error {
+	if end.root == nil {
+		return end.inheritReplacedServerAttributes()
+	}
+	replaced, err := end.stat(end.name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return labelLocalAccessRefusal(inheritLocalPermissions(end.root, end.part, replaced))
+}
+
+// inheritReplacedServerAttributes は、接続先の part に、置き換えるファイルの属性を付ける。権限は開いているハンドルで付けるので
+// （temporaryFile.setPermissions）、書き終えて閉じた part を開き直す。
+func (end *serverFileEnd) inheritReplacedServerAttributes() error {
+	part, err := end.openPart(false)
+	if err != nil {
+		return err
+	}
+	inheritErr := inheritReplacedAttributes(temporaryFile{remote: end.remote, path: end.part, writer: part}, end.name)
+	return errors.Join(inheritErr, part.Close())
+}
+
 func (end *serverFileEnd) publish(overwrite bool, modified time.Time) error {
 	if end.root != nil {
 		if err := end.root.Chtimes(end.part, modified, modified); err != nil {

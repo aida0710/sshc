@@ -304,11 +304,19 @@ func (s *Service) planCreateConnection(
 	return prepared, identity, nil
 }
 
-// portForCreate は、作る接続先の Host ブロックに書くポートを返す。ポートが空欄で、`Host *` や Match に書いた Port が
-// 接続先に効くなら、空を返す。作るブロックはそれらの上に入る（insertConnectionBlock）ので、22 を書くと、その Port が効かない。
+// portForCreate は、作る接続先の Host ブロックに書くポートを返す。ポートが空欄で、グループか親のグループに既定のポートが
+// あるか、`Host *` や Match に書いた Port が接続先に効くなら、空を返す。接続先のファイルは groups.sshc.conf より先に読まれ、
+// 作るブロックは `Host *` や Match の上に入る（insertConnectionBlock）ので、22 を書くと、どちらの Port も効かない。
 func (s *Service) portForCreate(request CreateConnectionRequest) (string, error) {
 	if request.Port != nil {
 		return strconv.Itoa(*request.Port), nil
+	}
+	metadata, _, err := s.metadata.Load()
+	if err != nil {
+		return "", err
+	}
+	if hasGroupDefault(metadata, request.Group, "Port") {
+		return "", nil
 	}
 	entry, _, err := s.readFile(s.entryPath)
 	if err != nil {

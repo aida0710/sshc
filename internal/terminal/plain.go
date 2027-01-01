@@ -17,6 +17,7 @@ func PlainTextFrom(input []byte, emitFrom int) string {
 	const (
 		plain = iota
 		escape
+		escapeIntermediate
 		csi
 		osc
 		controlString
@@ -73,16 +74,27 @@ func PlainTextFrom(input []byte, emitFrom int) string {
 				index += size
 			}
 		case escape:
-			switch value {
-			case '[':
+			switch {
+			case value == '[':
 				state = csi
-			case ']':
+			case value == ']':
 				state = osc
 				escapeInString = false
-			case 'P', 'X', '^', '_':
+			case value == 'P' || value == 'X' || value == '^' || value == '_':
 				state = controlString
 				escapeInString = false
+			case isEscapeIntermediate(value):
+				state = escapeIntermediate
 			default:
+				state = plain
+			}
+			index++
+		case escapeIntermediate:
+			// 中間バイトのあとの [ や ] は終端で、CSI や OSC の始まりではない。
+			switch {
+			case value == 0x1b:
+				state = escape
+			case !isEscapeIntermediate(value):
 				state = plain
 			}
 			index++
@@ -116,3 +128,7 @@ func PlainTextFrom(input []byte, emitFrom int) string {
 	flushCarriageReturn(0)
 	return output.String()
 }
+
+// isEscapeIntermediate は、ECMA-48 の中間バイトかを返す。文字集合の切り替え（ESC ( B）のように、ESC と終端の
+// あいだに入る。xterm-256color の terminfo では、色を戻す列（sgr0）にもこれがある。
+func isEscapeIntermediate(value byte) bool { return value >= 0x20 && value <= 0x2f }

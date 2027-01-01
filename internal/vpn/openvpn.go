@@ -120,7 +120,14 @@ func (openVPNBackend) validateSecrets(profile Profile, secrets Secrets) error {
 func (openVPNBackend) writeAgentSection(request agentSectionRequest, document *agentDocument) error {
 	settings := *request.profile.OpenVPN
 	secrets := *request.secrets.OpenVPN
-	section := &openVPNDocument{Config: secrets.Config, Servers: settings.Servers}
+	summary, err := InspectOpenVPNConfig([]byte(secrets.Config))
+	if err != nil {
+		return err
+	}
+	section := &openVPNDocument{
+		Config:  skippingOpenVPNDirectives(secrets.Config, summary.WindowsOnly),
+		Servers: settings.Servers,
+	}
 	// ユーザー名が無ければ、パスワードは使わない。保存済みのパスワードが Vault に
 	// 残っていても、コンテナへは渡さない。
 	if settings.Username != "" {
@@ -128,6 +135,19 @@ func (openVPNBackend) writeAgentSection(request agentSectionRequest, document *a
 	}
 	document.OpenVPN = section
 	return nil
+}
+
+// skippingOpenVPNDirectives は、OpenVPN が知らなければ directives を読み飛ばす設定ファイルを
+// 返す。directives が空なら、config をそのまま返す。
+//
+// ignore-unknown-option は、それより後の行にだけ効くので、先頭に足す。足した行の後ろに残った
+// BOM を OpenVPN は読み飛ばさないので、BOM は除く。
+func skippingOpenVPNDirectives(config string, directives []string) string {
+	if len(directives) == 0 {
+		return config
+	}
+	return "ignore-unknown-option " + strings.Join(directives, " ") + "\n" +
+		strings.TrimPrefix(config, utf8ByteOrderMark)
 }
 
 // secretValues は、パスワードと設定ファイルと、インラインのブロックの中の行を返す。
@@ -194,6 +214,7 @@ func (openVPNBackend) waitsForApproval(Profile) bool { return false }
 // 設定ファイルとパスワードは、agent が tmpfs の上の root だけが読めるファイルへ書き、
 // そのパスを OpenVPN へ渡す。引数にも環境変数にも置かない。
 type openVPNDocument struct {
+	// Windows だけの指示を含むときは、それを読み飛ばさせる行を先頭に足したものである。
 	Config string `json:"config"`
 	// Servers は、agent が先に名前解決を確かめるサーバーである。どれも名前解決できなければ、
 	// OpenVPN を起動せずに理由を返す。

@@ -83,7 +83,7 @@ func executeSFTPGet(ctx context.Context, engine *engineAPI, plan sftpCLIPlan, ca
 		batch.progress = newSFTPCLIProgressDisplay(engine, stderr, len(files))
 	}
 	return runSFTPFileWorkers(ctx, files, called.Jobs, func(workerContext context.Context, file sftpCLIFile) error {
-		return sftpDownloadFile(workerContext, batch, file)
+		return stoppedAtRemote(batch.alias, file.Source, sftpDownloadFile(workerContext, batch, file))
 	})
 }
 
@@ -91,7 +91,7 @@ func executeSFTPPut(ctx context.Context, engine *engineAPI, plan sftpCLIPlan, ca
 	reportSkippedEntries(plan, stderr)
 	for _, directory := range plan.Directories {
 		if err := sftpEnsureRemoteDirectory(ctx, engine, plan.Alias, directory); err != nil {
-			return err
+			return stoppedAtRemote(plan.Alias, directory, err)
 		}
 	}
 	batch, err := newSFTPTransferBatch(engine, plan, called)
@@ -104,7 +104,7 @@ func executeSFTPPut(ctx context.Context, engine *engineAPI, plan sftpCLIPlan, ca
 	}
 	batch.overwrite = called.Overwrite
 	return runSFTPFileWorkers(ctx, files, called.Jobs, func(workerContext context.Context, file sftpCLIFile) error {
-		return sftpUploadFile(workerContext, batch, file)
+		return stoppedAt(file.Source, sftpUploadFile(workerContext, batch, file))
 	})
 }
 
@@ -213,7 +213,7 @@ func sftpDownloadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLI
 	digest := sha256.New()
 	// 中継の答えは本文が長く続くので、受け取るあいだも進捗を描き直す。
 	stopRefreshing := progress.keepRefreshing(ctx)
-	written, copyErr := io.Copy(io.MultiWriter(temporary.file, digest), download)
+	written, copyErr := io.Copy(io.MultiWriter(temporary, digest), download)
 	stopRefreshing()
 	closeResponseErr := response.Body.Close()
 	if errors.Is(copyErr, io.ErrUnexpectedEOF) {
@@ -226,7 +226,7 @@ func sftpDownloadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLI
 		return closeResponseErr
 	}
 	if file.Size >= 0 && written != file.Size {
-		return io.ErrUnexpectedEOF
+		return errSFTPRemoteChanged
 	}
 	contentRevision, err := sentContentRevision(response)
 	if err != nil {
@@ -235,10 +235,7 @@ func sftpDownloadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLI
 	if strconv.Quote(sftpcore.ContentRevisionOf(digest)) != contentRevision {
 		return errSFTPRevisionMismatch
 	}
-	if err := temporary.file.Sync(); err != nil {
-		return err
-	}
-	if err := temporary.file.Close(); err != nil {
+	if err := temporary.finish(); err != nil {
 		return err
 	}
 	if !file.Exists {
@@ -255,7 +252,7 @@ func sftpDownloadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLI
 			return err
 		}
 	}
-	if err := temporary.publish(file.Destination); err != nil {
+	if err := temporary.publish(); err != nil {
 		return err
 	}
 	checkpoint := map[string]any{"offset": written, "revision": revision}
@@ -352,7 +349,7 @@ func sftpUploadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLIFi
 	engine, alias := batch.engine, batch.alias
 	input, err := os.Open(file.Source)
 	if err != nil {
-		return markLocalSourceMissing(err)
+		return localSourceFailure(file.Source, err)
 	}
 	defer input.Close()
 	fingerprint, err := sftpFingerprint(ctx, input, file.Size)
@@ -360,7 +357,7 @@ func sftpUploadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLIFi
 		return err
 	}
 	if _, err := input.Seek(0, io.SeekStart); err != nil {
-		return err
+		return localFileFailure(file.Source, err)
 	}
 	jobID, err := sftpIdentifier("put")
 	if err != nil {
@@ -409,7 +406,7 @@ func sftpUploadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLIFi
 		}, &completed)
 	}
 	if _, err := input.Seek(upload.Offset, io.SeekStart); err != nil {
-		return err
+		return localFileFailure(file.Source, err)
 	}
 	buffer := make([]byte, sftpCLIChunkBytes)
 	offset := upload.Offset
@@ -422,11 +419,11 @@ func sftpUploadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLIFi
 			limit = int64(len(buffer))
 		}
 		read, err := io.ReadFull(input, buffer[:limit])
-		if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
-			return err
+		if errors.Is(err, io.EOF) {
+			return errLocalSourceChanged
 		}
-		if read == 0 {
-			return io.ErrUnexpectedEOF
+		if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
+			return localFileFailure(file.Source, err)
 		}
 		appendPath := basePath + "?" + url.Values{
 			"path": {file.Destination}, "offset": {fmt.Sprint(offset)}, "total": {fmt.Sprint(file.Size)},
@@ -595,8 +592,11 @@ func sftpFingerprint(ctx context.Context, file *os.File, size int64) (string, er
 	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 		return "", errLocalSourceChanged
 	}
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
 	if err != nil {
-		return "", err
+		return "", localFileFailure(file.Name(), err)
 	}
 	var beyondSize [1]byte
 	_, err = io.ReadFull(file, beyondSize[:])
@@ -604,7 +604,7 @@ func sftpFingerprint(ctx context.Context, file *os.File, size int64) (string, er
 		return "", errLocalSourceChanged
 	}
 	if !errors.Is(err, io.EOF) {
-		return "", err
+		return "", localFileFailure(file.Name(), err)
 	}
 	return fingerprint, nil
 }

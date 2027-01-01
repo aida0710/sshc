@@ -1464,6 +1464,64 @@ describe("SyncPanel", () => {
     expect(screen.getByRole("alert")).not.toHaveTextContent(/snapshot/i);
   });
 
+  describe("when a local file keeps the next push from being read", () => {
+    const refused = new ApiError("sync_local_file_too_large", 409, {
+      code: "sync_local_file_too_large",
+      message: "request rejected",
+      path: "backups/connections.tar",
+    });
+    const readable = {
+      message: "Update config",
+      added: 0,
+      modified: 1,
+      removed: 0,
+      paths: { added: [], modified: ["config"], removed: [] },
+    };
+
+    it("names the file by the push button, and lets it push once the file is excluded", async () => {
+      const syncPushDraft = vi.fn().mockRejectedValueOnce(refused).mockResolvedValue(readable);
+      render(<SyncPanel api={buildApi(configured, nothingToDo, { syncPushDraft })} />);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("~/.ssh/backups/connections.tar is larger than 1 MiB");
+      const push = screen.getByRole("button", { name: "Push the client's settings" });
+      expect(push).toBeDisabled();
+
+      await userEvent.click(screen.getByText("Files to sync"));
+      await userEvent.click(await screen.findByRole("checkbox", { name: "config" }));
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(push).toBeEnabled());
+      expect(screen.queryByText(/is larger than 1 MiB/)).toBeNull();
+    });
+
+    it("names the file once, in the overview, when automatic sync failed for the same reason", async () => {
+      const autoFailed: SyncStatus = { ...configured, auto: { enabled: true, phase: "failed", detail: refused.code } };
+      render(<SyncPanel api={buildApi(autoFailed, nothingToDo, { syncPushDraft: vi.fn().mockRejectedValue(refused) })} />);
+
+      const overview = await screen.findByRole("region", { name: "Sync" });
+      expect(await within(overview).findByText(/~\/\.ssh\/backups\/connections\.tar is larger than 1 MiB/)).toBeInTheDocument();
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
+    });
+
+    it("keeps the same notice while the polling fails for the same reason", async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      try {
+        const syncPushDraft = vi.fn().mockRejectedValue(refused);
+        render(<SyncPanel api={buildApi(configured, nothingToDo, { syncPushDraft })} />);
+        const notice = await screen.findByRole("alert");
+
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(30_000);
+        });
+
+        expect(syncPushDraft).toHaveBeenCalledTimes(2);
+        expect(screen.getByRole("alert")).toBe(notice);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   describe("別のマシンが先に送信していて止まったときの、次に押すボタンの案内", () => {
     function remoteMovedApi(status: SyncStatus, operation: "pushSnapshot" | "pullSnapshot") {
       return buildApi(status, nothingToDo, { [operation]: vi.fn().mockRejectedValue(new ApiError("sync_remote_moved", 409, null)) });
@@ -1563,6 +1621,20 @@ describe("SyncPanel", () => {
       await screen.findByText("https://acc.r2.cloudflarestorage.com/sshc"),
     ).toBeInTheDocument();
   });
+
+  it("unlocks the vault on Enter in the master password field", async () => {
+    const api = buildApi({ ...unconfigured, locked: true }, nothingToDo, {
+      unlockVault: vi.fn().mockResolvedValue(vaultStatus()),
+    });
+    render(<SyncPanel api={api} />);
+
+    await userEvent.type(await screen.findByLabelText("Master password"), "the master password{Enter}");
+
+    await waitFor(() =>
+      expect(api.unlockVault).toHaveBeenCalledWith("the master password"),
+    );
+  });
+
   it("points at the key, not the master password, when the snapshot does not open", async () => {
     const api = buildApi(configured, nothingToDo, {
       pushSnapshot: vi
@@ -1625,7 +1697,7 @@ describe("SyncPanel", () => {
     expect(screen.queryByText("a key chosen by hand")).not.toBeInTheDocument();
   });
 
-  it("tells the user to re-enter the same new key after an interrupted rotation", async () => {
+  it("tells the user to replace the key again, with the same key if they chose it, after an interrupted replacement", async () => {
     const setSyncKey = vi
       .fn()
       .mockRejectedValue(new ApiError("sync_key_recovery_required", 409, null));
@@ -1655,7 +1727,7 @@ describe("SyncPanel", () => {
       ),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      /same new synchronization key again/i,
+      /Replace the key in Manage sync settings again.*If you chose the key yourself, enter the same key/i,
     );
   });
 

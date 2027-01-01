@@ -2,6 +2,7 @@ import type { Problem } from "../api/client";
 import { workspaceRefusalMessages } from "../api/workspaceRefusals";
 import type { Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
+import { maxAliasLength } from "../rules/generated";
 import { describeBlockers } from "./blockerMessage";
 
 // refusalKeys は、設定と接続先の保存が断られたときの code の文である。engine が足した code に文が無いと、Go の
@@ -81,7 +82,8 @@ export function saveProblemMessage(problem: Problem, t: Translate): string {
       return t("refusal.group_blocked", { reasons: describeBlockers(problem.blockers ?? [], t) });
     case "invalid_edit":
     case "invalid_request":
-      return t(reasonKeys[problem.reason ?? ""] ?? "refusal.invalid_edit");
+      // count を入れるのは、接続名を使用できない文（refusal.alias_invalid）だけである。
+      return t(reasonKeys[problem.reason ?? ""] ?? "refusal.invalid_edit", { count: maxAliasLength });
     case "region_include_exists":
       return t("refusal.region_include_exists", { line: problem.line ?? 0 });
     case "path_not_editable":

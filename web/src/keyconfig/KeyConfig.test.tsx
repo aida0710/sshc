@@ -1,6 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SettingsDraftProvider } from "../settings/SettingsDraftProvider";
+import { SettingsSaveBar } from "../settings/SettingsSaveBar";
+import { showRunTargetForTests } from "../settings/settingsStore";
 import { renderSettings, saveBar, saveButton, saveSettings } from "../testing/settingsDraft";
 import { fakeSettingsServer } from "../testing/settingsServer";
 import { KeyConfig } from "./KeyConfig";
@@ -9,10 +12,10 @@ import { currentBindings, refreshPresets, type Preset } from "./presets";
 
 let presets: Preset[];
 let failWrites: boolean;
-beforeEach(async () => {
-  presets = [];
-  failWrites = false;
-  fakeSettingsServer({}, {
+
+// startServer は、ショートカットのプリセット（presets）を持つ sshc エンジンを、settings の設定で始める。
+function startServer(settings: Parameters<typeof fakeSettingsServer>[0] = {}) {
+  return fakeSettingsServer(settings, {
     read: async () => ({ schemaVersion: 10, presets: [{ id: "default" }], shortcutPresets: presets }),
     mutate: async (_path, init) => {
       if (failWrites) throw new Error("denied");
@@ -20,6 +23,12 @@ beforeEach(async () => {
       return {};
     },
   });
+}
+
+beforeEach(async () => {
+  presets = [];
+  failWrites = false;
+  startServer();
   await refreshPresets();
 });
 afterEach(() => vi.restoreAllMocks());
@@ -103,6 +112,26 @@ describe("application shortcuts", () => {
     await waitFor(() => expect(search).not.toHaveAccessibleDescription());
   });
 
+  it("リモートセッションを選んでいても、使っているプリセットを直し、保存のたびに新しいプリセットを足さない", async () => {
+    presets = [{ id: "mine", name: "Mine", bindings: defaultBindings }];
+    const server = startServer({ presets: [{ id: "default", interface: { shortcutPreset: "mine" } }] });
+    await refreshPresets();
+    act(() => showRunTargetForTests("pelican"));
+    // ショートカットのページは、リモートセッションを選んでいても、このマシンのプリセットを編集する。
+    render(<SettingsDraftProvider library="thisMachine"><KeyConfig presetId="default" /><SettingsSaveBar /></SettingsDraftProvider>);
+
+    for (const key of ["F2", "F4"]) {
+      const assign = screen.getByRole("button", { name: "Assign shortcut: Open Home" });
+      fireEvent.click(assign);
+      fireEvent.keyDown(assign, { key });
+      await saveSettings();
+    }
+
+    expect(presets.map(({ id, name }) => ({ id, name }))).toEqual([{ id: "mine", name: "Mine" }]);
+    expect(presets[0]?.bindings.home).toEqual(["F4"]);
+    expect(server.document().presets[0]?.interface?.shortcutPreset).toBe("mine");
+  });
+
   it("records a function key with Shift and one past F12, and saves what it recorded", async () => {
     renderSettings(<KeyConfig presetId="default" />);
     const assign = () => screen.getByRole("button", { name: "Assign shortcut: Open Home" });
@@ -167,6 +196,11 @@ describe("application shortcuts", () => {
     fireEvent.keyDown(assign, { key: "F2" });
     await saveSettings();
     expect(currentBindings().home).toEqual(["F2"]);
+  });
+
+  it("lets shortcuts through while the only dialog left is in a section that is not shown", () => {
+    render(<div style={{ display: "none" }}><div role="dialog" aria-modal="true" /></div>);
+    expect(shortcutsBlocked(new KeyboardEvent("keydown"))).toBe(false);
   });
 
   it("keeps shortcuts out of modal dialogs and the binding editor", () => {

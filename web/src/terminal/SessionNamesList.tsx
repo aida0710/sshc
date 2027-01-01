@@ -24,11 +24,15 @@ function SessionNameRow({ session }: { session: TerminalSession }) {
     <li className="flex items-center gap-2 border-line px-2.5 py-1.5 text-sm [&+&]:border-t">
       {/* 印は、上にそろえた行の真ん中に来るための余白を上に持つ。この行は真ん中にそろえるので、その分を戻す。 */}
       <span className="-mt-[3px] flex shrink-0"><SessionMarker session={session} unread={false} programStatus={program} programProgress={null} /></span>
-      <span title={terminalDisplayTitle(session)} className={`min-w-0 truncate text-ink ${sessionNameFont(session)}`}>{terminalDisplayTitle(session)}</span>
-      <span className="ml-auto flex shrink-0 items-baseline gap-2 text-xs">
-        {program === null ? null : <span className={programStatusTone(program)}>{programStateLabel(t, program)}</span>}
-        <span className={`text-ink-muted ${destination.font}`}>{destination.text}</span>
-      </span>
+      {/* 幅が足りないときは、長いほうから縮める。行き先の長いアドレスが、短い名前を押しつぶさないようにするためである。
+          flex では縮む量が元の幅に比例し、短い名前も「…」になる。 */}
+      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,max-content)_minmax(0,max-content)] items-center justify-between gap-x-2">
+        <span title={terminalDisplayTitle(session)} className={`truncate text-ink ${sessionNameFont(session)}`}>{terminalDisplayTitle(session)}</span>
+        <span className="flex min-w-0 items-baseline gap-2 text-xs">
+          {program === null ? null : <span className={`shrink-0 ${programStatusTone(program)}`}>{programStateLabel(t, program)}</span>}
+          <span title={destination.text} className={`min-w-0 truncate text-ink-muted ${destination.font}`}>{destination.text}</span>
+        </span>
+      </div>
     </li>
   );
 }

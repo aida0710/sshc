@@ -3,6 +3,7 @@ package vpn
 import (
 	"bytes"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -141,7 +142,7 @@ var openVPNInlineDirectives = map[string]bool{
 
 // allowedOpenVPNDirectives は、クライアントの設定に書けると確かめた指示である。ここに
 // 無い指示は断る（ReasonUnlistedDirective）。インラインのブロックで書ける指示
-// （openVPNInlineDirectives）も受け付ける。
+// （openVPNInlineDirectives）と、Windows だけの指示（windowsOnlyOpenVPNDirectives）も受け付ける。
 //
 // OpenVPN 2.6 の man（generic-options、client-options、link-options、
 // protocol-options、tls-options、vpn-network-options、windows-options）と
@@ -189,16 +190,31 @@ var allowedOpenVPNDirectives = map[string]bool{
 	// Linux の OpenVPN 2.6 は、スクリプトへ渡す環境変数に残すだけで DNS を変えない。
 	// sshc の openvpn-up はその変数を読まない。
 	"dhcp-option": true,
-	// Windows の OpenVPN だけが使う。Windows 用に配られた設定ファイルに含まれることが多い。
-	// コンテナの Linux の OpenVPN では何も動かさない。
-	"block-outside-dns": true, "route-method": true, "ip-win32": true, "dhcp-renew": true,
-	"dhcp-release": true, "register-dns": true, "tap-sleep": true, "windows-driver": true,
-	"win-sys": true, "cryptoapicert": true,
+	// Windows の OpenVPN だけが使うが、Linux の OpenVPN も読めて、何も動かさない。
+	"route-method": true,
+	// Windows の証明書ストアのクライアント証明書を使う。Linux の OpenVPN は読めずに終わる。
+	// 読み飛ばしても証明書が無いまま認証に失敗するので、windowsOnlyOpenVPNDirectives に入れず、
+	// OpenVPN が書く理由をそのままログに残す。
+	"cryptoapicert": true,
 	// 知らない指示を読み飛ばさせる。読み飛ばす指示も、ここで表に無ければ断る。
 	"ignore-unknown-option": true,
 	// 環境変数を置く。setenv は変数の名前も確かめる（allowedOpenVPNVariable）。
 	// setenv-safe の変数は名前の頭に OPENVPN_ が付くので、ほかのプログラムの動きを変えない。
 	"setenv": true, "setenv-safe": true,
+}
+
+// windowsOnlyOpenVPNDirectives は、Windows の OpenVPN だけが知っていて、読み飛ばしても接続に
+// 影響しない指示である（src/openvpn/options.c の _WIN32 の中）。Windows 用に配られた設定ファイルに
+// 含まれることが多い。コンテナの Linux の OpenVPN は、知らない指示があると起動せずに終わるので、
+// コンテナへ渡すときに読み飛ばさせる（skippingOpenVPNDirectives）。
+var windowsOnlyOpenVPNDirectives = map[string]bool{
+	"block-outside-dns": true, "ip-win32": true, "dhcp-renew": true, "dhcp-release": true,
+	"register-dns": true, "tap-sleep": true, "windows-driver": true, "win-sys": true,
+}
+
+// isAllowedOpenVPNDirective は、クライアントの設定に書ける指示かを返す。
+func isAllowedOpenVPNDirective(name string) bool {
+	return allowedOpenVPNDirectives[name] || windowsOnlyOpenVPNDirectives[name]
 }
 
 // allowedOpenVPNVariables は、setenv で置いてよい環境変数である。OpenVPN 自身や
@@ -240,6 +256,9 @@ type OpenVPNConfigSummary struct {
 	// AsksCredentials は、引数の無い auth-user-pass が有効であることを表す。OpenVPN は
 	// ユーザー名とパスワードをコンソールから読もうとするので、sshc が渡す必要がある。
 	AsksCredentials bool
+	// WindowsOnly は、書かれている Windows だけの指示（windowsOnlyOpenVPNDirectives）の名前を、
+	// 書かれた順に、重複を除いて並べたものである。
+	WindowsOnly []string
 }
 
 // openVPNConfigReader は、設定ファイルを1回読むあいだの状態である。
@@ -273,10 +292,13 @@ func InspectOpenVPNConfig(config []byte) (OpenVPNConfigSummary, error) {
 	return reader.summary, nil
 }
 
-// splitConfigLines は、改行で行に分ける。OpenVPN はストリームの先頭の UTF-8 の BOM を
+// utf8ByteOrderMark は、UTF-8 の BOM である。OpenVPN はストリームの先頭にあるものだけを
 // 読み飛ばす。
+const utf8ByteOrderMark = "\xEF\xBB\xBF"
+
+// splitConfigLines は、先頭の BOM を除き、改行で行に分ける。
 func splitConfigLines(config []byte) [][]byte {
-	config = bytes.TrimPrefix(config, []byte("\xEF\xBB\xBF"))
+	config = bytes.TrimPrefix(config, []byte(utf8ByteOrderMark))
 	lines := bytes.Split(config, []byte("\n"))
 	// 最後の改行のあとの空の行は、行として数えない。
 	if len(lines) > 0 && len(lines[len(lines)-1]) == 0 {
@@ -385,6 +407,9 @@ func (reader *openVPNConfigReader) readDirective(words []string, lineNumber int)
 	if reason, refused := openVPNDirectiveReason(name, arguments); refused {
 		return configLineError(reason, lineNumber, reportedOpenVPNDirective(name))
 	}
+	if windowsOnlyOpenVPNDirectives[name] && !slices.Contains(reader.summary.WindowsOnly, name) {
+		reader.summary.WindowsOnly = append(reader.summary.WindowsOnly, name)
+	}
 	switch name {
 	case "client", "tls-client":
 		reader.isClient = true
@@ -442,7 +467,7 @@ func openVPNDirectiveReason(name string, arguments []string) (Reason, bool) {
 	if name == "setenv" {
 		return ReasonUnlistedDirective, !allowedOpenVPNVariable(arguments)
 	}
-	return ReasonUnlistedDirective, !allowedOpenVPNDirectives[name]
+	return ReasonUnlistedDirective, !isAllowedOpenVPNDirective(name)
 }
 
 // reportedOpenVPNDirective は、断った行について応答に載せる指示の名前を返す。表に無い
@@ -454,7 +479,7 @@ func reportedOpenVPNDirective(name string) string {
 	if _, inlineCapable := openVPNInlineDirectives[name]; inlineCapable {
 		return name
 	}
-	if allowedOpenVPNDirectives[name] || strings.HasPrefix(name, openVPNManagementPrefix) {
+	if isAllowedOpenVPNDirective(name) || strings.HasPrefix(name, openVPNManagementPrefix) {
 		return name
 	}
 	return ""

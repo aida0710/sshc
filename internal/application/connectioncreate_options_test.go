@@ -97,3 +97,85 @@ func TestAConnectionInAGroupInheritsTheGroupsJumpUnlessItSaysNone(t *testing.T) 
 		t.Fatalf("jump = %+v, want none", jump)
 	}
 }
+
+func TestANewConnectionWithABlankPortUsesTheGroupsDefaultPort(t *testing.T) {
+	const parentPort, childPort = "2202", "2222"
+	withDefaultPort := func(group, port string) GroupMetadata {
+		return GroupMetadata{Name: group, Settings: []Setting{{Keyword: "port", Values: []string{port}}}}
+	}
+	for _, test := range []struct {
+		name     string
+		groups   []GroupMetadata
+		group    string
+		port     *int
+		wantLine string
+		wantPort string
+	}{
+		{
+			name: "the group has a default port", group: "home-lab/others", wantPort: childPort,
+			groups: []GroupMetadata{withDefaultPort("home-lab", parentPort), withDefaultPort("home-lab/others", childPort)},
+		},
+		{
+			name: "only the parent group has a default port", group: "home-lab/others", wantPort: parentPort,
+			groups: []GroupMetadata{withDefaultPort("home-lab", parentPort), {Name: "home-lab/others"}},
+		},
+		{
+			name: "port 22 is typed over the default port", group: "home-lab/others", port: pointerTo(22),
+			groups:   []GroupMetadata{{Name: "home-lab"}, withDefaultPort("home-lab/others", childPort)},
+			wantLine: "\tPort 22\n", wantPort: "22",
+		},
+		{
+			name:     "another group has a default port",
+			group:    "home-lab/others",
+			groups:   []GroupMetadata{{Name: "home-lab"}, {Name: "home-lab/others"}, withDefaultPort("home-lab/other", childPort)},
+			wantLine: "\tPort 22\n", wantPort: "22",
+		},
+		{
+			name: "the connection is in no group", group: "",
+			groups:   []GroupMetadata{withDefaultPort("home-lab", parentPort), {Name: "home-lab/others"}},
+			wantLine: "\tPort 22\n", wantPort: "22",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			harness := newConnectionCreateHarness(t)
+			if _, err := harness.service.Save(EditRequest{Kind: EditGroups, Groups: test.groups}); err != nil {
+				t.Fatal(err)
+			}
+			request := askOnConnectRequest()
+			request.Group, request.Port = test.group, test.port
+			created, err := harness.service.CreateConnection(harness.inventory, request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			contents := readFile(t, harness.workspace, created.Identity.Path)
+			block := contents[strings.Index(contents, "Host lab-node\n"):]
+			if want := "\tUser deploy\n" + test.wantLine; !strings.HasSuffix(block, want) {
+				t.Errorf("Host block = %q, want it to end with %q", block, want)
+			}
+			if port := connectedTarget(t, harness, "lab-node").Port; port != test.wantPort {
+				t.Errorf("connects to port %s, want %s", port, test.wantPort)
+			}
+		})
+	}
+}
+
+func TestAPasswordSavedWithABlankPortIsBoundToTheGroupsDefaultPort(t *testing.T) {
+	harness := newConnectionCreateHarness(t)
+	groups := []GroupMetadata{{Name: "home-lab/others", Settings: []Setting{{Keyword: "Port", Values: []string{"2222"}}}}}
+	if _, err := harness.service.Save(EditRequest{Kind: EditGroups, Groups: groups}); err != nil {
+		t.Fatal(err)
+	}
+	request := askOnConnectRequest()
+	request.Group = "home-lab/others"
+	request.Authentication = CreateAuthentication{Kind: CreateAuthenticationDedicatedPassword, Password: "connection-only"}
+	if _, err := harness.service.CreateConnection(harness.inventory, request); err != nil {
+		t.Fatal(err)
+	}
+	target := connectedTarget(t, harness, "lab-node")
+	if target.Port != "2222" {
+		t.Fatalf("connects to port %s, want the group's 2222", target.Port)
+	}
+	if password := harness.secrets.BoundFor(secret.KindPassword, "lab-node", target.AuthenticationBinding()); password != "connection-only" {
+		t.Fatal("the saved password is not used for the group's port")
+	}
+}

@@ -1,5 +1,5 @@
 import { Tag } from "../ui/Tag";
-import { useId, useState } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useTranslate, type Translate } from "../i18n/context";
 import { failureCode } from "../api/client";
 import type { KnownHostCandidate, KnownHostEntry, KnownHostsApi } from "../api/knownHosts";
@@ -82,6 +82,8 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
   const [adding, setAdding] = useState<KnownHostCandidate | null>(null);
   const [expectedFingerprint, setExpectedFingerprint] = useState("");
   const [acknowledged, setAcknowledged] = useState(false);
+  // 追加できなかった理由は、押したボタンのすぐ上に出す。スマホでは、追加の欄を開くとページの上の端が画面の外にある。
+  const [addFailure, setAddFailure] = useState("");
   // 追加と削除の結果は、確かめる欄やダイアログを閉じたあとに出すので、トーストで知らせる。
   const showToast = useToast();
   const [operationFailure, setOperationFailure] = useState<OperationFailure | null>(null);
@@ -113,7 +115,8 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
     await listing.reload();
   }
 
-  async function scan() {
+  async function scan(event: FormEvent) {
+    event.preventDefault();
     setOperationFailure(null);
     const destination = readScanDestination(scanHost);
     if (typeof destination === "string") {
@@ -134,6 +137,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
   function resetAdd() {
     setExpectedFingerprint("");
     setAcknowledged(false);
+    setAddFailure("");
   }
 
   function openAdd(candidate: KnownHostCandidate) {
@@ -151,11 +155,12 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
     const candidate = adding;
     const typed = expectedFingerprint.trim();
     if (typed !== "" && typed !== candidate.fingerprint) {
-      setOperationFailure({ message: t("kh.fingerprintMismatch", { typed, scanned: candidate.fingerprint }) });
+      setAddFailure(t("kh.fingerprintMismatch", { typed, scanned: candidate.fingerprint }));
       return;
     }
     await action.start("addToKnownHosts", async () => {
       setOperationFailure(null);
+      setAddFailure("");
       try {
         const { changed } = await api.addKnownHost(
           { host: candidate.host, port: candidate.port, keyType: candidate.keyType, key: candidate.key },
@@ -169,8 +174,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
         closeAdd();
         await listing.reload();
       } catch (failure) {
-        setOperationFailure({ message: failureMessage(t, failure, t("kh.addFailed")) });
-        closeAdd();
+        setAddFailure(failureMessage(t, failure, t("kh.addFailed")));
       }
     });
   }
@@ -205,8 +209,10 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
     );
   }
 
-  // 操作の失敗を先に出す。同じ理由（シンボリックリンクなど）で一覧も読めないときに、同じ文を2つ並べない。
-  const shownFailure = operationFailure ?? (listing.failure === null ? null : { message: failureMessage(t, listing.failure, t("kh.unreadable")) });
+  // 操作の失敗を先に出す。一覧も追加も同じ理由（シンボリックリンクなど）で失敗したときは、追加の欄にだけ出し、同じ文を
+  // 2つ並べない。
+  const listingFailure = listing.failure === null ? "" : failureMessage(t, listing.failure, t("kh.unreadable"));
+  const shownFailure = operationFailure ?? (listingFailure === "" || listingFailure === addFailure ? null : { message: listingFailure });
   const failureNotice = shownFailure === null ? null : shownFailure.reason === undefined ? (
     <Notice tone="danger">{shownFailure.message}</Notice>
   ) : (
@@ -228,7 +234,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
     />
   );
   const scanButton = (layout: string) => (
-    <Button kind="primary" className={layout} busy={action.running === "scan"} busyLabel={t("busy.scanning")} disabled={action.running !== null} onClick={() => void scan()}>
+    <Button kind="primary" type="submit" className={layout} busy={action.running === "scan"} busyLabel={t("busy.scanning")} disabled={action.running !== null}>
       {t("kh.scan")}
     </Button>
   );
@@ -252,10 +258,10 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
             detail={t("kh.emptyDetail")}
             action={(
               <>
-                <div className={`mt-1 flex w-full gap-2 ${compact ? "flex-col" : ""}`}>
+                <form onSubmit={(event) => void scan(event)} className={`mt-1 flex w-full gap-2 ${compact ? "flex-col" : ""}`}>
                   {scanHostField("min-w-0 flex-1")}
                   {scanButton(compact ? "w-full" : "")}
-                </div>
+                </form>
                 {scanHostErrorLine}
               </>
             )}
@@ -280,10 +286,10 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
       {failureNotice}
 
       <PageSection heading={t("kh.scanHeading")} headingId="known-hosts-scan-heading" hint={t("kh.scanHint")}>
-        <div className="flex flex-wrap items-center gap-2">
+        <form onSubmit={(event) => void scan(event)} className="flex flex-wrap items-center gap-2">
           {scanHostField("sm:max-w-[360px]")}
           {scanButton("")}
-        </div>
+        </form>
         {scanHostErrorLine}
 
         {scanned ? <div className="mt-3"><Notice compact live={false}>{t("kh.unverifiedNotice")}</Notice></div> : null}
@@ -345,15 +351,22 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
             <Field label={t("kh.expectedFingerprint")}>
               <input {...asciiTextEntry}
                 value={expectedFingerprint}
-                onChange={(event) => setExpectedFingerprint(event.target.value)}
+                onChange={(event) => {
+                  setExpectedFingerprint(event.target.value);
+                  setAddFailure("");
+                }}
                 className={control}
               />
             </Field>
             <CheckboxField
               label={t("kh.acknowledge")}
               checked={acknowledged}
-              onChange={setAcknowledged}
+              onChange={(checked) => {
+                setAcknowledged(checked);
+                setAddFailure("");
+              }}
             />
+            {addFailure === "" ? null : <Notice tone="danger">{addFailure}</Notice>}
             <ActionArea placement="inline">
               <Button disabled={action.running === "addToKnownHosts"} onClick={closeAdd}>
                 {t("kh.cancel")}

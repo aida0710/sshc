@@ -308,8 +308,10 @@ func (p *windowsProcess) Wait() ExitInfo {
 // watch はプロセスツリーの終了を待ち、終了理由を記録して擬似コンソールを解放する。
 func (p *windowsProcess) watch() {
 	defer close(p.exited)
+	_, waitErr := windows.WaitForSingleObject(p.process, windows.INFINITE)
+	// 時刻は待ったあとに取る。Web画面は、起動から終了までの長さで「起動直後に終了」を決める。
 	info := ExitInfo{At: time.Now()}
-	if _, err := windows.WaitForSingleObject(p.process, windows.INFINITE); err != nil {
+	if waitErr != nil {
 		info.Code = ExitCodeUnknown
 	} else {
 		var code uint32

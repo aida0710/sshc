@@ -18,6 +18,6 @@ describe("Settings > Terminal の［表示］", () => {
     const panel = await screen.findByRole("tabpanel");
     const shown = [...panel.querySelectorAll<HTMLElement>("[data-setting]")].map((row) => row.dataset.setting);
     expect(shown[0]).toBe("font-size");
-    expect(within(panel).getByRole("spinbutton", { name: "Font size" })).toBeInTheDocument();
+    expect(within(panel).getByRole("textbox", { name: "Font size" })).toBeInTheDocument();
   });
 });

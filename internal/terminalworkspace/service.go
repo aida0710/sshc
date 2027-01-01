@@ -52,7 +52,7 @@ func indexOf(workspaces []Workspace, id string) int {
 
 // Create は、ワークスペースをひとつ作る。
 func (s *Service) Create(name string, hidden bool) (Workspace, error) {
-	name, err := normalizeName(name, false)
+	name, err := normalizeEnteredName(name, false)
 	if err != nil {
 		return Workspace{}, err
 	}
@@ -102,7 +102,7 @@ func (s *Service) Update(id string, change Change) (Workspace, error) {
 	}
 	updated := workspaces[index]
 	if change.Name != nil {
-		if updated.Name, err = normalizeName(*change.Name, updated.BuiltIn()); err != nil {
+		if updated.Name, err = normalizeEnteredName(*change.Name, updated.BuiltIn()); err != nil {
 			return Workspace{}, err
 		}
 	}

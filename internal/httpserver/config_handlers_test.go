@@ -186,6 +186,7 @@ func TestEveryConfigMutationRequiresCSRFAndEveryResponseIsUncacheable(t *testing
 		"/api/v1/config/overview",
 		"/api/v1/config/host?path=config&alias=bastion",
 		"/api/v1/config/file?path=config",
+		"/api/v1/config/unincluded-files",
 		"/api/v1/metadata",
 		"/api/v1/history",
 	}
@@ -232,6 +233,27 @@ func TestOverviewAndHostResponsesMatchTheServedTypes(t *testing.T) {
 	hostDecoder.DisallowUnknownFields()
 	if err := hostDecoder.Decode(&generatedHost); err != nil {
 		t.Fatalf("host detail does not match the contract: %v", err)
+	}
+}
+
+func TestIncludeされていないファイルが無ければ空の一覧をあればそのパスを答える(t *testing.T) {
+	harness := newConfigHarness(t)
+	ask := func() string {
+		response := harness.call(t, http.MethodGet, "/api/v1/config/unincluded-files", nil, true, true)
+		if response.Code != http.StatusOK {
+			t.Fatalf("unincluded files = %d, body %s", response.Code, response.Body.String())
+		}
+		return strings.TrimSpace(response.Body.String())
+	}
+
+	if got, want := ask(), `{"paths":[]}`; got != want {
+		t.Errorf("without such a file = %s, want %s", got, want)
+	}
+	if err := os.WriteFile(filepath.Join(harness.root, "draft.conf"), []byte("Host dunlin\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := ask(), `{"paths":["draft.conf"]}`; got != want {
+		t.Errorf("with draft.conf = %s, want %s", got, want)
 	}
 }
 

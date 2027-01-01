@@ -32,6 +32,14 @@ export type TerminalSessionsApi = Pick<
 // 設定が取り消しをオフにしていてすぐ止まったもの、failed は閉じられなかったもの（理由は problem が言う）。
 export type SessionCloseResult = { kind: "undoable"; closed: ClosedSession } | { kind: "closed" } | { kind: "failed" };
 
+// SessionUndoCloseResult は、閉じたセッションを戻すよう頼んだ結果である。expired は、取り消せる時間が過ぎたか、ほかの
+// 画面が先に戻したので、もう戻せない。failed は、上限で断られたか、エンジンに届かなかったなどで、取り消せる時間の
+// あいだはもう一度頼める。
+export type SessionUndoCloseResult = "restored" | "expired" | "failed";
+
+// closeNotUndoableCode は、閉じたセッションをもう持っていないときに、エンジンが答える code である。
+const closeNotUndoableCode = "terminal_close_not_undoable";
+
 export type TerminalSessionsState = {
   sessions: TerminalSession[];
   // closed は、閉じたが、まだ戻せるセッションである。新しく閉じた順。
@@ -79,8 +87,8 @@ export type TerminalSessionsState = {
   answerPasswordSave: (id: string, save: boolean) => Promise<boolean>;
   // close は、画面で閉じたセッションを一覧から外す。エンジンは、設定の時間のあいだ戻せるように持っておく。
   close: (id: string) => Promise<SessionCloseResult>;
-  // undoClose は、閉じたセッションを一覧の元の位置に戻す。戻せなければ理由を problem に出して false を返す。
-  undoClose: (id: string) => Promise<boolean>;
+  // undoClose は、閉じたセッションを一覧の元の位置に戻す。戻せなければ理由を problem に出す。
+  undoClose: (id: string) => Promise<SessionUndoCloseResult>;
   // closeAll は、すべてのセッションを閉じ、そのうちエンジンが戻せるように持っているものを返す。取り消せる時間が
   // オフなら、エンジンはすぐ止めるので空を返す。
   closeAll: () => Promise<ClosedSession[]>;
@@ -368,12 +376,16 @@ export function useTerminalSessions(
   );
 
   const undoClose = useCallback(
-    (id: string): Promise<boolean> => {
+    async (id: string): Promise<SessionUndoCloseResult> => {
       setProblem("");
-      return applyMutation(() => api.undoCloseTerminalSession(id), async (error) => {
-        setProblem(translate(undoCloseProblemKey(failureCode(error))));
+      let refusal = "";
+      const restored = await applyMutation(() => api.undoCloseTerminalSession(id), async (error) => {
+        refusal = failureCode(error);
+        setProblem(translate(undoCloseProblemKey(refusal)));
         await refresh();
       });
+      if (restored) return "restored";
+      return refusal === closeNotUndoableCode ? "expired" : "failed";
     },
     [api, applyMutation, refresh, setProblem, translate],
   );
@@ -546,7 +558,7 @@ export function sessionSlotsLeft(state: Pick<TerminalSessionsState, "sessions" |
 // undoCloseProblemKey は、閉じたセッションを戻せなかった理由の文である。
 function undoCloseProblemKey(code: string): MessageKey {
   switch (code) {
-    case "terminal_close_not_undoable":
+    case closeNotUndoableCode:
       return "terminal.undoCloseExpired";
     case "terminal_session_limit":
       return "terminal.undoCloseLimit";

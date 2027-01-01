@@ -24,10 +24,6 @@ function keyOf(folder: Folder): string {
   return `${folder.kind}:${folder.kind === "group" ? folder.name : ""}`;
 }
 
-function dropTargetOf(folder: Folder): MoveTarget | null {
-  return folder.kind === "ungrouped" || folder.kind === "group" ? folder : null;
-}
-
 // FolderPane is the left list of the keys page: every key, each group, the keys outside a group, and the
 // trash, with how many rows each shows. Keys dragged from the table can be dropped on a group. Where the
 // list has no room beside the table (the keylist container is narrow, as on a phone), it is a select.
@@ -63,7 +59,7 @@ export function FolderPane({ rows, selected, dragging, onSelect, onDropInto }: F
         <h4 className="px-2.5 pb-1.5 text-xs text-ink-faint">{t("keys.folders")}</h4>
         <ul className="flex flex-col gap-0.5">
           {rows.map((row) => {
-            const target = dropTargetOf(row.folder);
+            const target = row.moveTarget;
             const current = sameFolder(row.folder, selected);
             const key = keyOf(row.folder);
             const trash = row.folder.kind === "trash";

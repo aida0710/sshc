@@ -19,7 +19,6 @@ import (
 	"sshc/internal/effective"
 	"sshc/internal/keys"
 	"sshc/internal/knownhosts"
-	"sshc/internal/platform/nativepath"
 	"sshc/internal/secret"
 	sshcSFTP "sshc/internal/sftp"
 	"sshc/internal/sshclient"
@@ -347,17 +346,21 @@ func (remote *sftpRemote) Close() error {
 	return err
 }
 
-// storedPassphrase は、鍵の絶対パスを vault の保存値へ対応づける。
-func storedPassphrase(vault *secret.Service, root string) func(string) (string, bool) {
-	if vault == nil || root == "" {
+// passphraseByKeyPath は、鍵のワークスペース相対パスで引く passphrase を、接続が使う鍵の絶対パスで引けるようにする。
+// passphrase が nil なら nil を返す。
+//
+// 接続は IdentityFile の ~ を $HOME の表記で展開する。~/.ssh か $HOME がシンボリックリンクだと、解決済みのルートとは
+// 別の表記になるので、揃えてから相対パスにする。
+func passphraseByKeyPath(workspace *storage.Workspace, passphrase func(relativePath string) (string, bool)) func(absolute string) (string, bool) {
+	if passphrase == nil {
 		return nil
 	}
 	return func(absolute string) (string, bool) {
-		relative, inside := nativepath.RelativeSlash(root, absolute)
+		relative, inside := workspace.RelativeSlash(workspace.Normalise(absolute))
 		if !inside {
 			return "", false
 		}
-		return vault.KeyPassphraseFor(relative)
+		return passphrase(relative)
 	}
 }
 
@@ -489,9 +492,7 @@ type CLIConnectionOptions struct {
 
 // NewCLIConnection は、ホームディレクトリひとつからコマンドライン用の接続を組む。
 func NewCLIConnection(options CLIConnectionOptions) (CLIConnection, error) {
-	home, passphrase := options.Home, options.Passphrase
-	password, oneTimeCode := options.Password, options.OneTimeCode
-	workspace, err := storage.NewWorkspace(storage.OSFileSystem{}, home)
+	workspace, err := storage.NewWorkspace(storage.OSFileSystem{}, options.Home)
 	if err != nil {
 		return CLIConnection{}, err
 	}
@@ -499,23 +500,13 @@ func NewCLIConnection(options CLIConnectionOptions) (CLIConnection, error) {
 	config := application.NewService(workspace, transactions)
 	hosts := knownhosts.NewService(workspace, transactions, knownhosts.Scanner{})
 
-	stored := func(absolute string) (string, bool) {
-		if passphrase == nil {
-			return "", false
-		}
-		relative, inside := nativepath.RelativeSlash(workspace.Root(), absolute)
-		if !inside {
-			return "", false
-		}
-		return passphrase(relative)
-	}
-
 	// コマンドラインの接続は、engine が解決した接続情報を受け取って自分で接続する。
 	// VPN ルートもコンテナも engine が持つので、ここは engine が差し出す中継へ
 	// 接続するだけである。渡されていなければ、VPN を指定した接続は断る。
 	parts := newSSHParts(sshDependencies{
 		config: config, knownHosts: hosts, home: workspace.Home(),
-		passphrase: stored, password: password, oneTimeCode: oneTimeCode,
+		passphrase: passphraseByKeyPath(workspace, options.Passphrase),
+		password:   options.Password, oneTimeCode: options.OneTimeCode,
 		vpnRoute: options.VPNRoute,
 	})
 	parts.dialer.DescribeFailure = options.DescribeFailure

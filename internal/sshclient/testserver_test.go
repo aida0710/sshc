@@ -105,6 +105,9 @@ type serverOptions struct {
 	KeyboardEcho        bool
 	KeyboardName        string
 	KeyboardInstruction string
+	// KeyboardRefusalMessage は、Keyboard への応答が違うときに、断る前に問いを付けずに送る文である。PAM が断った理由を
+	// 伝える形である。空なら送らない。
+	KeyboardRefusalMessage string
 	// ExitCode はシェルの終了コード。
 	ExitCode int
 	// IgnoreKeepAlives は、keepalive に返事をしない相手を再現する。NAT が状態を
@@ -138,6 +141,8 @@ type serverOptions struct {
 	AnswerExec func(command string) (stdout string, status uint32, answered bool)
 	// OnAgentChannel は、借りた agent へリモート側から話しかける。
 	OnAgentChannel func(conn net.Conn)
+	// ReopenAgentChannel は、受け取るたびに、借りた agent のチャンネルをもう1本開かせる。nil なら1本だけ開く。
+	ReopenAgentChannel <-chan struct{}
 	// OnGlobalRequest may handle forwarding requests for an end-to-end fixture.
 	OnGlobalRequest func(ssh.Conn, *ssh.Request) bool
 	// Banner は、認証の前にサーバーが送る文言である。
@@ -237,7 +242,7 @@ func newTestServer(t *testing.T, options serverOptions) *testServer {
 			server.noteKeyboardAnswers(answers)
 			for index, question := range questions {
 				if index >= len(answers) || answers[index] != server.keyboard[question] {
-					return nil, errors.New("wrong answer")
+					return nil, refuseKeyboardAnswer(challenge, options.KeyboardRefusalMessage)
 				}
 			}
 			return &ssh.Permissions{}, nil
@@ -277,6 +282,16 @@ func newTestServer(t *testing.T, options serverOptions) *testServer {
 	server.options = options
 	go server.accept()
 	return server
+}
+
+// refuseKeyboardAnswer は、message があれば問いを付けずに送ってから、認証を断るエラーを返す。
+func refuseKeyboardAnswer(challenge ssh.KeyboardInteractiveChallenge, message string) error {
+	if message != "" {
+		if _, err := challenge("", message, nil, nil); err != nil {
+			return err
+		}
+	}
+	return errors.New("wrong answer")
 }
 
 // askForNewPassword は、1問に答えたあとの password 認証で、新しいパスワードを求める。
@@ -526,7 +541,7 @@ func (s *testServer) session(connection ssh.Conn, channel ssh.Channel, requests 
 			// agent のチャンネルはサーバーが開く。借りた側から
 			// 話しかけるものなので、向きはこちらからである。
 			if s.options.OnAgentChannel != nil {
-				go s.openAgent(connection)
+				go s.openAgentChannels(connection)
 			}
 		case "shell":
 			s.mutex.Lock()
@@ -577,6 +592,17 @@ func (s *testServer) SFTPOpened() int {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	return s.sftpOpened
+}
+
+// openAgentChannels は、借りた agent のチャンネルを1本開き、そのあと ReopenAgentChannel から受け取るたびに開く。
+func (s *testServer) openAgentChannels(connection ssh.Conn) {
+	s.openAgent(connection)
+	if s.options.ReopenAgentChannel == nil {
+		return
+	}
+	for range s.options.ReopenAgentChannel {
+		s.openAgent(connection)
+	}
 }
 
 // openAgent は、借りた agent へリモート側から接続する。

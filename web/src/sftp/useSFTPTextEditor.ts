@@ -4,7 +4,8 @@ import { failureCode } from "../api/client";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { sftpProblemText } from "./sftpProblemText";
-import type { BrowserLocation, NavigationBlocker } from "../routing/useSectionRoute";
+import { continueAfterDiscard } from "../routing/continueAfterDiscard";
+import type { LeaveRequest, NavigationBlocker } from "../routing/useSectionRoute";
 import { useUnsavedDraftGuard } from "../routing/useUnsavedDraftGuard";
 import { useRequestGeneration } from "../ui/useRequestGeneration";
 import type { RemoteEntry, RemoteTextFile, TextSave } from "./api";
@@ -87,7 +88,7 @@ export function useSFTPTextEditor({
   const [problem, setProblem] = useState<EditorProblem | null>(null);
   const [confirming, setConfirming] = useState<DiscardConfirmation | null>(null);
   const [overwriteConfirmation, setOverwriteConfirmation] = useState<OverwriteConfirmation | null>(null);
-  const [leaving, setLeaving] = useState<BrowserLocation | null>(null);
+  const [leaving, setLeaving] = useState<LeaveRequest | null>(null);
   // Retired whenever the editor is closed or reset, or an overwrite
   // confirmation is cancelled. A read or a save that was still in flight then
   // cannot reopen a file the user has left, and the revision read for a
@@ -266,10 +267,10 @@ export function useSFTPTextEditor({
 
   function discardAndLeave() {
     if (leaving === null) return;
-    const destination = leaving;
+    const stopped = leaving;
     close();
     onNavigationBlockerChange?.(null);
-    onNavigateLocation?.(`${destination.pathname}${destination.search}`);
+    continueAfterDiscard(stopped, onNavigateLocation);
   }
 
   return {

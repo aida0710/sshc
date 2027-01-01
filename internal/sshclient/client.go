@@ -188,7 +188,7 @@ func sendColorTerm(remote *ssh.Session, configured []EnvVar, trace *tracer) {
 // start は、チャンネルの上でターミナルを要求し、シェルかコマンドを起動する。
 func (d Dialer) start(remote *ssh.Session, target Target, session *Session) error {
 	shellWriter := session.shellOutput.tee(session.writer)
-	streams, _, err := encodeStreams(Streams{
+	streams, err := encodeTerminalStreams(Streams{
 		In: session.input, Out: shellWriter, Err: shellWriter,
 	}, target.Encoding)
 	if err != nil {
@@ -266,8 +266,6 @@ func (d Dialer) start(remote *ssh.Session, target Target, session *Session) erro
 // プログラムは一つも起動しない。各ホップの SSH チャンネルの上に、次の
 // ホップへの TCP を載せるだけである。ProxyCommand との違いはそこにある。
 func (d Dialer) chain(ctx context.Context, target Target, prompt Prompter, trace *tracer) (*ssh.Client, []io.Closer, error) {
-	var closers []io.Closer
-	var through *jumpHost
 	route := target.JumpRoute()
 
 	// 読みはするが従わない設定は、`sshc info` の他にここでしか言えない。
@@ -284,6 +282,26 @@ func (d Dialer) chain(ctx context.Context, target Target, prompt Prompter, trace
 		trace.say(connectionlog.Detailed, "ProxyJump：%dホップ（%s）", len(hops), strings.Join(hops, " → "))
 	}
 
+	through, closers, err := d.connectJumpHosts(ctx, route, prompt, trace)
+	if err != nil {
+		return nil, nil, err
+	}
+	hops := len(route) + 1
+	client, err := d.connectOne(ctx, hopConnection{
+		hopDial: hopDial{target: target, through: through, trace: trace}, prompt: prompt, number: hops, count: hops,
+	})
+	if err != nil {
+		closeAll(closers)
+		return nil, nil, err
+	}
+	return client, closers, nil
+}
+
+// connectJumpHosts は、ルートの踏み台へ手前から順に接続し、最後の踏み台と、閉じるべき接続を返す。踏み台が無ければ
+// どちらも nil になる。失敗には、どの踏み台の何段目で止まったかを添える（JumpHostError）。
+func (d Dialer) connectJumpHosts(ctx context.Context, route []Target, prompt Prompter, trace *tracer) (*jumpHost, []io.Closer, error) {
+	var closers []io.Closer
+	var through *jumpHost
 	hops := len(route) + 1
 	for index, hop := range route {
 		client, err := d.connectOne(ctx, hopConnection{
@@ -296,15 +314,7 @@ func (d Dialer) chain(ctx context.Context, target Target, prompt Prompter, trace
 		closers = append(closers, client)
 		through = &jumpHost{client: client, name: connectionTarget(hop)}
 	}
-
-	client, err := d.connectOne(ctx, hopConnection{
-		hopDial: hopDial{target: target, through: through, trace: trace}, prompt: prompt, number: hops, count: hops,
-	})
-	if err != nil {
-		closeAll(closers)
-		return nil, nil, err
-	}
-	return client, closers, nil
+	return through, closers, nil
 }
 
 // hopConnection は、ルートのホップひとつへ接続するのに要るものである。

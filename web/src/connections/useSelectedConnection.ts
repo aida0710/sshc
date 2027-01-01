@@ -4,6 +4,8 @@ import type { Problem } from "../api/client";
 import { type HostDetail, type Overview } from "../api/config";
 import { toProblem } from "../api/guards";
 import { useTranslate } from "../i18n/context";
+import { identityKey } from "./connectionBrowser";
+import { identityAfterBlockEdit } from "./connectionMoves";
 import type { HostSelection } from "./ConnectionTree";
 import {
   loadConnectionSavedState,
@@ -14,8 +16,12 @@ import type { RefreshState } from "./pageState";
 
 type SelectedConnectionOptions = {
   selection: HostSelection | null;
+  // overview は、いま画面に出している一覧である。
+  overview: Overview | null;
   isCurrentSelection: (identity: HostSelection) => boolean;
   onOverviewLoaded: (overview: Overview) => void;
+  followCommittedIdentity: (identity: HostSelection) => void;
+  leaveCommittedIdentityUnknown: () => void;
   setProblem: (problem: Problem | null) => void;
   setLocalError: (message: string) => void;
 };
@@ -25,8 +31,11 @@ type SelectedConnectionOptions = {
 // 読んだ結果は捨てる。
 export function useSelectedConnection({
   selection,
+  overview,
   isCurrentSelection,
   onOverviewLoaded,
+  followCommittedIdentity,
+  leaveCommittedIdentityUnknown,
   setProblem,
   setLocalError,
 }: SelectedConnectionOptions) {
@@ -101,22 +110,42 @@ export function useSelectedConnection({
     }
   }
 
+  // followEditedBlock は、Host ブロックの書き換えで edited の接続名が無くなったあと、選択を新しい名前へ追わせる。
+  // 新しい名前を決められなければ、選択を外す。
+  function followEditedBlock(edited: HostSelection, after: Overview) {
+    setRefreshState("idle");
+    setLocalError("");
+    setProblem(null);
+    const renamed = overview === null ? null : identityAfterBlockEdit({ before: overview, after, edited });
+    if (renamed === null) leaveCommittedIdentityUnknown();
+    else followCommittedIdentity(renamed);
+  }
+
   // refreshCommittedConnection は、下書きを書き込んだあとに、一覧と選んでいる接続を読み直す。
-  // 鍵・Vault・認証情報のどれかを読めなければ失敗として扱い、接続と編集を止めたままにする。
+  // 鍵・Vault・認証情報のどれかを読めなければ失敗として扱い、接続と編集を止めたままにする。読み直した一覧に接続名が
+  // 無ければ、何度読み直しても読めないので、失敗にせず followEditedBlock に任せる。
   async function refreshCommittedConnection() {
     if (selection === null) return;
     const identity = selection;
     setRefreshState("refreshing");
+    const [listed, opened] = await Promise.allSettled([
+      configApi.overview(),
+      configApi.host(identity.path, identity.alias),
+    ]);
+    // 一覧は、選んでいた接続を読めないときも、読むあいだに別の接続へ移ったときも、書き込んだあとのものにする。
+    if (listed.status === "fulfilled") onOverviewLoaded(listed.value);
+    if (!isCurrentSelection(identity)) return;
+    if (opened.status === "rejected" && listed.status === "fulfilled" &&
+      !listed.value.hosts.some((host) => identityKey(host.identity) === identityKey(identity))) {
+      followEditedBlock(identity, listed.value);
+      return;
+    }
     try {
-      const [nextOverview, nextDetail] = await Promise.all([
-        configApi.overview(),
-        configApi.host(identity.path, identity.alias),
-      ]);
-      const nextSaved = await loadConnectionSavedState(nextDetail, keysApi, connectionSecretsApi);
+      if (listed.status === "rejected" || opened.status === "rejected") throw new Error("saved_state_refresh_failed");
+      const nextSaved = await loadConnectionSavedState(opened.value, keysApi, connectionSecretsApi);
       if (!savedResourcesConfirmed(nextSaved)) throw new Error("saved_state_refresh_failed");
       if (!isCurrentSelection(identity)) return;
-      onOverviewLoaded(nextOverview);
-      setDetail(nextDetail);
+      setDetail(opened.value);
       setSavedState(nextSaved);
       setSavedRevision((current) => current + 1);
       setRefreshState("idle");

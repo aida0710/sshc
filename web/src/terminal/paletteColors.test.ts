@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexColor, paletteStyle } from "./paletteColors";
+import { hexColor, paletteStyle, shownColor } from "./paletteColors";
 
 describe("配色の色の読み方", () => {
   it("#rgb と #rrggbb と rgb() を、小文字の #rrggbb にする", () => {
@@ -17,6 +17,16 @@ describe("配色の色の読み方", () => {
   it("色として読めなければ、null", () => {
     expect(hexColor("var(--ui-term-bg)")).toBeNull();
     expect(hexColor("red")).toBeNull();
+  });
+
+  it("要素に当たっている色を、縮めた書き方でも読み、透かしのある色は地の色に重ねる", () => {
+    const element = document.createElement("span");
+    element.style.setProperty("--ui-term-bg", "#fff");
+    element.style.setProperty("--ui-term-selection", "#00000080");
+
+    expect(shownColor(element, "--ui-term-bg")).toBe("#ffffff");
+    expect(shownColor(element, "--ui-term-selection")).toBe("#7f7f7f");
+    expect(shownColor(element, "--ui-term-fg")).toBeNull();
   });
 
   it("配色の色を、ターミナルの色の変数に置く", () => {

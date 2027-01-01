@@ -23,6 +23,11 @@ describe("reportContradictsCall", () => {
     expect(reportContradictsCall("approve Bash: cd /work/pelican make test", call("Bash", { summary: "cd /work/pelican", detail: "cd /work/pelican\n  make test" }))).toBe(false);
   });
 
+  it("いくつもの行のコマンドの後ろに、動作を変える指定が続いても食い違わない", () => {
+    const detail = "cd /work/pelican\nmake test\n\ndangerouslyDisableSandbox: true";
+    expect(reportContradictsCall("approve Bash: cd /work/pelican make test", call("Bash", { summary: "cd /work/pelican", detail }))).toBe(false);
+  });
+
   it("長くて切られた報告は、始めが合えば食い違わない", () => {
     const command = `echo ${"r100 ".repeat(300)}`;
     expect(reportContradictsCall(`approve Bash: ${command.slice(0, 799).trim()}…`, call("Bash", { summary: `${command.slice(0, 200)}…`, detail: command }))).toBe(false);

@@ -11,14 +11,15 @@ import { storedLook, terminalLookOf, type TerminalLook } from "../terminal/termi
 import { storedDisplay, terminalDisplayOf, type TerminalDisplay } from "../terminal/terminalDisplay";
 import { storedOperation, terminalOperationOf, type TerminalOperation } from "../terminal/terminalOperation";
 import { storedSwitches, terminalSwitchesOf, type TerminalSwitches } from "../terminal/terminalSwitches";
+import { wholeNumberOf } from "../ui/wholeNumberEntry";
 import type { PresetTerminalSettings } from "./terminalSettings";
 
 const bytesPerKiB = 1024;
 
 // The numbers the engine accepts (terminal.MinScrollback and the limits in internal/application/metadata.go).
 // The replay buffer is typed in KiB and stored in bytes.
-export const maxSessionsRange = { min: 1, max: 200 } as const;
-export const replayBufferKiBRange = { min: 16, max: 4096 } as const;
+const maxSessionsRange = { min: 1, max: 200 } as const;
+const replayBufferKiBRange = { min: 16, max: 4096 } as const;
 export const defaultMaxSessions = 50;
 export const defaultReplayBufferKiB = 256;
 
@@ -99,11 +100,9 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
   };
 }
 
+// numberOr は、打った字を読む。空欄は既定の値を使うので undefined、整数でない字は誤りにするので NaN。
 function numberOr(text: string): number | undefined {
-  const trimmed = text.trim();
-  if (trimmed === "") return undefined;
-  const value = Number(trimmed);
-  return Number.isSafeInteger(value) ? value : Number.NaN;
+  return text.trim() === "" ? undefined : wholeNumberOf(text);
 }
 
 export type TypedNumber = {

@@ -45,6 +45,7 @@ export type ConnectionTreeProps = {
   // 編集中の下書きがあるあいだは、Shift と Ctrl で選ばせない（選ぶとエディタが入れ替わるため）。
   multiSelectDisabled?: boolean;
   compact?: boolean;
+  // selectionMode は、行を押すと開かずに選ぶか。スマホの組み方（compact）でだけ効く。
   selectionMode?: boolean;
   onSelectionModeChange?: (on: boolean) => void;
   groupActions?: (name: string) => ActionMenuItem[];
@@ -82,7 +83,7 @@ export function ConnectionTree({
   onCheckedChange,
   multiSelectDisabled = false,
   compact = false,
-  selectionMode = false,
+  selectionMode: selectionModeOn = false,
   onSelectionModeChange,
   groupActions,
   connectionActions,
@@ -107,6 +108,9 @@ export function ConnectionTree({
   const [groupSheetOpen, setGroupSheetOpen] = useState(false);
   const longPress = useLongPress();
   const multiSelectable = onCheckedChange !== undefined;
+  // 選択モードは、Ctrl と Shift を使えないスマホの組み方だけのものである。PC の組み方には抜ける［完了］が無いので、選択
+  // モードのまま画面が広がっても、PC の組み方のあいだは行を押すと接続先を開く。
+  const selectionMode = compact && selectionModeOn;
 
   const decorated = useMemo(() => decorateHosts(overview), [overview]);
   const nothingToList = hasNothingToList(overview);
@@ -186,7 +190,7 @@ export function ConnectionTree({
   }
 
   function beginLongPress(event: PointerEvent, item: DecoratedHost) {
-    if (!multiSelectable || onSelectionModeChange === undefined) return;
+    if (!compact || !multiSelectable || onSelectionModeChange === undefined) return;
     longPress.start(event, () => {
       onSelectionModeChange(true);
       if (!checked.keys.has(item.key)) toggleChecked(item);
@@ -211,6 +215,7 @@ export function ConnectionTree({
         chosen={checked.keys.has(item.key)}
         choosing={checked.keys.size > 0 || selectionMode}
         showCheckbox={selectionMode}
+        longPressChooses={compact}
         draggable={!drag.movesDisabled && !selectionMode}
         menuItems={selectionMode ? [] : connectionActions?.(host) ?? []}
         menuOpen={openMenu === menuKey}

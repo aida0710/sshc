@@ -6,6 +6,7 @@ import { ChoiceSelect } from "./ChoiceSelect";
 import { OptionalColorField } from "./OptionalColorField";
 import { SettingRow } from "./SettingRow";
 import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
+import { usePaletteOnScreen } from "./usePaletteOnScreen";
 
 const cursorStyleLabels: Record<CursorStyle, MessageKey> = {
   block: "terminal.cursorStyle.block",
@@ -27,6 +28,7 @@ const cursorWidths = Array.from({ length: cursorWidthRange.max - cursorWidthRang
 export function TerminalCursorFields(props: TerminalGroupProps) {
   const t = useTranslate();
   const { draft, edit } = props;
+  const palette = usePaletteOnScreen(draft);
   return (
     <>
       <SettingRow setting="cursor-style" reset={fieldReset(props, ["cursorStyle", "cursorBlink"])} label={t("terminal.cursorStyleLabel")}
@@ -53,7 +55,7 @@ export function TerminalCursorFields(props: TerminalGroupProps) {
           startFrom={{ variable: "--ui-term-cursor", withoutStyles: "#e6e6ea" }} // palette-exempt
           // カーソルは、地の色と見分けられないと見失う。
           contrastAgainst="--ui-term-bg"
-          contrastPalette={draft.palette}
+          palette={palette}
           labels={{ picker: t("terminal.cursorColor.picker"), code: t("terminal.cursorColor.code"), lowContrast: t("terminal.cursorColorLowContrast") }}
           onChange={(next) => edit({ cursorColor: next ?? "" })}
         />

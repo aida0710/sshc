@@ -41,7 +41,7 @@ func newTestService(t *testing.T, contents string, collector *recordingCollector
 func TestDeleteRemovesOnlyTheRequestedLinesThroughTheTransactionManager(t *testing.T) {
 	service := newTestService(t, fixtureFile, &recordingCollector{})
 
-	listing, err := service.Listing("")
+	listing, err := service.Listing("", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestDeleteRemovesOnlyTheRequestedLinesThroughTheTransactionManager(t *testi
 func TestDeleteRefusesWhenTheLineOnDiskChanged(t *testing.T) {
 	service := newTestService(t, fixtureFile, &recordingCollector{})
 
-	listing, err := service.Listing("")
+	listing, err := service.Listing("", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestTheKnownHostsScreenReportsAFileItCannotRead(t *testing.T) {
 		t.Skip("this user reads a file of mode 0")
 	}
 
-	if _, err := service.Listing(""); !errors.Is(err, fs.ErrPermission) {
+	if _, err := service.Listing("", nil); !errors.Is(err, fs.ErrPermission) {
 		t.Errorf("Listing = %v, want a permission error", err)
 	}
 	if _, err := service.Evidence(); !errors.Is(err, fs.ErrPermission) {
@@ -339,7 +339,7 @@ func TestASymlinkedKnownHostsFileIsNeitherWrittenNorListed(t *testing.T) {
 	if err := service.Remember(service.Path(), candidate); !errors.Is(err, knownhosts.ErrSymlinkPath) {
 		t.Errorf("Remember = %v, want ErrSymlinkPath", err)
 	}
-	if _, err := service.Listing(""); !errors.Is(err, knownhosts.ErrSymlinkPath) {
+	if _, err := service.Listing("", nil); !errors.Is(err, knownhosts.ErrSymlinkPath) {
 		t.Errorf("Listing = %v, want ErrSymlinkPath", err)
 	}
 	if contents, err := os.ReadFile(shared); err != nil || string(contents) != fixtureFile {

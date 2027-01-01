@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"sshc/internal/textencoding"
 )
 
 type scriptedStream struct {
@@ -64,6 +66,11 @@ func (stream *settlingReaderStream) Read(buffer []byte) (int, error) {
 }
 
 func (stream *settlingReaderStream) Write(buffer []byte) (int, error) { return len(buffer), nil }
+
+// closableSettlingStream は、textencoding.Wrap に渡せるよう、settlingReaderStream に Close を足す。
+type closableSettlingStream struct{ *settlingReaderStream }
+
+func (closableSettlingStream) Close() error { return nil }
 
 func (s *blockingWriterStream) Read(buffer []byte) (int, error) { return s.reader.Read(buffer) }
 func (s *blockingWriterStream) Write(buffer []byte) (int, error) {
@@ -227,19 +234,28 @@ func TestRunAcceptsExpectationBeforeOutputLimitInSameRead(t *testing.T) {
 	}
 }
 
-func TestRunRequiresQuietAfterPromptShapedMatch(t *testing.T) {
-	stream := &settlingReaderStream{chunks: [][]byte{
-		[]byte("banner\nSwitch#"),
-		[]byte("\nstill output\nSwitch#"),
-	}}
-	result, err := Run(context.Background(), stream, Script{Steps: []Step{{
-		Expect: `(?m)^Switch#$`, LineEnding: EndingNone,
-	}}}, Options{Timeout: time.Second, Settle: 10 * time.Millisecond})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := string(result.Transcript); got != "banner\nSwitch#\nstill output\nSwitch#" {
-		t.Fatalf("transcript = %q", got)
+func TestRunRequiresQuietAfterPromptShapedMatchInEveryEncoding(t *testing.T) {
+	for _, encoding := range []textencoding.Name{
+		textencoding.UTF8, textencoding.ShiftJIS, textencoding.EUCJP, textencoding.ISO2022JP,
+	} {
+		t.Run(string(encoding), func(t *testing.T) {
+			stream, err := textencoding.Wrap(closableSettlingStream{&settlingReaderStream{chunks: [][]byte{
+				[]byte("banner\nSwitch#"),
+				[]byte("\nstill output\nSwitch#"),
+			}}}, encoding)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := Run(context.Background(), stream, Script{Steps: []Step{{
+				Expect: `(?m)^Switch#$`, LineEnding: EndingNone,
+			}}}, Options{Timeout: time.Second, Settle: 10 * time.Millisecond})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := string(result.Transcript); got != "banner\nSwitch#\nstill output\nSwitch#" {
+				t.Fatalf("transcript = %q", got)
+			}
+		})
 	}
 }
 

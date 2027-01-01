@@ -79,7 +79,6 @@ func (d Dialer) Stream(
 	if err != nil {
 		return RemoteFailureExit, err
 	}
-	session.Stdin = encoded.In
 	session.Stdout = encoded.Out
 	session.Stderr = encoded.Err
 	for _, variable := range strict.SetEnv {
@@ -118,7 +117,7 @@ func (d Dialer) Stream(
 	}()
 
 	started := trace.now()
-	runErr := session.Run(command)
+	runErr := runWithInput(session, command, encoded.In)
 	describeSessionExit(trace, runErr, trace.since(started))
 	encodingErr := closeEncoding()
 	if cause := ctx.Err(); cause != nil {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"reflect"
 	"testing"
 
 	"sshc/internal/sftp"
@@ -64,6 +65,31 @@ func TestListingSaysWhereEachSymlinkPointsAndWhatItIs(t *testing.T) {
 	}
 	if got := byName["notes.txt"]; got.LinkTarget != "" || got.TargetType != "" {
 		t.Errorf("a regular file carries link details: %#v", got)
+	}
+}
+
+func TestSearchDescribesSymlinksAsTheListingDoes(t *testing.T) {
+	service := serviceFor(remoteWith(linkedTree()))
+	listing, err := service.ListDirectory(context.Background(), "edge", "/srv")
+	if err != nil {
+		t.Fatalf("ListDirectory() = %v", err)
+	}
+	listed := make(map[string]sftp.Entry)
+	for _, entry := range listing.Entries {
+		listed[entry.Path] = entry
+	}
+
+	for _, query := range []string{"data-link", "notes-link", "twice", "broken", "loop-a"} {
+		found, err := service.Search(context.Background(), sftp.SearchOptions{Alias: "edge", Path: "/srv", Query: query})
+		if err != nil {
+			t.Fatalf("Search(%q) = %v", query, err)
+		}
+		if len(found.Entries) != 1 {
+			t.Fatalf("Search(%q) found %d entries, want the link alone", query, len(found.Entries))
+		}
+		if got, want := found.Entries[0], listed[found.Entries[0].Path]; !reflect.DeepEqual(got, want) {
+			t.Errorf("Search(%q) = %#v, want the listed entry %#v", query, got, want)
+		}
 	}
 }
 

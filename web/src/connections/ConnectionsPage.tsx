@@ -36,10 +36,12 @@ import { PageBoard } from "../ui/PageBoard";
 import { PageHeader } from "../ui/page";
 import { saveBarSlotClass, SaveBarSlotContext, useSaveBarSlot } from "../ui/saveBarSlot";
 import { workspaceColumnsLayout, workspaceDetailPane, workspaceHeaderLayout } from "../ui/workspaceLayout";
+import { continueAfterDiscard } from "../routing/continueAfterDiscard";
 import { useHeldDraft } from "../routing/useDraftAcrossLock";
 import { useUnsavedDraftGuard } from "../routing/useUnsavedDraftGuard";
 import type {
   BrowserLocation,
+  LeaveRequest,
   NavigationBlocker,
   NavigateLocationOptions,
 } from "../routing/useSectionRoute";
@@ -64,6 +66,7 @@ import { useConnectionListActions } from "./useConnectionListActions";
 import { ConnectionListDialogs } from "./ConnectionListDialogs";
 import { manageConnectionHandlers } from "./manageConnectionHandlers";
 import { droppedMessage } from "./movedMessage";
+import { groupAfterDrop } from "./dragdrop";
 import { SelectionBar } from "./SelectionBar";
 import { GroupEditor } from "./GroupEditor";
 import { ConnectionGroupFacets } from "./ConnectionGroupFacets";
@@ -98,7 +101,7 @@ type DiscardIntent =
   // グループの絞り込みや編集欄の切り替えなど、確かめたあとに続ける操作。
   | { kind: "proceed"; proceed: () => void }
   | { kind: "select"; host: HostEntry }
-  | { kind: "navigate"; location: BrowserLocation };
+  | { kind: "leave"; request: LeaveRequest };
 
 // ConnectionsPage は、接続の一覧と選んだ接続のエディタを並べ、未保存の下書きを捨てる前に確かめる。
 // URLと選択の同期、保存済みの内容の読み込み、保存、管理の操作は、それぞれのhookが持つ。
@@ -191,14 +194,24 @@ export function ConnectionsPage({
       setProblem(null);
       setLocalError("");
       setManaging(null);
+      // 開いたままブラウザの「戻る」で移ると、次に開いた接続先の削除を尋ねる確認になる。
+      setConfirmingDelete(false);
     },
-    onIdentityFollowed: () => selected.forget(),
+    onIdentityFollowed: () => {
+      selected.forget();
+      // 識別子が変わるのは下書きを書き込んだあとなので、移る前に、破棄してよいかを尋ねない。
+      editorDirtyRef.current = false;
+      setEditorDirty(false);
+    },
   });
   const creating = openForm?.kind === "newConnection";
   const selected = useSelectedConnection({
     selection,
+    overview,
     isCurrentSelection,
     onOverviewLoaded: setOverview,
+    followCommittedIdentity,
+    leaveCommittedIdentityUnknown,
     setProblem,
     setLocalError,
   });
@@ -232,6 +245,9 @@ export function ConnectionsPage({
     followCommittedIdentity,
   });
   const movesDisabled = editorDirty || refreshState !== "idle";
+  async function rereadOpened() {
+    if (selection !== null) await selected.reloadAfterSave(selection);
+  }
   const management = createConnectionManagement({
     config: configApi,
     overview,
@@ -241,13 +257,14 @@ export function ConnectionsPage({
     feedback,
     submit: save.submit,
     reload,
+    rereadOpened,
     followCommittedIdentity,
     leaveCommittedIdentityUnknown,
     clearSelection,
     clearTarget,
   });
 
-  const groups = createGroupOperations({ config: configApi, overview, feedback, reload });
+  const groups = createGroupOperations({ config: configApi, overview, feedback, reload, rereadOpened });
   const editorBesideList = !phone && !narrow;
   const listActions = useConnectionListActions({
     overview,
@@ -279,6 +296,8 @@ export function ConnectionsPage({
       void management.dropOnTree(payload, target).then((saved) => {
         if (!saved) return;
         if (payload.kind === "connections") clearChecked();
+        // 絞り込みを移った先へ追わせないと、一覧が空になり、もう無い名前のグループの編集欄が出る。
+        if (payload.kind === "group") listActions.followGroupRename(payload.name, groupAfterDrop(payload.name, target));
         // 落とした行は絞り込みの外へ出て見えなくなることがあるので、動いたことを知らせる。
         showToast(droppedMessage(t, { payload, target }), { tone: "success" });
       });
@@ -435,7 +454,7 @@ export function ConnectionsPage({
       openHost(intent.host);
       return;
     }
-    onNavigateLocation?.(`${intent.location.pathname}${intent.location.search}`);
+    continueAfterDiscard(intent.request, onNavigateLocation);
   }
 
   // 下書きは持ち越すので、画面を離れる前の確認は出さない。
@@ -478,7 +497,7 @@ export function ConnectionsPage({
         return true;
       }
     }
-    setDiscardIntent({ kind: "navigate", location: next });
+    setDiscardIntent({ kind: "leave", request: next });
     return false;
   }, [creating, groupEditorName, selection]);
   // 接続の編集と作成は、欄が自分で下書きを残す。グループの編集は残さない。
@@ -663,6 +682,7 @@ export function ConnectionsPage({
             <OrphanPanel
               metadata={overview.metadata}
               hosts={overview.hosts}
+              draftOpen={editorDirty}
               onSave={(base, next) => void save.submit(hostMetadataEditRequest(base, next))}
             />
             {/* 読み直しの失敗は、［読み直す］が通るまで接続と編集が止まっている理由なので、消せない。 */}

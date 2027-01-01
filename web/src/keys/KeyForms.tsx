@@ -17,6 +17,7 @@ import type {
 } from "./forms";
 import { describeBlocker } from "../ui/blockerMessage";
 import { noteLabels } from "./labels";
+import { groupOfKeyPath } from "./organizer";
 import { usePendingResult } from "../ui/usePendingResult";
 import { selectAllOnFocus } from "../ui/selectAllOnFocus";
 import { hasOnScreenKeyboard, literalTextEntry } from "../ui/softKeyboard";
@@ -111,6 +112,10 @@ export function RelocateForm({
   const t = useTranslate();
   const item = form.relocating;
   if (item === null) return null;
+  // 宣言していないフォルダの鍵では、今のフォルダも選択肢に入れる。入れないと、欄は［グループなし］を選んでいるように
+  // 見え、実際に［グループなし］を選んで移動することもできない。
+  const currentGroup = groupOfKeyPath(item.relativePath);
+  const groupChoices = currentGroup === "" || groups.includes(currentGroup) ? groups : [currentGroup, ...groups];
   return (
     <KeyFormFrame
       headingId="relocate-heading"
@@ -143,7 +148,7 @@ export function RelocateForm({
             onChange={(event) => form.setNewGroup(event.target.value)}
           >
             <option value="">{t("keys.groupNone")}</option>
-            {groups.map((group) => (
+            {groupChoices.map((group) => (
               <option key={group} value={group}>
                 {group}
               </option>

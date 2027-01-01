@@ -76,9 +76,11 @@ function DestinationInput({ name, entry, problem, numeric = false }: {
       <label htmlFor={id} className="text-xs text-ink-muted">{t(labels[name].label)}</label>
       <span className="group/field relative flex min-w-0">
         <input
+          {...asciiTextEntry}
           id={id}
-          type={numeric ? "number" : "text"}
-          {...(numeric ? { min: 1, max: 65535 } : asciiTextEntry)}
+          // type="number" の欄は、数字でない字が混ざると値を空にして渡す。空にしたのと見分けられず、書いてある値を
+          // 外してしまうので、数の欄も文字の欄にして、打ったまま確かめる。
+          inputMode={numeric ? "numeric" : asciiTextEntry.inputMode}
           value={inherits ? "" : field.value}
           placeholder={placeholder}
           disabled={!field.state.editable || complex}

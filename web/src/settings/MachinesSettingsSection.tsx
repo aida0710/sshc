@@ -10,6 +10,7 @@ import { formatDateTime } from "../ui/format";
 import { InputDialog } from "../ui/InputDialog";
 import { Notice } from "../ui/surface";
 import { Tag } from "../ui/Tag";
+import { wholeNumberEntry, wholeNumberOf } from "../ui/wholeNumberEntry";
 import { presetName } from "./presetName";
 import { SettingsSection } from "./SettingsSection";
 import { useSettingsDraft } from "./settingsDraftContext";
@@ -264,8 +265,8 @@ function PortInput({ machine, onEdit }: { machine: Machine; onEdit: EditMachine 
     text: machine.settings.port === undefined ? "" : String(machine.settings.port),
     parse: (text): ParsedSetting<number | null> => {
       if (text.trim() === "") return { value: null };
-      const port = Number(text);
-      return Number.isSafeInteger(port) && port >= minimumPort && port <= maximumPort
+      const port = wholeNumberOf(text);
+      return port >= minimumPort && port <= maximumPort
         ? { value: port }
         : { problem: t("settings.integerOutOfRange", { name: t("settings.machineColumnPort"), min: minimumPort, max: maximumPort }) };
     },
@@ -275,10 +276,7 @@ function PortInput({ machine, onEdit }: { machine: Machine; onEdit: EditMachine 
 
   return (
     <input
-      type="number"
-      inputMode="numeric"
-      min={minimumPort}
-      max={maximumPort}
+      {...wholeNumberEntry}
       aria-label={t("settings.machineColumnPort")}
       {...described}
       className={`${sizedControl("w-full")} font-mono tabular-nums`}

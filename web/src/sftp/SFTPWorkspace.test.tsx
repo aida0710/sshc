@@ -1,5 +1,6 @@
 import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { currentSettings } from "../settings/settingsStore";
+import { captureNavigationBlocker } from "../testing/navigationBlocker";
 import { fakeSettingsServer } from "../testing/settingsServer";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
@@ -97,6 +98,22 @@ async function openSecondPane(connection: string): Promise<HTMLElement> {
   within(tabStrip("Left pane tabs")).getByRole("tab", { selected: true }).focus();
   await userEvent.keyboard("{Shift>}{ArrowRight}{/Shift}");
   return screen.getByLabelText("Second remote pane");
+}
+
+// serveNotes は、接続先のフォルダに、テキストの notes.txt を1つ置く。
+function serveNotes() {
+  const entry = { name: "notes.txt", path: "/remote/notes.txt", type: "file", size: 6, mode: "0644", modifiedAt: "", revision: "rev" };
+  api.list.mockResolvedValue({ path: "/remote", entries: [entry] });
+  api.readText.mockResolvedValue({ entry, contents: "hello\n", revision: "rev" });
+}
+
+// editNotes は、serveNotes の notes.txt をエディタで開き、保存していない変更を加える。
+async function editNotes() {
+  await userEvent.dblClick(await screen.findByRole("button", { name: "notes.txt" }));
+  const details = await screen.findByRole("dialog", { name: "Details for notes.txt" });
+  await userEvent.click(within(details).getByRole("button", { name: "Edit file" }));
+  await userEvent.type(await screen.findByRole("textbox", { name: "Remote file contents" }), "changed");
+  await screen.findByText("Unsaved");
 }
 
 describe("SFTP tabs", () => {
@@ -271,26 +288,32 @@ describe("SFTP tabs", () => {
     expect(api.list).not.toHaveBeenCalled();
   });
 
+  it("リモートセッションの切り替えで編集を破棄すると、ターミナルへ移る代わりに切り替えを続ける", async () => {
+    serveNotes();
+    const navigation = captureNavigationBlocker();
+    const onNavigateLocation = vi.fn();
+    render(<SFTPWorkspace title="SFTP" aliases={["edge"]} onNavigationBlockerChange={navigation.onNavigationBlockerChange} onNavigateLocation={onNavigateLocation} />);
+    await chooseHost("edge");
+    await editNotes();
+    const switchRunTarget = vi.fn();
+
+    expect(navigation.askToLeave(switchRunTarget)).toBe(false);
+    const confirmation = await screen.findByRole("dialog", { name: "Leave without saving?" });
+    expect(switchRunTarget).not.toHaveBeenCalled();
+    await userEvent.click(within(confirmation).getByRole("button", { name: "Discard and leave" }));
+
+    expect(switchRunTarget).toHaveBeenCalledOnce();
+    expect(onNavigateLocation).not.toHaveBeenCalled();
+  });
+
   it("asks before a tab with an unsaved remote edit is closed", async () => {
-    api.list.mockResolvedValue({
-      path: "/remote",
-      entries: [{ name: "notes.txt", path: "/remote/notes.txt", type: "file", size: 6, mode: "0644", modifiedAt: "", revision: "rev" }],
-    });
-    api.readText.mockResolvedValue({
-      entry: { name: "notes.txt", path: "/remote/notes.txt", type: "file", size: 6, mode: "0644", modifiedAt: "", revision: "rev" },
-      contents: "hello\n",
-      revision: "rev",
-    });
+    serveNotes();
     render(<SFTPWorkspace title="SFTP" aliases={["edge", "mirage"]} />);
 
     await chooseHost("edge");
     await addTab("mirage");
     await userEvent.click(screen.getByRole("tab", { name: "edge:remote" }));
-    await userEvent.dblClick(await screen.findByRole("button", { name: "notes.txt" }));
-    const details = await screen.findByRole("dialog", { name: "Details for notes.txt" });
-    await userEvent.click(within(details).getByRole("button", { name: "Edit file" }));
-    await userEvent.type(await screen.findByRole("textbox", { name: "Remote file contents" }), "changed");
-    await screen.findByText("Unsaved");
+    await editNotes();
 
     const close = screen.getByRole("button", { name: "Close the edge:remote tab" });
     await userEvent.click(close);

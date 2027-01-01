@@ -66,6 +66,51 @@ func TestIgnoreRulesUseLastMatchAndGitignoreWildcards(t *testing.T) {
 	}
 }
 
+// 規則をバイトごとに読むと、日本語などの文字は別の文字になり、除外したはずの秘密鍵が送られる。
+func TestIgnoreRulesMatchNamesOutsideASCII(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		document string
+		path     string
+		want     bool
+	}{
+		{name: "an exact path", document: "/仕事用.pem\n", path: "仕事用.pem", want: true},
+		{name: "another name of the same length", document: "/仕事用.pem\n", path: "自宅用.pem", want: false},
+		{name: "every file below a directory", document: "connections/仕事/\n", path: "connections/仕事/config", want: true},
+		{name: "a wildcard next to the characters", document: "仕事*.pem\n", path: "keys/仕事用.pem", want: true},
+		{name: "one character for a question mark", document: "仕?用.pem\n", path: "仕事用.pem", want: true},
+		{name: "a file brought back by an exclamation mark", document: "*.txt\n!/メモ.txt\n", path: "メモ.txt", want: false},
+		{name: "a character after a backslash", document: "/\\メモ.txt\n", path: "メモ.txt", want: true},
+		{name: "an accented letter", document: "/café.pem\n", path: "café.pem", want: true},
+		{name: "an emoji", document: "/🔑.pem\n", path: "🔑.pem", want: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			rules, err := remotesync.CompileIgnoreRules([]byte(test.document))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := rules.Match(test.path); got != test.want {
+				t.Fatalf("Match(%q) with %q = %v, want %v", test.path, test.document, got, test.want)
+			}
+		})
+	}
+}
+
+// Shift_JIS で保存した .sshcignore があっても、規則を読めないことにして同期を止めない。
+func TestIgnoreRulesWithBytesOutsideUTF8MatchOnlyTheSameKindOfName(t *testing.T) {
+	const shiftJISMemo = "\x83\x81\x83\x82.txt"
+	rules, err := remotesync.CompileIgnoreRules([]byte("/" + shiftJISMemo + "\n*.log\n"))
+	if err != nil {
+		t.Fatalf("CompileIgnoreRules = %v", err)
+	}
+	checks := map[string]bool{shiftJISMemo: true, "メモ.txt": false, "memo.txt": false, "edit.log": true}
+	for path, want := range checks {
+		if got := rules.Match(path); got != want {
+			t.Errorf("Match(%q) = %v, want %v", path, got, want)
+		}
+	}
+}
+
 func TestIgnoreRulesRejectMalformedOrOversizedDocuments(t *testing.T) {
 	for _, document := range [][]byte{
 		[]byte("broken[\n"),

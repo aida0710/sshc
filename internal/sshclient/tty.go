@@ -9,6 +9,7 @@ import (
 
 	"golang.org/x/term"
 
+	"sshc/internal/localterminal"
 	"sshc/internal/terminal"
 )
 
@@ -22,6 +23,7 @@ import (
 func Attach(ctx context.Context, process terminal.Process, in *os.File, out io.Writer) (int, error) {
 	size := terminal.DefaultSize()
 	descriptor := int(in.Fd())
+	var typed io.Reader = in
 
 	// テレタイプでなければ raw にしない。大きさも問い合わせない。
 	// パイプの中で走っているときがそれで、その場合でも読み書きは通る。
@@ -31,11 +33,13 @@ func Attach(ctx context.Context, process terminal.Process, in *os.File, out io.W
 			return 0, err
 		}
 		defer func() { _ = term.Restore(descriptor, state) }()
+		typed = localterminal.RawInput(in)
 
-		if cols, rows, err := term.GetSize(descriptor); err == nil {
-			size = terminal.Size{Cols: uint16(cols), Rows: uint16(rows)}
+		askSize := func() (terminal.Size, bool) { return localterminal.WindowSize(in, out) }
+		if asked, ok := askSize(); ok {
+			size = asked
 		}
-		stop := watchResize(descriptor, process)
+		stop := watchResize(askSize, process)
 		defer stop()
 	}
 	_ = process.Resize(size)
@@ -49,7 +53,7 @@ func Attach(ctx context.Context, process terminal.Process, in *os.File, out io.W
 	// 読み手はこの goroutine を出ない。os.Stdin の Read は閉じても返らないので、
 	// 待てば終わらない。セッションが終わったら、こちらは置いていく。
 	go func() {
-		_, _ = io.Copy(process, in)
+		_, _ = io.Copy(process, typed)
 	}()
 	go func() {
 		<-ctx.Done()
@@ -74,7 +78,7 @@ func Attach(ctx context.Context, process terminal.Process, in *os.File, out io.W
 //
 // SIGWINCH を見ないと、ウィンドウを広げた瞬間から向こうのプログラムが
 // 古い寸法で描き続ける。
-func watchResize(descriptor int, process terminal.Process) func() {
+func watchResize(askSize func() (terminal.Size, bool), process terminal.Process) func() {
 	changed := make(chan os.Signal, 1)
 	notifyResize(changed)
 	done := make(chan struct{})
@@ -84,11 +88,11 @@ func watchResize(descriptor int, process terminal.Process) func() {
 			case <-done:
 				return
 			case <-changed:
-				cols, rows, err := term.GetSize(descriptor)
-				if err != nil {
+				size, ok := askSize()
+				if !ok {
 					continue
 				}
-				_ = process.Resize(terminal.Size{Cols: uint16(cols), Rows: uint16(rows)})
+				_ = process.Resize(size)
 			}
 		}
 	}()

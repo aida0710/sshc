@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"path"
 	"time"
 )
 
@@ -262,7 +261,7 @@ func resumablePath(id, remotePath string) (string, error) {
 }
 
 func uploadPartPath(target, id string) string {
-	return path.Join(path.Dir(target), "."+path.Base(target)+".sshc-upload-"+id+".part")
+	return temporarySiblingPath(target, ".sshc-upload-"+id+".part")
 }
 
 // AuthorizeUpload binds the data-plane upload endpoints to the queue record

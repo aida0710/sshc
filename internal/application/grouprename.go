@@ -266,7 +266,7 @@ func (g *groupLayout) stage() error {
 	return nil
 }
 
-// stageMoves は、移動するファイルを決め、metadata の identity を追従させる。
+// stageMoves は、移動するファイルを決め、metadata の identity と、グループの既定値の鍵のパスを追従させる。
 func (g *groupLayout) stageMoves() error {
 	connectionMoves, err := g.service.groupFileMoves(g.renamed, ConnectionsDirectory, GroupDirectory)
 	if err != nil {
@@ -328,6 +328,7 @@ func (g *groupLayout) stageMoves() error {
 		}
 	}
 	g.updated.Groups = renameGroupMetadata(g.updated.Groups, g.renamed, g.discardPresentation)
+	g.updated, _ = g.service.relocateGroupKeyDefaults(g.updated, g.prepared.keyRelocations)
 	return nil
 }
 
