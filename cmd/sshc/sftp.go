@@ -260,6 +260,8 @@ func validSFTPCLITransferSettings(settings httpserver.SFTPTransferJobList) bool 
 
 func sftpIsNotFound(err error) bool { return isEngineProblem(err, "sftp_not_found") }
 
+func sftpIsPermissionDenied(err error) bool { return isEngineProblem(err, "sftp_permission_denied") }
+
 func sftpIsExists(err error) bool { return isEngineProblem(err, "sftp_exists") }
 
 func sftpIsTransferLimit(err error) bool { return isEngineProblem(err, "sftp_transfer_limit") }

@@ -122,12 +122,20 @@ func (listings *remoteListings) list(ctx context.Context, directory string) (htt
 	return listing, nil
 }
 
+// stat は、親フォルダの一覧から remotePath を探す。親の一覧を権限が無いと断られたとき（/home が
+// 0711 のサーバーのホームなど）は、remotePath をフォルダとして開けるかで決める。開けなければ、
+// 親を一覧できなかった失敗を返す。
 func (listings *remoteListings) stat(ctx context.Context, remotePath string) (api.SFTPEntry, error) {
 	cleaned := path.Clean(remotePath)
 	if cleaned == "/" {
 		return api.SFTPEntry{Name: "/", Path: "/", Type: api.Directory}, nil
 	}
 	listing, err := listings.list(ctx, path.Dir(cleaned))
+	if sftpIsPermissionDenied(err) {
+		if _, openErr := listings.list(ctx, cleaned); openErr == nil {
+			return api.SFTPEntry{Name: path.Base(cleaned), Path: cleaned, Type: api.Directory}, nil
+		}
+	}
 	if err != nil {
 		return api.SFTPEntry{}, err
 	}
@@ -198,7 +206,8 @@ func buildSFTPGetPlan(ctx context.Context, engine *engineAPI, called sftpInvocat
 	if err != nil {
 		return sftpCLIPlan{}, err
 	}
-	source, err := sftpRemoteStat(ctx, engine, called.Alias, remoteSource)
+	listings := newRemoteListings(engine, called.Alias)
+	source, err := listings.stat(ctx, remoteSource)
 	if err != nil {
 		return sftpCLIPlan{}, err
 	}
@@ -247,7 +256,6 @@ func buildSFTPGetPlan(ctx context.Context, engine *engineAPI, called sftpInvocat
 	plan.Destination = root
 	plan.Directories = append(plan.Directories, root)
 	budget := recursiveSFTPCLIBudget(called)
-	listings := newRemoteListings(engine, called.Alias)
 	if err := walkRemoteGetPlan(ctx, listings, source.Path, root, 0, &budget, &plan); err != nil {
 		return plan, err
 	}
@@ -548,28 +556,12 @@ func sftpList(ctx context.Context, engine *engineAPI, alias, remotePath string) 
 	return listing, err
 }
 
-func sftpRemoteStat(ctx context.Context, engine *engineAPI, alias, remotePath string) (api.SFTPEntry, error) {
-	cleaned := path.Clean(remotePath)
-	if cleaned == "/" {
-		return api.SFTPEntry{Name: "/", Path: "/", Type: api.Directory}, nil
-	}
-	listing, err := sftpList(ctx, engine, alias, path.Dir(cleaned))
-	if err != nil {
-		return api.SFTPEntry{}, err
-	}
-	for _, entry := range listing.Entries {
-		if entry.Path == cleaned {
-			return entry, nil
-		}
-	}
-	return api.SFTPEntry{}, engineProblem{Status: http.StatusNotFound, Code: "sftp_not_found"}
-}
-
 func sftpEnsureRemoteDirectory(ctx context.Context, engine *engineAPI, alias, remotePath string) error {
 	if remotePath == "/" {
 		return nil
 	}
-	entry, err := sftpRemoteStat(ctx, engine, alias, remotePath)
+	// 作ったばかりのフォルダも見えるよう、前に取った一覧は使わない。
+	entry, err := newRemoteListings(engine, alias).stat(ctx, remotePath)
 	if err == nil {
 		if sftpEntryOpensAs(entry) != api.Directory {
 			return errSFTPTypeMismatch

@@ -393,6 +393,85 @@ func TestPutRefusesARemoteLinkThatDoesNotPointToAFolder(t *testing.T) {
 	}
 }
 
+// unlistedHome は、ほかのユーザーの名前を見せないよう、/home の一覧を断るサーバーである。
+func unlistedHome(t *testing.T) (*engineAPI, func() []string) {
+	t.Helper()
+	return folderEngine(t, map[string][]api.SFTPEntry{
+		"/":     {{Name: "home", Path: "/home", Type: api.Directory}},
+		"/home": nil,
+		"/home/edge": {
+			{Name: "notes.txt", Path: "/home/edge/notes.txt", Type: api.File, Size: 5},
+		},
+	}, "/home")
+}
+
+func TestPutWorksInAHomeWhoseParentCannotBeListed(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "site")
+	if err := os.Mkdir(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	page := filepath.Join(source, "index.html")
+	if err := os.WriteFile(page, []byte("page"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, test := range map[string]struct {
+		called   sftpInvocation
+		wantFile string
+	}{
+		"a file into the home":            {sftpInvocation{Source: page, Destination: "~"}, "/home/edge/index.html"},
+		"a file under a new name":         {sftpInvocation{Source: page, Destination: "~/new.html"}, "/home/edge/new.html"},
+		"a folder into the home":          {sftpInvocation{Source: source, Destination: "~", Recursive: true}, "/home/edge/site/index.html"},
+		"a folder under a new name":       {sftpInvocation{Source: source, Destination: "~/project", Recursive: true}, "/home/edge/project/index.html"},
+		"a folder two levels below ~/new": {sftpInvocation{Source: source, Destination: "~/new/site", Recursive: true}, "/home/edge/new/site/index.html"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			engine, created := unlistedHome(t)
+			test.called.Action, test.called.Alias = sftpPut, "pelican"
+			plan, err := buildSFTPPutPlan(t.Context(), engine, test.called)
+			if err != nil {
+				t.Fatalf("buildSFTPPutPlan() = %v", err)
+			}
+			if len(plan.Files) != 1 || plan.Files[0].Destination != test.wantFile {
+				t.Fatalf("planned files = %+v, want %s", plan.Files, test.wantFile)
+			}
+			for _, directory := range plan.Directories {
+				if err := sftpEnsureRemoteDirectory(t.Context(), engine, "pelican", directory); err != nil {
+					t.Fatalf("sftpEnsureRemoteDirectory(%s) = %v", directory, err)
+				}
+			}
+			if folder := path.Dir(test.wantFile); folder != "/home/edge" && !slices.Contains(created(), folder) {
+				t.Fatalf("created folders = %v, want %s among them", created(), folder)
+			}
+		})
+	}
+}
+
+func TestGetTakesAHomeWhoseParentCannotBeListed(t *testing.T) {
+	engine, _ := unlistedHome(t)
+	destination := t.TempDir()
+	plan, err := buildSFTPGetPlan(t.Context(), engine, sftpInvocation{
+		Action: sftpGet, Alias: "pelican", Source: "~", Destination: destination, Recursive: true,
+	})
+	if err != nil {
+		t.Fatalf("buildSFTPGetPlan() = %v", err)
+	}
+	if want := filepath.Join(destination, "edge", "notes.txt"); len(plan.Files) != 1 || plan.Files[0].Destination != want {
+		t.Fatalf("planned files = %+v, want %s", plan.Files, want)
+	}
+}
+
+func TestPutReportsTheRefusedListingWhenTheDestinationCannotBeOpenedEither(t *testing.T) {
+	engine, _ := unlistedHome(t)
+	source := filepath.Join(t.TempDir(), "one.txt")
+	if err := os.WriteFile(source, []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := buildSFTPPutPlan(t.Context(), engine, sftpInvocation{Action: sftpPut, Alias: "pelican", Source: source, Destination: "/home/nobody"})
+	if !sftpIsPermissionDenied(err) {
+		t.Fatalf("buildSFTPPutPlan() = %v, want sftp_permission_denied", err)
+	}
+}
+
 // 2万件の一覧の応答は、ほかの API の応答の上限（maxEngineAPIResponse）より大きい。sshc エンジンは
 // 1 つのフォルダの 10万項目までを返すので、CLI もそのフォルダの中のファイルを転送できる。
 func TestPlansWorkInARemoteDirectoryWithTwentyThousandFiles(t *testing.T) {
