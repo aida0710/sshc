@@ -3754,6 +3754,8 @@ export const ja = {
     "{path}をこの接続先の下書きに追加しました。［保存］で反映します。",
   "conn.basicCustomKey":
     "この接続先は独自のIdentityFileパス{path}を使っています。「…」の［テキストで編集］で編集してください。",
+  "conn.basicKeyFileMissing":
+    "{path}のファイルが見つかりません。ゴミ箱へ移動した鍵は、SSH Keysのゴミ箱から復元できます。別の鍵を使用するには、「…」の［テキストで編集］でIdentityFileを変更してください。",
   "conn.basicComplexKey":
     "この接続先にはIdentityFileが複数あります。［転送・その他］タブで1つにしてください。",
   "conn.basicRouteConfirmHeading": "保存済みの認証情報を変更後の設定で使いますか？",

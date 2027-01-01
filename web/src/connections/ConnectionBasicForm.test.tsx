@@ -707,6 +707,7 @@ describe("ConnectionBasicForm", () => {
     const savedState: ConnectionSavedState = {
       detail,
       keys: { status: "ready", value: [privateKey, secondKey, unencryptedKey] },
+      identityFileMissing: false,
       vault: {
         status: "ready",
         value: vaultStatus(),
@@ -870,6 +871,17 @@ describe("ConnectionBasicForm", () => {
     await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
     expect(screen.getByLabelText("SSH private key")).toBeDisabled();
     expect(screen.getByText(/custom IdentityFile path/i)).toBeInTheDocument();
+  });
+
+  it("says the key file is missing instead of calling it a custom path once the key was moved to the trash", async () => {
+    renderForm({
+      detail: buildDetail([{ line: 2, keyword: "IdentityFile", values: ["~/.ssh/id_work"], category: "basic", editable: true }]),
+      inventory: vi.fn().mockResolvedValue({ ...inventory, items: [secondKey] }),
+    });
+
+    expect(await screen.findByText(/^The file ~\/\.ssh\/id_work was not found\./)).toBeInTheDocument();
+    expect(screen.getByLabelText("SSH private key")).toHaveDisplayValue("~/.ssh/id_work");
+    expect(screen.queryByText(/custom IdentityFile path/i)).not.toBeInTheDocument();
   });
 
   it("clears a rejected password but preserves the connection draft", async () => {

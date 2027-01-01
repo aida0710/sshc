@@ -3768,6 +3768,8 @@ export const en = {
     "{path} is staged for this connection. Choose Save to apply it.",
   "conn.basicCustomKey":
     "This connection uses the custom IdentityFile path {path}. Edit it with Edit as text in the … menu.",
+  "conn.basicKeyFileMissing":
+    "The file {path} was not found. A key moved to the trash can be restored from Trash in SSH Keys. To use another key, change IdentityFile with Edit as text in the … menu.",
   "conn.basicComplexKey":
     "This connection has multiple direct IdentityFile values. Resolve them in Advanced.",
   "conn.basicRouteConfirmHeading": "Use saved credentials with the changed settings?",
