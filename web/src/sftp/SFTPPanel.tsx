@@ -170,7 +170,7 @@ export function SFTPPanel({
     onLoaded: (listing, { refresh, changed }) => {
       keepSelectionIn(listing.entries);
       setMenu(null);
-      search.setSearch(null);
+      search.leaveResults();
       if (changed) actions.dismissUndo();
       if (!refresh) editor.close();
     },

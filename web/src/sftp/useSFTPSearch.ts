@@ -77,13 +77,19 @@ export function useSFTPSearch({
     onResults?.(found.entries, { refresh });
   }
 
+  // leaveResults は、見せている検索結果を消す。欄に検索の語を残すと、絞り込みとして働き、次に見せるフォルダの行を隠す。
+  // 検索していないときに入力した絞り込みは、フォルダを移っても残す。
+  function leaveResults() {
+    if (latestSearch.current === null) return;
+    setSearch(null);
+    setFilter("");
+  }
+
   function endSearch() {
     abortRequest();
     if (search === null) return;
-    const root = search.root;
-    setSearch(null);
-    setFilter("");
-    void browser.load(root);
+    leaveResults();
+    void browser.load(search.root);
   }
 
   // refreshCurrent は、ペインが今見せているものを読み直す。検索結果の項目の名前を変えたり削除したりしたときに、見ていない
@@ -116,7 +122,7 @@ export function useSFTPSearch({
     searching,
     cancelSearch: abortRequest,
     search,
-    setSearch,
+    leaveResults,
     filter,
     setFilter,
     normalizedFilter,

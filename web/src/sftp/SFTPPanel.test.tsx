@@ -1831,6 +1831,38 @@ describe("SFTPPanel uploads", () => {
     expect(screen.queryByText(/matches for/)).not.toBeInTheDocument();
   });
 
+  describe("フォルダを開いたときの絞り込みの欄", () => {
+    const logs = { name: "logs", path: "/remote/logs", type: "directory", size: 0, mode: "0755", modifiedAt: "", revision: "logs" };
+    const inner = { ...logs, name: "inner.txt", path: "/remote/logs/inner.txt", type: "file", revision: "inner" };
+
+    beforeEach(async () => {
+      api.list.mockImplementation(async (_alias: string, path: string) => path === "/remote/logs"
+        ? { path, entries: [inner] }
+        : { path: "/remote", entries: [logs] });
+      api.search.mockResolvedValue({ path: "/remote", query: "logs", truncated: false, entries: [logs] });
+      render(<SFTPPanel aliases={["edge"]} showTransfers={false} />);
+      await chooseHost("edge");
+      await screen.findByRole("button", { name: "logs" });
+    });
+
+    it("検索結果のフォルダを開くと空になり、中の項目がすべて見える", async () => {
+      await userEvent.type(screen.getByRole("searchbox", { name: "Filter entries" }), "logs{Enter}");
+      await screen.findByText(/matches for/);
+      await userEvent.dblClick(screen.getByRole("button", { name: "logs" }));
+
+      expect(await screen.findByRole("button", { name: "inner.txt" })).toBeVisible();
+      expect(screen.getByRole("searchbox", { name: "Filter entries" })).toHaveValue("");
+    });
+
+    it("検索せずに絞り込んだフォルダを開くと、入力した語を残す", async () => {
+      await userEvent.type(screen.getByRole("searchbox", { name: "Filter entries" }), "logs");
+      await userEvent.dblClick(screen.getByRole("button", { name: "logs" }));
+      await waitFor(() => expect(screen.getByTestId("sftp-current-path")).toHaveAttribute("data-path", "/remote/logs"));
+
+      expect(screen.getByRole("searchbox", { name: "Filter entries" })).toHaveValue("logs");
+    });
+  });
+
   it("renames a search result inside its own directory and stays in the results", async () => {
     api.list.mockResolvedValue({ path: "/srv", entries: [] });
     api.search.mockResolvedValue({
