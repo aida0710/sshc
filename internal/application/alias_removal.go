@@ -3,8 +3,9 @@ package application
 import "sshc/internal/config"
 
 // aliasesRemovedBy returns the concrete aliases whose Host declaration a
-// file_raw, block_raw or delete_hosts save removes from the edited file. An
-// alias the file still declares, even in another block, keeps its assignments.
+// file_raw, block_raw, delete_hosts or file_delete save removes from the edited
+// file. An alias the file still declares, even in another block, keeps its
+// assignments.
 func aliasesRemovedBy(request EditRequest) ([]string, error) {
 	if request.Kind == EditDeleteHosts {
 		return aliasesRemovedByHostDeletes(request)
@@ -23,6 +24,8 @@ func aliasesRemovedBy(request EditRequest) ([]string, error) {
 		if err := ReplaceBlock(after, block, request.Raw); err != nil {
 			return nil, err
 		}
+	case EditFileDelete:
+		after = config.Parse(nil)
 	default:
 		return nil, nil
 	}

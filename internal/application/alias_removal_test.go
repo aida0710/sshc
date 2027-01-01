@@ -3,6 +3,8 @@ package application
 import (
 	"crypto/rand"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -131,5 +133,35 @@ func TestDeletingSeveralHostsDropsTheirStartupsAndKeepsTheRest(t *testing.T) {
 	}
 	if !harness.hasStartup(t, "other") {
 		t.Fatal("deleting two hosts dropped the startup snippet of the one left")
+	}
+}
+
+func TestDeletingAFileDropsTheStartupsOfItsHostsUntilTheDeletionIsUndone(t *testing.T) {
+	const deletedHost = "Host edge\n\tHostName edge.example\n"
+	harness := newStartupRemovalHarness(t, "Include work/edge.conf\n\nHost other\n\tHostName other.example\n", "edge", "other")
+	folder := filepath.Join(harness.workspace.Root(), "work")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "edge.conf"), []byte(deletedHost), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	deleted, err := harness.service.SaveWithSecrets(EditRequest{Kind: EditFileDelete, Path: "work/edge.conf", Base: deletedHost})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if harness.hasStartup(t, "edge") {
+		t.Error("deleting the file of edge kept its startup snippet")
+	}
+	if !harness.hasStartup(t, "other") {
+		t.Error("deleting the file of edge dropped the startup snippet of other")
+	}
+
+	if _, err := harness.service.UndoChange(deleted.TransactionID); err != nil {
+		t.Fatalf("UndoChange = %v", err)
+	}
+	if !harness.hasStartup(t, "edge") {
+		t.Error("undoing the deletion did not bring back the startup snippet of edge")
 	}
 }
