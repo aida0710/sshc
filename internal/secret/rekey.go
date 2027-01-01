@@ -220,14 +220,20 @@ func (s *Service) reSealKeyBoundArtifacts(reSeal keyBoundReSeal) ([]storage.Chan
 		if entry.IsDir() || storage.IsTemporaryName(entry.Name()) || !s.workspace.IsBackupPath(path) {
 			return nil
 		}
+		if isFileManagerMetadata(entry.Name()) {
+			sealed, prefixErr := startsWithEnvelopeMagic(path)
+			if prefixErr != nil {
+				return prefixErr
+			}
+			// 名前だけでは飛ばさない。~/.ssh にある同じ名前のファイルを sshc が控えたものなら、
+			// 暗号化してあり、前の鍵のまま残すと開けなくなる。
+			if !sealed {
+				return nil
+			}
+		}
 		body, readErr := s.workspace.ReadTransactionFile(path)
 		if readErr != nil {
 			return readErr
-		}
-		// 名前だけでは飛ばさない。~/.ssh にある同じ名前のファイルを sshc が控えたものなら、
-		// 暗号化してあり、前の鍵のまま残すと開けなくなる。
-		if isFileManagerMetadata(entry.Name()) && !envelope.HasMagic(body) {
-			return nil
 		}
 		resealed, sealErr := s.reSealBackup(path, body, reSeal)
 		if sealErr != nil {
@@ -269,6 +275,19 @@ func isFileManagerMetadata(name string) bool {
 	return slices.ContainsFunc(fileManagerMetadataNames, func(metadata string) bool {
 		return strings.EqualFold(metadata, name)
 	})
+}
+
+// startsWithEnvelopeMagic は、path のファイルが envelope の magic で始まるかを返す。
+//
+// workspace を通さずに読む。Windows の workspace は、sshc のフォルダの下のファイルを、DACL が保護されて
+// いなければ断る。エクスプローラーが作るファイルの DACL は親から継承したもので、必ず断られるため、
+// sshc の書いたファイルかを見分けられない。
+func startsWithEnvelopeMagic(path string) (bool, error) {
+	prefix, err := storage.ReadFilePrefix(storage.OSFileSystem{}, path, envelope.MagicLength)
+	if err != nil {
+		return false, err
+	}
+	return envelope.HasMagic(prefix), nil
 }
 
 func openWithKnownGeneration(sealed []byte, previous envelope.Key, passphrase string) ([]byte, error) {
