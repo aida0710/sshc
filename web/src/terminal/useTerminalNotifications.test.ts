@@ -248,13 +248,15 @@ describe("useTerminalNotifications", () => {
       const mirage = { terminalSessions: () => answerOfMirage() } as unknown as TerminalSessionsApi;
       const thisMachine = { terminalSessions: async () => listing() } as unknown as TerminalSessionsApi;
       const openNotifiedSession = vi.fn();
+      // 初期値の型を先に決める。renderHook は初期値から引数の型を決めるので、文字列だけにすると、あとで null を渡せない。
+      const onMirage: { engine: string | null } = { engine: "mirage" };
       const { result, rerender } = renderHook(({ engine }: { engine: string | null }) => {
         const listed = useTerminalSessions(engine === null ? thisMachine : mirage, translate);
         const unread = useTerminalNotifications(listed.sessions, {
           activeSessionId: null, listReceived: listed.listReceived, runTarget: engine, others: noOthers, t: translate, openNotifiedSession,
         });
         return { listed, unread };
-      }, { initialProps: { engine: "mirage" } });
+      }, { initialProps: onMirage });
       await waitFor(() => expect(result.current.listed.listReceived).toBe(true));
       answerOfMirage = async () => listing(notified(1));
       await act(async () => { await result.current.listed.refresh(); });

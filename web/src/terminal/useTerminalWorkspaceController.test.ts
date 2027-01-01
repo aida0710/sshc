@@ -218,6 +218,8 @@ describe("useTerminalWorkspaceController", () => {
     });
     const refresh = vi.fn().mockResolvedValue(undefined);
     const navigate = vi.fn();
+    // 初期値の型を先に決める。renderHook は初期値から引数の型を決めるので、文字列だけにすると、あとで null を渡せない。
+    const onMirage: { runTarget: string | null; list: TerminalSession[] } = { runTarget: "mirage", list: [session("m1")] };
     const { result, rerender } = renderHook(({ runTarget, list }: { runTarget: string | null; list: TerminalSession[] }) => useTerminalWorkspaceController({
       runTarget,
       terminalSessions: { closed: [], sessions: list, maxSessions: 50, refresh, open, openEach } as unknown as TerminalSessionsState,
@@ -225,7 +227,7 @@ describe("useTerminalWorkspaceController", () => {
       section: "Files",
       navigate,
       closeNavigation: () => undefined,
-    }), { initialProps: { runTarget: "mirage", list: [session("m1")] } });
+    }), { initialProps: onMirage });
     await waitFor(() => expect(result.current.activeSessionId).toBe("m1"));
     let opening: Promise<unknown> = Promise.resolve();
     act(() => { opening = start(result.current); });
