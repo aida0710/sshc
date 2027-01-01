@@ -1176,6 +1176,74 @@ describe("ConnectionsPage", () => {
     await act(async () => finishListReload());
   });
 
+  describe("changing the connection name in the block text", () => {
+    const edgeHost = { ...overview.hosts[0]!, identity: { path: "config", alias: "edge" }, patterns: ["edge"], line: 4 };
+    const renamedHost = { ...overview.hosts[0]!, identity: { path: "config", alias: "bastion2" }, patterns: ["bastion2"] };
+
+    // saveBlockText は、bastion のブロックをテキストで書き換えて保存する。hostsAfterwards は、保存したあとの一覧である。
+    async function saveBlockText(hostsAfterwards: typeof overview.hosts) {
+      const user = userEvent.setup();
+      vi.mocked(configApi.overview).mockResolvedValue({ ...overview, hosts: [...overview.hosts, edgeHost] });
+      vi.mocked(configApi.save).mockImplementation(async () => {
+        vi.mocked(configApi.overview).mockResolvedValue({ ...overview, hosts: hostsAfterwards });
+        vi.mocked(configApi.host).mockImplementation(async (_path, alias) => {
+          if (alias !== "bastion2") throw new ApiError("host_not_found", 404, { code: "host_not_found", message: "not found" });
+          return { ...detail, form: { ...detail.form, entry: renamedHost, raw: "Host bastion2\n\tPort 22\n" } } as never;
+        });
+        return { transactionId: "t1", written: ["config"], preview: { operation: "config.block_raw", diffs: [] } };
+      });
+      render(<RoutedConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+
+      await user.click(await screen.findByRole("button", { name: /^bastion/ }));
+      await chooseConnectionAction(user, "bastion", "Edit as text");
+      await user.type(screen.getByLabelText(/Block text/), "\tCompression yes\n");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+    }
+
+    it("opens the connection under its new name, in the list and the URL too", async () => {
+      await saveBlockText([renamedHost, edgeHost]);
+
+      expect(await screen.findByRole("region", { name: "bastion2" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "bastion2" })).toBeInTheDocument();
+      expect(window.location.search).toContain("host=bastion2");
+      expect(screen.getByRole("button", { name: "Connect" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "Reload saved connection" })).not.toBeInTheDocument();
+    });
+
+    it("closes the connection when no new name can be told, instead of offering a reload that always fails", async () => {
+      await saveBlockText([edgeHost]);
+
+      await waitFor(() => expect(window.location.search).toBe(""));
+      expect(await screen.findByRole("heading", { name: "Choose a connection" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^bastion/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Reload saved connection" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("shows the list as it was saved even when another connection was chosen while it was read again", async () => {
+    const user = userEvent.setup();
+    const edgeHost = { ...overview.hosts[0]!, identity: { path: "config", alias: "edge" }, patterns: ["edge"], line: 4 };
+    let finishListReload: () => void = () => undefined;
+    vi.mocked(configApi.overview)
+      .mockResolvedValueOnce({ ...overview, hosts: [...overview.hosts, edgeHost] })
+      .mockImplementation(() => new Promise((resolve) => {
+        finishListReload = () => resolve({ ...overview, hosts: [{ ...overview.hosts[0]!, hostName: "192.0.2.40" }, edgeHost] });
+      }));
+    vi.mocked(configApi.updateConnection).mockResolvedValue({
+      transactionId: "t1", written: ["config"], preview: { operation: "connection.update", diffs: [] },
+    });
+    render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+
+    await user.click(await screen.findByRole("button", { name: /^bastion/ }));
+    await user.type(await screen.findByLabelText("Host name or IP address"), "192.0.2.40");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(configApi.overview).toHaveBeenCalledTimes(2));
+    await user.click(screen.getByRole("button", { name: /^edge/ }));
+    await act(async () => finishListReload());
+
+    expect(await within(screen.getByRole("navigation", { name: "Connections" })).findByTitle("192.0.2.40")).toBeInTheDocument();
+  });
+
   it("keeps the saved Basic values on screen while the saved connection is read again", async () => {
     const user = userEvent.setup();
     const { finishListReload } = renderWhileTheListReloads();

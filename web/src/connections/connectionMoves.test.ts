@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Overview } from "../api/config";
-import { groupAfterRename, movedHostIdentity } from "./connectionMoves";
+import { groupAfterRename, identityAfterBlockEdit, movedHostIdentity } from "./connectionMoves";
 
 const overview = {
   hosts: [
@@ -17,6 +17,27 @@ describe("movedHostIdentity", () => {
   it("is undefined when the refreshed overview does not show the host there", () => {
     expect(movedHostIdentity(overview, "db", "staging")).toBeUndefined();
     expect(movedHostIdentity(null, "db", "prod")).toBeUndefined();
+  });
+});
+
+describe("identityAfterBlockEdit", () => {
+  const edited = { path: "config", alias: "web" };
+  const listing = (...identities: { path: string; alias: string }[]) => ({ hosts: identities.map((identity) => ({ identity })) }) as unknown as Overview;
+  const before = listing(edited, { path: "config", alias: "db" });
+
+  it("is the one connection that appeared in the same file", () => {
+    const after = listing({ path: "config", alias: "web2" }, { path: "config", alias: "db" }, { path: "config.d/new", alias: "other" });
+    expect(identityAfterBlockEdit({ before, after, edited })).toEqual({ path: "config", alias: "web2" });
+  });
+
+  it("is null when the block took a name that was there already or names no connection", () => {
+    expect(identityAfterBlockEdit({ before, after: listing({ path: "config", alias: "db" }, { path: "config", alias: "db" }), edited })).toBeNull();
+    expect(identityAfterBlockEdit({ before, after: listing({ path: "", alias: "" }, { path: "config", alias: "db" }), edited })).toBeNull();
+  });
+
+  it("is null when several connections appeared, rather than a guess", () => {
+    const after = listing({ path: "config", alias: "web2" }, { path: "config", alias: "web3" });
+    expect(identityAfterBlockEdit({ before, after, edited })).toBeNull();
   });
 });
 
