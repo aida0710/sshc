@@ -163,6 +163,39 @@ describe("SecretsPanel", () => {
     await waitFor(() => expect(screen.queryByText("A credential with that name already exists. Choose another name.")).not.toBeInTheDocument());
   });
 
+  it.each([
+    [
+      "画面を開いたあとにほかで追加された名前なら、上書きせずに断る",
+      () => Promise.resolve({
+        credentials: [{ kind: "password", name: "pelican-vm", uses: [], hosts: [] }],
+        dedicatedKeyPassphrases: [], keyHostUsageComplete: true,
+      }),
+      "A credential with that name already exists. Choose another name.",
+    ],
+    [
+      "今ある名前を読み直せなければ、上書きを防げないので保存しない",
+      () => Promise.reject(new ApiError("vault_failed", 500, null)),
+      "The credential could not be saved.",
+    ],
+  ])("［追加］で保存するとき、%s", async (_, readAgain, message) => {
+    const user = userEvent.setup();
+    const credentials = vi.fn()
+      .mockResolvedValueOnce({ credentials: [], dedicatedKeyPassphrases: [], keyHostUsageComplete: true })
+      .mockImplementation(readAgain);
+    const api = buildApi({ credentials });
+    render(<SecretsPanel api={api} kind="password" />);
+
+    await user.click(await screen.findByRole("button", { name: "Add" }));
+    const form = screen.getByRole("region", { name: "Add an account password" });
+    await user.type(within(form).getByLabelText("Name"), "pelican-vm");
+    await user.type(within(form).getByLabelText("Password"), "s3cret");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(api.storeCredential).not.toHaveBeenCalled();
+    expect(within(form).getByLabelText("Password")).toHaveValue("s3cret");
+  });
+
   it("adds a name that only another kind, or a passphrase kept for one key, has", async () => {
     const user = userEvent.setup();
     const api = buildApi();

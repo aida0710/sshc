@@ -156,10 +156,18 @@ export function SecretsPanel({
     }).catch(() => setError(t("secrets.failed")));
   }
 
-  // 保存の API は、同じ名前があれば値を置き換える。［追加］で前の値を失わせないよう、送る前に断る。
+  // 保存の API は、同じ名前があれば値を置き換える。［追加］で前の値を失わせないよう、送る前に断る。画面の一覧には、
+  // 開いたあとにほかのブラウザや CLI で追加された名前が無いので、読み直した一覧で確かめる。
   async function storeNewCredential(name: string, secret: string): Promise<boolean> {
-    if (rows.some((row) => row.source === "named" && row.name === name)) {
-      setError(t("secrets.nameExists"));
+    try {
+      const latest = await api.credentials();
+      setCredentialList(latest);
+      if (latest.credentials.some((credential) => credential.kind === kind && credential.name === name)) {
+        setError(t("secrets.nameExists"));
+        return false;
+      }
+    } catch (caught) {
+      setError(credentialFailure(t, caught, "secrets.storeFailed"));
       return false;
     }
     const stored = await run(() => api.storeCredential(kind, name, secret), "secrets.storeFailed");
