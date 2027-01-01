@@ -232,4 +232,29 @@ describe("TerminalPortForwards", () => {
     // 始めたことは、ダイアログに残さずトーストで知らせる。
     expect(await screen.findByText("The forwarding is active and was saved to the connection.")).toBeVisible();
   });
+
+  it("同じポートの転送が設定にあって保存を断られると、開始したことと、重なる行を出す", async () => {
+    const forward = {
+      id: "pf-1", kind: "dynamic", listen: "127.0.0.1:1080", to: "",
+      problem: "", temporary: true,
+    };
+    const api = {
+      startTerminalForward: vi.fn().mockResolvedValue(listed([forward])),
+      retryTerminalForward: vi.fn(), stopTerminalForward: vi.fn(),
+    };
+    const saveApi = {
+      overview: vi.fn().mockResolvedValue({ hosts: [{ identity: { path: "connections/work.conf", alias: "bastion" } }] }),
+      host: vi.fn().mockResolvedValue({ file: { contents: "Host bastion\n\tLocalForward 1080 127.0.0.1:80\n" } }),
+      save: vi.fn().mockRejectedValue(new ApiError("forward_port_repeated", 422, {
+        code: "forward_port_repeated", message: "request rejected", detail: "1080", directive: "LocalForward", line: 2,
+      })),
+    };
+    render(<LanguageProvider><ToastProvider><TerminalPortForwards session={session} api={api} saveApi={saveApi as never} onClose={vi.fn()} /></ToastProvider></LanguageProvider>);
+    await userEvent.selectOptions(screen.getByLabelText("Type"), "dynamic");
+    await userEvent.type(screen.getByLabelText("Local port"), "1080");
+    await userEvent.click(screen.getByRole("checkbox", { name: /Save to this connection/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Start" }));
+
+    expect(await screen.findByText(/The forwarding started, but it could not be saved.*line 2 of the configuration file \(LocalForward\) already listens on port 1080/)).toBeVisible();
+  });
 });

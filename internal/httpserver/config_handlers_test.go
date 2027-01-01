@@ -337,6 +337,32 @@ func TestErrorBodiesCarryLocationsNeverConfigurationText(t *testing.T) {
 	}
 }
 
+func TestSavingASecondForwardOnTheSamePortNamesTheLineOfTheFirst(t *testing.T) {
+	harness := newConfigHarness(t)
+	forwarding := handlerConfig + "\nHost tunnel\n\tLocalForward 8080 127.0.0.1:80\n"
+	if err := os.WriteFile(filepath.Join(harness.root, "config"), []byte(forwarding), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	response := harness.call(t, http.MethodPost, "/api/v1/config/save", application.EditRequest{
+		Kind: application.EditHostFields, Path: "config", Base: forwarding, Alias: "tunnel",
+		Fields: []application.FieldEdit{{Action: application.ActionAdd, Keyword: "DynamicForward", Values: []string{"8080"}}},
+	}, true, true)
+
+	var payload problemPayload
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	firstLine := strings.Count(forwarding, "\n")
+	if response.Code != http.StatusUnprocessableEntity || payload.Code != "forward_port_repeated" || payload.Detail != "8080" ||
+		payload.Directive != "LocalForward" || payload.Line != firstLine {
+		t.Fatalf("status = %d, payload = %#v, want LocalForward on line %d", response.Code, payload, firstLine)
+	}
+	if contents, err := os.ReadFile(filepath.Join(harness.root, "config")); err != nil || string(contents) != forwarding {
+		t.Fatalf("the refused save changed the file: %q, %v", contents, err)
+	}
+}
+
 func TestSaveReportsAConflictWithBothSides(t *testing.T) {
 	harness := newConfigHarness(t)
 	if err := os.WriteFile(filepath.Join(harness.root, "config"), []byte(handlerConfig+"Host later\n"), 0o600); err != nil {

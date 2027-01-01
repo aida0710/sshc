@@ -553,11 +553,7 @@ func parseForwards(values effective.Values) ([]ForwardSpec, []Notice) {
 	var specs []ForwardSpec
 	var notices []Notice
 
-	for keyword, parse := range map[string]func(string) (ForwardSpec, error){
-		"localforward":   ParseLocalForward,
-		"remoteforward":  ParseRemoteForward,
-		"dynamicforward": ParseDynamicForward,
-	} {
+	for keyword, parse := range forwardParsers {
 		for _, entry := range values.All(keyword) {
 			if strings.EqualFold(strings.TrimSpace(entry), "none") {
 				continue

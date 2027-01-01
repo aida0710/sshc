@@ -1535,6 +1535,7 @@ export const ja = {
   "terminal.forwardInvalid": "転送の種類、ポート、転送先を確認してください。",
   "terminal.forwardSaveFailed":
     "転送は開始しましたが、接続設定へ保存できませんでした。",
+  "terminal.forwardSaveRefused": "転送は開始しましたが、接続設定へ保存できませんでした。{reason}",
   "terminal.forwardFailed": "ポート転送の操作を完了できませんでした。",
   "terminal.forwardProblem.addressInUse": "ローカルのポートはすでに使われています。",
   "terminal.forwardProblem.permissionDenied": "ローカルのポートを開く権限がありません。",
@@ -2713,6 +2714,8 @@ export const ja = {
     "保存する変更がありません。",
   "refusal.file_too_large":
     "ファイルが大きすぎるため保存できません。",
+  "refusal.forward_port_repeated": "ポート{port}で待ち受ける転送が重なるため、保存していません。1つを残して削除してください。",
+  "refusal.forward_port_repeated_at": "ポート{port}で待ち受ける転送が、設定ファイルの{line}行目（{keyword}）にもあるため、保存していません。どちらかを削除するか、ポートを変更してください。",
   "refusal.group_blocked":
     "グループの鍵を移せないため、何も書き込んでいません。{reasons}",
   "refusal.group_exists":
@@ -3905,6 +3908,9 @@ export const ja = {
   "forwardRoute.connectsFrom": "{machine}から接続",
   "forwardRoute.chosenByApp": "アプリが指定する宛先",
   "conn.forwardInvalidPort": "1〜65535のポートを入力してください。",
+  "conn.forwardLocalPortRepeated": "ローカルポート{port}で待ち受ける転送が重なっています（{forwards}）。1つを残して削除してください。",
+  "conn.forwardServerPortRepeated": "SSH接続先のポート{port}で待ち受ける転送が重なっています（{forwards}）。1つを残して削除してください。",
+  "conn.forwardSeparator": "、",
   "conn.forwardInvalidDestination":
     "転送先をhost:portの形式で入力してください。",
   "conn.advancedRawBlocksFields":

@@ -1534,6 +1534,7 @@ export const en = {
     "Check the forwarding type, port, and destination.",
   "terminal.forwardSaveFailed":
     "The forwarding started, but it could not be saved to the connection.",
+  "terminal.forwardSaveRefused": "The forwarding started, but it could not be saved to the connection. {reason}",
   "terminal.forwardFailed": "The forwarding operation could not be completed.",
   "terminal.forwardProblem.addressInUse": "The local port is already in use.",
   "terminal.forwardProblem.permissionDenied": "Opening the local port is not permitted.",
@@ -2715,6 +2716,8 @@ export const en = {
     "There is nothing to save.",
   "refusal.file_too_large":
     "The file is too large to save.",
+  "refusal.forward_port_repeated": "Nothing was saved, because more than one forward would listen on port {port}. Keep one and remove the rest.",
+  "refusal.forward_port_repeated_at": "Nothing was saved, because line {line} of the configuration file ({keyword}) already listens on port {port}. Remove one of the two, or change the port.",
   "refusal.group_blocked":
     "The keys of the group cannot move, so nothing was written. {reasons}",
   "refusal.group_exists":
@@ -3917,6 +3920,9 @@ export const en = {
   "forwardRoute.connectsFrom": "Connects from {machine}",
   "forwardRoute.chosenByApp": "Address chosen by the application",
   "conn.forwardInvalidPort": "Enter a port from 1 to 65535.",
+  "conn.forwardLocalPortRepeated": "More than one forward listens on local port {port} ({forwards}). Keep one and remove the rest.",
+  "conn.forwardServerPortRepeated": "More than one forward listens on port {port} of the SSH server ({forwards}). Keep one and remove the rest.",
+  "conn.forwardSeparator": ", ",
   "conn.forwardInvalidDestination": "Enter the destination as host:port.",
   "conn.advancedRawBlocksFields":
     "Raw has unsaved changes. Discard or save it before editing directives.",

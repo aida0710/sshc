@@ -30,4 +30,10 @@ describe("saveProblemMessage", () => {
   it("points at the field of a value the Basic tab explains under it", () => {
     expect(said({ code: "connection_hostname_invalid" })).toContain("See the reason shown with the field below.");
   });
+
+  it("同じポートで待ち受けるもう1つの転送が、ファイルのどの行かを出す", () => {
+    const refused = { code: "forward_port_repeated", detail: "8080" };
+    expect(said({ ...refused, directive: "LocalForward", line: 12 })).toContain("line 12 of the configuration file (LocalForward) already listens on port 8080");
+    expect(said(refused)).toContain("more than one forward would listen on port 8080");
+  });
 });
