@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { monospaceTextEms } from "../ui/monospaceTextWidth";
+import { monospaceTextEms, wideCharacterCount } from "../ui/monospaceTextWidth";
 import { keyLook } from "./keyBarCatalog";
 import type { KeyBarKey } from "./keySequences";
 
@@ -12,22 +12,28 @@ export type KeyGrid = { minimumColumnWidth: number; fontSize: number };
 // keyGap は、キーの左右の透明な線（keyBarStyles.ts の keyBarKeyGap）を合わせた幅（px）である。
 const keyGap = 4;
 
-function keyNameEms(key: KeyBarKey): number {
+// keyName は、キーに出す名前である。アイコンのキーでは空になる。
+function keyName(key: KeyBarKey): string {
   const { face } = keyLook(key);
-  return face.kind === "text" ? monospaceTextEms(face.text) : 0;
+  return face.kind === "text" ? face.text : "";
 }
 
 // keyColumns は、キー key が grid で使う列の数である。アイコンのキーと、用意した名前（長くて Ctrl や Home の4文字）の
 // キーは1列に収まる。
 export function keyColumns(key: KeyBarKey, grid: KeyGrid): number {
-  return Math.max(Math.ceil((keyNameEms(key) * grid.fontSize + keyGap) / grid.minimumColumnWidth), 1);
+  return Math.max(Math.ceil((monospaceTextEms(keyName(key)) * grid.fontSize + keyGap) / grid.minimumColumnWidth), 1);
 }
 
 // keyColumnStyle は、キーを keyColumns の列に広げ、OS の拡大で字をどこまで大きくできるかを index.css の
 // .sshc-key-letters に伝える。
 export function keyColumnStyle(key: KeyBarKey, grid: KeyGrid): CSSProperties {
-  const nameEms = keyNameEms(key);
-  if (nameEms === 0) return {};
+  const name = keyName(key);
+  if (name === "") return {};
   const columns = keyColumns(key, grid);
-  return { gridColumn: `span ${columns}`, "--key-columns": columns, "--key-name-ems": nameEms } as CSSProperties;
+  return {
+    gridColumn: `span ${columns}`,
+    "--key-columns": columns,
+    "--key-name-ems": monospaceTextEms(name),
+    "--key-name-wide-characters": wideCharacterCount(name),
+  } as CSSProperties;
 }

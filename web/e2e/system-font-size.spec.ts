@@ -73,6 +73,11 @@ test("上限の8文字の名前を付けたキーは、OSのフォントサイ�
   expect(await overflowingKeys(keyBar.getByRole("button"))).toEqual([]);
   await enlargeText(page, 2);
   expect(await overflowingKeys(keyBar.getByRole("button"))).toEqual([]);
+
+  await page.goto(new URL("/settings/keybar", page.url()).href);
+  for (const name of longestKeyNames) await expect(arranged.filter({ hasText: name })).toHaveCount(2);
+  await enlargeText(page, 2);
+  expect(await overflowingKeys(arranged)).toEqual([]);
 });
 
 test("OSのフォントサイズが標準なら、キーの字の大きさは、キーの幅によらず変わらない", async ({ page, installation }) => {

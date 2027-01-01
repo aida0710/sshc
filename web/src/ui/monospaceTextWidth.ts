@@ -18,3 +18,9 @@ function characterEms(character: string): number {
 export function monospaceTextEms(text: string): number {
   return Array.from(text).reduce((ems, character) => ems + characterEms(character), 0);
 }
+
+// wideCharacterCount は、text のうち、半角の字より幅の広い字（全角の字と絵文字）の数を返す。同梱の等幅のフォントに
+// 無い字なので、OS のフォントで描かれる。
+export function wideCharacterCount(text: string): number {
+  return Array.from(text).filter((character) => characterEms(character) > narrowCharacterEms).length;
+}
