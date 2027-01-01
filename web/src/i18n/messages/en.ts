@@ -3922,6 +3922,7 @@ export const en = {
   "host.unbalancedQuote":
     "A value has a quote that is not closed. Close it, or put a backslash before a quote you want to keep as a character.",
   "host.needsKeyword": "A directive needs a keyword.",
+  "host.needsValue": "Enter a value for {keyword}.",
   "host.dangerousField":
     "{keyword} can run a command when OpenSSH evaluates this host. It is stored as written and never executed here.",
   "host.keep": "Keep",

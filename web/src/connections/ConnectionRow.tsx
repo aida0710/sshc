@@ -35,6 +35,9 @@ type ConnectionRowProps = {
   choosing: boolean;
   // スマホの選択中は、行の先頭にチェックを出す。
   showCheckbox: boolean;
+  // longPressChooses は、タッチの長押しが行を選ぶか（スマホの組み方）。選ばない PC の組み方では、長押しでも右クリックと
+  // 同じメニューを開く。
+  longPressChooses: boolean;
   draggable: boolean;
   menuItems: readonly ActionMenuItem[];
   menuOpen: boolean;
@@ -49,7 +52,7 @@ type ConnectionRowProps = {
 // ConnectionRow は、接続先の一覧の1行（開く・選ぶボタンと、その接続先の「…」）である。
 export function ConnectionRow({
   host, columns, os, colour, tags, vpn, duplicateAlias, descriptionId,
-  opened, chosen, choosing, showCheckbox, draggable,
+  opened, chosen, choosing, showCheckbox, longPressChooses, draggable,
   menuItems, menuOpen, onMenuOpenChange,
   onClick, onPointerDown, onPointerEnd, onDragStart, onDragEnd,
 }: ConnectionRowProps) {
@@ -68,8 +71,7 @@ export function ConnectionRow({
     <li
       className="group/row relative"
       onContextMenu={menuItems.length === 0 ? undefined : (event) => {
-        // タッチの長押しは選択に使うので、メニューは開かない。
-        if ((event.nativeEvent as globalThis.PointerEvent).pointerType === "touch") return;
+        if (longPressChooses && (event.nativeEvent as globalThis.PointerEvent).pointerType === "touch") return;
         event.preventDefault();
         onMenuOpenChange(true);
       }}

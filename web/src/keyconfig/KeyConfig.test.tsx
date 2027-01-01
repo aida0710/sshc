@@ -169,6 +169,11 @@ describe("application shortcuts", () => {
     expect(currentBindings().home).toEqual(["F2"]);
   });
 
+  it("lets shortcuts through while the only dialog left is in a section that is not shown", () => {
+    render(<div style={{ display: "none" }}><div role="dialog" aria-modal="true" /></div>);
+    expect(shortcutsBlocked(new KeyboardEvent("keydown"))).toBe(false);
+  });
+
   it("keeps shortcuts out of modal dialogs and the binding editor", () => {
     const view = render(<div role="dialog" aria-modal="true" />);
     expect(shortcutsBlocked(new KeyboardEvent("keydown"))).toBe(true);

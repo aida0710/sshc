@@ -1,6 +1,7 @@
 import { isValidShortcutChord } from "../rules/shortcutChord";
 import { shortcutActions } from "../rules/shortcuts.generated";
 import { isImeComposing } from "../ui/imeComposition";
+import { visibleModalDialogs } from "../ui/visibleModalDialogs";
 
 export { shortcutActions };
 export type ShortcutAction = (typeof shortcutActions)[number];
@@ -89,5 +90,5 @@ export function matchesShortcut(event: KeyboardEvent, action: ShortcutAction, bi
 export function shortcutsBlocked(event: KeyboardEvent): boolean {
   return event.defaultPrevented || isImeComposing(event) ||
     (event.target instanceof Element && event.target.closest("[data-shortcut-editor]") !== null) ||
-    document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]') !== null;
+    visibleModalDialogs().length > 0;
 }

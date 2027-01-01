@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { Activity, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { Terminal } from "@xterm/xterm";
 import { terminalSessionsApi, type TerminalSession, type TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
@@ -887,6 +887,10 @@ export function TerminalView({
     </ConversationImageLoaderContext.Provider>
   );
 
+  // overlayMode は、ターミナルから開いたダイアログ、メニュー、吹き出しを出しておくかである。ほかの区画やセッションへ移った
+  // あいだ、ターミナルは CSS で隠すだけなので、body に出したものは移った先の上に残る。入力の途中の文は、戻るまで持つ。
+  const overlayMode = inPane && onScreen ? "visible" : "hidden";
+
   // 列に描くのは、選んでいるペインのターミナルだけである。ほかのペインと、後ろに隠したセッションは描かない。
   const sessionDetails = detailsColumn === null || detailsColumn.slot === null || !active || !inPane ? null : createPortal(
     <SessionDetails
@@ -946,38 +950,40 @@ export function TerminalView({
         {splitPane === undefined ? null : (
           <PaneToolbar title={displayTitle} focusMode={splitPane.focusMode} onFocusMode={splitPane.onFocusMode} onRemove={splitPane.onRemove} />
         )}
-        {overflowOpen ? (
-          <TerminalOverflowMenu
-            {...(mobile && !chatCoversTerminal ? {
-              onSearch: search.toggle,
-            } : {})}
-            onSplit={onSplit}
-            splitPane={splitPane}
-            onRemoveFromSplit={onRemoveFromSplit}
-            splitRefusal={splitRefusal}
-            triggerRef={overflowTrigger}
-            osc52Enabled={osc52Enabled}
-            onQuickCommands={openQuickCommands}
-            onPortForwarding={session.kind === "ssh" ? () => setPortForwardsOpen(true) : undefined}
-            onOpenRemoteDirectory={browseDirectory}
-            sessionDetails={splitPane === undefined ? undefined : detailsColumn ?? undefined}
-            onCopyContext={() => assembled.current?.copy.copyContext()}
-            onCopyWithColors={() => assembled.current?.copy.copyWithColors()}
-            onSaveScrollback={() => assembled.current?.copy.saveScrollback()}
-            onReload={reloadInHeader ? undefined : reloadTerminal}
-            onToggleOsc52={async () => {
-              const next = !osc52Enabled;
-              try {
-                await onOsc52Change?.(next);
-                setOsc52Enabled(next);
-                setTerminalNotice(t(next ? "terminal.osc52Enabled" : "terminal.osc52Disabled"));
-              } catch {
-                setTerminalNotice(t("terminal.settingsSaveFailed"));
-              }
-            }}
-            onClose={() => setOverflowOpen(false)}
-          />
-        ) : null}
+        <Activity mode={overlayMode}>
+          {overflowOpen ? (
+            <TerminalOverflowMenu
+              {...(mobile && !chatCoversTerminal ? {
+                onSearch: search.toggle,
+              } : {})}
+              onSplit={onSplit}
+              splitPane={splitPane}
+              onRemoveFromSplit={onRemoveFromSplit}
+              splitRefusal={splitRefusal}
+              triggerRef={overflowTrigger}
+              osc52Enabled={osc52Enabled}
+              onQuickCommands={openQuickCommands}
+              onPortForwarding={session.kind === "ssh" ? () => setPortForwardsOpen(true) : undefined}
+              onOpenRemoteDirectory={browseDirectory}
+              sessionDetails={splitPane === undefined ? undefined : detailsColumn ?? undefined}
+              onCopyContext={() => assembled.current?.copy.copyContext()}
+              onCopyWithColors={() => assembled.current?.copy.copyWithColors()}
+              onSaveScrollback={() => assembled.current?.copy.saveScrollback()}
+              onReload={reloadInHeader ? undefined : reloadTerminal}
+              onToggleOsc52={async () => {
+                const next = !osc52Enabled;
+                try {
+                  await onOsc52Change?.(next);
+                  setOsc52Enabled(next);
+                  setTerminalNotice(t(next ? "terminal.osc52Enabled" : "terminal.osc52Disabled"));
+                } catch {
+                  setTerminalNotice(t("terminal.settingsSaveFailed"));
+                }
+              }}
+              onClose={() => setOverflowOpen(false)}
+            />
+          ) : null}
+        </Activity>
         <TerminalProgressBar progress={headerProgress({
           reported: programProgress,
           // 一覧の行と同じく、つながっていて問題の無いあいだの知らせだけを使う。
@@ -1058,73 +1064,75 @@ export function TerminalView({
         <aside aria-label={t("conversation.log")} className="w-[42%] min-w-80 max-w-[640px] border-l border-line">{conversationPanel(conversation.conversation)}</aside>
       ) : null}
       </div>
-      {portForwardsOpen ? (
-        <TerminalPortForwards
-          session={session}
-          api={forwardApi}
-          isRunTargetSession={runTarget !== undefined}
-          {...(onForwardsChanged === undefined ? {} : { onChanged: onForwardsChanged })}
-          onClose={() => setPortForwardsOpen(false)}
-        />
-      ) : null}
-      {commandMarks && pointedCommand !== null ? (
-        <TerminalCommandCard
-          block={pointedCommand.block}
-          home={session.presentation?.homeDirectory}
-          mark={pointedCommand.mark}
-          onCopy={() => assembled.current?.copy.copyCommandOutput(pointedCommand.block)}
-          onSave={() => assembled.current?.copy.saveCommandOutput(pointedCommand.block)}
-          onClose={commandCard.close}
-          onPointerEnter={commandCard.keep}
-          onPointerLeave={commandCard.leave}
-        />
-      ) : null}
-      {linkSelection === null ? null : (
-        <TerminalLinkPopover
-          selection={linkSelection}
-          opening={localhostLinks.openingOf(linkSelection.link.target)}
-          onOpen={(choice) => localhostLinks.open(linkSelection.link.target, choice)}
-          onClose={() => setLinkSelection(null)}
-        />
-      )}
       {inPane && onScreen ? <LocalhostForwardNotice notice={localhostLinks.notice} onStop={localhostLinks.stop} onDismiss={localhostLinks.dismiss} /> : null}
-      {pathPreview.previewAlias === undefined || pathPreview.shown === null ? null : (
-        <FilePreviewDialog
-          alias={pathPreview.previewAlias}
-          path={pathPreview.shown.path}
-          paths={pathPreview.shown.paths}
-          actions={pathPreview.fileActions}
-          onClose={pathPreview.close}
-        />
-      )}
-      {fontSizeToMakeDefault === null ? null : (
-        <FontSizeDefaultDialog
-          size={fontSizeToMakeDefault}
-          onSaved={() => {
-            setFontSizeToMakeDefault(null);
-            // 保存できてから一時的な大きさを解き、ティップに設定の大きさを出し直す。保存するあいだは、設定の店が
-            // 新しい大きさを先に出すので、もう設定の大きさで描いている。失敗して店が元の設定に戻すと、一時的な
-            // 大きさがまた効く。
-            zoom(null);
-          }}
-          onCancel={() => setFontSizeToMakeDefault(null)}
-        />
-      )}
-      {pendingPaste === null || pendingPaste.sessionId !== session.id ? null : (
-        <TerminalPasteDialog
-          target={subtitle}
-          text={pendingPaste.raw}
-          onCancel={() => setPendingPaste(null)}
-          onPaste={(raw) => {
-            setPendingPaste(null);
-            assembled.current?.paste(raw);
-            if (pendingPaste.fromComposer === true) {
-              assembled.current?.send("\r");
-              composer.setText("");
-            }
-          }}
-        />
-      )}
+      <Activity mode={overlayMode}>
+        {portForwardsOpen ? (
+          <TerminalPortForwards
+            session={session}
+            api={forwardApi}
+            isRunTargetSession={runTarget !== undefined}
+            {...(onForwardsChanged === undefined ? {} : { onChanged: onForwardsChanged })}
+            onClose={() => setPortForwardsOpen(false)}
+          />
+        ) : null}
+        {commandMarks && pointedCommand !== null ? (
+          <TerminalCommandCard
+            block={pointedCommand.block}
+            home={session.presentation?.homeDirectory}
+            mark={pointedCommand.mark}
+            onCopy={() => assembled.current?.copy.copyCommandOutput(pointedCommand.block)}
+            onSave={() => assembled.current?.copy.saveCommandOutput(pointedCommand.block)}
+            onClose={commandCard.close}
+            onPointerEnter={commandCard.keep}
+            onPointerLeave={commandCard.leave}
+          />
+        ) : null}
+        {linkSelection === null ? null : (
+          <TerminalLinkPopover
+            selection={linkSelection}
+            opening={localhostLinks.openingOf(linkSelection.link.target)}
+            onOpen={(choice) => localhostLinks.open(linkSelection.link.target, choice)}
+            onClose={() => setLinkSelection(null)}
+          />
+        )}
+        {pathPreview.previewAlias === undefined || pathPreview.shown === null ? null : (
+          <FilePreviewDialog
+            alias={pathPreview.previewAlias}
+            path={pathPreview.shown.path}
+            paths={pathPreview.shown.paths}
+            actions={pathPreview.fileActions}
+            onClose={pathPreview.close}
+          />
+        )}
+        {fontSizeToMakeDefault === null ? null : (
+          <FontSizeDefaultDialog
+            size={fontSizeToMakeDefault}
+            onSaved={() => {
+              setFontSizeToMakeDefault(null);
+              // 保存できてから一時的な大きさを解き、ティップに設定の大きさを出し直す。保存するあいだは、設定の店が
+              // 新しい大きさを先に出すので、もう設定の大きさで描いている。失敗して店が元の設定に戻すと、一時的な
+              // 大きさがまた効く。
+              zoom(null);
+            }}
+            onCancel={() => setFontSizeToMakeDefault(null)}
+          />
+        )}
+        {pendingPaste === null || pendingPaste.sessionId !== session.id ? null : (
+          <TerminalPasteDialog
+            target={subtitle}
+            text={pendingPaste.raw}
+            onCancel={() => setPendingPaste(null)}
+            onPaste={(raw) => {
+              setPendingPaste(null);
+              assembled.current?.paste(raw);
+              if (pendingPaste.fromComposer === true) {
+                assembled.current?.send("\r");
+                composer.setText("");
+              }
+            }}
+          />
+        )}
+      </Activity>
       <KeyBar
         modifiers={modifiers}
         onTap={holdModifier}
@@ -1155,20 +1163,22 @@ export function TerminalView({
         </div>
       ) : null}
       {/* スマホのチャットの後ろに隠れず、inert にもならないように、重なりの外に置く。 */}
-      {quickCommandsOpen ? (
-        <TerminalQuickCommands
-          // 開いたままパレットで別のスニペットを選んだら、そのスニペットで開き直す。
-          key={quickCommandSnippet}
-          session={session}
-          initialSnippetId={quickCommandSnippet}
-          initialCommand={quickCommandSelection}
-          returnFocusRef={overflowTrigger}
-          api={terminalCommandApiFor(runTarget)}
-          onClose={() => setQuickCommandsOpen(false)}
-          onCopied={() => setTerminalNotice(t("copy.done"))}
-          onOpenSnippet={onOpenSnippet}
-        />
-      ) : null}
+      <Activity mode={overlayMode}>
+        {quickCommandsOpen ? (
+          <TerminalQuickCommands
+            // 開いたままパレットで別のスニペットを選んだら、そのスニペットで開き直す。
+            key={quickCommandSnippet}
+            session={session}
+            initialSnippetId={quickCommandSnippet}
+            initialCommand={quickCommandSelection}
+            returnFocusRef={overflowTrigger}
+            api={terminalCommandApiFor(runTarget)}
+            onClose={() => setQuickCommandsOpen(false)}
+            onCopied={() => setTerminalNotice(t("copy.done"))}
+            onOpenSnippet={onOpenSnippet}
+          />
+        ) : null}
+      </Activity>
       </div>
     </section>
   );

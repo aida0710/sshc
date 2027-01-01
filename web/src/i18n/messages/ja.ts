@@ -3911,6 +3911,7 @@ export const ja = {
   "host.unbalancedQuote":
     "値の引用符が閉じていません。引用符を閉じるか、文字として残す引用符の前に\\を付けてください。",
   "host.needsKeyword": "ディレクティブにはキーワードが必要です。",
+  "host.needsValue": "{keyword}の値を入力してください。",
   "host.dangerousField":
     "{keyword}は、OpenSSHがこの接続先を評価するときにコマンドを実行する可能性があります。記述どおり保存され、ここで実行されることはありません。",
   "host.keep": "戻す",
