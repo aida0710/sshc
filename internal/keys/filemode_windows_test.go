@@ -39,6 +39,11 @@ func assertGeneratedKeyIsPrivate(t *testing.T, path string) {
 	assertRestrictedKeyPath(t, path)
 }
 
+func assertKeyDirectoryIsPrivate(t *testing.T, path string) {
+	t.Helper()
+	assertRestrictedKeyPath(t, path)
+}
+
 func tightenTrashSourceKey(t *testing.T, _ string) {
 	t.Helper()
 	// 「これ以上緩められない」という 0400 に当たる印は Windows には無い。移動が

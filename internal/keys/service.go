@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -240,13 +241,37 @@ func (service *Service) Algorithms(ctx context.Context) Catalogue {
 // HardwareCommand は、ハードウェアの方式に対する ssh-keygen の引数リストを返す。
 //
 // このコマンドはグループ配下のフルパスを指定するので、ユーザーが手で実行しても、
-// このアプリケーションが置いたであろう場所にちょうど鍵が置かれる。
+// このアプリケーションが置いたであろう場所にちょうど鍵が置かれる。ssh-keygen は保存先の
+// フォルダを作らないので、グループの鍵のフォルダがまだ無ければ、ここで作っておく。
 func (service *Service) HardwareCommand(algorithm Algorithm, fileName, group, comment string) ([]string, error) {
 	directory, err := service.groupDirectory(group)
 	if err != nil {
 		return nil, err
 	}
-	return HardwareCommand(algorithm, fileName, comment, service.absolutePath(directory))
+	command, err := HardwareCommand(algorithm, fileName, comment, service.absolutePath(directory))
+	if err != nil {
+		return nil, err
+	}
+	if group != "" {
+		if err := service.createMissingKeyDirectory(service.absolutePath(directory)); err != nil {
+			return nil, err
+		}
+	}
+	return command, nil
+}
+
+// createMissingKeyDirectory は、absolute のフォルダが無いときだけ作る。有るときにもコミットすると、
+// 何も変えない操作が履歴に並ぶ。
+func (service *Service) createMissingKeyDirectory(absolute string) error {
+	_, err := service.workspace.FileSystem().Lstat(absolute)
+	if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	_, err = service.transactions.Commit(storage.Request{
+		Operation:   "key.directory",
+		Directories: []storage.DirectoryCreate{{Path: absolute}},
+	})
+	return err
 }
 
 // groupDirectory はグループを検証し、その鍵が置かれるワークスペース相対の
