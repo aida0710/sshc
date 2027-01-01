@@ -19,14 +19,16 @@ func writeEntry(t *testing.T, workspace *storage.Workspace, contents string) {
 	}
 }
 
-func assertResolvedUser(t *testing.T, service *Service, alias, want string) {
+// assertConnectsAsAlice は、接続先 alias のユーザー名が、wildcardDefaults の bob ではなく、接続先に指定した alice に
+// なることを確かめる。
+func assertConnectsAsAlice(t *testing.T, service *Service, alias string) {
 	t.Helper()
 	values, err := service.ResolveConnection(alias)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := values.First("user"); got != want {
-		t.Errorf("User of %s = %q, want %q", alias, got, want)
+	if got := values.First("user"); got != "alice" {
+		t.Errorf("User of %s = %q, want alice", alias, got)
 	}
 }
 
@@ -42,7 +44,7 @@ func TestDuplicate最後にHostのワイルドカードがあっても元と同�
 		t.Fatal(err)
 	}
 
-	assertResolvedUser(t, service, "r100", "alice")
+	assertConnectsAsAlice(t, service, "r100")
 	want := original + "\n# 踏み台\nHost r100\n\tHostName 203.0.113.10\n\tUser alice\n\n" + wildcardDefaults
 	if got := readFile(t, workspace, entryFileName); got != want {
 		t.Errorf("config =\n%q\nwant\n%q", got, want)
@@ -55,7 +57,7 @@ func TestMoveグループなしへ移しても接続先のユーザー名は変�
 	declareGroup(t, service, "work")
 	const contents = "Host r100\n\tHostName 203.0.113.20\n\tUser alice\n"
 	path := writeGroupFile(t, workspace, "work", "r100.conf", contents)
-	assertResolvedUser(t, service, "r100", "alice")
+	assertConnectsAsAlice(t, service, "r100")
 
 	if _, err := service.Save(EditRequest{
 		Kind: EditMove, Path: path, Base: contents, Alias: "r100",
@@ -64,10 +66,10 @@ func TestMoveグループなしへ移しても接続先のユーザー名は変�
 		t.Fatal(err)
 	}
 
-	assertResolvedUser(t, service, "r100", "alice")
+	assertConnectsAsAlice(t, service, "r100")
 	// 生成領域の中に入ると、次にグループを保存したときに消える。
 	declareGroup(t, service, "work", "lab")
-	assertResolvedUser(t, service, "r100", "alice")
+	assertConnectsAsAlice(t, service, "r100")
 }
 
 func TestCreateConnection最後にHostのワイルドカードがあっても入力した値でつながる(t *testing.T) {
@@ -80,7 +82,7 @@ func TestCreateConnection最後にHostのワイルドカードがあっても入
 		t.Fatal(err)
 	}
 
-	assertResolvedUser(t, harness.service, request.Alias, "alice")
+	assertConnectsAsAlice(t, harness.service, request.Alias)
 	want := connectionCreateConfig + "\nHost lab-node\n\tHostName 203.0.113.20\n\tUser alice\n\tPort 22\n\n" + wildcardDefaults
 	if got := readFile(t, harness.workspace, entryFileName); got != want {
 		t.Errorf("config =\n%q\nwant\n%q", got, want)
