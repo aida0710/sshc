@@ -324,7 +324,7 @@ func (s *Session) sendWindowChange() error {
 	return remote.WindowChange(int(size.Rows), int(size.Cols))
 }
 
-// CheckTransport は、輸送が limit までに keepalive へ応答しなければ閉じ、応答したかを返す。閉じると
+// CheckTransport は、keepalive を送っても limit までに相手から何も届かなければ輸送を閉じ、届いたかを返す。閉じると
 // リモートのシェルの待ちが解けて、輸送が落ちたものとして終わる（再接続はそこから始まる）。
 func (s *Session) CheckTransport(limit time.Duration) (answered bool) {
 	s.mutex.Lock()
@@ -333,7 +333,7 @@ func (s *Session) CheckTransport(limit time.Duration) (answered bool) {
 	if client == nil {
 		return false
 	}
-	err := keepAliveReply(client, limit, s.done)
+	err := checkPeer(client, limit, s.done)
 	if err == nil {
 		return true
 	}
@@ -530,7 +530,7 @@ func (s *Session) exitInfo(err error, client *ssh.Client, keepAlive keepAliveSet
 // 応答が遅い相手には、keepalive の設定で切断と判断するまでの時間だけ待つ。
 func (s *Session) transportAnswers(client *ssh.Client, keepAlive keepAliveSettings) bool {
 	s.closingTrace.say(connectionlog.Detailed, "終了コードを受信する前にチャンネルが閉じました。SSH接続の応答を確認します。")
-	err := keepAliveReply(client, keepAlive.replyLimit(), keepAlive.done)
+	err := checkPeer(client, keepAlive.replyLimit(), keepAlive.done)
 	if err != nil {
 		s.closingTrace.say(connectionlog.Detailed, "SSH接続が応答しません：%v", err)
 		return false
