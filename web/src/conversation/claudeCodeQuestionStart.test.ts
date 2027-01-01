@@ -39,6 +39,20 @@ describe("isPastQuestionStart", () => {
     expect(isPastQuestionStart(screenOf("several-questions-2.1.357-40x24"), [{ ...color, text: "Which `color` do\nyou **like**?" }, sizes])).toBe(false);
   });
 
+  describe("400字で切られた長い問い", () => {
+    const rows = Array.from({ length: 12 }, (_, index) => `Row ${index} of the background to read before you answer.`);
+    const longQuestion: ConversationQuestion = { ...color, text: `${rows.join(" ").slice(0, 400)}…` };
+    const opened = screenOf("several-questions-2.1.357-80x24").replace("  Which color do you like?", rows.map((row) => `  │ ${row}`).join("\n"));
+
+    it("画面に全文が出ていても、開いたばかりなら、始めから答えられる", () => {
+      expect(isPastQuestionStart(opened, [longQuestion, sizes])).toBe(false);
+    });
+
+    it("何も選ばずに → で次の問いへ進んでいると、始めからは答えられない", () => {
+      expect(isPastQuestionStart(screenOf("several-questions-2.1.357-80x24"), [longQuestion, color])).toBe(true);
+    });
+  });
+
   it("見出しの無い前のバージョンの問いは読めないので、断らない", () => {
     expect(isPastQuestionStart(screenOf("several-questions-80x24"), [color, sizes])).toBe(false);
   });

@@ -25,3 +25,10 @@ export function beginsWithShownWords(original: string, shown: string): boolean {
   const { shownWords, originalWords } = comparedWords(shown, original);
   return originalWords.startsWith(shownWords);
 }
+
+// beginsWithOriginalWords は、画面の文 shown が、文 original で始まるかを返す。終わりを落とした文から見分けるのに使う。
+export function beginsWithOriginalWords(shown: string, original: string): boolean {
+  const { shownWords, originalWords } = comparedWords(shown, original);
+  // 比べる字の残らない文は、どの文の始まりにも合ってしまうので、画面の文にも残らないときだけ合うとみなす。
+  return originalWords === "" ? shownWords === "" : shownWords.startsWith(originalWords);
+}
