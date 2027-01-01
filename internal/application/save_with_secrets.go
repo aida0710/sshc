@@ -52,6 +52,9 @@ func (s *Service) aliasTransition(request EditRequest) (sealedTransition, error)
 		return sealedTransition{}, nil
 	}
 	removed, err := aliasesRemovedBy(request)
+	if err == nil && request.Kind == EditFileDelete {
+		removed, err = s.notDeclaredOutside(request.Path, removed)
+	}
 	return sealedTransition{startup: snippets.StartupTransition{Removed: removed}}, err
 }
 

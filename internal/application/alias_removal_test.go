@@ -165,3 +165,18 @@ func TestDeletingAFileDropsTheStartupsOfItsHostsUntilTheDeletionIsUndone(t *test
 		t.Error("undoing the deletion did not bring back the startup snippet of edge")
 	}
 }
+
+func TestDeletingACopyThatIsNotIncludedKeepsTheStartupsOfTheHostsStillLoaded(t *testing.T) {
+	const loaded = "Host edge\n\tHostName edge.example\n"
+	harness := newStartupRemovalHarness(t, loaded, "edge")
+	if err := os.WriteFile(filepath.Join(harness.workspace.Root(), "edge-copy.conf"), []byte(loaded), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := harness.service.SaveWithSecrets(EditRequest{Kind: EditFileDelete, Path: "edge-copy.conf", Base: loaded}); err != nil {
+		t.Fatal(err)
+	}
+	if !harness.hasStartup(t, "edge") {
+		t.Fatal("deleting a copy that is not included dropped the startup snippet of the host still loaded")
+	}
+}
