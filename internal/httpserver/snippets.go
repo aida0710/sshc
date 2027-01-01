@@ -57,6 +57,9 @@ func registerSnippetRoutes(engine *echo.Echo, handlers SnippetHandlers) {
 }
 
 func snippetProblem(c *echo.Context, err error) error {
+	if refusal, refused := unresolvedTargetRefusal(err); refused {
+		return problemWith(c, http.StatusConflict, refusal)
+	}
 	switch {
 	case errors.Is(err, snippets.ErrUnknownSnippet), errors.Is(err, snippets.ErrUnknownJob), errors.Is(err, snippets.ErrNoStartup):
 		return problem(c, http.StatusNotFound, "snippet_not_found")

@@ -12,8 +12,10 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"sshc/internal/api"
+	"sshc/internal/application"
 	"sshc/internal/session"
 	"sshc/internal/snippets"
+	"sshc/internal/sshclient"
 )
 
 // 上限超過はユーザーの操作で起きる拒否なので、文書の破損や保存の失敗と同じ
@@ -125,5 +127,48 @@ func TestASnippetChangedAfterItsPreviewIsRefusedAsChanged(t *testing.T) {
 	refused := sendKeyRequest(t, server.engine, server.credentials, http.MethodPost, "/api/v1/snippets/jobs", mustMarshal(t, execute), preview.ActionToken)
 	if refused.Code != http.StatusConflict || problemCode(t, refused.Body.Bytes()) != "snippet_preview_changed" {
 		t.Fatalf("run = %d: %s", refused.Code, refused.Body.String())
+	}
+}
+
+func TestATargetThatCannotBeResolvedIsNamedWithoutItsSettings(t *testing.T) {
+	tests := []struct {
+		name     string
+		failure  error
+		wantCode string
+	}{
+		{
+			name: "設定を解決できない", wantCode: "alias_unresolvable",
+			failure: &application.ErrUnresolvable{Alias: "pelican", Details: []string{"Match exec /opt/private/check"}},
+		},
+		{name: "HostName が無い", failure: sshclient.ErrNoHostName, wantCode: "alias_unresolvable"},
+		{name: "踏み台が深すぎる", failure: sshclient.ErrJumpDepth, wantCode: "jump_depth_exceeded"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			server := newSnippetServer(t, func(alias string) (snippets.Resolution, error) {
+				if alias == "pelican" {
+					return snippets.Resolution{}, test.failure
+				}
+				return snippets.Resolution{Target: snippets.Target{Alias: alias, HostName: alias + ".example"}}, nil
+			})
+			created, err := server.service.Create(snippets.Draft{Name: "Uptime", Command: "uptime"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			preview := snippets.PreviewRequest{SnippetID: created.ID, Aliases: []string{"r100", "pelican"}, Inputs: map[string]string{}}
+			startup := startupSnippetRequest{SnippetID: created.ID, Inputs: map[string]string{}}
+			for _, refused := range []*httptest.ResponseRecorder{
+				sendKeyRequest(t, server.engine, server.credentials, http.MethodPost, "/api/v1/snippets/preview", mustMarshal(t, preview), ""),
+				sendKeyRequest(t, server.engine, server.credentials, http.MethodPut, "/api/v1/snippets/startup/pelican", mustMarshal(t, startup), ""),
+			} {
+				var answered api.Problem
+				if err := json.Unmarshal(refused.Body.Bytes(), &answered); err != nil {
+					t.Fatal(err)
+				}
+				if refused.Code != http.StatusConflict || answered.Code != test.wantCode || answered.Detail == nil || *answered.Detail != "pelican" {
+					t.Fatalf("answered %d: %s", refused.Code, refused.Body.String())
+				}
+			}
+		})
 	}
 }

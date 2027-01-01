@@ -1,4 +1,4 @@
-import { failureCode } from "../api/client";
+import { ApiError, failureCode } from "../api/client";
 import type { Translate } from "../i18n/context";
 import { codeText, type CodeMessages } from "../i18n/codeText";
 import { describeSnippetRefusal } from "./snippetRefusal";
@@ -18,8 +18,16 @@ const snippetFailureMessages: CodeMessages = {
   snippet_steps_startup_only: "snippets.stepsStartupOnly",
 };
 
+// 接続先の設定を解決できない失敗の文である。エンジンは、どの接続先かを detail で返す（unresolvedTargetRefusal）。
+const unresolvedTargetMessages: CodeMessages = {
+  alias_unresolvable: "snippets.targetUnresolvable",
+  jump_depth_exceeded: "snippets.targetJumpDepthExceeded",
+};
+
 export function describeSnippetFailure(t: Translate, error: unknown): string {
   const code = failureCode(error);
+  const unresolved = Object.hasOwn(unresolvedTargetMessages, code) ? unresolvedTargetMessages[code] : undefined;
+  if (unresolved !== undefined) return t(unresolved, { alias: (error instanceof ApiError && error.problem?.detail) || "" });
   const refusal = code === "invalid_snippet" ? describeSnippetRefusal(t, error) : "";
   return refusal || codeText(t, code, { messages: snippetFailureMessages, fallback: "snippets.failed" });
 }

@@ -941,6 +941,8 @@ export const en = {
   "snippets.jobFinished": "The run finished before it could be cancelled.",
   "snippets.invalid": "The snippet or its variables have values that cannot be used.",
   "snippets.limitReached": "No more snippets can be saved. Delete one you no longer use, then add this one.",
+  "snippets.targetUnresolvable": "The settings for {alias} could not be resolved. Open the Resolved values tab in Connections to see why.",
+  "snippets.targetJumpDepthExceeded": "The ProxyJump chain of {alias} exceeds the supported depth.",
   "snippets.startupLimitReached": "No more hosts can have a startup snippet. Clear the startup snippet of another host.",
   "snippets.needsName": "Enter a name to save",
   "snippets.needsCommand": "Enter a command to save",

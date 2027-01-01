@@ -205,7 +205,7 @@ func (s *Service) SetStartup(alias, snippetID string, inputs map[string]string) 
 		}
 		resolution, err := s.resolve(alias)
 		if err != nil {
-			return err
+			return &UnresolvedTarget{Alias: alias, cause: err}
 		}
 		binding = resolution.Binding
 	}
@@ -371,7 +371,7 @@ func (s *Service) planExpanded(request PreviewRequest, source planSource, expand
 		}
 		resolution, err := s.resolve(alias)
 		if err != nil {
-			return Preview{}, nil, err
+			return Preview{}, nil, &UnresolvedTarget{Alias: alias, cause: err}
 		}
 		target := resolution.Target
 		if target.Alias == "" {

@@ -50,6 +50,18 @@ func (r *Refusal) Error() string {
 
 func (r *Refusal) Unwrap() error { return r.kind }
 
+// UnresolvedTarget は、接続先の設定を解決できず、スニペットの行き先を決められないことを表す。
+type UnresolvedTarget struct {
+	// Alias は、解決できなかった接続先である。複数の接続先での実行で、どれが理由かを言うために持つ。
+	Alias string
+	// cause は、解決の失敗である。ユーザーが書いた ProxyCommand などが文に入りうるので、画面へは返さない。
+	cause error
+}
+
+func (e *UnresolvedTarget) Error() string { return e.Alias + ": " + e.cause.Error() }
+
+func (e *UnresolvedTarget) Unwrap() error { return e.cause }
+
 // refusedByStartup は、保存済みの自動実行の割り当てが理由で断ったことが分かるよう、err に割り当てた接続先を足す。
 func refusedByStartup(alias string, err error) error {
 	var refusal *Refusal

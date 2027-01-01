@@ -945,6 +945,8 @@ export const ja = {
   "snippets.jobFinished": "中止する前に実行が終了しました。",
   "snippets.invalid": "スニペットか変数に使用できない値があります。",
   "snippets.limitReached": "保存できるスニペットの数の上限に達しています。使用していないスニペットを削除してから追加してください。",
+  "snippets.targetUnresolvable": "{alias}の設定を読み込めませんでした。理由は［Connections］の［最終的な値］タブで確認できます。",
+  "snippets.targetJumpDepthExceeded": "{alias}のProxyJumpの階層が上限を超えています。",
   "snippets.startupLimitReached": "自動実行を割り当てられる接続先の数の上限に達しています。ほかの接続先の自動実行を解除してください。",
   "snippets.needsName": "名前を入力すると保存できます",
   "snippets.needsCommand": "コマンドを入力すると保存できます",
