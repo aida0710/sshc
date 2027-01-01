@@ -5,6 +5,7 @@ import { selectablePrivateKeys, type KeyItem, type KeysApi } from "../keys/api";
 import { deriveBasicField } from "./basicFields";
 import { directIdentityFields, isConcreteIdentityValue } from "./authenticationPolicy";
 import { formatValues } from "../rules/rules";
+import { isIdentityFileMissing } from "./missingIdentityFile";
 
 export type Loadable<T> =
   | { status: "loading" }
@@ -15,6 +16,8 @@ export type Loadable<T> =
 export type ConnectionSavedState = {
   detail: HostDetail;
   keys: Loadable<KeyItem[]>;
+  // identityFileMissing は、接続先に指定した鍵のファイルが無いか。鍵の一覧を読めなければ false。
+  identityFileMissing: boolean;
   vault: Loadable<PasswordVaultStatus>;
   credentials: Loadable<Credential[]>;
   eligibility: Loadable<PasswordEligibility>;
@@ -89,6 +92,7 @@ export async function loadConnectionSavedState(
   return {
     detail,
     keys: keyState,
+    identityFileMissing: inventoryResult.status === "fulfilled" && isIdentityFileMissing(detail, inventoryResult.value),
     vault: vaultState,
     credentials: credentialState,
     eligibility: eligibilityState,

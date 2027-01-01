@@ -3789,6 +3789,8 @@ export const en = {
     "{path} is staged for this connection. Choose Save to apply it.",
   "conn.basicCustomKey":
     "This connection uses the custom IdentityFile path {path}. Edit it with Edit as text in the … menu.",
+  "conn.basicKeyFileMissing":
+    "The file {path} was not found. A key moved to the trash can be restored from Trash in SSH Keys. To use another key, change IdentityFile with Edit as text in the … menu.",
   "conn.basicComplexKey":
     "This connection has multiple direct IdentityFile values. Resolve them in Advanced.",
   "conn.basicRouteConfirmHeading": "Use saved credentials with the changed settings?",
@@ -4032,6 +4034,7 @@ export const en = {
   "keys.stateInUse": "in use",
   "keys.stateAttention": "needs attention",
   "keys.usedByNothing": "No connection references this key",
+  "keys.referrerOutsideBlocks": "Outside any Host or Match block",
   "keys.inspectorLabel": "Key details",
   "keys.colActions": "Actions",
   "keys.permissionRisk": "Permissions too open",
@@ -4063,14 +4066,16 @@ export const en = {
   "keys.addToAgent": "Add to ssh-agent",
   "keys.removeFromAgent": "Remove from ssh-agent",
   "keys.agentRemoveFailed":
-    "The key could not be removed from ssh-agent. It may already have been removed, or the required public key may be missing.",
+    "The key could not be removed from ssh-agent. It may already have been removed.",
+  "keys.agentRemovePublicKeyMissing":
+    "The key could not be removed from ssh-agent because its public key (.pub) is not in ~/.ssh.",
   "keys.agentRemoveUnavailable":
     "The key could not be removed because sshc cannot reach ssh-agent. Check that ssh-agent is running.",
   "keys.trashConfirmHeading": "Move {path} to the trash",
   "keys.trashExplain": "These files move together, because they are one key:",
   "keys.trashReferences":
-    "{count} Host block(s) still reference this key. After the move, their IdentityFile lines will reference a missing file. ssh reports the error and then tries other authentication methods.",
-  "keys.trashNoReferences": "No Host block references this key.",
+    "{count} configuration line(s) still reference this key. After the move, they will reference a missing file. ssh reports the error and then tries other authentication methods.",
+  "keys.trashNoReferences": "No configuration line references this key.",
   "keys.trashIsRecoverable":
     "Nothing is deleted. The files move into the trash, which the Trash entry of the group list opens to restore them.",
   "keys.trashConfirm": "Move it to the trash",
@@ -4082,8 +4087,7 @@ export const en = {
   "keys.unreadableHeading": "Files this scan could not classify",
   "keys.unreadableNote":
     "These are inside ~/.ssh and are missing from the table above. Nothing was changed about them.",
-  "keys.unresolvedHeading":
-    "Configuration entries pointing at a key that is not there",
+  "keys.unresolvedHeading": "Key settings sshc did not check",
   "keys.agentHeading": "ssh-agent",
   "keys.agentEmpty": "ssh-agent is reachable, but no keys are registered.",
   "keys.agentIdentitiesCaption": "Keys registered with ssh-agent",
@@ -4170,6 +4174,14 @@ export const en = {
   "keys.reference": "{directive} {value} — {path}:{line}",
   "keys.referenceWithReason": "{directive} {value} — {path}:{line} ({reason})",
   "keys.unreadableEntry": "{path} — {reason}",
+  "keys.unreadableReason.depthExceeded": "nested too deep in folders",
+  "keys.unreadableReason.fileTooLarge": "the file is too large",
+  "keys.unreadableReason.readFailed": "could not be read",
+  "keys.unreadableReason.tooManyFiles": "not checked, because there are too many files",
+  "keys.unresolvedReason.outsideSSHDirectory": "not checked, because it is outside ~/.ssh",
+  "keys.unresolvedReason.relativePath": "a relative path, so its location is unknown",
+  "keys.unresolvedReason.unknown": "its location is unknown",
+  "keys.unresolvedReason.unsupportedToken": "uses a token that sshc does not support, so its location is unknown",
 
   "keys.colChoose": "Choose",
   "keys.chooseKey": "Choose {path}",
@@ -4182,7 +4194,7 @@ export const en = {
   "keys.clearChosen": "Clear the selection",
   "keys.moveMoved": "Moved {count}.",
   "keys.moveBlocked": "{path} cannot be moved: {reason}",
-  "keys.moveFailed": "{path} could not be moved.",
+  "keys.moveFailed": "{path}: {reason}",
   "keys.folders": "Folders",
   "keys.foldersLabel": "Key folders",
   "keys.folderRow": "{name}, {count}",

@@ -6,6 +6,7 @@ import type { PasswordEligibility, PasswordVaultStatus } from "../api/vault";
 import { useTranslate } from "../i18n/context";
 import { selectablePrivateKeys, type KeyItem, type KeysApi } from "../keys/api";
 import type { ConnectionSavedState } from "./connectionSavedState";
+import { isIdentityFileMissing } from "./missingIdentityFile";
 import type { ConnectionSecretsApi } from "./secretsApi";
 
 export type KeyOptionsStatus = "loading" | "ready" | "failed";
@@ -55,6 +56,7 @@ export function useConnectionSecrets({ detail, resetKey, keys, secrets, savedSta
   const alias = detail.form.entry.identity.alias;
   const [privateKeys, setPrivateKeys] = useState<KeyItem[]>([]);
   const [keyOptionsStatus, setKeyOptionsStatus] = useState<KeyOptionsStatus>("loading");
+  const [identityFileMissing, setIdentityFileMissing] = useState(false);
   const [vault, setVault] = useState<PasswordVaultStatus | null>(null);
   const [eligibility, setEligibility] = useState<PasswordEligibility | null>(null);
   const [credentials, setCredentials] = useState<CredentialState>(noCredentials);
@@ -69,6 +71,7 @@ export function useConnectionSecrets({ detail, resetKey, keys, secrets, savedSta
     setError("");
     setLoading(true);
     setKeyOptionsStatus("loading");
+    setIdentityFileMissing(false);
     setCredentialOptionsStatus("loading");
 
     let active = true;
@@ -76,6 +79,7 @@ export function useConnectionSecrets({ detail, resetKey, keys, secrets, savedSta
       const keysReady = savedState.keys.status === "ready";
       setPrivateKeys(savedState.keys.status === "ready" ? savedState.keys.value : []);
       setKeyOptionsStatus(keysReady ? "ready" : "failed");
+      setIdentityFileMissing(savedState.identityFileMissing);
       const status = savedState.vault.status === "ready" ? savedState.vault.value : null;
       setVault(status);
       setEligibility(savedState.eligibility.status === "ready" ? savedState.eligibility.value : null);
@@ -99,6 +103,7 @@ export function useConnectionSecrets({ detail, resetKey, keys, secrets, savedSta
       if (!active) return;
       setPrivateKeys(selectablePrivateKeys(inventory));
       setKeyOptionsStatus("ready");
+      setIdentityFileMissing(isIdentityFileMissing(detail, inventory));
       setVault(status);
       setEligibility(nextEligibility);
       setCredentials(credentialStateOf(alias, status, listed));
@@ -155,6 +160,7 @@ export function useConnectionSecrets({ detail, resetKey, keys, secrets, savedSta
   return {
     privateKeys,
     keyOptionsStatus,
+    identityFileMissing,
     vault,
     eligibility,
     credentials,

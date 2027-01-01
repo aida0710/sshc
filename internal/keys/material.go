@@ -82,25 +82,33 @@ func InspectPrivateKey(contents []byte) (Material, error) {
 
 	signer, err := ssh.ParsePrivateKey(contents)
 	if err == nil {
-		material.KeyType = signer.PublicKey().Type()
-		material.Algorithm = algorithmForKeyType(material.KeyType)
-		material.Bits = publicKeyBits(signer.PublicKey())
-		material.Fingerprint = ssh.FingerprintSHA256(signer.PublicKey())
-		return material, nil
+		return material.describedBy(signer.PublicKey()), nil
 	}
 
 	var passphraseMissing *ssh.PassphraseMissingError
-	if !errors.As(err, &passphraseMissing) {
-		return Material{}, fmt.Errorf("%w: %s", ErrNotPrivateKey, err)
+	if errors.As(err, &passphraseMissing) {
+		material.Encrypted = true
+		if passphraseMissing.PublicKey != nil {
+			material = material.describedBy(passphraseMissing.PublicKey)
+		}
+		return material, nil
 	}
-	material.Encrypted = true
-	if passphraseMissing.PublicKey != nil {
-		material.KeyType = passphraseMissing.PublicKey.Type()
-		material.Algorithm = algorithmForKeyType(material.KeyType)
-		material.Bits = publicKeyBits(passphraseMissing.PublicKey)
-		material.Fingerprint = ssh.FingerprintSHA256(passphraseMissing.PublicKey)
+	// x/crypto/ssh は、暗号化していないセキュリティキーの鍵を「知らない種類の鍵」として断る。ほかの種類まで
+	// ここで受け取ると、中身の壊れた鍵も秘密鍵として扱うことになる。
+	if identity, ok := inspectOpenSSHPrivateKey(block); ok && identity.NeedsSecurityKey() {
+		material.Encrypted = identity.Encrypted
+		return material.describedBy(identity.Public), nil
 	}
-	return material, nil
+	return Material{}, fmt.Errorf("%w: %s", ErrNotPrivateKey, err)
+}
+
+// describedBy は、公開鍵から分かる種類・大きさ・フィンガープリントを入れた Material を返す。
+func (material Material) describedBy(public ssh.PublicKey) Material {
+	material.KeyType = public.Type()
+	material.Algorithm = algorithmForKeyType(material.KeyType)
+	material.Bits = publicKeyBits(public)
+	material.Fingerprint = ssh.FingerprintSHA256(public)
+	return material
 }
 
 // InspectPublicKey は authorized-keys 形式の行をひとつ読む。素の公開鍵の場合も、

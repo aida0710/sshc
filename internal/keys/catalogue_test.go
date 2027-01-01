@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -120,6 +121,24 @@ func TestHardwareCommandProducesAnUnambiguousArgumentList(t *testing.T) {
 				t.Fatalf("error = %v, want %v", err, test.wantError)
 			}
 		})
+	}
+}
+
+// ホームフォルダの名前はユーザーがすぐには変えられないので、空白や日本語を含んでいても、ファイル名のせいにして断らない。
+func TestHardwareCommandQuotesAHomeThatIsNotOneShellWord(t *testing.T) {
+	t.Parallel()
+	sshDirectory := filepath.Join(filepath.Dir(testSSHDirectory)+" 太郎", ".ssh")
+	command, err := HardwareCommand(AlgorithmEd25519SK, "id_yubikey", "", sshDirectory)
+	if err != nil {
+		t.Fatalf("HardwareCommand error = %v", err)
+	}
+	quote := "'"
+	if runtime.GOOS == "windows" {
+		quote = `"`
+	}
+	want := quote + filepath.Join(sshDirectory, "id_yubikey") + quote
+	if got := command[len(command)-1]; got != want {
+		t.Fatalf("path argument = %q, want %q", got, want)
 	}
 }
 

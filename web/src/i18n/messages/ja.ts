@@ -3775,6 +3775,8 @@ export const ja = {
     "{path}をこの接続先の下書きに追加しました。［保存］で反映します。",
   "conn.basicCustomKey":
     "この接続先は独自のIdentityFileパス{path}を使っています。「…」の［テキストで編集］で編集してください。",
+  "conn.basicKeyFileMissing":
+    "{path}のファイルが見つかりません。ゴミ箱へ移動した鍵は、SSH Keysのゴミ箱から復元できます。別の鍵を使用するには、「…」の［テキストで編集］でIdentityFileを変更してください。",
   "conn.basicComplexKey":
     "この接続先にはIdentityFileが複数あります。［転送・その他］タブで1つにしてください。",
   "conn.basicRouteConfirmHeading": "保存済みの認証情報を変更後の設定で使いますか？",
@@ -4023,6 +4025,7 @@ export const ja = {
   "keys.stateInUse": "使用中",
   "keys.stateAttention": "確認が必要",
   "keys.usedByNothing": "この鍵を参照する接続はありません",
+  "keys.referrerOutsideBlocks": "HostとMatchのブロックの外",
   "keys.inspectorLabel": "鍵の詳細",
   "keys.colActions": "操作",
   "keys.permissionRisk": "ファイル権限が緩すぎます",
@@ -4054,14 +4057,16 @@ export const ja = {
   "keys.addToAgent": "ssh-agentに追加",
   "keys.removeFromAgent": "ssh-agentから削除",
   "keys.agentRemoveFailed":
-    "ssh-agentから鍵を削除できませんでした。鍵がすでに削除されているか、削除に必要な公開鍵が存在しない可能性があります。",
+    "ssh-agentから鍵を削除できませんでした。鍵がすでに削除されている可能性があります。",
+  "keys.agentRemovePublicKeyMissing":
+    "この鍵の公開鍵（.pub）が~/.sshに無いため、ssh-agentから削除できませんでした。",
   "keys.agentRemoveUnavailable":
     "ssh-agentに接続できないため、鍵を削除できませんでした。ssh-agentが起動しているか確認してください。",
   "keys.trashConfirmHeading": "{path}をゴミ箱へ移動",
   "keys.trashExplain": "同じ鍵に属するため、次のファイルをまとめて移動します：",
   "keys.trashReferences":
-    "{count}件のHostブロックがこの鍵を参照しています。移動後、そのIdentityFile行は存在しないファイルを参照します。sshはエラーを表示した後、他の認証方法を試します。",
-  "keys.trashNoReferences": "この鍵を参照するHostブロックはありません。",
+    "設定の{count}行がこの鍵を参照しています。移動後、これらの行は存在しないファイルを参照します。sshはエラーを表示した後、他の認証方法を試します。",
+  "keys.trashNoReferences": "この鍵を参照する設定はありません。",
   "keys.trashIsRecoverable":
     "ファイルは削除されず、ゴミ箱へ移動します。グループの一覧の「ゴミ箱」から復元できます。",
   "keys.trashConfirm": "ゴミ箱へ移動する",
@@ -4073,7 +4078,7 @@ export const ja = {
   "keys.unreadableHeading": "内容を確認できなかったファイル",
   "keys.unreadableNote":
     "これらは~/.sshの中にあり、上の表には含まれていません。これらに対して何も変更していません。",
-  "keys.unresolvedHeading": "存在しない鍵を参照している設定エントリ",
+  "keys.unresolvedHeading": "場所を確認していない鍵の設定",
   "keys.agentHeading": "ssh-agent",
   "keys.agentEmpty": "ssh-agentに接続できましたが、鍵は登録されていません。",
   "keys.agentIdentitiesCaption": "ssh-agentに登録されている鍵",
@@ -4161,6 +4166,14 @@ export const ja = {
   "keys.reference": "{directive} {value} — {path}:{line}",
   "keys.referenceWithReason": "{directive} {value} — {path}:{line}（{reason}）",
   "keys.unreadableEntry": "{path} — {reason}",
+  "keys.unreadableReason.depthExceeded": "フォルダの階層が深すぎます",
+  "keys.unreadableReason.fileTooLarge": "ファイルが大きすぎます",
+  "keys.unreadableReason.readFailed": "読み込めませんでした",
+  "keys.unreadableReason.tooManyFiles": "ファイルの数が上限を超えたため、確認していません",
+  "keys.unresolvedReason.outsideSSHDirectory": "~/.sshの外にあるため、確認していません",
+  "keys.unresolvedReason.relativePath": "相対パスのため、場所を特定できません",
+  "keys.unresolvedReason.unknown": "場所を特定できません",
+  "keys.unresolvedReason.unsupportedToken": "sshcが対応していないトークンがあるため、場所を特定できません",
 
   "keys.colChoose": "選択",
   "keys.chooseKey": "{path}を選択",
@@ -4173,7 +4186,7 @@ export const ja = {
   "keys.clearChosen": "選択を解除",
   "keys.moveMoved": "{count}件を移動しました。",
   "keys.moveBlocked": "{path}は次の理由で移動できません：{reason}",
-  "keys.moveFailed": "{path}を移動できませんでした。",
+  "keys.moveFailed": "{path}：{reason}",
   "keys.folders": "グループ",
   "keys.foldersLabel": "鍵のグループ",
   "keys.folderRow": "{name}、{count}件",
