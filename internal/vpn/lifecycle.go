@@ -60,9 +60,24 @@ type routeState struct {
 	// stopCause は、最後に頼まれた停止が起動を打ち切る理由である（ErrRouteDisconnected か
 	// ErrRouteStopped）。
 	stopCause error
+	// failedStarts は、起動が失敗した回数である。起動は鍵を待つ前にこの回数を控え、鍵を取った
+	// ときに増えていれば、待っているあいだに先の起動が失敗したと分かる。
+	failedStarts uint64
+	// lastFailedStart は、最後に失敗した起動である。無ければ nil。
+	lastFailedStart *failedStart
 
 	// record は、このルートについて sshcエンジンが行ったことの記録である。
 	record attemptRecord
+}
+
+// failedStart は、失敗した起動ひとつである。
+//
+// 鍵を待っていた接続が、同じ設定とシークレットで順に起動し直すと、誤ったパスワードでの認証と、
+// スマートフォンへの承認の通知が、待っていた接続の数だけ続く。待っていた接続には、この理由を
+// 返して終える。
+type failedStart struct {
+	route routeIdentity
+	cause error
 }
 
 // StartPhase は、ルートがどこまでできたかである。空なら用意していない。
@@ -176,8 +191,35 @@ func (state *routeState) markStarted(route routeIdentity, relay *engineRelay, no
 	defer state.use.Unlock()
 	state.started, state.running, state.relay = route, true, relay
 	state.idleSince = now
-	// 前回用意できなかったときのログは、もういまのルートのものではない。
-	state.failureLogs = ""
+	// 前回用意できなかったときのログと理由は、もういまのルートのものではない。
+	state.failureLogs, state.lastFailedStart = "", nil
+}
+
+// failedStartCount は、これまでに失敗した起動の回数を返す。起動は鍵を待つ前に控える。
+func (state *routeState) failedStartCount() uint64 {
+	state.use.Lock()
+	defer state.use.Unlock()
+	return state.failedStarts
+}
+
+// noteFailedStart は、route の起動が cause で失敗したことを記録する。transition を握って呼ぶ。
+func (state *routeState) noteFailedStart(route routeIdentity, cause error) {
+	state.use.Lock()
+	defer state.use.Unlock()
+	state.failedStarts++
+	state.lastFailedStart = &failedStart{route: route, cause: cause}
+}
+
+// failureSince は、控えた回数 failures のあとに route と同じ起動が失敗していれば、その理由を
+// 返す。待っているあいだに設定かシークレットが直されていれば nil を返し、起動させる。
+func (state *routeState) failureSince(failures uint64, route routeIdentity) error {
+	state.use.Lock()
+	defer state.use.Unlock()
+	failed := state.lastFailedStart
+	if state.failedStarts == failures || failed == nil || !failed.route.same(route) {
+		return nil
+	}
+	return failed.cause
 }
 
 // touch は、接続が一本も通っていなければ、無操作の起点を now にする。
@@ -270,11 +312,11 @@ func stopCauseOr(ctx context.Context, err error) error {
 }
 
 // forgetHistory は、この名前のルートについて覚えている記録と、用意できなかったときの
-// ログを捨てる。削除や改名のあとで同じ名前のプロファイルを作ったときに、前の
+// ログと理由を捨てる。削除や改名のあとで同じ名前のプロファイルを作ったときに、前の
 // プロファイルの記録を見せない。
 func (state *routeState) forgetHistory() {
 	state.use.Lock()
-	state.failureLogs = ""
+	state.failureLogs, state.lastFailedStart = "", nil
 	state.use.Unlock()
 	state.record.forget()
 }

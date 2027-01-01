@@ -268,6 +268,9 @@ func (manager *Manager) names() []string {
 // Start は、プロファイル profileName のコンテナがルートを提供している状態にする。設定と
 // シークレットは、起動と停止の鍵を取ってから source で読む。
 //
+// 鍵を待っているあいだに、同じ設定とシークレットでの起動が失敗していれば、起動し直さずに
+// その理由を返す。
+//
 // 呼び出し側の ctx が終わるか、Close が呼ばれるか、停止を頼まれたら、起動を打ち切って
 // コンテナを片付ける。鍵を待っているあいだに停止を頼まれた起動は、何もせずに終える。
 // 停止と Close で打ち切った起動は、停止の理由（ErrRouteDisconnected か ErrRouteStopped）を
@@ -278,8 +281,9 @@ func (manager *Manager) Start(ctx context.Context, profileName string, source Ro
 		return err
 	}
 	state := manager.state(profileName)
-	// 鍵を待つ前に控える。待っているあいだに停止を頼まれたら、この起動はやめる。
-	stops := state.stopsRequested()
+	// 鍵を待つ前に控える。待っているあいだに停止を頼まれるか、先の起動が失敗したら、この
+	// 起動はやめる。
+	stops, failures := state.stopsRequested(), state.failedStartCount()
 	ctx = manager.recording(ctx, profileName)
 	if _, err := manager.command(ctx); err != nil {
 		return err
@@ -299,7 +303,7 @@ func (manager *Manager) Start(ctx context.Context, profileName string, source Ro
 		return err
 	}
 	defer state.endStart()
-	if err := manager.startLocked(ctx, profileName, source); err != nil {
+	if err := manager.startLocked(ctx, profileName, source, failures); err != nil {
 		// ctx の取り消しで docker を止めた段では、docker の失敗（signal: killed）しか
 		// 残らない。取り消したのか故障したのかを、呼び出し側が見分けられるようにする。
 		if ended := ctx.Err(); ended != nil && !errors.Is(err, ended) {
@@ -311,8 +315,10 @@ func (manager *Manager) Start(ctx context.Context, profileName string, source Ro
 }
 
 // startLocked は、Start の本体である。起動と停止の鍵を握り、停止で打ち切れるように
-// してから呼ぶ。
-func (manager *Manager) startLocked(ctx context.Context, profileName string, source RouteSource) error {
+// してから呼ぶ。failures は、鍵を待つ前に控えた、失敗した起動の回数である。
+func (manager *Manager) startLocked(
+	ctx context.Context, profileName string, source RouteSource, failures uint64,
+) error {
 	state := manager.state(profileName)
 	// 起動できても、できずにコンテナを片付けても、ルートの状態は docker から読んだ
 	// ものより新しくなる。
@@ -350,6 +356,11 @@ func (manager *Manager) startLocked(ctx context.Context, profileName string, sou
 			return nil
 		}
 	}
+	if failure := state.failureSince(failures, route); failure != nil {
+		connectionlog.Say(ctx, connectionlog.Detailed,
+			"起動を待っているあいだに、同じ設定でのVPNルートの起動が失敗したため、起動し直しません。")
+		return failure
+	}
 	// 設定かシークレットが変わった、または止まっている。作り直す方が、半端な状態を
 	// 残すより分かりやすい。
 	manager.closeRelay(state)
@@ -357,6 +368,21 @@ func (manager *Manager) startLocked(ctx context.Context, profileName string, sou
 		connectionlog.Say(ctx, connectionlog.Detailed, "設定やシークレットが変更されたか、停止していたため、コンテナ「%s」を再作成します。", name)
 		manager.stopContainer(ctx, name)
 	}
+	if err := manager.openRoute(ctx, route, secrets); err != nil {
+		// 取り消しと停止で打ち切った起動は失敗ではない。待っている起動は、これまでどおり起動する。
+		if ctx.Err() == nil {
+			state.noteFailedStart(route, err)
+		}
+		return err
+	}
+	return nil
+}
+
+// openRoute は、route のコンテナを起動し、できたルートの中継を差し出す。できなければ
+// コンテナを片付ける。起動と停止の鍵を握って呼ぶ。
+func (manager *Manager) openRoute(ctx context.Context, route routeIdentity, secrets Secrets) error {
+	profile := route.profile
+	state := manager.state(profile.Name)
 	defer state.enterPhase("")
 	connectionlog.Say(ctx, connectionlog.Brief, "VPNプロファイル「%s」のルートを起動します（%s）。", profile.Name, profile.Backend)
 	started := time.Now()
@@ -373,18 +399,18 @@ func (manager *Manager) startLocked(ctx context.Context, profileName string, sou
 		state.record.Write(connectionlog.Detailed, fmt.Sprintf("失敗の詳細：%v", err))
 		return err
 	}
-	tunnel := manager.tunnelStatus(profileName)
+	tunnel := manager.tunnelStatus(profile.Name)
 	connectionlog.Say(ctx, connectionlog.Brief, "VPNに接続しました（%s、インターフェース：%s、アドレス：%s、%s）。",
 		profile.Backend, tunnel.Interface, tunnel.Address, connectionlog.Elapsed(time.Since(started)))
 	relay, err := openEngineRelay(
-		filepath.Join(manager.routeDirectory(profileName), engineRelaySocketName),
+		filepath.Join(manager.routeDirectory(profile.Name), engineRelaySocketName),
 		func(ctx context.Context, address string) (net.Conn, error) {
 			return manager.dialRelay(ctx, profile, address)
 		},
 		relayRequestTimeout,
 	)
 	if err != nil {
-		manager.stopContainer(ctx, name)
+		manager.stopContainer(ctx, manager.containerName(profile.Name))
 		return err
 	}
 	state.markStarted(route, relay, manager.now())
