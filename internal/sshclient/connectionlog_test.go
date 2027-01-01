@@ -179,7 +179,10 @@ func TestAMessageTheServerSendsWithoutAQuestionIsShownBeforeTheNextQuestion(t *t
 		KeyboardRefusalMessage: "The account is locked\x07 due to 3 failed logins.\n(10 minutes left to unlock)\n",
 	})
 	auth := sshclient.Auth{Password: func(sshclient.Target) (string, bool) { return "hunter3", true }}
-	process := openWithLog(t, dialerFor(t, server, auth), targetWith(server), connectionlog.Notice)
+	target := targetWith(server)
+	// OpenSSH 10.3 以降の ssh は、LogLevel ERROR などの接続先でもこのメッセージを出す。
+	target.LogLevelBelowInfo = true
+	process := openWithLog(t, dialerFor(t, server, auth), target, connectionlog.Notice)
 
 	seen := readUntil(t, process, "Saved password was rejected.")
 	expectLines(t, seen, "[sshc] サーバーからのメッセージ：\r\n"+

@@ -162,7 +162,8 @@ func (t *tracer) banner(target Target, message string) {
 // keyboardMessage は、keyboard-interactive でサーバーが問いを付けずに送ったメッセージを出す。
 //
 // PAM を使う sshd は、認証を断った理由（アカウントのロックなど）をこの形で送る。出さないと、正しいパスワードを
-// 断られた理由が分からない。OpenSSH の ssh と同じく、LogLevel にも verbosity にも関係なく出す。
+// 断られた理由が分からない。OpenSSH 10.3 以降の ssh と同じく、LogLevel にも verbosity にも関係なく出す（10.2 までは
+// LogLevel ERROR などで隠れる）。
 func (t *tracer) keyboardMessage(name, instruction string) {
 	lines := append(serverTextLines(name, maxChallengeTextRunes), serverTextLines(instruction, maxChallengeTextRunes)...)
 	if len(lines) == 0 {

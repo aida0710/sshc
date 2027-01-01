@@ -151,14 +151,14 @@ func TestSubsystemConnectionClosesWhenKeepAlivesGoUnanswered(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the connection stayed open although the server never answered a keepalive")
 	}
-	// 最初の keepalive の答えを待つあいだは、次を送らない。数えるのは、何も届かなかった回数である。
+	// 最初の keepalive の応答を待つあいだは、次を送らない。数えるのは、何も届かなかった回数である。
 	if got := server.KeepAlives(); got < 1 {
 		t.Fatalf("the server saw %d keepalives before the close", got)
 	}
 }
 
-// writingWithoutAnsweringKeepAlives は、シェルが書き続け、keepalive には答えないサーバーの設定を返す。大きいファイルを
-// 送っているあいだや長い出力のあいだは、答えが先に積まれたデータの後ろに並び、何秒も遅れる。
+// writingWithoutAnsweringKeepAlives は、シェルが書き続け、keepalive には応答しないサーバーの設定を返す。大きいファイルを
+// 送っているあいだや長い出力のあいだは、応答が先に積まれたデータの後ろに並び、何秒も遅れる。
 func writingWithoutAnsweringKeepAlives(t *testing.T) serverOptions {
 	t.Helper()
 	release := make(chan struct{})

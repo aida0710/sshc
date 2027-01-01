@@ -57,8 +57,8 @@ func keepAliveLoop(client *ssh.Client, settings keepAliveSettings) func() {
 		defer ticker.Stop()
 		// unanswered は、続けて応答が無かった回の行である。応答が戻れば、切断の理由ではなくなるので捨てる。
 		var unanswered []string
-		// awaited は、答えを待っている keepalive である。答えが届くまで次を送らない。x/crypto/ssh は前の答えを待つあいだ
-		// 次を送らずに溜めるので、答えずにデータだけを送り続ける相手では、待つ goroutine が間隔ごとに増えてしまう。
+		// awaited は、応答を待っている keepalive である。応答が届くまで次を送らない。x/crypto/ssh は前の応答を待つあいだ
+		// 次を送らずに溜めるので、応答せずにデータだけを送り続ける相手では、待つ goroutine が間隔ごとに増えてしまう。
 		var awaited *keepAliveRequest
 		var sentAt time.Time
 		for {
@@ -105,7 +105,7 @@ func keepAliveLoop(client *ssh.Client, settings keepAliveSettings) func() {
 	}
 }
 
-// describeLivingPeer は、相手が生きていると分かった理由を接続ログに書く。answered は、keepalive の答えが届いたかで
+// describeLivingPeer は、相手が生きていると分かった理由を接続ログに書く。answered は、keepalive の応答が届いたかで
 // ある。届いていなければ、ほかのデータが届いている。
 func (settings keepAliveSettings) describeLivingPeer(answered bool, waited time.Duration) {
 	if answered {
@@ -128,13 +128,13 @@ func keepAliveCount(configured int) int {
 // keepAliveRequest は、送った1回の keepalive である。
 type keepAliveRequest struct {
 	client *ssh.Client
-	// result は、答えが届くか輸送が終わると、その結果を1回だけ受け取れる。
+	// result は、応答が届くか輸送が終わると、その結果を1回だけ受け取れる。
 	result <-chan error
 }
 
-// sendKeepAlive は、keepalive を1回送り、答えを待たずに返す。断る答えも、相手が生きている印なので失敗にしない。
+// sendKeepAlive は、keepalive を1回送り、応答を待たずに返す。断る応答も、相手が生きている印なので失敗にしない。
 func sendKeepAlive(client *ssh.Client) *keepAliveRequest {
-	// 待つのをやめたあとに届いた答えで、送った goroutine を止めないよう、1つ溜められるようにする。
+	// 待つのをやめたあとに届いた応答で、送った goroutine を止めないよう、1つ溜められるようにする。
 	result := make(chan error, 1)
 	go func() {
 		_, _, err := client.SendRequest("keepalive@openssh.com", true, nil)
@@ -143,12 +143,12 @@ func sendKeepAlive(client *ssh.Client) *keepAliveRequest {
 	return &keepAliveRequest{client: client, result: result}
 }
 
-// awaitPeer は、limit のうちに相手から何かが届くかを待つ。この keepalive の答えのほかのものでも、届けば相手は生きている。
-// 大きいファイルの転送や長い出力のあいだは、答えが先に積まれたデータの後ろに並んで遅れる。OpenSSH の ssh も、何かを
+// awaitPeer は、limit のうちに相手から何かが届くかを待つ。この keepalive の応答でなくても、届けば相手は生きている。
+// 大きいファイルの転送や長い出力のあいだは、応答が先に積まれたデータの後ろに並んで遅れる。OpenSSH の ssh も、何かを
 // 受け取るたびに、応答の無い回数を 0 に戻す。
 //
 // 何も届かなければ context.DeadlineExceeded を、done が先に閉じれば context.Canceled を返す。ended は、この keepalive の
-// 結果が出たかである。false なら答えをまだ待っていて、もう一度呼べる。
+// 結果が出たかである。false なら応答をまだ待っていて、もう一度呼べる。
 func (request *keepAliveRequest) awaitPeer(limit time.Duration, done <-chan struct{}) (ended bool, err error) {
 	before := receivedBytes(request.client)
 	timer := time.NewTimer(limit)

@@ -105,7 +105,7 @@ type serverOptions struct {
 	KeyboardEcho        bool
 	KeyboardName        string
 	KeyboardInstruction string
-	// KeyboardRefusalMessage は、Keyboard の答えが違うときに、断る前に問いを付けずに送る文である。PAM が断った理由を
+	// KeyboardRefusalMessage は、Keyboard への応答が違うときに、断る前に問いを付けずに送る文である。PAM が断った理由を
 	// 伝える形である。空なら送らない。
 	KeyboardRefusalMessage string
 	// ExitCode はシェルの終了コード。
@@ -284,7 +284,7 @@ func newTestServer(t *testing.T, options serverOptions) *testServer {
 	return server
 }
 
-// refuseKeyboardAnswer は、message があれば問いを付けずに送ってから、答えを断るエラーを返す。
+// refuseKeyboardAnswer は、message があれば問いを付けずに送ってから、認証を断るエラーを返す。
 func refuseKeyboardAnswer(challenge ssh.KeyboardInteractiveChallenge, message string) error {
 	if message != "" {
 		if _, err := challenge("", message, nil, nil); err != nil {

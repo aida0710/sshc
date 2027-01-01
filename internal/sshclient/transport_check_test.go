@@ -70,7 +70,7 @@ func TestATransportThatAnswersIsLeftAlone(t *testing.T) {
 	}
 }
 
-// 回線を切り替えたあとも転送や長い出力が続いていれば、keepalive の答えが遅れていても、接続は生きている。
+// 回線を切り替えたあとも転送や長い出力が続いていれば、keepalive の応答が遅れていても、接続は生きている。
 func TestATransportThatKeepsReceivingIsLeftAloneWhileItsKeepAliveGoesUnanswered(t *testing.T) {
 	_, dialer, target := streamSetup(t, writingWithoutAnsweringKeepAlives(t))
 	process, err := dialer.Open(context.Background(), target, terminal.Size{Cols: 80, Rows: 24})

@@ -184,14 +184,14 @@ func TestTheKeepAliveLogExplainsWhyAnUnresponsiveConnectionWasClosed(t *testing.
 	}
 }
 
-// 遅い回線でファイルを送っているあいだや長い出力のあいだは、keepalive の答えだけが遅れ続ける。
+// 遅い回線でファイルを送っているあいだや長い出力のあいだは、keepalive の応答だけが遅れ続ける。
 func TestASessionThatKeepsReceivingStaysOpenWhileItsKeepAlivesGoUnanswered(t *testing.T) {
 	_, dialer, target := streamSetup(t, writingWithoutAnsweringKeepAlives(t))
 	// 書き込みの間隔より十分に長くし、どの回にもデータが届くようにする。
 	target.KeepAlive, target.KeepAliveMax = 200*time.Millisecond, 2
 	process := openWithLog(t, dialer, target, connectionlog.Full)
 
-	// 答えの無い回が上限を超えても、次の回まで続く。切断していれば、読み取りが先に終わって落ちる。
+	// 応答の無い回が上限を超えても、次の回まで続く。切断していれば、読み取りが先に終わって落ちる。
 	for range target.KeepAliveMax + 1 {
 		readUntil(t, process, "ほかのデータを受信しているため、接続を続けます。")
 	}

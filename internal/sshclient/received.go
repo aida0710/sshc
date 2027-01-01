@@ -7,7 +7,7 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// receivingConn は、SSH の下の輸送から届いたバイトを数える。相手が生きているかを、keepalive の答えのほかに、
+// receivingConn は、SSH の下の輸送から届いたバイトを数える。相手が生きているかを、keepalive の応答のほかに、
 // 何かが届いているかでも確かめるために使う（awaitPeer）。SSH サーバーが名乗ったかも覚える（newClientConn）。
 type receivingConn struct {
 	net.Conn
