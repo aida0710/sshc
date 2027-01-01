@@ -930,7 +930,9 @@ describe("SFTPPanel uploads", () => {
 
     render(<SFTPPanel aliases={["edge"]} target={{ alias: "edge", path: "/var/log", action: "browse", request: 5 }} />);
 
-    await waitFor(() => expect(api.list).toHaveBeenCalledWith("edge", "/var/log", connecting));
+    // SSH 接続を開くのは親フォルダの一覧だけ。リンク先のフォルダは、つながった接続で読む。
+    await waitFor(() => expect(api.list).toHaveBeenCalledWith("edge", "/var/log"));
+    expect(api.list).toHaveBeenCalledWith("edge", "/var", connecting);
     expect(screen.getByTestId("sftp-current-path")).toHaveAttribute("data-path", "/var/log");
   });
 
@@ -2202,7 +2204,8 @@ describe("SFTPPanel uploads", () => {
       await act(async () => refuseListing());
 
       await waitFor(() => expect(api.list).toHaveBeenCalledExactlyOnceWith("edge", "/remote"));
-      await waitFor(() => expect(screen.getByRole("button", { name: "Create or upload" })).toBeEnabled());
+      // 開こうとしたフォルダの行は選んだままなので、一覧の上には選んだ項目への操作が並ぶ。
+      await waitFor(() => expect(screen.getByRole("button", { name: "Rename" })).toBeEnabled());
       expect(screen.getByText("Permission denied. Check the permissions on the host.")).toBeVisible();
     });
 
