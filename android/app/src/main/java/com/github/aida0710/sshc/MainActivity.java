@@ -497,19 +497,11 @@ public final class MainActivity extends ComponentActivity {
                 reportSaveDestination(requestId, "failed");
                 return;
             }
-            try {
-                // 既にあるファイルも選べる。Android 10 からの "w" は前の中身を切り詰めないので、"t" も付ける。
-                OutputStream output = getContentResolver().openOutputStream(data.getData(), "wt");
-                if (!nativeBridge.openSave(requestId, output)) {
-                    if (output != null) output.close();
-                    reportSaveDestination(requestId, "failed");
-                    return;
-                }
-                reportSaveDestination(requestId, "ready");
-            } catch (IOException | RuntimeException error) {
-                Log.w(TAG, "could not open the selected save destination");
-                reportSaveDestination(requestId, "failed");
-            }
+            Uri destination = data.getData();
+            // 開くと前の内容が消える。選んでいるあいだにページが読み込み直されるか止まっていると、書き込む相手は
+            // もういないので、ここでは開かず、ページの最初の書き込みで開く。
+            nativeBridge.acceptSaveDestination(requestId, () -> openSaveOutput(destination));
+            reportSaveDestination(requestId, "ready");
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
@@ -633,6 +625,17 @@ public final class MainActivity extends ComponentActivity {
             pendingSaveRequest = null;
             reportSaveDestination(requestId, "failed");
             Toast.makeText(this, R.string.file_picker_unavailable, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** 選ばれた保存先を、前の内容を消して開く。bridge が UI スレッドの外から呼ぶ。 */
+    private OutputStream openSaveOutput(Uri destination) throws IOException {
+        try {
+            // 既にあるファイルも選べる。Android 10 からの "w" は前の中身を切り詰めないので、"t" も付ける。
+            return getContentResolver().openOutputStream(destination, "wt");
+        } catch (IOException | RuntimeException error) {
+            Log.w(TAG, "could not open the selected save destination");
+            throw error;
         }
     }
 
