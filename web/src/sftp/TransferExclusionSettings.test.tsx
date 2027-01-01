@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { discardSettings, renderSettings, SettingsWithBar } from "../testing/settingsDraft";
 import { fakeSettingsServer } from "../testing/settingsServer";
+import { maximumExclusionPatternBytes, maximumExclusionPatterns } from "./transferExclusions";
 import { TransferExclusionSettings } from "./TransferExclusionSettings";
 
 it("hands on the rules as they are typed, only while every one is valid, and keeps the text", async () => {
@@ -25,6 +26,18 @@ it("hands on the rules as they are typed, only while every one is valid, and kee
 
   await userEvent.tab();
   expect(input).toHaveValue(".git\n*.log");
+});
+
+it("件数の上限を欄の説明に、1行の長さの上限を保存できない理由に表示する", async () => {
+  fakeSettingsServer();
+  renderSettings(<TransferExclusionSettings patterns={[]} onChange={vi.fn()} />);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  const input = screen.getByRole("textbox", { name: "Exclusion patterns (one per line)" });
+  expect(input).toHaveAccessibleDescription(expect.stringContaining(`Up to ${maximumExclusionPatterns} patterns`));
+
+  await userEvent.type(input, "../secret");
+
+  expect(input).toHaveAccessibleDescription(expect.stringContaining(`up to ${maximumExclusionPatternBytes} bytes`));
 });
 
 it("goes back to the saved rules when the changes are discarded", async () => {
