@@ -31,7 +31,13 @@ export type Folder = { kind: "all" } | { kind: "ungrouped" } | { kind: "group"; 
 
 export type MoveTarget = Extract<Folder, { kind: "ungrouped" } | { kind: "group" }>;
 
-export type FolderRow = { folder: Folder; count: number; depth: number };
+export type FolderRow = {
+  folder: Folder;
+  count: number;
+  depth: number;
+  // moveTarget は、この行にドロップした鍵の移動先。鍵を受け取らない行では null。
+  moveTarget: MoveTarget | null;
+};
 
 export function sameFolder(left: Folder, right: Folder): boolean {
   if (left.kind !== right.kind) return false;
@@ -50,14 +56,24 @@ export function itemsInFolder(items: KeyItem[], folder: Folder): KeyItem[] {
 // entry: a key pair or a certificate is one row with its private key, as in keyItemGroups.
 export function folderRows(items: KeyItem[], groups: string[], trashCount: number): FolderRow[] {
   const rowsIn = (folder: Folder) => keyItemGroups(itemsInFolder(items, folder)).length;
-  const rows: FolderRow[] = [{ folder: { kind: "all" }, count: rowsIn({ kind: "all" }), depth: 0 }];
-  for (const name of [...groups].sort(compareText)) {
-    const folder: Folder = { kind: "group", name };
-    rows.push({ folder, count: rowsIn(folder), depth: groupDepth(name) });
+  const rows: FolderRow[] = [{ folder: { kind: "all" }, count: rowsIn({ kind: "all" }), depth: 0, moveTarget: null }];
+  // 宣言していないフォルダも、鍵があれば並べる。並べないと、中の鍵はどのグループにも［グループなし］にも出ない。
+  const foldersWithKeys = items.map((item) => groupOfKeyPath(item.relativePath)).filter((name) => name !== "");
+  for (const name of [...new Set([...groups, ...foldersWithKeys])].sort(compareText)) {
+    const folder: MoveTarget = { kind: "group", name };
+    // sshcエンジンは、宣言していないグループへの移動を断る（key_group_not_declared）。
+    rows.push({ folder, count: rowsIn(folder), depth: groupDepth(name), moveTarget: groups.includes(name) ? folder : null });
   }
-  rows.push({ folder: { kind: "ungrouped" }, count: rowsIn({ kind: "ungrouped" }), depth: 0 });
-  rows.push({ folder: { kind: "trash" }, count: trashCount, depth: 0 });
+  const ungrouped: MoveTarget = { kind: "ungrouped" };
+  rows.push({ folder: ungrouped, count: rowsIn(ungrouped), depth: 0, moveTarget: ungrouped });
+  rows.push({ folder: { kind: "trash" }, count: trashCount, depth: 0, moveTarget: null });
   return rows;
+}
+
+// openFolderOf は、一覧で開いているフォルダを返す。宣言していないフォルダは、最後の鍵を移動すると一覧から無くなるので、
+// 選んだフォルダが無ければ［すべての鍵］を開く。
+export function openFolderOf(rows: FolderRow[], selected: Folder): Folder {
+  return rows.some((row) => sameFolder(row.folder, selected)) ? selected : { kind: "all" };
 }
 
 const keyKinds = new Set(["private_key", "public_key", "certificate"]);

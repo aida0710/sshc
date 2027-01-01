@@ -46,6 +46,7 @@ import {
   itemsInFolder,
   keyItemGroups,
   moveInto,
+  openFolderOf,
   relocateStem,
   shownItems,
   type MoveTarget,
@@ -328,7 +329,8 @@ export function KeysScreen({
   // be restored from the list, so what counts as nothing here is no key anywhere.
   const noKeys = shownItems(inventory.items, "keys").length === 0 && trash.entries.length === 0;
   const rows = folderRows(shown, groups, trash.entries.length);
-  const visibleItems = searchKeyItems(itemsInFolder(shown, folder), keyQuery);
+  const openFolder = openFolderOf(rows, folder);
+  const visibleItems = searchKeyItems(itemsInFolder(shown, openFolder), keyQuery);
   const keyAttention =
     inventory.unreadable.length +
     inventory.unresolvedReferences.length +
@@ -445,7 +447,7 @@ export function KeysScreen({
       ) : <PageSection
         heading={t("keys.listHeading")}
         meta="~/.ssh"
-        actions={folder.kind === "trash" ? undefined : (
+        actions={openFolder.kind === "trash" ? undefined : (
           <KeyListToolbar
             listFilter={listFilter}
             onListFilterChange={setListFilter}
@@ -460,7 +462,7 @@ export function KeysScreen({
           <div className="flex flex-col gap-3 @3xl/keylist:flex-row @3xl/keylist:items-start @3xl/keylist:gap-5">
             <FolderPane
               rows={rows}
-              selected={folder}
+              selected={openFolder}
               dragging={dragged !== null}
               onSelect={(next) => {
                 setFolder(next);
@@ -471,7 +473,7 @@ export function KeysScreen({
               }}
             />
             <div className="@container/keytable min-w-0 grow">
-              {folder.kind === "trash" ? (
+              {openFolder.kind === "trash" ? (
                 <KeyTrashTable trash={trash} onRestore={restore} onPurge={purge} />
               ) : (
                 <KeyTable

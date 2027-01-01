@@ -7,6 +7,7 @@ import {
   keyItemGroups,
   keyListPath,
   moveInto,
+  openFolderOf,
   sameFolder,
   shownItems,
   type Folder,
@@ -99,11 +100,28 @@ describe("folderRows", () => {
     expect(groups.map((row) => row.depth)).toEqual([1, 2, 1]);
   });
 
-  it("does not invent a folder from a path nothing declares", () => {
-    const rows = folderRows([item("keys/ghost/id_a")], [], 0);
+  it("lists a folder that is not a declared group while it holds a key, and takes no keys into it", () => {
+    const rows = folderRows([item("keys/pelican/id_a"), item("keys/work/id_b")], ["work"], 0);
 
-    expect(rows.some((row) => row.folder.kind === "group")).toBe(false);
+    expect(rows.filter((row) => row.folder.kind === "group")).toEqual([
+      { folder: { kind: "group", name: "pelican" }, count: 1, depth: 1, moveTarget: null },
+      { folder: { kind: "group", name: "work" }, count: 1, depth: 1, moveTarget: { kind: "group", name: "work" } },
+    ]);
     expect(rows.find((row) => row.folder.kind === "ungrouped")?.count).toBe(0);
+  });
+});
+
+describe("openFolderOf", () => {
+  it("keeps the chosen folder while it is listed", () => {
+    const rows = folderRows([item("keys/pelican/id_a")], [], 0);
+
+    expect(openFolderOf(rows, { kind: "group", name: "pelican" })).toEqual({ kind: "group", name: "pelican" });
+  });
+
+  it("goes back to every key once the last key has left a folder that is not a declared group", () => {
+    const rows = folderRows([item("id_a")], [], 0);
+
+    expect(openFolderOf(rows, { kind: "group", name: "pelican" })).toEqual({ kind: "all" });
   });
 });
 

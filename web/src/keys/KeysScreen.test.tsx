@@ -1714,6 +1714,34 @@ describe("organising keys into folders", () => {
     expect(screen.queryByRole("row", { name: /id_loose/ })).not.toBeInTheDocument();
   });
 
+  it("opens a folder that is not a declared group, and offers it as no destination", async () => {
+    const user = userEvent.setup();
+    render(<KeysScreen api={buildApi({ inventory: vi.fn().mockResolvedValue(grouped()) })} groups={["archive"]} />);
+
+    await user.click(await screen.findByRole("button", { name: "work, 1" }));
+
+    expect(screen.getByRole("row", { name: /id_work/ })).toBeInTheDocument();
+    expect(screen.queryByRole("row", { name: /id_loose/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Choose keys/work/id_work" }));
+    expect(within(screen.getByRole("combobox", { name: "Move into" })).getAllByRole("option").map((option) => option.textContent))
+      .toEqual(["No group", "archive"]);
+  });
+
+  it("moves a key out of a folder that is not a declared group from its form", async () => {
+    const user = userEvent.setup();
+    const api = buildApi({ inventory: vi.fn().mockResolvedValue(grouped()) });
+    render(<KeysScreen api={api} groups={["archive"]} />);
+
+    const actions = await openKeyActions(await screen.findByRole("row", { name: /id_work/ }));
+    await user.click(within(actions).getByRole("menuitem", { name: "Rename or move" }));
+    const group = screen.getByLabelText("Group");
+    expect(group).toHaveDisplayValue("work");
+    await user.selectOptions(group, "No group (~/.ssh itself)");
+    await user.click(screen.getByRole("button", { name: "Rename or move the key" }));
+
+    expect(api.relocate).toHaveBeenCalledWith("key-one", { group: "" });
+  });
+
   it("moves every key that was chosen in one action", async () => {
     const user = userEvent.setup();
     const relocate = vi.fn().mockResolvedValue({
