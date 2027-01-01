@@ -2908,6 +2908,12 @@ type UndoChangeResult struct {
 	Written       []string `json:"written"`
 }
 
+// UnincludedConfigFiles defines model for UnincludedConfigFiles.
+type UnincludedConfigFiles struct {
+	// Paths Paths relative to ~/.ssh, in order.
+	Paths []string `json:"paths"`
+}
+
 // UnreadableFile defines model for UnreadableFile.
 type UnreadableFile struct {
 	Reason       string `json:"reason"`
