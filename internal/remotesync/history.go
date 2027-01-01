@@ -200,7 +200,8 @@ func (s *Service) History(ctx context.Context, syncKey string) (HistoryView, err
 		}
 		object, err := binding.client.Get(ctx, info.Key)
 		if err != nil {
-			return HistoryView{}, err
+			// 一覧のあとで履歴が消えた。読み直せば、残っている履歴を表示できる。
+			return HistoryView{}, explainMissingObject(err, ErrRemoteMoved)
 		}
 		// LIST metadata and the downloaded immutable candidate must describe the
 		// same object. A store (or attacker with bucket credentials) replacing it
@@ -277,7 +278,7 @@ func (s *Service) historySnapshot(ctx context.Context, binding remoteBinding, sy
 	}
 	object, err := binding.client.Get(ctx, objectKey)
 	if err != nil {
-		return Manifest{}, nil, 0, err
+		return Manifest{}, nil, 0, explainMissingObject(err, ErrNoSnapshot)
 	}
 	manifest, contents, err := openSnapshotObject(object, syncKey)
 	return manifest, contents, int64(len(object.Body)), err
@@ -296,7 +297,7 @@ func (s *Service) DiffHistory(ctx context.Context, syncKey, historyKey string) (
 	binding := captured.binding
 	liveObject, err := binding.client.Get(ctx, ObjectKeyFor(binding.config))
 	if err != nil {
-		return HistoryDiff{}, err
+		return HistoryDiff{}, explainMissingObject(err, ErrNoSnapshot)
 	}
 	from, _, fromBytes, err := s.historySnapshot(ctx, binding, syncKey, historyKey)
 	if err != nil {

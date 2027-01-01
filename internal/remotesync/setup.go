@@ -71,7 +71,7 @@ func sameSetupInspection(left, right SetupInspection) bool {
 func verifySetupKey(ctx context.Context, client *objectstore.Client, config Config, expectedETag, syncKey string) error {
 	object, err := client.Get(ctx, ObjectKeyFor(config))
 	if err != nil {
-		return err
+		return explainMissingObject(err, ErrSetupTargetChanged)
 	}
 	if object.ETag != expectedETag {
 		return ErrSetupTargetChanged

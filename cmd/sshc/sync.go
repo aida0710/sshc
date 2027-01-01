@@ -215,7 +215,7 @@ func classifySyncFailure(err error) commandFailure {
 	switch failure.Kind {
 	case "sync_remote_moved", "sync_remote_deleted", "preview_stale", "sync_setup_target_changed":
 		failure.Retryable = true
-	case "bucket_authentication_failed", "bucket_access_denied":
+	case "bucket_authentication_failed", "bucket_access_denied", "bucket_not_found":
 		failure.Retryable = false
 	}
 	return failure

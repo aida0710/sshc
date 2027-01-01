@@ -22,6 +22,7 @@ func TestFailureDetailKeepsAStableSafeCause(t *testing.T) {
 		{name: "network", err: &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("refused")}, want: "bucket_unreachable"},
 		{name: "authentication", err: ErrAuthenticationFailed, want: "bucket_authentication_failed"},
 		{name: "access", err: ErrAccessDenied, want: "bucket_access_denied"},
+		{name: "missing bucket", err: ErrBucketNotFound, want: "bucket_not_found"},
 		{name: "rate limit", err: ErrRateLimited, want: "bucket_rate_limited"},
 		{name: "service", err: ErrServiceUnavailable, want: "bucket_unavailable"},
 		{name: "short download", err: io.ErrUnexpectedEOF, want: "snapshot_download_incomplete"},

@@ -59,6 +59,11 @@ type fakeBucket struct {
 	refuseGets               int
 	listStarted              chan struct{}
 	releaseList              chan struct{}
+
+	// bucketMissing は、バケットそのものが無いストアの代わりを務める。
+	bucketMissing bool
+	// vanishesBeforeGet は、HEADと一覧には出るのに、GETするまでに消えるオブジェクトのキー。
+	vanishesBeforeGet string
 }
 
 type storedObject struct {
@@ -133,6 +138,18 @@ func (b *fakeBucket) refuseObjectGets(count int) {
 	b.refuseGets = count
 }
 
+// datedSnapshotKey は、bucket にある日付付きの履歴の、いちばん古いキーを返す。
+func datedSnapshotKey(t *testing.T, bucket *fakeBucket) string {
+	t.Helper()
+	for _, key := range bucket.keys() {
+		if strings.HasPrefix(key, remotesync.SnapshotPrefix) {
+			return key
+		}
+	}
+	t.Fatal("the bucket holds no dated snapshot")
+	return ""
+}
+
 func (b *fakeBucket) object(key string) []byte {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -164,6 +181,10 @@ func (b *fakeBucket) handler() http.HandlerFunc {
 		}
 		b.mu.Lock()
 		defer b.mu.Unlock()
+		if b.bucketMissing {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
 		if b.objects == nil {
 			b.objects = map[string]storedObject{}
 		}
@@ -208,7 +229,7 @@ func (b *fakeBucket) handler() http.HandlerFunc {
 		stored, present := b.objects[key]
 		switch r.Method {
 		case http.MethodGet, http.MethodHead:
-			if !present {
+			if !present || (r.Method == http.MethodGet && key == b.vanishesBeforeGet) {
 				w.WriteHeader(http.StatusNotFound)
 				return
 			}
@@ -1947,6 +1968,21 @@ func TestInspectSetupTargetRefusesABucketThatWillNotAnswer(t *testing.T) {
 	}
 }
 
+// バケット名を間違えると、接続の確認も送信も、分類できない失敗ではなくバケットが無いことを伝える。
+func TestAMissingBucketIsNamedAsTheCause(t *testing.T) {
+	machine := newInstallation(t, &fakeBucket{bucketMissing: true}, map[string]string{"config": "Host pelican\n"})
+
+	if _, err := remotesync.InspectSetupTarget(context.Background(), machine.client, machine.config); !errors.Is(err, remotesync.ErrBucketNotFound) {
+		t.Errorf("InspectSetupTarget = %v, want ErrBucketNotFound", err)
+	}
+	if _, err := machine.service.PushUsing(context.Background(), keyOf(syncPassphrase), ""); !errors.Is(err, remotesync.ErrBucketNotFound) {
+		t.Errorf("Push = %v, want ErrBucketNotFound", err)
+	}
+	if _, err := machine.service.BucketStatus(context.Background()); !errors.Is(err, remotesync.ErrBucketNotFound) {
+		t.Errorf("BucketStatus = %v, want ErrBucketNotFound", err)
+	}
+}
+
 // エンドポイントが正規化される前に保存された設定も正しく表示される。サービスは、
 // 与えられたものがどこから来たかを信用せず、自分で切り詰めるからだ。
 func TestAStoredTrailingSlashIsTrimmedWhenItIsConfigured(t *testing.T) {
@@ -2305,6 +2341,34 @@ func TestHistoryRejectsAnObjectChangedAfterListing(t *testing.T) {
 	bucket.listETagOverride = `"stale-list-entry"`
 	if _, err := machine.service.History(context.Background(), syncPassphrase); !errors.Is(err, remotesync.ErrRemoteMoved) {
 		t.Fatalf("History = %v, want ErrRemoteMoved", err)
+	}
+}
+
+// 一覧に出た履歴が、開くまでにバケットのルールなどで消えたら、読み直すよう伝える。
+func TestHistoryReportsAnObjectDeletedAfterListingAsARemoteChange(t *testing.T) {
+	bucket := &fakeBucket{}
+	machine := newInstallation(t, bucket, map[string]string{"config": "Host one\n"})
+	if _, err := machine.service.PushUsing(context.Background(), keyOf(syncPassphrase), "Initial setup"); err != nil {
+		t.Fatal(err)
+	}
+	bucket.vanishesBeforeGet = datedSnapshotKey(t, bucket)
+	if _, err := machine.service.History(context.Background(), syncPassphrase); !errors.Is(err, remotesync.ErrRemoteMoved) {
+		t.Fatalf("History = %v, want ErrRemoteMoved", err)
+	}
+}
+
+func TestDiffHistorySaysThereIsNoSnapshotWhenEitherSideIsGone(t *testing.T) {
+	bucket := &fakeBucket{}
+	machine := newInstallation(t, bucket, map[string]string{"config": "Host one\n"})
+	if _, err := machine.service.PushUsing(context.Background(), keyOf(syncPassphrase), "Initial setup"); err != nil {
+		t.Fatal(err)
+	}
+	dated := datedSnapshotKey(t, bucket)
+	for _, gone := range []string{dated, remotesync.ObjectName} {
+		bucket.vanishesBeforeGet = gone
+		if _, err := machine.service.DiffHistory(context.Background(), syncPassphrase, dated); !errors.Is(err, remotesync.ErrNoSnapshot) {
+			t.Errorf("DiffHistory without %s = %v, want ErrNoSnapshot", gone, err)
+		}
 	}
 }
 

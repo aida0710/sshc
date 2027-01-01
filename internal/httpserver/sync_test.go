@@ -1317,6 +1317,7 @@ func TestSyncConnectionFailuresHaveSpecificSafeCodes(t *testing.T) {
 		{name: "network", err: &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("offline")}, status: http.StatusBadGateway, code: "bucket_unreachable"},
 		{name: "authentication", err: objectstore.ErrAuthenticationFailed, status: http.StatusBadGateway, code: "bucket_authentication_failed"},
 		{name: "access", err: objectstore.ErrAccessDenied, status: http.StatusBadGateway, code: "bucket_access_denied"},
+		{name: "missing bucket", err: objectstore.ErrBucketNotFound, status: http.StatusBadGateway, code: "bucket_not_found"},
 		{name: "rate limit", err: objectstore.ErrRateLimited, status: http.StatusTooManyRequests, code: "bucket_rate_limited"},
 		{name: "service", err: objectstore.ErrServiceUnavailable, status: http.StatusServiceUnavailable, code: "bucket_unavailable"},
 		{name: "internal", err: errors.New("unclassified failure"), status: http.StatusInternalServerError, code: "sync_internal_failed"},

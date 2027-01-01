@@ -195,7 +195,7 @@ func (s *Service) resolveKeyRecovery(ctx context.Context, binding remoteBinding,
 	}
 	object, err := binding.client.Get(ctx, journal.ObjectKey)
 	if err != nil {
-		return true, err
+		return true, explainMissingObject(err, ErrRecoveryRequired)
 	}
 	if object.ETag != etag {
 		return true, ErrRemoteMoved

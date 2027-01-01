@@ -10,6 +10,7 @@ export const syncRefusals: Record<string, MessageKey> = {
   passphrase_too_short: "sync.keyTooShort",
   bucket_authentication_failed: "sync.bucketAuthenticationFailed",
   bucket_access_denied: "sync.bucketAccessDenied",
+  bucket_not_found: "sync.bucketNotFound",
   bucket_rate_limited: "sync.bucketRateLimited",
   bucket_unavailable: "sync.bucketUnavailable",
   bucket_refused: "sync.unreachable",

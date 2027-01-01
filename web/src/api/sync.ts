@@ -30,6 +30,7 @@ export type SyncHistoryDiff = components["schemas"]["SyncHistoryDiff"];
 const locallyExplainedSyncFailures = [
   "bucket_authentication_failed",
   "bucket_access_denied",
+  "bucket_not_found",
   "bucket_rate_limited",
   "bucket_unavailable",
   "bucket_refused",

@@ -92,6 +92,7 @@ var failureRules = []failureRule{
 	{is(ErrUnsafePath, ErrUnsafeMode, ErrManifestMismatch, ErrNotASnapshot), Failure{"snapshot_rejected", FailureConflict}},
 	{is(ErrAuthenticationFailed), Failure{"bucket_authentication_failed", FailureGateway}},
 	{is(ErrAccessDenied), Failure{"bucket_access_denied", FailureGateway}},
+	{is(ErrBucketNotFound), Failure{"bucket_not_found", FailureGateway}},
 	{is(ErrRateLimited), Failure{"bucket_rate_limited", FailureRateLimited}},
 	{is(ErrServiceUnavailable), Failure{"bucket_unavailable", FailureUnavailable}},
 	{is(ErrRefused, ErrInsecureEndpoint), Failure{"bucket_refused", FailureGateway}},

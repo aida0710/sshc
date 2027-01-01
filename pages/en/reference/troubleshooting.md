@@ -118,6 +118,7 @@ Sync failures show a cause, and **More details** shows a stable code.
 |---|---|
 | `bucket_authentication_failed` | The access key or secret was not accepted |
 | `bucket_access_denied` | The store returned HTTP 403. S3-compatible stores may use that status for an invalid signature as well as insufficient permissions, so check the credentials, bucket, region and key permissions |
+| `bucket_not_found` | The store has no bucket with that name. Check the bucket name and the endpoint |
 | `bucket_rate_limited`, `bucket_unavailable` | Temporary object-store failures that can be retried |
 | `bucket_refused` | The fallback. Check credentials, region and permissions |
 | `bucket_dns_failed` | Name resolution |
