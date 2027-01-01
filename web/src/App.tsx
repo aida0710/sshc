@@ -157,9 +157,8 @@ export function App({
   // 残した下書きは、ロックを解除して開いた画面にだけ戻す。
   useEffect(() => releaseHeldDrafts, [section]);
   usePreloadedSectionPages(state === "ready");
-  // Choosing another engine makes its screens anew. A screen with an unsaved draft is asked first, as when leaving it
-  // for the terminal.
-  const mayChangeEngine = useCallback(() => mayLeaveFor("Terminal"), [mayLeaveFor]);
+  // エンジンを替えると、その画面を作り直す。保存していない下書きがあれば、ターミナルへ移るときと同じく先に確かめる。
+  const mayChangeEngine = useCallback((afterDiscard: () => void) => mayLeaveFor("Terminal", afterDiscard), [mayLeaveFor]);
   // 状態ごとの並びは、ほかのリモートセッションのセッションも出すので、出しているあいだはそれを短い間隔で読む。
   const sessionListGrouping = useSessionListGrouping();
   const runTargets = useRunTargets({
@@ -391,22 +390,24 @@ export function App({
     closeNavigation();
     navigate("Passwords");
   }, [closeNavigation, navigate]);
-  // このマシンの sshc の更新の画面を開く。リモートセッションを選んでいる間、About はリモートの sshc のものなので、
-  // localhost に戻してから開く。保存していない下書きを残すと決めて戻れなかったときは、開かない。
-  const openThisMachineUpdate = useCallback(() => {
-    if (runTargets.selected !== null && !runTargets.select(null)) return;
-    closeNavigation();
-    navigate("About");
-  }, [runTargets, closeNavigation, navigate]);
+  // openOnThisMachine は、このマシンの画面を開く。リモートセッションを選んでいる間、画面はリモートの sshc エンジンの
+  // ものなので、localhost に戻してから開く。保存していない下書きを残すと決めて戻れなかったときは、開かない（リモートの
+  // 同じ名前の接続先などを開いてしまわないため）。
+  const openOnThisMachine = useCallback((open: () => void) => {
+    const closeNavigationAndOpen = () => {
+      closeNavigation();
+      open();
+    };
+    if (runTargets.selected === null) closeNavigationAndOpen();
+    else runTargets.select(null, closeNavigationAndOpen);
+  }, [runTargets, closeNavigation]);
+  const openThisMachineUpdate = useCallback(() => openOnThisMachine(() => navigate("About")), [openOnThisMachine, navigate]);
   const runTargetList = useMemo(() => runTargetChoices(runTargets.engines), [runTargets.engines]);
-  // リモートセッションの一覧から、その接続先（このマシンの Connections）の色などの設定を開く。リモートセッションを
-  // 選んでいる間、Connections はリモートの接続先を出すので、localhost に戻してから開く。保存していない下書きを残すと
-  // 決めて戻れなかったときは、開かない（リモートの同じ名前の接続先を開いてしまわないため）。
+  // リモートセッションの一覧から、その接続先（このマシンの Connections）の色などの設定を開く。
   const openThisMachineConnectionSettings = useCallback((identity: HostIdentity) => {
-    if (runTargets.selected !== null && !runTargets.select(null)) return;
-    closeNavigation();
-    navigateLocation(connectionLocation({ path: identity.path, alias: identity.alias, panel: "Sshc", advanced: "Settings" }));
-  }, [runTargets, closeNavigation, navigateLocation]);
+    const settingsLocation = connectionLocation({ path: identity.path, alias: identity.alias, panel: "Sshc", advanced: "Settings" });
+    openOnThisMachine(() => navigateLocation(settingsLocation));
+  }, [openOnThisMachine, navigateLocation]);
   // openSnippet は、Snippets の画面でスニペットを開く。コマンドパレットと、ターミナルのクイックコマンドが使う。
   const openSnippet = useCallback(
     (id: string) => navigateLocation(snippetLocation({ kind: "saved", id })),
@@ -421,10 +422,11 @@ export function App({
 
   // 状態ごとの並びの行と、セッションの履歴の戻る・進むで、ほかのリモートセッションのセッションを開くときは、
   // そのエンジンを選んでから開く。接続の経過は、ターミナルの領域に出る。
-  const selectRunTargetForSession = useCallback((alias: string | null) => {
-    if (!runTargets.select(alias)) return false;
-    if (alias !== null) showTerminalArea();
-    return true;
+  const selectRunTargetForSession = useCallback((alias: string | null, whenSelected: () => void) => {
+    return runTargets.select(alias, () => {
+      if (alias !== null) showTerminalArea();
+      whenSelected();
+    });
   }, [runTargets, showTerminalArea]);
   const sessionJump = useShowSessionOnRunTarget({
     runTarget: runTargets.selected, sessions: terminalSessions.sessions, sessionsLoaded: terminalSessions.loaded,

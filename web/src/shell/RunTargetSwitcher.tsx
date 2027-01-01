@@ -239,9 +239,8 @@ export function RunTargetSwitcher({
           setPicking(false);
           // 新しい追加を始めたら、前の失敗の知らせは用が済んでいる。
           targets.dismissProblem();
-          // The added engine becomes the chosen one, so the terminal area is shown as for a chosen one.
-          void targets.add(alias).then((added) => {
-            if (!added) return;
+          // 足したエンジンは選んだものになるので、一覧から選んだときと同じくターミナルの領域を見せる。
+          void targets.add(alias, () => {
             setOpen(false);
             onShowTerminal();
           });

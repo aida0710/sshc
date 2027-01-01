@@ -1493,9 +1493,8 @@ test("asks the chosen engine, not this machine, for the snippets, the sync, the 
   expect(asked.filter((path) => ["/api/v1/snippets", "/api/v1/sync", "/api/v1/terminal/backgrounds", "/api/v1/about"].includes(path))).toEqual([]);
 });
 
-test("asks about an unsaved connection before the engine changes under it, and keeps it when told to", async ({ page, installation }) => {
-  await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
-  await openApplication(page, installation);
+// chooseBastionWithUnsavedPort は、接続先のポートを変えて保存しないまま bastion のエンジンを選び、破棄の確認を返す。
+async function chooseBastionWithUnsavedPort(page: Page): Promise<Locator> {
   await openSection(page, "Connections");
   await page.getByRole("navigation", { name: "Connections" }).getByRole("button", { name: "bastion", exact: true }).click();
   await page.getByLabel("Port", { exact: true }).fill("2244");
@@ -1504,11 +1503,28 @@ test("asks about an unsaved connection before the engine changes under it, and k
   await chooseBastion(page);
   const discardDialog = page.getByRole("dialog", { name: "Discard changes" });
   await expect(discardDialog).toBeVisible();
+  return discardDialog;
+}
+
+test("asks about an unsaved connection before the engine changes under it, and keeps it when told to", async ({ page, installation }) => {
+  await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
+  await openApplication(page, installation);
+  const discardDialog = await chooseBastionWithUnsavedPort(page);
   await discardDialog.getByRole("button", { name: "Keep editing" }).click();
 
   // The engine did not change, and what was typed is still there.
   await expect(page.locator("[data-remote-session-frame]")).toHaveCount(0);
   await expect(page.getByLabel("Port", { exact: true })).toHaveValue("2244");
+});
+
+test("保存していない接続先の変更を破棄すると、選んだリモートセッションに切り替わり、ターミナルへ移る", async ({ page, installation }) => {
+  await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
+  await openApplication(page, installation);
+  const discardDialog = await chooseBastionWithUnsavedPort(page);
+  await discardDialog.getByRole("button", { name: "Discard changes" }).click();
+
+  await expect(page.locator("[data-remote-session-frame]")).toBeVisible();
+  await expect(page).toHaveURL(/\/terminal$/);
 });
 
 test("lists no connection for a new session while the chosen engine's cannot be read", async ({ page, installation }) => {
