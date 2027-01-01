@@ -3,6 +3,7 @@ package sftp
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"time"
 )
 
@@ -321,6 +322,11 @@ func remoteTransferProblem(err error) string {
 		return "sftp_local_privacy_protection"
 	case errors.Is(err, ErrLocalPermissionDenied):
 		return "sftp_local_permission_denied"
+	// sshc のマシンのファイルを断られた失敗も fs.ErrPermission に当たるので、上の2つより後に見る。
+	case errors.Is(err, fs.ErrPermission):
+		return "sftp_permission_denied"
+	case errors.Is(err, fs.ErrNotExist):
+		return "sftp_not_found"
 	default:
 		return "sftp_failed"
 	}
