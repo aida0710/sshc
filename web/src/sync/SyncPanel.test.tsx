@@ -1494,6 +1494,15 @@ describe("SyncPanel", () => {
       expect(screen.queryByText(/is larger than 1 MiB/)).toBeNull();
     });
 
+    it("names the file once, in the overview, when automatic sync failed for the same reason", async () => {
+      const autoFailed: SyncStatus = { ...configured, auto: { enabled: true, phase: "failed", detail: refused.code } };
+      render(<SyncPanel api={buildApi(autoFailed, nothingToDo, { syncPushDraft: vi.fn().mockRejectedValue(refused) })} />);
+
+      const overview = await screen.findByRole("region", { name: "Sync" });
+      expect(await within(overview).findByText(/~\/\.ssh\/backups\/connections\.tar is larger than 1 MiB/)).toBeInTheDocument();
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
+    });
+
     it("keeps the same notice while the polling fails for the same reason", async () => {
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
       try {
