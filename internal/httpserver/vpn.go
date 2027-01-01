@@ -48,13 +48,7 @@ func registerVPNRoutes(engine *echo.Echo, handlers VPNHandlers) {
 // profileNamed は、パスの :name をプロファイル名に戻してから handle を呼ぶ。名前には
 // 空白や記号を使えるので、逃がした形のまま渡さない。
 func profileNamed(handle func(c *echo.Context, name string) error) echo.HandlerFunc {
-	return func(c *echo.Context) error {
-		name, err := decodedPathParam(c, "name")
-		if err != nil {
-			return problem(c, http.StatusBadRequest, "invalid_request")
-		}
-		return handle(c, name)
-	}
+	return withDecodedPathParam("name", handle)
 }
 
 // Overview は、保存済みのプロファイルと、それぞれのいまの状態を返す。

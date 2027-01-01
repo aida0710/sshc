@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"net/http"
 	"net/url"
 
 	"github.com/labstack/echo/v5"
@@ -20,4 +21,16 @@ func decodedPathParam(c *echo.Context, name string) (string, error) {
 		return value, nil
 	}
 	return url.PathUnescape(value)
+}
+
+// withDecodedPathParam は、パスの引数 name を逃がす前の値に戻してから handle を呼ぶ。空白や記号を
+// 使える名前を受け取るルートは、逃がした形のまま扱わないように、これで包む。
+func withDecodedPathParam(name string, handle func(c *echo.Context, value string) error) echo.HandlerFunc {
+	return func(c *echo.Context) error {
+		value, err := decodedPathParam(c, name)
+		if err != nil {
+			return problem(c, http.StatusBadRequest, "invalid_request")
+		}
+		return handle(c, value)
+	}
 }
