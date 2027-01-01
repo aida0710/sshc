@@ -63,7 +63,8 @@ export function ConnectionSummary({
       <header className="flex items-center gap-2.5">
         <OperatingSystemIcon os={state.detail.metadata.os || state.detail.metadata.detectedOS} look="accentTile" />
         <div className="min-w-0 flex-1">
-          <h3 id="connection-summary-heading" className="truncate font-name text-base font-semibold text-ink" title={summary.alias}>{summary.alias}</h3>
+          {/* 長い接続名は、見分ける所が末尾にあることが多く、スマホでは切れた名前を読む手段が無いので、折り返す。 */}
+          <h3 id="connection-summary-heading" className="font-name text-base font-semibold text-ink [overflow-wrap:anywhere]">{summary.alias}</h3>
           <div className="flex min-w-0 items-center gap-1">
             <VPNRoute name={state.detail.metadata.vpn ?? ""} leadsToAddress />
             <p className="truncate font-mono text-xs text-ink-faint" title={summary.endpoint}>{summary.endpoint}</p>

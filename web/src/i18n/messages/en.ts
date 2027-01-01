@@ -2774,6 +2774,8 @@ export const en = {
     "Reload the file to merge the two changes by hand. Nothing was written.",
   "preview.explainedFor": "Resolved settings for {alias}",
   "preview.unset": "unset",
+  "preview.onlySourceChanged": "Same values, read from another place ({keywords}): {before} → {after}",
+  "preview.sourceBlock": "{file} ({condition})",
 
   "reveal.heading": "Show private key: {path}",
   "reveal.warning": "The private key is shown on this page. Anyone who can see the screen, and browser extensions or clipboard history tools, can copy it.",

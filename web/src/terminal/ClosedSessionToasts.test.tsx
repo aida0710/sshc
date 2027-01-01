@@ -19,12 +19,10 @@ describe("the notice of a closed session", () => {
     expect(onUndo).toHaveBeenCalledWith("a1");
   });
 
-  it("shortens only a long name, so the words saying it was closed stay in view", () => {
-    const title = "customer-acme-corporation-production-kubernetes-node-pool-a-0001";
+  it("長い名前も1行に縮めず、閉じたことを言う語と名前を全部出す", () => {
+    const title = "pelican_production_kubernetes_node_pool_standby_replica_west_002";
     render(<ClosedSessionToasts notices={[one({ id: "a1", title, undoUntil: Date.now() + 30_000 })]} onUndo={vi.fn()} onDismiss={vi.fn()} />);
-    const name = screen.getByText(title);
-    expect(name).toHaveClass("truncate");
-    expect(screen.getByText("Closed")).not.toHaveClass("truncate");
+    expect(screen.getByText(`Closed ${title}`)).not.toHaveClass("truncate");
   });
 
   it("stays as long as the engine keeps the session to undo, and goes away then", () => {

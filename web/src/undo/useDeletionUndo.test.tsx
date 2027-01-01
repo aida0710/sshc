@@ -36,6 +36,14 @@ describe("the notice of a deletion", () => {
     expect(deletionNotice()).toBeNull();
   });
 
+  it("長い名前も1行に縮めず、削除したことを言う語と名前を全部出す", () => {
+    const message = "Deleted pelican_production_kubernetes_node_pool_standby_replica_west_002.";
+    render(<WithDeletionUndo><DeleteButton message={message} deletion={undoable(vi.fn())} /></WithDeletionUndo>);
+
+    fireEvent.click(screen.getByRole("button", { name: "delete" }));
+    expect(screen.getByText(message)).not.toHaveClass("truncate");
+  });
+
   it("stays for the time the engine said the deletion can be undone, and goes away then", () => {
     vi.useFakeTimers();
     render(<WithDeletionUndo><DeleteButton message="Deleted pelican." deletion={undoable(vi.fn(), 10)} /></WithDeletionUndo>);

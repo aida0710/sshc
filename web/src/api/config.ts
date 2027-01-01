@@ -13,6 +13,7 @@ export type FormField = components["schemas"]["FormField"];
 export type FieldEdit = components["schemas"]["FieldEdit"];
 export type EditRequest = components["schemas"]["EditRequest"];
 export type SavePreview = components["schemas"]["SavePreview"];
+export type EffectiveChange = components["schemas"]["EffectiveChange"];
 export type SaveResult = components["schemas"]["SaveResult"];
 export type UndoChangeResult = components["schemas"]["UndoChangeResult"];
 export type FileContents = components["schemas"]["FileContents"];
