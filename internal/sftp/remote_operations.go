@@ -401,6 +401,11 @@ func (c *remoteCopy) copyFile(ctx context.Context, sourcePath, targetPath string
 			resultErr = errors.Join(resultErr, unpublished.remove(ctx))
 		}
 	}()
+	if needsHidingUntilPublished(before.Mode()) {
+		if err := hideUnfinishedFile(c.target, temporary); err != nil {
+			return err
+		}
+	}
 	written, err := copyContext(ctx, &progressWriter{Writer: c.service.transferWriter(ctx, output), report: c.report}, &limitedTransferReader{ctx: ctx, source: input, limiter: c.service.transferLimiter}, before.Size())
 	if err != nil {
 		return err

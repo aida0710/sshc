@@ -141,6 +141,9 @@ func (s Service) replace(
 		}
 	}()
 
+	if err := hideUnfinishedFile(remote, temporary); err != nil {
+		return 0, err
+	}
 	written, err = copyContext(ctx, file, source, maxBytes)
 	if err != nil {
 		return written, err

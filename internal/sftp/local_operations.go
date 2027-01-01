@@ -331,10 +331,12 @@ func (c *localCopy) put(ctx context.Context, source, target string, info fs.File
 		return err
 	}
 	defer input.Close()
-	if _, err := c.remote.Lstat(target); err == nil {
+	hidden := false
+	if existing, err := c.remote.Lstat(target); err == nil {
 		if err := c.published.existingEntryError(target, c.overwrite); err != nil {
 			return err
 		}
+		hidden = existing.Mode().IsRegular() && needsHidingUntilPublished(existing.Mode())
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -353,6 +355,11 @@ func (c *localCopy) put(ctx context.Context, source, target string, info fs.File
 			resultErr = errors.Join(resultErr, unpublished.remove(ctx))
 		}
 	}()
+	if hidden {
+		if err := hideUnfinishedFile(c.remote, temporary); err != nil {
+			return errors.Join(err, output.Close())
+		}
+	}
 	written, copyErr := copyContext(ctx, &progressWriter{Writer: c.service.transferWriter(ctx, output), report: c.report}, input, info.Size())
 	closeErr := output.Close()
 	if copyErr != nil {

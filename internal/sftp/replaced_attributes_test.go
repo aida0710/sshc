@@ -157,22 +157,7 @@ func TestSavingAServerFileKeepsTheOwnerAndGroupTheAccountMaySet(t *testing.T) {
 func TestOverwritingAServerFileAsRootKeepsItsOwnerAndGroup(t *testing.T) {
 	const target = "/srv/notes.txt"
 	overwrites := map[string]func(*testing.T, *accountRemote){
-		"upload": func(t *testing.T, remote *accountRemote) {
-			manager := newTestTransferManager(t, &sftp.Service{Open: metadataService(remote).Open})
-			upload := sftp.UploadTarget{Alias: "edge", ID: "transfer_ownership", RemotePath: target}
-			started, err := manager.StartUploadPartForTest(t.Context(), upload.Alias, upload.ID, target, sftp.StartUploadOptions{Size: 3, Overwrite: true})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := manager.AppendUploadPartForTest(t.Context(), sftp.UploadAppend{Target: upload, Total: 3, Contents: []byte("new")}); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := manager.CompleteUploadPartForTest(t.Context(), sftp.UploadCompletion{
-				Target: upload, Total: 3, ExpectedRevision: started.ExpectedRevision, SourceFingerprint: transferFingerprint(t, []byte("new")),
-			}); err != nil {
-				t.Fatal(err)
-			}
-		},
+		"upload": func(t *testing.T, remote *accountRemote) { uploadOver(t, remote, target, "new") },
 		"put": func(t *testing.T, remote *accountRemote) {
 			request := sftp.RemoteTransferRequest{
 				SourcePath: localSource(t, "new"), TargetAlias: "edge", TargetPath: target, Operation: sftp.RemotePut, Overwrite: true,

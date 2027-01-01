@@ -76,6 +76,12 @@ func (m *TransferManager) copyServerFile(run *remoteRun, job TransferJob) (opera
 		return err
 	}
 	defer output.Close()
+	replacesServerFile := job.Operation == RemotePut && checkpoint.TargetRevision != AbsentRevision
+	if job.Operation == RemoteCopy || replacesServerFile {
+		if err := hideUnfinishedFile(target.remote, target.part); err != nil {
+			return err
+		}
+	}
 	if _, err := output.Seek(offset, io.SeekStart); err != nil {
 		return err
 	}
