@@ -66,9 +66,18 @@ describe("findTerminalLinks", () => {
   });
 
   it.each([
+    { line: "I've saved the report to /tmp/report.md", targets: ["/tmp/report.md"] },
+    { line: "Here's web/src/app.ts:42 and it's fixed in docs/a.md", targets: ["web/src/app.ts", "docs/a.md"] },
+    { line: "the users' file is /tmp/report.md", targets: ["/tmp/report.md"] },
+    { line: "it's in '/tmp/a b.png'", targets: ["/tmp/a b.png"] },
+  ])("finds the paths after an apostrophe in $line", ({ line, targets }) => {
+    expect(findTerminalLinks(line).map(({ target }) => target)).toEqual(targets);
+  });
+
+  it.each([
     '/tmp/a b.png', '/tmp/a b.png:12:3', '/tmp/a long name.png', '/tmp/a b/x.png', '/tmp/a b.png。', '/tmp/a b.png,',
     '/tmp/a\\ b c.png', '/tmp/a\\ b c/x.png',
-    'artifacts/a b.png', '"/tmp/a b.png', "'/tmp/a b.png", '`/tmp/a b.png',
+    'artifacts/a b.png', '"/tmp/a b.png', "'/tmp/a b.png", '`/tmp/a b.png', "保存先は'/tmp/a b.png'です",
     'foo:bar.png', 'foo:bar', 'ftp://host/tmp/x.png', 'ssh://host/tmp/x.png',
     'file://host/tmp/x.png', 'file:///tmp/%ZZ.png', 'file:///tmp/%00.png',
     '→C:/Users/aida/x.png', 'Saved to:C:/Users/aida/x.png',

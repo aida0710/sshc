@@ -66,6 +66,10 @@ function withoutTrailingPunctuation(value: string): string {
   return value.replace(trailingPunctuationPattern, "");
 }
 
+// apostropheFollows は、「'」が直前にあるとアポストロフィになる文字（「I've」「users'」）である。日本語の字はこれに入れない。
+// 語の間に空白を置かない文では、字のすぐあとの「'」が引用を始める（「保存先は'/tmp/a b.png'です」）ため。
+const apostropheFollows = /[\p{Script=Latin}\p{N}]/u;
+
 type PrintedWord = { text: string; start: number; protected: boolean; complete: boolean };
 
 // Consume the whole shell word, including unsupported syntax, before deciding
@@ -86,8 +90,9 @@ function printedWords(line: string): PrintedWord[] {
         index += Math.min(2, line.length - index);
         continue;
       }
+      const isApostrophe = character === "'" && index > start && apostropheFollows.test(line[index - 1]!);
       if (character === quote) quote = "";
-      else if (quote === "" && /["'`]/u.test(character)) {
+      else if (quote === "" && /["'`]/u.test(character) && !isApostrophe) {
         quote = character;
         protectedWord = true;
       }
