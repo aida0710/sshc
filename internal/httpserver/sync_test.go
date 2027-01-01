@@ -546,13 +546,9 @@ func TestPushRejectsRequestsFromOlderClients(t *testing.T) {
 	}
 }
 
-func TestForcePushRequiresAOneTimeConfirmationForTheCurrentRemoteGeneration(t *testing.T) {
-	bucket := &measuredSyncBucket{}
-	_, service, secrets := measuredSyncEngine(t, bucket, map[string]string{"config": "Host replacement\n"})
-	if _, err := service.PushUsing(context.Background(), keyOf(measuredSyncKey), ""); err != nil {
-		t.Fatalf("initial Push = %v", err)
-	}
-
+// forcePushEngine は、強制送信の前に要る確認のトークンも発行する engine を、handlers で組み立てる。
+func forcePushEngine(t *testing.T, handlers SyncHandlers) (*echo.Echo, session.Credentials) {
+	t.Helper()
 	manager, bootstrap, err := session.NewManager(bytes.NewReader(bytes.Repeat([]byte{0x61}, 4096)))
 	if err != nil {
 		t.Fatal(err)
@@ -564,10 +560,21 @@ func TestForcePushRequiresAOneTimeConfirmationForTheCurrentRemoteGeneration(t *t
 	engine := echo.New()
 	engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, WatchLock: neverLocked}).Middleware)
 	registry := actionRegistry{}
-	addSyncActions(registry, service)
-	actions := ActionHandlers{Sessions: manager, Kinds: registry}
-	registerActionRoutes(engine, actions)
-	registerSyncRoutes(engine, SyncHandlers{Service: service, Vault: secrets, Actions: actions})
+	addSyncActions(registry, handlers.Service)
+	handlers.Actions = ActionHandlers{Sessions: manager, Kinds: registry}
+	registerActionRoutes(engine, handlers.Actions)
+	registerSyncRoutes(engine, handlers)
+	return engine, credentials
+}
+
+func TestForcePushRequiresAOneTimeConfirmationForTheCurrentRemoteGeneration(t *testing.T) {
+	bucket := &measuredSyncBucket{}
+	_, service, secrets := measuredSyncEngine(t, bucket, map[string]string{"config": "Host replacement\n"})
+	if _, err := service.PushUsing(context.Background(), keyOf(measuredSyncKey), ""); err != nil {
+		t.Fatalf("initial Push = %v", err)
+	}
+
+	engine, credentials := forcePushEngine(t, SyncHandlers{Service: service, Vault: secrets})
 
 	before := bucket.liveETag()
 	requestBody := []byte(`{"message":"Replace remote workspace"}`)
@@ -861,19 +868,45 @@ func TestSyncProblemClassifiesLocalWorkspaceRaces(t *testing.T) {
 	}
 }
 
-// 送る対象のファイル名が移植できないときは、スナップショットの破損ではなく
-// ローカルの名前の問題として返し、名前を変えるか除外すべきファイルを示す。
-func TestSyncProblemNamesTheLocalFileWhoseNameIsNotPortable(t *testing.T) {
-	recorder := syncProblemResponse(errors.Join(errors.New("collect"), &remotesync.UnportablePathError{Path: "connections/aux.conf"}))
-	var body struct {
-		Code string `json:"code"`
-		Path string `json:"path"`
-	}
-	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
-		t.Fatal(err)
-	}
-	if recorder.Code != http.StatusConflict || body.Code != "sync_local_path_unportable" || body.Path != "connections/aux.conf" {
-		t.Fatalf("problem = %d: %s", recorder.Code, recorder.Body.String())
+// 送る対象のファイルが原因のときは、スナップショットの破損や内部エラーではなく、このマシンの
+// ファイルの問題として返し、名前を変えるか除外すべきファイルを示す。
+func TestSyncProblemNamesTheLocalFileAtFault(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		err  error
+		code string
+		path string
+	}{
+		{
+			name: "a name other machines cannot use", err: &remotesync.LocalFileError{Path: "connections/aux.conf", Reason: remotesync.ErrLocalPathUnportable},
+			code: "sync_local_path_unportable", path: "connections/aux.conf",
+		},
+		{
+			name: "a file over the size limit", err: &remotesync.LocalFileError{Path: "backups/connections.tar", Reason: remotesync.ErrLocalFileTooLarge},
+			code: "sync_local_file_too_large", path: "backups/connections.tar",
+		},
+		{
+			name: "a file without read permission", err: &remotesync.LocalFileError{Path: "id_pelican", Reason: remotesync.ErrLocalPathUnreadable},
+			code: "sync_local_path_unreadable", path: "id_pelican",
+		},
+		{
+			name: "a link in the place of a received file", err: &remotesync.LocalFileError{Path: "config", Reason: remotesync.ErrLocalPathBlocked},
+			code: "sync_local_path_blocked", path: "config",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			recorder := syncProblemResponse(errors.Join(errors.New("collect"), test.err))
+			var body struct {
+				Code string `json:"code"`
+				Path string `json:"path"`
+			}
+			if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+				t.Fatal(err)
+			}
+			if recorder.Code != http.StatusConflict || body.Code != test.code || body.Path != test.path {
+				t.Fatalf("problem = %d: %s", recorder.Code, recorder.Body.String())
+			}
+		})
 	}
 }
 
@@ -1230,6 +1263,83 @@ func TestReplacingASyncKeyRequiresHistoryLossConfirmation(t *testing.T) {
 	}
 }
 
+// unansweredPuts は、PUT を保存しても、SDK の送り直しも含めて、応答を返せない bucket である。
+type unansweredPuts struct{ bucket *measuredSyncBucket }
+
+func (b unansweredPuts) ServeHTTP(w http.ResponseWriter, request *http.Request) {
+	if request.Method != http.MethodPut {
+		b.bucket.ServeHTTP(w, request)
+		return
+	}
+	b.bucket.ServeHTTP(httptest.NewRecorder(), request)
+	w.WriteHeader(http.StatusBadGateway)
+}
+
+// sshc が作ったキーへの置き換えが途中で止まっても、もう一度キーを指定せずに置き換えれば、同じキーで
+// 復旧が終わり、そのキーが応答に入る。
+func TestReplacingWithAGeneratedKeyAgainFinishesTheInterruptedReplacement(t *testing.T) {
+	bucket := &measuredSyncBucket{}
+	installation := newMeasuredSyncInstallation(t, bucket, map[string]string{"config": "Host pelican\n"})
+	if _, err := installation.service.PushUsing(context.Background(), keyOf(measuredSyncKey), "Initial snapshot"); err != nil {
+		t.Fatal(err)
+	}
+	const generateKey = `{"confirmHistoryLoss":true}`
+
+	installation.client.HTTP = inProcessBucket(unansweredPuts{bucket})
+	interrupted := sendSync(t, installation.engine, http.MethodPut, "/api/v1/sync/key", generateKey)
+	if interrupted.Code != http.StatusConflict || !strings.Contains(interrupted.Body.String(), `"code":"sync_key_recovery_required"`) {
+		t.Fatalf("interrupted replacement = %d: %s", interrupted.Code, interrupted.Body.String())
+	}
+
+	installation.client.HTTP = inProcessBucket(bucket)
+	finished := sendSync(t, installation.engine, http.MethodPut, "/api/v1/sync/key", generateKey)
+	if finished.Code != http.StatusOK {
+		t.Fatalf("replacement after the interruption = %d: %s", finished.Code, finished.Body.String())
+	}
+	var replaced api.SyncKeyResponse
+	if err := json.Unmarshal(finished.Body.Bytes(), &replaced); err != nil {
+		t.Fatal(err)
+	}
+	if settings, err := installation.secrets.SyncSettings(); err != nil || settings.Key != replaced.Key {
+		t.Fatalf("the vault does not hold the key shown to the user (%v)", err)
+	}
+	if _, err := installation.service.History(context.Background(), replaced.Key); err != nil {
+		t.Fatalf("the remote snapshot does not open with the key shown to the user: %v", err)
+	}
+}
+
+// 置き換える前にリモートを読めなければ、キーの保存の失敗ではなく、オブジェクトストレージの失敗として返し、
+// 保存済みのキーを変えない。画面は、この code で原因と対処を表示する。
+func TestReplacingASyncKeyReportsWhyTheBucketCannotBeRead(t *testing.T) {
+	tests := []struct {
+		code         string
+		bucketStatus int
+		status       int
+	}{
+		{code: "bucket_access_denied", bucketStatus: http.StatusForbidden, status: http.StatusBadGateway},
+		{code: "bucket_unavailable", bucketStatus: http.StatusServiceUnavailable, status: http.StatusServiceUnavailable},
+	}
+	for _, test := range tests {
+		t.Run(test.code, func(t *testing.T) {
+			installation := newMeasuredSyncInstallation(t, &measuredSyncBucket{}, map[string]string{"config": "Host pelican\n"})
+			if _, err := installation.service.PushUsing(context.Background(), keyOf(measuredSyncKey), "Initial snapshot"); err != nil {
+				t.Fatal(err)
+			}
+			installation.client.HTTP = inProcessBucket(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(test.bucketStatus)
+			}))
+
+			recorder := sendSync(t, installation.engine, http.MethodPut, "/api/v1/sync/key", `{"confirmHistoryLoss":true}`)
+			if recorder.Code != test.status || !strings.Contains(recorder.Body.String(), `"code":"`+test.code+`"`) {
+				t.Fatalf("replacement = %d %s, want %d %s", recorder.Code, recorder.Body.String(), test.status, test.code)
+			}
+			if settings, err := installation.secrets.SyncSettings(); err != nil || settings.Key != measuredSyncKey {
+				t.Fatalf("the saved key changed although the replacement failed (%v)", err)
+			}
+		})
+	}
+}
+
 // 設定は保持される前に試される。
 //
 // 応答しない bucket は、ユーザーが打ち間違えた bucket である。その
@@ -1292,6 +1402,7 @@ func TestSyncConnectionFailuresHaveSpecificSafeCodes(t *testing.T) {
 		{name: "network", err: &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("offline")}, status: http.StatusBadGateway, code: "bucket_unreachable"},
 		{name: "authentication", err: objectstore.ErrAuthenticationFailed, status: http.StatusBadGateway, code: "bucket_authentication_failed"},
 		{name: "access", err: objectstore.ErrAccessDenied, status: http.StatusBadGateway, code: "bucket_access_denied"},
+		{name: "missing bucket", err: objectstore.ErrBucketNotFound, status: http.StatusBadGateway, code: "bucket_not_found"},
 		{name: "rate limit", err: objectstore.ErrRateLimited, status: http.StatusTooManyRequests, code: "bucket_rate_limited"},
 		{name: "service", err: objectstore.ErrServiceUnavailable, status: http.StatusServiceUnavailable, code: "bucket_unavailable"},
 		{name: "internal", err: errors.New("unclassified failure"), status: http.StatusInternalServerError, code: "sync_internal_failed"},

@@ -2848,6 +2848,8 @@ export const ja = {
   "sync.exclusions.invalid": "除外ルールの書式が正しくありません。",
   "sync.exclusions.loadFailed": "同期対象を読み込めませんでした。",
   "sync.exclusions.saveFailed": "除外設定を保存できませんでした。",
+  "sync.exclusions.changedSinceRead":
+    "表示したあとに除外ルールが変更されたため、保存していません。［変更を破棄］で最新のルールを表示してから、もう一度変更してください。",
   "sync.setup.check": "接続を確認",
   "sync.setup.empty": "接続できました。このパスには同期データがありません。",
   "sync.setup.existing": "既存の同期データが見つかりました。",
@@ -2985,6 +2987,7 @@ export const ja = {
     "オブジェクトストレージでの認証に失敗しました。何も保存していません。アクセスキーとシークレットアクセスキーを確認してください。",
   "sync.bucketAccessDenied":
     "オブジェクトストレージへのアクセスが拒否されました。何も保存していません。認証情報、バケット、リージョン、キーの権限を確認してください。",
+  "sync.bucketNotFound": "バケットが見つかりません。バケット名とエンドポイントを確認してください。",
   "sync.bucketRateLimited":
     "オブジェクトストレージへのリクエスト数が制限されています。しばらく待ってから再実行してください。",
   "sync.bucketUnavailable":
@@ -3022,6 +3025,18 @@ export const ja = {
     "~/.sshに、ほかのマシンで同じ名前として扱えないファイルがあるため送信できません（Windowsの予約名、「:」や「?」などWindowsのファイル名に使用できない文字を含む名前、末尾がピリオドか空白の名前、大文字と小文字だけが違う名前など）。名前を変更するか、「同期するファイル」で除外してください。",
   "sync.localPathUnportableAt":
     "~/.ssh/{path}は、ほかのマシンで同じ名前として扱えないため送信できません（Windowsの予約名、「:」や「?」などWindowsのファイル名に使用できない文字を含む名前、末尾がピリオドか空白の名前、大文字と小文字だけが違う名前など）。名前を変更するか、「同期するファイル」で除外してください。",
+  "sync.localFileTooLarge":
+    "~/.sshに、1 MiBを超えるファイルがあるため同期できません。送信できないときは「同期するファイル」で除外し、受信できないときは~/.sshの外に移動してください。",
+  "sync.localFileTooLargeAt":
+    "~/.ssh/{path}は、1 MiBを超えているため同期できません。送信できないときは「同期するファイル」で除外し、受信できないときは~/.sshの外に移動してください。",
+  "sync.localPathUnreadable":
+    "~/.sshに、読み取り権限のないファイルかフォルダがあるため同期できません。権限を変更するか、~/.sshの外に移動してください。",
+  "sync.localPathUnreadableAt":
+    "~/.ssh/{path}の読み取り権限がないため同期できません。権限を変更するか、~/.sshの外に移動してください。",
+  "sync.localPathBlocked":
+    "~/.sshの同期するファイルの場所に、シンボリックリンクやフォルダなど、通常のファイルではないものがあるため同期できません。~/.sshの外に移動してください。",
+  "sync.localPathBlockedAt":
+    "~/.ssh/{path}（途中のフォルダを含む）に、シンボリックリンクやフォルダなど、通常のファイルではないものがあるため同期できません。~/.sshの外に移動してください。",
   "sync.endpointPath":
     "エンドポイントにはアカウントのURLだけを指定し、バケット名やパスは含めないでください。バケット名は下の欄に入力してください。",
   "sync.endpointNotHTTPS":
@@ -3074,6 +3089,7 @@ export const ja = {
   "sync.autoNow.push": "今すぐ送信",
   "sync.autoNowFailed": "同期の確認を実行できませんでした。",
   "sync.transferHeading": "送信",
+  "sync.pushDraftFailed": "送信する変更を確認できませんでした。",
   "sync.transferHint.both": "コミットメッセージを付けて、{shownMachine}の内容を送信します。",
   "sync.transferHint.push":
     "{shownMachine}の内容を送信します。リモートの内容は{shownMachine}へ適用しません。",
@@ -3160,7 +3176,7 @@ export const ja = {
   "sync.previewStale": "確認したあとにリモートのスナップショットが変更されました。閉じて、もう一度確認してから適用してください。",
   "sync.remoteDeleted": "適用前に現在のリモートスナップショットが削除されました。［バケットの状態を更新］で現在の状態を確認してください。",
   "sync.keyRecoveryRequired":
-    "暗号化キーの置き換えが中断されました。同じ新しい暗号化キーをもう一度入力して復旧してください。",
+    "暗号化キーの置き換えが中断されました。［同期設定を管理］で［キーを置き換える］をもう一度押して復旧してください。任意のキーを設定していた場合は、同じキーを入力してください。",
   "sync.keyRecoveryTargetChange":
     "中断された暗号化キーの置き換えを完了してから、バケットまたはパスを変更してください。",
   "sync.keyHistoryLossConfirm":

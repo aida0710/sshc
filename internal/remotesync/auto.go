@@ -312,10 +312,10 @@ func (a *Auto) Now(ctx context.Context) AutoView {
 	return a.View()
 }
 
-// ManualApplyCompleted clears a decision which was satisfied by an explicit
-// preview-and-apply operation. Serialize with a running cycle so an older cycle
-// cannot restore a stale blocked view after the apply has advanced local state.
-func (a *Auto) ManualApplyCompleted() {
+// ManualTransferCompleted は、ユーザーの操作（適用、送信、強制送信）が成功して、このマシンと
+// リモートがそろったあとに呼び、止まった理由と失敗の記録を消す。巡回の終わりを待つのは、前から
+// 走っていた巡回が、操作の前に見た理由を書き戻さないようにするためである。
+func (a *Auto) ManualTransferCompleted() {
 	a.cycleMutex.Lock()
 	defer a.cycleMutex.Unlock()
 	a.clearBlocked()
@@ -522,12 +522,21 @@ func (a *Auto) clearFailed() {
 	a.failedAttempts = 0
 }
 
-// ResetRemoteCache is called after a successful configuration change. An ETag
-// is meaningful only within one target, and credentials/direction can also turn
-// a previously failed operation into a valid one.
+// ResetRemoteCache は、設定（同期先、認証情報、方向、暗号化キー）の変更が成功したあとに呼ぶ。ETag は
+// 1つの同期先の中でしか意味を持たず、前に失敗した操作も、変えた設定では成功しうるので、覚えた世代を捨てる。
+//
+// 止まった・失敗したという表示も、変える前の設定で見たものなので捨てる。新しい設定ではまだ
+// 確認していないので、確認した時刻も残さない。巡回の終わりを待つ理由は ManualTransferCompleted と同じ。
 func (a *Auto) ResetRemoteCache() {
+	a.cycleMutex.Lock()
+	defer a.cycleMutex.Unlock()
 	a.clearBlocked()
 	a.clearFailed()
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+	if a.view.Phase == AutoBlocked || a.view.Phase == AutoFailed {
+		a.view = AutoView{Phase: AutoIdle}
+	}
 }
 
 func deterministicSyncFailure(err error) bool {

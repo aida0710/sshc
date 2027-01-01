@@ -2,7 +2,6 @@ package remotesync
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"path"
 	"path/filepath"
@@ -108,23 +107,6 @@ var neverTravels = slices.Concat([]string{
 // 確かめるために使う。
 func NeverTravels(relative string) bool { return excluded(relative) }
 
-// ErrLocalPathUnportable は、送る対象のローカルのファイルが、同期するOSのどれかで
-// 同じ名前として再現できない名前を持つことを報告する。受け取ったスナップショットの
-// 検証の失敗（ErrUnsafePath）とは違い、直すのはこのマシンのファイル名か除外設定である。
-var ErrLocalPathUnportable = errors.New("a local file to synchronize has a name that is not portable")
-
-// UnportablePathError は、ErrLocalPathUnportable に当たったファイルを、ユーザーが
-// 名前を変えるか除外できるように、ワークスペースからの相対パスで示す。
-type UnportablePathError struct {
-	Path string
-}
-
-func (e *UnportablePathError) Error() string {
-	return fmt.Sprintf("%v: %s", ErrLocalPathUnportable, e.Path)
-}
-
-func (e *UnportablePathError) Unwrap() error { return ErrLocalPathUnportable }
-
 func excluded(relative string) bool {
 	for _, segment := range strings.Split(relative, "/") {
 		// storage transaction の一時ファイル。クラッシュ後に残っても別のマシンへ運ばない。
@@ -193,7 +175,9 @@ func (s *Service) collect(contents map[string][]byte) (Manifest, error) {
 	if err != nil {
 		return Manifest{}, err
 	}
-	relatives, err := s.walkWorkspaceMatching(ignoreRules.Match)
+	relatives, err := s.walkWorkspace(workspaceSelection{
+		ignore: ignoreRules.Match, skipUnreadable: ignoreRules.coversDirectory,
+	})
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -210,7 +194,7 @@ func (s *Service) collect(contents map[string][]byte) (Manifest, error) {
 			continue
 		}
 		if err := checkPath(relative); err != nil {
-			return Manifest{}, &UnportablePathError{Path: relative}
+			return Manifest{}, &LocalFileError{Path: relative, Reason: ErrLocalPathUnportable}
 		}
 		seen[relative] = true
 
@@ -220,7 +204,7 @@ func (s *Service) collect(contents map[string][]byte) (Manifest, error) {
 			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
-			return Manifest{}, err
+			return Manifest{}, namingLocalFile(err, relative)
 		}
 		var observed fs.FileMode
 		if info, err := s.workspace.FileSystem().Lstat(absolute); err == nil {
@@ -264,7 +248,7 @@ func (s *Service) collect(contents map[string][]byte) (Manifest, error) {
 	paths := newPortablePathSet()
 	for _, entry := range entries {
 		if err := paths.add(entry.Path); err != nil {
-			return Manifest{}, &UnportablePathError{Path: entry.Path}
+			return Manifest{}, &LocalFileError{Path: entry.Path, Reason: ErrLocalPathUnportable}
 		}
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Path < entries[j].Path })
@@ -292,27 +276,38 @@ func (s *Service) digestEntry(absolute, relative string, contents map[string][]b
 	return storage.Digest(body), nil
 }
 
-// walkWorkspace は ~/.ssh を root として再帰的に通常ファイルだけを集める。
-// Lstat を使うため symlink はディレクトリであっても追跡しない。
-func (s *Service) walkWorkspace() ([]string, error) {
-	return s.walkWorkspaceMatching(nil)
+// workspaceSelection は、walkWorkspace が集めるものの選び方。
+type workspaceSelection struct {
+	// ignore は、集めず、上限にも数えないファイルかを返す。
+	ignore func(relative string) bool
+	// skipUnreadable は、読めないフォルダを、空のフォルダと同じに扱ってよいかを返す。
+	skipUnreadable func(directory string) bool
 }
 
-// walkWorkspaceMatching counts only files that can enter the returned set.
-// Ignored trees may contain more than MaxEntries temporary files without
-// making the synchronized snapshot exceed its entry limit.
+// walkWorkspace は ~/.ssh を root として再帰的に通常ファイルだけを集める。
+// Lstat を使うため symlink はディレクトリであっても追跡しない。
+//
+// MaxEntries に数えるのは、集めるファイルだけである。除外したフォルダに一時ファイルが
+// いくつあっても、スナップショットの件数の上限には達しない。
 //
 // 名前が移植できるかはここでは見ない。除外したファイルや symlink の名前で走査全体を
 // 止めないためで、送る対象の名前は collect が検査する。ReadDir が返す名前は「/」も
 // 「..」も含まないので、ここで見なくてもワークスペースの外へは出ない。
-func (s *Service) walkWorkspaceMatching(ignore func(string) bool) ([]string, error) {
+func (s *Service) walkWorkspace(selection workspaceSelection) ([]string, error) {
 	root := s.workspace.Root()
 	var found []string
+	// unlessSkipped は、directory の中を見られなかった理由 err を、飛ばしてよければ nil にする。
+	unlessSkipped := func(err error, directory string) error {
+		if errors.Is(err, fs.ErrPermission) && selection.skipUnreadable(directory) {
+			return nil
+		}
+		return namingLocalFile(err, directory)
+	}
 	var walk func(string, string) error
 	walk = func(absolute, relativeDirectory string) error {
 		entries, err := s.workspace.FileSystem().ReadDir(absolute)
 		if err != nil {
-			return err
+			return unlessSkipped(err, relativeDirectory)
 		}
 		for _, entry := range entries {
 			relative := entry.Name()
@@ -325,7 +320,8 @@ func (s *Service) walkWorkspaceMatching(ignore func(string) bool) ([]string, err
 			path := filepath.Join(absolute, entry.Name())
 			info, err := s.workspace.FileSystem().Lstat(path)
 			if err != nil {
-				return err
+				// 名前は読めても中身を調べられないのは、フォルダに実行の権限が無いとき。
+				return unlessSkipped(err, relativeDirectory)
 			}
 			if info.Mode()&fs.ModeSymlink != 0 {
 				continue
@@ -339,7 +335,7 @@ func (s *Service) walkWorkspaceMatching(ignore func(string) bool) ([]string, err
 			if !info.Mode().IsRegular() {
 				continue
 			}
-			if ignore != nil && ignore(filepath.ToSlash(relative)) {
+			if selection.ignore(filepath.ToSlash(relative)) {
 				continue
 			}
 			found = append(found, relative)
@@ -416,7 +412,7 @@ func (s *Service) localDigests(remote Manifest, base *Manifest, ignoreRules Igno
 			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
-			return nil, err
+			return nil, namingLocalFile(err, path)
 		}
 		info, err := s.workspace.FileSystem().Lstat(localPath)
 		if err != nil {

@@ -2850,6 +2850,8 @@ export const en = {
   "sync.exclusions.invalid": "The exclusion rules are not valid.",
   "sync.exclusions.loadFailed": "Could not load the synchronization files.",
   "sync.exclusions.saveFailed": "Could not save the exclusion rules.",
+  "sync.exclusions.changedSinceRead":
+    "The exclusion rules changed after they were shown, so nothing was saved. Use Discard changes to show the latest rules, then make your change again.",
   "sync.setup.check": "Check connection",
   "sync.setup.empty": "Connected. This path has no sync data.",
   "sync.setup.existing": "Existing sync data was found.",
@@ -2989,6 +2991,7 @@ export const en = {
     "The object store could not authenticate the request. Nothing was saved. Check the access key and secret.",
   "sync.bucketAccessDenied":
     "The object store denied access. Nothing was saved. Check the credentials, bucket, region, and key permissions.",
+  "sync.bucketNotFound": "The bucket was not found. Check the bucket name and endpoint.",
   "sync.bucketRateLimited":
     "The object store is limiting requests. Wait a moment and try again.",
   "sync.bucketUnavailable":
@@ -3027,6 +3030,18 @@ export const en = {
     "A file in ~/.ssh has a name other machines cannot use as the same name (a Windows reserved name, a name containing a character Windows does not allow in file names such as : or ?, a name ending in a period or space, or a name that differs from another only in letter case), so nothing was sent. Rename it or exclude it in Files to sync.",
   "sync.localPathUnportableAt":
     "~/.ssh/{path} has a name other machines cannot use as the same name (a Windows reserved name, a name containing a character Windows does not allow in file names such as : or ?, a name ending in a period or space, or a name that differs from another only in letter case), so nothing was sent. Rename it or exclude it in Files to sync.",
+  "sync.localFileTooLarge":
+    "A file in ~/.ssh is larger than 1 MiB, so sync could not run. If sending fails, exclude it in Files to sync. If receiving fails, move it out of ~/.ssh.",
+  "sync.localFileTooLargeAt":
+    "~/.ssh/{path} is larger than 1 MiB, so sync could not run. If sending fails, exclude it in Files to sync. If receiving fails, move it out of ~/.ssh.",
+  "sync.localPathUnreadable":
+    "A file or folder in ~/.ssh cannot be read with its current permissions, so sync could not run. Change its permissions or move it out of ~/.ssh.",
+  "sync.localPathUnreadableAt":
+    "~/.ssh/{path} cannot be read with its current permissions, so sync could not run. Change its permissions or move it out of ~/.ssh.",
+  "sync.localPathBlocked":
+    "Something other than a regular file, such as a symbolic link or a folder, is in the place of a file to sync in ~/.ssh, so sync could not run. Move it out of ~/.ssh.",
+  "sync.localPathBlockedAt":
+    "Something other than a regular file, such as a symbolic link or a folder, is at ~/.ssh/{path} or on the way to it, so sync could not run. Move it out of ~/.ssh.",
   "sync.endpointPath":
     "The endpoint is the account address only — no bucket name and no path. Put the bucket name in the field below.",
   "sync.endpointNotHTTPS":
@@ -3084,6 +3099,7 @@ export const en = {
   "sync.autoNow.push": "Send now",
   "sync.autoNowFailed": "The sync check could not be run.",
   "sync.transferHeading": "Send",
+  "sync.pushDraftFailed": "The changes to send could not be checked.",
   "sync.transferHint.both": "Push {shownMachine}'s settings with a commit message.",
   "sync.transferHint.push":
     "Push {shownMachine}'s settings. Remote content is not applied to {shownMachine}.",
@@ -3175,7 +3191,7 @@ export const en = {
   "sync.previewStale": "The remote snapshot changed after this preview. Close it and check again before applying.",
   "sync.remoteDeleted": "The live remote snapshot was deleted before apply. Use Refresh bucket status to see what is there now.",
   "sync.keyRecoveryRequired":
-    "Synchronization key replacement was interrupted. Enter the same new synchronization key again to recover.",
+    "Synchronization key replacement was interrupted. Use Replace the key in Manage sync settings again to recover. If you chose the key yourself, enter the same key.",
   "sync.keyRecoveryTargetChange":
     "Finish the interrupted key replacement before changing the bucket or path.",
   "sync.keyHistoryLossConfirm":

@@ -1,7 +1,9 @@
 import { useCallback, useRef, useState } from "react";
+import { failureCode } from "../api/client";
 import type { SyncApi, SyncBucketStatus, SyncHistory, SyncPushDraft } from "../api/sync";
 import type { Translate } from "../i18n/context";
 import { useRequestGeneration } from "../ui/useRequestGeneration";
+import { describeSyncRefusal } from "./describeSyncRefusal";
 
 export type BucketStatusState =
   | { phase: "idle" }
@@ -15,6 +17,16 @@ export type HistoryState =
   | { phase: "error"; message: string }
   | { phase: "ready"; value: SyncHistory };
 
+// PushDraftFailure は、次に送る変更を読めなかった理由。読めるまで送信できないので、送信のボタンの下に出す。
+export type PushDraftFailure = { message: string; code: string };
+
+// describeReadFailure は、バケットの状態か履歴を読めなかった理由を文にする。sync_remote_moved は、読んでいるあいだに
+// 同期が進んだか、履歴が削除されたことを表し、読み直せば解消する。送信を断られたときの文は［強制送信］を案内するので、
+// 読むだけのここでは使わない。
+function describeReadFailure(t: Translate, caught: unknown, otherwise: string): string {
+  return failureCode(caught) === "sync_remote_moved" ? otherwise : describeSyncRefusal(t, caught, otherwise);
+}
+
 export function useSyncRemoteState(api: Pick<SyncApi, "syncPushDraft" | "syncBucketStatus" | "syncHistory">, t: Translate) {
   const [bucketState, setBucketState] = useState<BucketStatusState>({
     phase: "idle",
@@ -27,6 +39,9 @@ export function useSyncRemoteState(api: Pick<SyncApi, "syncPushDraft" | "syncBuc
   );
   const [bucketHistoryExpanded, setBucketHistoryExpanded] = useState(false);
   const [pushDraft, setPushDraft] = useState<SyncPushDraft | null>(null);
+  // 定期の読み直しを始めるときには消さない。同じ理由で失敗し続けるあいだ、知らせが点滅したり、読み上げが
+  // 繰り返されたりしないようにする。
+  const [pushDraftFailure, setPushDraftFailure] = useState<PushDraftFailure | null>(null);
   const [pushMessage, setPushMessage] = useState("");
   const pushMessageDirty = useRef(false);
   // The draft is read by the polling and again after a transfer. Only the latest read is shown, so a
@@ -42,8 +57,8 @@ export function useSyncRemoteState(api: Pick<SyncApi, "syncPushDraft" | "syncBuc
     try {
       const value = await api.syncBucketStatus();
       if (isCurrent()) setBucketState({ phase: "ready", value });
-    } catch {
-      if (isCurrent()) setBucketState({ phase: "error", message: t("sync.bucketStatusFailed") });
+    } catch (caught) {
+      if (isCurrent()) setBucketState({ phase: "error", message: describeReadFailure(t, caught, t("sync.bucketStatusFailed")) });
     }
   }, [api, bucketGeneration, t]);
 
@@ -58,8 +73,8 @@ export function useSyncRemoteState(api: Pick<SyncApi, "syncPushDraft" | "syncBuc
           ? current
           : null,
       );
-    } catch {
-      setHistoryState({ phase: "error", message: t("sync.historyFailed") });
+    } catch (caught) {
+      setHistoryState({ phase: "error", message: describeReadFailure(t, caught, t("sync.historyFailed")) });
     }
   }, [api, t]);
 
@@ -69,11 +84,17 @@ export function useSyncRemoteState(api: Pick<SyncApi, "syncPushDraft" | "syncBuc
       const draft = await api.syncPushDraft();
       if (!isCurrent()) return;
       setPushDraft(draft);
+      setPushDraftFailure(null);
       if (!pushMessageDirty.current) setPushMessage(draft.message);
-    } catch {
-      if (isCurrent()) setPushDraft(null);
+    } catch (caught) {
+      if (!isCurrent()) return;
+      setPushDraft(null);
+      setPushDraftFailure({
+        message: describeSyncRefusal(t, caught, t("sync.pushDraftFailed")),
+        code: failureCode(caught),
+      });
     }
-  }, [api, pushDraftGeneration]);
+  }, [api, pushDraftGeneration, t]);
 
   const resetBucket = useCallback(() => {
     bucketGeneration.retire();
@@ -86,6 +107,7 @@ export function useSyncRemoteState(api: Pick<SyncApi, "syncPushDraft" | "syncBuc
   const resetPush = useCallback(() => {
     pushDraftGeneration.retire();
     setPushDraft(null);
+    setPushDraftFailure(null);
     setPushMessage("");
     pushMessageDirty.current = false;
   }, [pushDraftGeneration]);
@@ -96,6 +118,7 @@ export function useSyncRemoteState(api: Pick<SyncApi, "syncPushDraft" | "syncBuc
     selectedHistoryKey,
     bucketHistoryExpanded,
     pushDraft,
+    pushDraftFailure,
     pushMessage,
     refreshBucket,
     refreshHistory,
