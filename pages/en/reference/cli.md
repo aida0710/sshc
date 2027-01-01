@@ -62,6 +62,7 @@ sshc update
 - The relay port is remembered per alias and reused, because the settings a browser saves are kept per port.
 - The relay lasts until the client's engine stops. After that, or after the engine on the host restarts, run `sshc open <alias>` again.
 - The SSH connection does not prompt. Accept a new host's key with `sshc ssh <alias>` first, and save any passphrase or password the host needs in Connections.
+- It waits until the connection is made, including the time a VPN route takes to start or to be approved on a phone. Press Ctrl+C to stop waiting.
 - The SSH server on the host must allow TCP forwarding to its `127.0.0.1` (`AllowTcpForwarding yes` or `local` in `sshd_config`). If it does not, the command says so before printing a URL.
 - sshc must already be installed on the host. It is looked up on `PATH` and in `~/.local/bin`, `/home/linuxbrew/.linuxbrew/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. The host must run macOS or Linux.
 - Both machines listen on `127.0.0.1` only. On Linux, connections from another OS user on the client are not relayed.
