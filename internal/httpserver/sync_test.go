@@ -878,12 +878,20 @@ func TestSyncProblemNamesTheLocalFileAtFault(t *testing.T) {
 		path string
 	}{
 		{
-			name: "a name other machines cannot use", err: &remotesync.UnportablePathError{Path: "connections/aux.conf"},
+			name: "a name other machines cannot use", err: &remotesync.LocalFileError{Path: "connections/aux.conf", Reason: remotesync.ErrLocalPathUnportable},
 			code: "sync_local_path_unportable", path: "connections/aux.conf",
 		},
 		{
-			name: "a file over the size limit", err: &remotesync.OversizedFileError{Path: "backups/connections.tar"},
+			name: "a file over the size limit", err: &remotesync.LocalFileError{Path: "backups/connections.tar", Reason: remotesync.ErrLocalFileTooLarge},
 			code: "sync_local_file_too_large", path: "backups/connections.tar",
+		},
+		{
+			name: "a file without read permission", err: &remotesync.LocalFileError{Path: "id_pelican", Reason: remotesync.ErrLocalPathUnreadable},
+			code: "sync_local_path_unreadable", path: "id_pelican",
+		},
+		{
+			name: "a link in the place of a received file", err: &remotesync.LocalFileError{Path: "config", Reason: remotesync.ErrLocalPathBlocked},
+			code: "sync_local_path_blocked", path: "config",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

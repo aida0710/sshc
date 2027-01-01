@@ -887,10 +887,7 @@ func TestCollectRefusesAPathWindowsCannotRepresent(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			installation := newInstallation(t, &fakeBucket{}, map[string]string{"config": "Host portable\n", name: "x"})
 			_, _, err := installation.service.Collect()
-			var unportable *remotesync.UnportablePathError
-			if !errors.As(err, &unportable) || unportable.Path != name {
-				t.Fatalf("Collect = %v, want the unportable local path %q", err, name)
-			}
+			requireLocalFileError(t, err, remotesync.LocalFileError{Path: name, Reason: remotesync.ErrLocalPathUnportable})
 			if got := remotesync.Classify(err).Code; got != "sync_local_path_unportable" {
 				t.Fatalf("Classify = %q, want a local name failure rather than a rejected snapshot", got)
 			}
@@ -905,14 +902,10 @@ func TestCollectNamesAFileOverTheSizeLimitUntilItIsExcluded(t *testing.T) {
 		"config": "Host pelican\n", oversized: strings.Repeat("x", storage.MaxFileSize+1),
 	})
 	_, _, err := installation.service.Collect()
-	var tooLarge *remotesync.OversizedFileError
-	if !errors.As(err, &tooLarge) || tooLarge.Path != oversized {
-		t.Fatalf("Collect = %v, want the oversized local file %q", err, oversized)
-	}
+	requireLocalFileError(t, err, remotesync.LocalFileError{Path: oversized, Reason: remotesync.ErrLocalFileTooLarge})
 	// 送信の下書きは中身を持たずに集めるので、別の読み方でも同じ失敗になることを確かめる。
-	if _, err := installation.service.PushDraft(); !errors.As(err, &tooLarge) || tooLarge.Path != oversized {
-		t.Fatalf("PushDraft = %v, want the oversized local file %q", err, oversized)
-	}
+	_, err = installation.service.PushDraft()
+	requireLocalFileError(t, err, remotesync.LocalFileError{Path: oversized, Reason: remotesync.ErrLocalFileTooLarge})
 
 	if _, err := installation.service.SaveExclusions(remotesync.DefaultIgnoreDocument + "/" + oversized + "\n"); err != nil {
 		t.Fatal(err)
@@ -930,10 +923,7 @@ func TestPullNamesALocalFileOverTheSizeLimitUntilItIsMovedAway(t *testing.T) {
 	}
 	receiver := newInstallation(t, bucket, map[string]string{"notes.txt": strings.Repeat("x", storage.MaxFileSize+1)})
 	_, err := receiver.service.Pull(context.Background(), syncPassphrase, remotesync.ResolveNone)
-	var tooLarge *remotesync.OversizedFileError
-	if !errors.As(err, &tooLarge) || tooLarge.Path != "notes.txt" {
-		t.Fatalf("Pull = %v, want the oversized local file notes.txt", err)
-	}
+	requireLocalFileError(t, err, remotesync.LocalFileError{Path: "notes.txt", Reason: remotesync.ErrLocalFileTooLarge})
 
 	// 受信は、受信するスナップショットの除外ルールを使うので、このマシンで除外しても進まない。そのため画面は、
 	// ~/.ssh の外への移動を案内する。

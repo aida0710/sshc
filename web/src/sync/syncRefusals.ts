@@ -52,6 +52,8 @@ export const syncRefusals: Record<string, MessageKey> = {
   sync_pending_transaction: "sync.pendingTransaction",
   sync_local_path_unportable: "sync.localPathUnportable",
   sync_local_file_too_large: "sync.localFileTooLarge",
+  sync_local_path_unreadable: "sync.localPathUnreadable",
+  sync_local_path_blocked: "sync.localPathBlocked",
 };
 
 // Failures whose problem names the local file at fault. The path is relative
@@ -60,4 +62,6 @@ export const syncRefusals: Record<string, MessageKey> = {
 export const syncPathRefusals: Record<string, MessageKey> = {
   sync_local_path_unportable: "sync.localPathUnportableAt",
   sync_local_file_too_large: "sync.localFileTooLargeAt",
+  sync_local_path_unreadable: "sync.localPathUnreadableAt",
+  sync_local_path_blocked: "sync.localPathBlockedAt",
 };

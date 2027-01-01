@@ -32,16 +32,12 @@ func syncProblem(c *echo.Context, err error) error {
 	return syncFailureProblem(c, failure)
 }
 
-// localFileAtFault は、このマシンのファイルが原因の失敗なら、ユーザーが名前を変えるか除外できる
-// ように、どのファイルかを ~/.ssh からの相対パスで返す。
+// localFileAtFault は、このマシンのファイルが原因の失敗なら、ユーザーが直すか除外できるように、
+// どのファイルかを ~/.ssh からの相対パスで返す。
 func localFileAtFault(err error) (string, bool) {
-	var unportable *remotesync.UnportablePathError
-	if errors.As(err, &unportable) {
-		return unportable.Path, true
-	}
-	var oversized *remotesync.OversizedFileError
-	if errors.As(err, &oversized) {
-		return oversized.Path, true
+	var local *remotesync.LocalFileError
+	if errors.As(err, &local) {
+		return local.Path, true
 	}
 	return "", false
 }

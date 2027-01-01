@@ -204,6 +204,18 @@ func (rules IgnoreRules) Match(relative string) bool {
 	return ignored
 }
 
+// coversDirectory は、directory の下のファイルをすべて除外するかを返す。規則はフォルダの名前に
+// 一致すれば下の全部に一致するが、「!」の規則があると、下のどれかを戻しているかもしれない。
+// そのときは false を返す。
+func (rules IgnoreRules) coversDirectory(directory string) bool {
+	for _, rule := range rules.rules {
+		if rule.negated {
+			return false
+		}
+	}
+	return rules.Match(directory)
+}
+
 func ignoreRulesForDocument(document []byte, present bool) (IgnoreRules, []byte, error) {
 	if !present {
 		document = []byte(DefaultIgnoreDocument)
@@ -228,7 +240,7 @@ func (s *Service) loadIgnoreRules() (IgnoreRules, []byte, bool, error) {
 	document, err := s.workspace.FileSystem().ReadFile(absolute)
 	present := err == nil
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return IgnoreRules{}, nil, false, err
+		return IgnoreRules{}, nil, false, namingLocalFile(err, IgnorePath)
 	}
 	rules, effective, err := ignoreRulesForDocument(document, present)
 	return rules, effective, present, err
@@ -247,7 +259,11 @@ func (s *Service) Exclusions() (ExclusionView, error) {
 	if err != nil {
 		return ExclusionView{}, err
 	}
-	relatives, err := s.walkWorkspace()
+	// 読めないフォルダがあっても一覧を出す。止めると、そのフォルダを除外する規則も書けない。
+	relatives, err := s.walkWorkspace(workspaceSelection{
+		ignore:         func(string) bool { return false },
+		skipUnreadable: func(string) bool { return true },
+	})
 	if err != nil {
 		return ExclusionView{}, err
 	}
@@ -277,7 +293,7 @@ func (s *Service) SaveExclusions(document string) (ExclusionView, error) {
 		}
 		precondition = storage.Precondition{Exists: true, Digest: storage.Digest(current)}
 	} else if !errors.Is(err, fs.ErrNotExist) {
-		return ExclusionView{}, err
+		return ExclusionView{}, namingLocalFile(err, IgnorePath)
 	}
 	if _, err := s.transactions.Commit(storage.Request{
 		Operation: "sync.ignore",

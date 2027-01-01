@@ -3034,6 +3034,14 @@ export const en = {
     "A file in ~/.ssh is larger than 1 MiB, so sync could not run. If sending fails, exclude it in Files to sync. If receiving fails, move it out of ~/.ssh.",
   "sync.localFileTooLargeAt":
     "~/.ssh/{path} is larger than 1 MiB, so sync could not run. If sending fails, exclude it in Files to sync. If receiving fails, move it out of ~/.ssh.",
+  "sync.localPathUnreadable":
+    "A file or folder in ~/.ssh cannot be read with its current permissions, so sync could not run. Change its permissions or move it out of ~/.ssh.",
+  "sync.localPathUnreadableAt":
+    "~/.ssh/{path} cannot be read with its current permissions, so sync could not run. Change its permissions or move it out of ~/.ssh.",
+  "sync.localPathBlocked":
+    "Something other than a regular file, such as a symbolic link or a folder, is in the place of a file to sync in ~/.ssh, so sync could not run. Move it out of ~/.ssh.",
+  "sync.localPathBlockedAt":
+    "Something other than a regular file, such as a symbolic link or a folder, is at ~/.ssh/{path} or on the way to it, so sync could not run. Move it out of ~/.ssh.",
   "sync.endpointPath":
     "The endpoint is the account address only — no bucket name and no path. Put the bucket name in the field below.",
   "sync.endpointNotHTTPS":

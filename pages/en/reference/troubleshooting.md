@@ -137,6 +137,8 @@ Sync failures show a cause, and **More details** shows a stable code.
 | `snapshot_too_large` | The 128 MiB limit |
 | `sync_local_path_unportable` | A file to be sent has a name other machines cannot use as the same name (a Windows reserved name, a name containing a character Windows does not allow in file names such as `:` or `?`, a name ending in a period or space, or a name that differs from another only in letter case). The screen shows its path, so rename it or exclude it in Files to sync |
 | `sync_local_file_too_large` | A file to be synchronized is larger than 1 MiB (terminal background images are exempt). The screen shows its path. If sending fails, exclude it in Files to sync. If receiving fails, move it out of `~/.ssh`: a receive uses the exclusion rules in the snapshot being received, so excluding it on the receiving machine does not help |
+| `sync_local_path_unreadable` | A file or folder to be synchronized cannot be read with its current permissions. The screen shows its path. Change its permissions or move it out of `~/.ssh` |
+| `sync_local_path_blocked` | Something other than a regular file, such as a symbolic link or a folder, is in the place of a file to be synchronized, for example when `~/.ssh/config` is a symbolic link on the receiving machine. The screen shows its path. Move it out of `~/.ssh`, then receive again |
 | `sync_remote_moved` | Another device pushed first. Use Check for changes to receive its changes, then try again. If the history has diverged, use Force receive or Force send. On a send-only device, use Force send or Change direction |
 | `sync_remote_deleted` | The synced remote is gone |
 | `preview_stale`, `sync_local_changed` | Something changed after the preview. Review again |
