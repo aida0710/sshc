@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -323,6 +324,23 @@ func TestTheAndroidShellKeepsTheVisibleWebViewAcrossAppSwitches(t *testing.T) {
 	}
 	if !strings.Contains(activity, "Entrance.isAlreadyShowing(lastEntrance, entrance)") {
 		t.Error("同じengine入口の再通知でWebViewを読み直す可能性がある")
+	}
+}
+
+// 画面の回転や外付けのキーボードの着脱でActivityが作り直されると、WebViewが入口から読み込み直され、
+// 開いていた画面、保存していない編集、選んだアップロードのファイルが失われる。
+func TestTheAndroidShellKeepsTheWebViewWhenTheScreenOrAKeyboardChanges(t *testing.T) {
+	t.Parallel()
+	manifest := readRepoFile(t, "android", "app", "src", "main", "AndroidManifest.xml")
+	declared := regexp.MustCompile(`android:configChanges="([^"]*)"`).FindStringSubmatch(manifest)
+	if declared == nil {
+		t.Fatal("MainActivityにconfigChangesが無い")
+	}
+	kept := strings.Split(declared[1], "|")
+	for _, change := range []string{"orientation", "screenSize", "keyboard", "keyboardHidden", "navigation"} {
+		if !slices.Contains(kept, change) {
+			t.Errorf("configChangesに %q が無いので、その変化でActivityが作り直される", change)
+		}
 	}
 }
 
