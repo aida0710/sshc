@@ -13,15 +13,19 @@ var (
 	ErrAliasAlreadyDeclared      = errors.New("another block in the configuration already declares this alias")
 )
 
+// blockExtent は、ブロックに属する行の範囲 [start, end) である。見出しのすぐ上に付くコメントを含み、次の見出しに付く
+// コメント（最後のブロックでは、ファイルの末尾に続くコメント）と、生成領域の行は含まない。
+func blockExtent(file *config.File, block config.Block) (start, end int) {
+	return ClampToRegion(file, file.CommentRun(block.Header), file.CommentRun(block.End))
+}
+
 // ExtractHostBlock は alias を宣言するブロックを取り除き、その行を返す。
 func ExtractHostBlock(file *config.File, alias string) ([]config.Line, error) {
 	block, ok := FindHostBlock(file, alias)
 	if !ok {
 		return nil, ErrHostNotFound
 	}
-	start := file.CommentRun(block.Header)
-	end := file.CommentRun(block.End)
-	start, end = ClampToRegion(file, start, end)
+	start, end := blockExtent(file, block)
 	extracted := make([]config.Line, 0, end-start)
 	extracted = append(extracted, file.Lines[start:end]...)
 

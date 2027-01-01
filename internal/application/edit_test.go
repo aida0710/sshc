@@ -197,6 +197,39 @@ Host nas
 	}
 }
 
+func TestReplaceBlock編集欄に出ていない行は残る(t *testing.T) {
+	const replacement = "Host bastion\n\tUser root"
+	for _, test := range []struct{ name, source, want string }{
+		{
+			name:   "次の接続先のコメント",
+			source: "Host bastion\n\tUser ops\n\n# 書斎のNAS\nHost nas\n\tUser aida\n",
+			want:   "Host bastion\n\tUser root\n# 書斎のNAS\nHost nas\n\tUser aida\n",
+		},
+		{
+			name:   "ファイルの末尾に続くコメント",
+			source: "Host bastion\n\tUser ops\n# Host nas\n#\tUser aida\n",
+			want:   "Host bastion\n\tUser root\n# Host nas\n#\tUser aida\n",
+		},
+		{
+			name: "生成領域",
+			source: "Host bastion\n\tUser ops\n" + RegionStartMarker + "\nInclude connections/work/*.conf\n" +
+				RegionEndMarker + "\n\nHost nas\n\tUser aida\n",
+			want: "Host bastion\n\tUser root\n" + RegionStartMarker + "\nInclude connections/work/*.conf\n" +
+				RegionEndMarker + "\n\nHost nas\n\tUser aida\n",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			file, block := parseEditFixture(t, test.source)
+			if err := ReplaceBlock(file, block, replacement); err != nil {
+				t.Fatal(err)
+			}
+			if got := string(file.Render()); got != test.want {
+				t.Errorf("render =\n%q\nwant\n%q", got, test.want)
+			}
+		})
+	}
+}
+
 func TestReplaceBlockRefusesRawTextThatMovesTheBlockBoundary(t *testing.T) {
 	tests := []struct {
 		name string

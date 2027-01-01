@@ -295,6 +295,8 @@ func insertLine(file *config.File, position int, line config.Line) {
 	file.Lines[position] = line
 }
 
+// ReplaceBlock は、ブロックの見出しから終わりまでを raw に置き換える。置き換える範囲は、画面が編集欄に出す
+// HostForm.Raw と同じである。編集欄に出ていない行は残す。
 func ReplaceBlock(file *config.File, block config.Block, raw string) error {
 	if block.Header < 0 || block.Header >= len(file.Lines) {
 		return ErrRawBlockHeader
@@ -325,7 +327,8 @@ func ReplaceBlock(file *config.File, block config.Block, raw string) error {
 		return ErrRawBlockStructure
 	}
 
-	if block.End < len(file.Lines) {
+	_, end := blockExtent(file, block)
+	if end < len(file.Lines) {
 		last := &replacement.Lines[len(replacement.Lines)-1]
 		if last.Ending == "" {
 			last.Ending = dominantEnding(file)
@@ -334,7 +337,7 @@ func ReplaceBlock(file *config.File, block config.Block, raw string) error {
 	updated := make([]config.Line, 0, len(file.Lines)+len(replacement.Lines))
 	updated = append(updated, file.Lines[:block.Header]...)
 	updated = append(updated, replacement.Lines...)
-	updated = append(updated, file.Lines[block.End:]...)
+	updated = append(updated, file.Lines[end:]...)
 	file.Lines = updated
 	return nil
 }
