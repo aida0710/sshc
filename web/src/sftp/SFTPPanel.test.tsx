@@ -2233,6 +2233,34 @@ describe("SFTPPanel uploads", () => {
       expect(await findEditedText()).toHaveValue("hello there");
     });
 
+    it("検索結果から開いたファイルを保存すると、検索結果を見せたまま検索をやり直し、そのあいだも編集と保存ができる", async () => {
+      const found = { ...notes, name: "app.log", path: "/remote/logs/app.log" };
+      const searchResult = { path: "/remote", query: "log", truncated: false, entries: [found] };
+      api.search.mockResolvedValueOnce(searchResult);
+      api.readText.mockResolvedValue({ ...openedText, entry: found });
+      render(<SFTPPanel aliases={["edge"]} showTransfers={false} />);
+      await chooseHost("edge");
+      await userEvent.type(screen.getByRole("searchbox", { name: "Filter entries" }), "log{Enter}");
+      await chooseAction("app.log", "Edit file");
+      await userEvent.type(await findEditedText(), " there");
+
+      let deliverResults: () => void = () => undefined;
+      api.search.mockImplementationOnce(() => new Promise((resolve) => { deliverResults = () => resolve(searchResult); }));
+      api.saveText.mockResolvedValue({ entry: { ...found, revision: "saved" }, contents: "hello there", revision: "saved" });
+      api.list.mockClear();
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(api.search).toHaveBeenCalledTimes(2));
+      await userEvent.type(await findEditedText(), " again");
+      expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+      await act(async () => deliverResults());
+
+      expect(api.list).not.toHaveBeenCalled();
+      expect(screen.getByTestId("sftp-current-path")).toHaveAttribute("data-path", "/remote");
+      expect(screen.getByText(/matches for/)).toBeInTheDocument();
+      expect(screen.getByRole("row", { name: /app\.log/ })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("textbox", { name: "Remote file contents" })).toHaveValue("hello there again");
+    });
+
     it("ファイルを読み込んでいるあいだにバックグラウンドの削除が完了しても、エディタが開く", async () => {
       render(<SFTPPanel aliases={["edge"]} showTransfers={false} />);
       await chooseHost("edge");

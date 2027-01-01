@@ -15,8 +15,8 @@ export function useSFTPSearch({
   onResults,
 }: {
   browser: SFTPBrowserModel;
-  // Selection and focus belong to the rows that were just replaced.
-  onResults?: () => void;
+  // onResults は、行を検索結果に替えたあとに呼ぶ。refresh は、見せていた検索結果を同じ検索で読み直したか。
+  onResults?: (results: RemoteEntry[], info: { refresh: boolean }) => void;
 }) {
   const { sftp: { files: sftpApi } } = useEngineApis();
   const { alias, path, entries } = browser;
@@ -28,7 +28,7 @@ export function useSFTPSearch({
   // Sources without recursive search retain their existing name filter.
   const mode: SearchMode = browser.source?.can.search === true ? remoteMode : "name";
   const [searching, setSearching] = useState(false);
-  const request = useRef<SearchQuery & { controller: AbortController } | null>(null);
+  const request = useRef<SearchQuery & { controller: AbortController; refresh: boolean } | null>(null);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
 
@@ -52,13 +52,13 @@ export function useSFTPSearch({
     request.current?.controller.abort();
   }
 
-  async function runSearch(searchQuery: SearchQuery = { query: filter, root: search?.root ?? path, mode }, reading: ReadingOptions = {}) {
+  async function runSearch(searchQuery: SearchQuery = { query: filter, root: search?.root ?? path, mode }, { refresh = false, ...reading }: ReadingOptions & { refresh?: boolean } = {}) {
     const { query, root } = searchQuery;
     const needle = searchQuery.mode === "name" ? query.trim() : query;
     if (!browser.source?.can.search || alias === "" || needle.trim() === "" || root === "") return;
     abortRequest();
     const controller = new AbortController();
-    const started = { ...searchQuery, controller };
+    const started = { ...searchQuery, controller, refresh };
     request.current = started;
     setSearching(true);
     const found = await browser.track(root, async () => {
@@ -74,7 +74,7 @@ export function useSFTPSearch({
     request.current = null;
     if (found === null || controller.signal.aborted) return;
     setSearch({ ...found, root: found.path, mode: searchQuery.mode });
-    onResults?.();
+    onResults?.(found.entries, { refresh });
   }
 
   function endSearch() {
@@ -93,7 +93,8 @@ export function useSFTPSearch({
   function refreshCurrent(reading: ReadingOptions = {}): Promise<unknown> {
     const running = request.current?.controller.signal.aborted === false ? request.current : null;
     const current = running ?? latestSearch.current;
-    return current === null ? browser.refresh(reading) : runSearch({ query: current.query, root: current.root, mode: current.mode }, reading);
+    if (current === null) return browser.refresh(reading);
+    return runSearch({ query: current.query, root: current.root, mode: current.mode }, { ...reading, refresh: running?.refresh ?? true });
   }
 
   // Whether a completed deletion at `target` touches what is on screen.

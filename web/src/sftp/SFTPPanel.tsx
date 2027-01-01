@@ -1,5 +1,3 @@
-import { useEngineApis } from "../shell/engineApis";
-import { sourceFor } from "./sftpSource";
 import { useEffect, useId, useRef, useState } from "react";
 import type { HostEntry } from "../api/config";
 import type { HostLook } from "../shell/useDeclaredConfig";
@@ -148,7 +146,6 @@ export function SFTPPanel({
   // onChooseHost opens the connection picker from the empty pane, when the picker has no button of its own here.
   onChooseHost?: () => void;
 }) {
-  const { sftp } = useEngineApis();
   const t = useTranslate();
   const [searchOptionsOpen, setSearchOptionsOpen] = useState(false);
   const [details, setDetails] = useState<RemoteEntry[] | null>(null);
@@ -161,12 +158,17 @@ export function SFTPPanel({
   const handledTarget = useRef(0);
   const menuTrigger = useRef<HTMLButtonElement>(null);
 
+  // keepSelectionIn は、読み直した行に残っている項目だけを、選んだままにする。
+  function keepSelectionIn(rows: RemoteEntry[]) {
+    list.setSelectedPaths((current) => new Set(rows.filter((entry) => current.has(entry.path)).map((entry) => entry.path)));
+  }
+
   const browser = useSFTPBrowser({
     aliases,
     initialLocation,
     onLocationChange,
     onLoaded: (listing, { refresh, changed }) => {
-      list.setSelectedPaths((current) => new Set(listing.entries.filter((entry) => current.has(entry.path)).map((entry) => entry.path)));
+      keepSelectionIn(listing.entries);
       setMenu(null);
       search.setSearch(null);
       if (changed) actions.dismissUndo();
@@ -197,9 +199,15 @@ export function SFTPPanel({
   }, [holdsConnection, onConnectionChange]);
   const editor = useSFTPTextEditor({
     onProblem: setProblem,
-    // The saved revision is what the listing must show next.
-    onSaved: async (targetAlias, saved) => {
-      await browser.load(sourceFor(targetAlias, sftp)?.parentOf(saved.entry.path) ?? remoteParentOf(saved.entry.path), { alias: targetAlias, refresh: true });
+    // 行には、保存したあとのrevisionを持たせる。
+    onSaved: async () => {
+      if (search.search === null) {
+        await browser.refresh();
+        return;
+      }
+      // 検索のやり直しは待たない。エディタは onSaved が終わるまで保存中のままなので、ファイルの中身を読む内容の検索を待つと、
+      // 続きを書けない。
+      void search.refreshCurrent({ background: true });
     },
     onNavigationBlockerChange,
     onDirtyChange,
@@ -208,10 +216,14 @@ export function SFTPPanel({
   const dirty = editor.dirty;
   const search = useSFTPSearch({
     browser,
-    onResults: () => {
+    onResults: (results, { refresh }) => {
+      setMenu(null);
+      if (refresh) {
+        keepSelectionIn(results);
+        return;
+      }
       list.clearSelection();
       list.setFocusedKey(null);
-      setMenu(null);
       actions.dismissUndo();
     },
   });
@@ -260,11 +272,13 @@ export function SFTPPanel({
   });
   const metadataActions = useSFTPMetadataActions(browser, search.refreshCurrent);
   const permissions = useSFTPPermissions({ browser, refreshAfterChange: search.refreshCurrent, offerUndo: actions.offerUndo, onInteract: () => setMenu(null) });
+  // readingAsAsked は、ユーザーの操作で始めた読み取り（移動、更新、検索）を待っているか。
+  const readingAsAsked = browser.busy && !browser.busyInBackground;
   const transfers = useSFTPTransfers({
     browser,
     selectedEntries,
     // バックグラウンドの読み直しと重なっても、選び終えたファイルやドロップを捨てない。
-    busy: (browser.busy && !browser.busyInBackground) || actions.acting || metadataActions.acting || permissions.applying || editor.busy,
+    busy: readingAsAsked || actions.acting || metadataActions.acting || permissions.applying || editor.busy,
     counterpart,
     onQueueOpen,
     onFoldersMade: refreshAfterFoldersMade,
@@ -741,7 +755,7 @@ export function SFTPPanel({
         />
       )}
 
-      <SFTPTextEditor editor={editor} busy={browser.busy || actions.acting || transfers.queuing} />
+      <SFTPTextEditor editor={editor} busy={readingAsAsked || actions.acting || transfers.queuing} />
 
       {details === null ? null : (
         <SFTPDetailsDialog

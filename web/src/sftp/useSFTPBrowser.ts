@@ -28,8 +28,8 @@ type LoadOptions = {
 } & ReadingOptions;
 
 export type ReadingOptions = {
-  // background は、ユーザーの操作でなく、バックグラウンドの転送が完了したために読むか。ユーザーの操作が失敗した理由を
-  // 消さず、そのあいだもアップロードを受け付ける（busyInBackground）。
+  // background は、ユーザーの移動や検索でなく、完了した転送や保存の結果を行に出すために読むか。ユーザーの操作が失敗した
+  // 理由を消さず、そのあいだもアップロードと保存を受け付ける（busyInBackground）。
   background?: boolean;
 };
 
