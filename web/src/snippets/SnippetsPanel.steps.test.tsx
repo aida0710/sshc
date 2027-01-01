@@ -78,6 +78,7 @@ it("carries a command over as the first step, and does not save a step that type
   await user.click(screen.getByRole("checkbox", { name: "Press Enter after step 1" }));
   await user.clear(screen.getByRole("textbox", { name: "Step 1: send" }));
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  expect(screen.getByRole("textbox", { name: "Step 1: send" })).toHaveAccessibleDescription(/Step 1: Enter a text to send/);
 });
 
 it("offers a snippet of steps for connection startup only, not to run on hosts", async () => {

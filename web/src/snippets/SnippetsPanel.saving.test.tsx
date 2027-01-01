@@ -108,6 +108,36 @@ it("日本語で33文字のスニペット名は、保存を止めて、日本�
   expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 });
 
+it("保存できない説明とコマンドは、保存を止めて、それぞれの欄の下に理由を出す", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [checkDisk], startup: [] });
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["test-host"]} />);
+  await user.click(await screen.findByRole("button", { name: /Check disk/ }));
+  const description = screen.getByRole("textbox", { name: "Description" });
+
+  fireEvent.change(description, { target: { value: "踏".repeat(683) } });
+  expect(description).toHaveAccessibleDescription(/description is too long/);
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  fireEvent.change(description, { target: { value: "" } });
+
+  fireEvent.change(screen.getByRole("textbox", { name: "Command" }), { target: { value: "docker ps --format '{{.Names}}'" } });
+  expect(screen.getByRole("textbox", { name: "Command" })).toHaveAccessibleDescription(/can only mark a variable/);
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
+it("まだ入力していない欄があるあいだ、保存の帯に、先に入力する欄を出す", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [checkDisk], startup: [] });
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["test-host"]} />);
+  await user.click(await screen.findByRole("button", { name: "Add snippet" }));
+
+  await user.type(screen.getByRole("textbox", { name: "Command" }), "uptime");
+  expect(screen.getByText("Enter a name to save")).toBeInTheDocument();
+  await user.clear(screen.getByRole("textbox", { name: "Command" }));
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "Uptime");
+  expect(screen.getByText("Enter a command to save")).toBeInTheDocument();
+});
+
 it("does not call a finished preview a save", async () => {
   vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [checkDisk], startup: [] });
   vi.mocked(snippetsApi.preview).mockResolvedValue({ targets: [] } as unknown as Preview);

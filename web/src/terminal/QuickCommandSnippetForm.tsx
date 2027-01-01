@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useTranslate } from "../i18n/context";
 import { snippetNameProblem } from "../rules/rules";
 import { ActionArea } from "../ui/ActionArea";
-import { control, Field, hintText } from "../ui/form";
+import { control, Field } from "../ui/form";
+import { commandProblemMessage } from "../snippets/snippetDraftProblems";
 import { nameProblemMessage } from "../ui/nameProblemMessage";
 import { literalTextEntry } from "../ui/softKeyboard";
 import { Button } from "../ui/surface";
@@ -24,7 +25,8 @@ export function QuickCommandSnippetForm({ initialCommand, saving, disabled, onSa
   const [name, setName] = useState("");
   const [command, setCommand] = useState(initialCommand);
   useInputLostOnLock(name !== "" || command !== initialCommand);
-  const canBeSaved = snippetNameProblem(name.trim()) === null && command.trim() !== "";
+  const commandProblem = commandProblemMessage(t, command);
+  const canBeSaved = snippetNameProblem(name.trim()) === null && command.trim() !== "" && commandProblem === "";
   return (
     <div className="grid gap-2 rounded-md border border-line p-2">
       <Field label={t("terminal.quickCommandName")} error={name === "" ? "" : nameProblemMessage(t, "snippet", name.trim())}>
@@ -35,17 +37,15 @@ export function QuickCommandSnippetForm({ initialCommand, saving, disabled, onSa
           className={control}
         />
       </Field>
-      <label className="text-xs text-ink-muted">
-        {t("snippets.command")}
+      <Field label={t("snippets.command")} hint={t("snippets.variableHint")} error={commandProblem}>
         <textarea
           {...literalTextEntry}
           rows={3}
           value={command}
           onChange={(event) => setCommand(event.target.value)}
-          className={`mt-1 block font-mono ${control}`}
+          className={`font-mono ${control}`}
         />
-      </label>
-      <p className={hintText}>{t("snippets.variableHint")}</p>
+      </Field>
       <ActionArea placement="inline">
         <Button onClick={onCancel}>
           {t("terminal.quickCommandCancel")}

@@ -75,7 +75,7 @@ func snippetProblem(c *echo.Context, err error) error {
 	case errors.Is(err, snippets.ErrInvalidSnippet), errors.Is(err, snippets.ErrInvalidVariable), errors.Is(err, snippets.ErrUnknownVariable),
 		errors.Is(err, snippets.ErrMissingVariable), errors.Is(err, snippets.ErrMalformedTemplate), errors.Is(err, snippets.ErrInvalidTarget),
 		errors.Is(err, snippets.ErrDuplicateTarget):
-		return problem(c, http.StatusBadRequest, "invalid_snippet")
+		return problemWith(c, http.StatusBadRequest, snippetRefusal("invalid_snippet", err))
 	default:
 		return unexpectedProblem(c, "snippet_failed", err)
 	}

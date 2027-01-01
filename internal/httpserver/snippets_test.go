@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
+	"sshc/internal/api"
 	"sshc/internal/snippets"
 )
 
@@ -37,5 +39,25 @@ func TestSnippetLimitsAreAnsweredAsConflictsDistinctFromACorruptDocument(t *test
 				t.Fatalf("code = %q, want %q", code, test.wantCode)
 			}
 		})
+	}
+}
+
+// 画面は、変数の名前と、自動実行の割り当ての接続先を、この応答から読む。
+func TestARefusedSnippetAnswersWithTheReasonAndItsPlace(t *testing.T) {
+	refused := &snippets.Refusal{Reason: snippets.ReasonVariableMissing, Variable: "lines", StartupAlias: "r100"}
+	engine := echo.New()
+	engine.GET("/", func(c *echo.Context) error {
+		return problemWith(c, http.StatusBadRequest, snippetRefusal("invalid_snippet", refused))
+	})
+	recorder := httptest.NewRecorder()
+	engine.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	var answered api.Problem
+	if err := json.Unmarshal(recorder.Body.Bytes(), &answered); err != nil {
+		t.Fatal(err)
+	}
+	if answered.Code != "invalid_snippet" || answered.Reason == nil || *answered.Reason != "variable_missing" ||
+		answered.Field == nil || *answered.Field != "inputs.lines" || answered.Detail == nil || *answered.Detail != "r100" {
+		t.Fatalf("answered %s", recorder.Body.String())
 	}
 }

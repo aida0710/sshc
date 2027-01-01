@@ -108,3 +108,33 @@ func sendTerminalSnippet(
 		snippetID: &snippet.ID, inputs: called.Snippet.Inputs, submit: &called.Submit,
 	})
 }
+
+// snippetVariableRefusal は、engine が変数の値を断ったときに、どの変数がなぜ使用できないかを返す。変数の値が理由で
+// なければ空を返す。
+func snippetVariableRefusal(err error) string {
+	var problem engineProblem
+	if !errors.As(err, &problem) {
+		return ""
+	}
+	variable, isVariable := strings.CutPrefix(problem.Field, snippets.InputFieldPrefix)
+	if !isVariable {
+		return ""
+	}
+	name := safeTerminalCell(variable)
+	switch snippets.RefusalReason(problem.Reason) {
+	case snippets.ReasonVariableMissing:
+		return fmt.Sprintf("that snippet needs a value for %s; add %s=<value>", name, name)
+	case snippets.ReasonVariableUnknown:
+		return fmt.Sprintf("that snippet has no variable %s; see sshc terminal snippets", name)
+	case snippets.ReasonVariableNotInteger:
+		return fmt.Sprintf("the variable %s takes a whole number", name)
+	case snippets.ReasonVariableOutOfRange:
+		return fmt.Sprintf("the number for the variable %s is out of range", name)
+	case snippets.ReasonVariableNotBoolean:
+		return fmt.Sprintf("the variable %s takes true or false", name)
+	case snippets.ReasonVariableTooLong:
+		return fmt.Sprintf("the value for the variable %s is too long; the limit is %d bytes", name, problem.Limit)
+	default:
+		return ""
+	}
+}

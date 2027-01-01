@@ -1,4 +1,5 @@
 import { useTranslate } from "../i18n/context";
+import { useFieldError } from "../ui/fieldError";
 import { PasswordInput } from "../ui/PasswordField";
 import type { SnippetVariable } from "./api";
 import { literalTextEntry } from "../ui/softKeyboard";
@@ -9,21 +10,25 @@ export function SnippetVariableValue({
   variable,
   value,
   label,
+  error,
   className,
   onChange,
 }: {
   variable: SnippetVariable;
   value: string;
   label: string;
+  // error は、値の誤りの文である（無ければ ""）。欄の下に出すのは、この欄を囲む行である（useFieldError）。
+  error: string;
   className: string;
   onChange: (value: string) => void;
 }) {
   const t = useTranslate();
+  const described = useFieldError(error, {});
   const defaultPlaceholder =
     variable.default === undefined || variable.default === "" ? "" : t("workspace.useDefaultValue", { value: variable.default });
   if (variable.type === "boolean") {
     return (
-      <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} className={className}>
+      <select {...described} aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} className={className}>
         <option value="">
           {variable.default === undefined ? "" : t("workspace.useDefaultOption", { value: variable.default })}
         </option>
@@ -35,10 +40,10 @@ export function SnippetVariableValue({
     );
   }
   if (variable.type === "secret") {
-    return <PasswordInput label={label} value={value} placeholder={defaultPlaceholder} onChange={onChange} className={className} />;
+    return <PasswordInput {...described} label={label} value={value} placeholder={defaultPlaceholder} onChange={onChange} className={className} />;
   }
   return (
-    <input {...literalTextEntry}
+    <input {...literalTextEntry} {...described}
       aria-label={label}
       type={variable.type === "integer" ? "number" : "text"}
       value={value}

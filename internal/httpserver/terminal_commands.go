@@ -165,7 +165,7 @@ func terminalCommandProblem(c *echo.Context, err error) error {
 		errors.Is(err, snippets.ErrUnknownVariable), errors.Is(err, snippets.ErrMissingVariable),
 		errors.Is(err, snippets.ErrMalformedTemplate), errors.Is(err, snippets.ErrUnknownSnippet),
 		errors.Is(err, snippets.ErrInvalidTarget), errors.Is(err, snippets.ErrDuplicateTarget):
-		return problem(c, http.StatusBadRequest, "invalid_terminal_command")
+		return problemWith(c, http.StatusBadRequest, snippetRefusal("invalid_terminal_command", err))
 	case errors.Is(err, terminal.ErrNotFound):
 		return problem(c, http.StatusNotFound, "terminal_session_not_found")
 	case errors.Is(err, terminal.ErrNotConnected), errors.Is(err, terminal.ErrGenerationChanged),

@@ -263,7 +263,14 @@ func waitForTerminal(
 func finishTerminalFailure(asJSON bool, err error, stdout, stderr io.Writer) int {
 	return finishCommandFailure(commandFailureReport{
 		cause: err, failure: classifyTerminalFailure(err),
-		asJSON: asJSON, stdout: stdout, stderr: stderr, writeHuman: writeHumanTerminalFailure,
+		asJSON: asJSON, stdout: stdout, stderr: stderr,
+		writeHuman: func(stderr io.Writer, failure commandFailure) {
+			if refusal := snippetVariableRefusal(err); refusal != "" {
+				fmt.Fprintln(stderr, "sshc: "+refusal)
+				return
+			}
+			writeHumanTerminalFailure(stderr, failure)
+		},
 	})
 }
 

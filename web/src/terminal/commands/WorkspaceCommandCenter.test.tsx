@@ -227,4 +227,20 @@ describe("WorkspaceCommandCenter", () => {
     });
     expect(await screen.findByText("uptime")).toBeVisible();
   });
+
+  it("値の無い変数があると、確認せずに、その変数の欄へ移って理由を出す", async () => {
+    snippets.library.mockResolvedValue({
+      snippets: [{ id: "restart", name: "Restart", command: "systemctl restart {{unit}}", variables: [{ name: "unit", type: "string", required: true }], createdAt: "2026-08-27T00:00:00Z", updatedAt: "2026-08-27T00:00:00Z" }],
+      startup: [],
+    });
+    const user = userEvent.setup();
+    render(<WorkspaceCommandCenter paneTargets={[edge]} onClose={() => undefined} />);
+    await user.click(screen.getByRole("button", { name: "Saved snippet" }));
+    const unit = await screen.findByRole("textbox", { name: "unit" });
+    await user.click(screen.getByRole("button", { name: "Preview execution" }));
+
+    expect(commands.preview).not.toHaveBeenCalled();
+    expect(unit).toHaveFocus();
+    expect(unit).toHaveAccessibleDescription("Enter a value for unit.");
+  });
 });

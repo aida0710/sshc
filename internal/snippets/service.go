@@ -121,7 +121,7 @@ func (s *Service) Update(id string, draft Draft) (Snippet, error) {
 		for _, startup := range library.Startup {
 			if startup.SnippetID == id {
 				if err := validateStartup(updated, startup.Inputs); err != nil {
-					return err
+					return refusedByStartup(startup.Alias, err)
 				}
 			}
 		}

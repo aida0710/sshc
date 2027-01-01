@@ -27,6 +27,7 @@ import { usePolling } from "../ui/usePolling";
 import { useToast } from "../ui/useToast";
 import { describeSnippetFailure } from "./snippetFailure";
 import { variablesFor } from "./snippetVariables";
+import { useSnippetInputCheck } from "./useSnippetInputCheck";
 import { hasSteps, templateText } from "./snippetKind";
 import { startupAliasesOf, startupAssignmentOf } from "./startupAssignment";
 import { SnippetList, type SnippetLibraryState } from "./SnippetList";
@@ -133,6 +134,10 @@ export function SnippetsPanel({
     .filter((assignment) => assignment.stale)
     .map((assignment) => assignment.alias);
   const draftVariables = variablesFor(templateText(draft), draft.variables);
+  const detailPane = useRef<HTMLDivElement>(null);
+  const { inputErrors, stopForInputs } = useSnippetInputCheck({ snippetId: selected ?? "", variables: draftVariables, inputs, containerRef: detailPane });
+  // savedVariables は、確認と割り当てに使う保存済みのスニペットの変数のうち、編集欄に値の欄があるものである。
+  const savedVariables = (current?.variables ?? []).filter((saved) => draftVariables.some((shown) => shown.name === saved.name));
   const draftChanged = JSON.stringify(draft) !== JSON.stringify(draftOf(current));
   function discardDraft() {
     setDraft(draftOf(current));
@@ -282,6 +287,8 @@ export function SnippetsPanel({
 
   async function makePreview() {
     if (selected === null || targets.length === 0) return;
+    clearError();
+    if (stopForInputs(savedVariables)) return;
     setJob(null);
     await perform("preview", () => snippetsApi.preview(selected, targets, inputs), { apply: setPreview });
   }
@@ -329,6 +336,8 @@ export function SnippetsPanel({
 
   async function updateStartup(snippetId: string) {
     if (startupAlias === "") return;
+    clearError();
+    if (snippetId !== "" && stopForInputs(savedVariables)) return;
     // 割り当てが変わっても、操作した接続先を選んだままにする。
     setChosenStartupAlias(startupAlias);
     await perform(snippetId === "" ? "clearStartup" : "setStartup", async () => {
@@ -378,7 +387,7 @@ export function SnippetsPanel({
               phoneCard={compact}
             />
           </div>
-          <div className={listAlone ? "hidden" : workspaceDetailPane(compact, detailOpen)}>
+          <div ref={detailPane} className={listAlone ? "hidden" : workspaceDetailPane(compact, detailOpen)}>
             <SaveBarSlotContext.Provider value={saveBar.slot}>
             {compact ? (
               <Button className="mb-3 w-fit" onClick={() => show(nothingOpened, { stepBack: true })}>
@@ -398,6 +407,7 @@ export function SnippetsPanel({
                   draft={draft}
                   variables={draftVariables}
                   inputs={inputs}
+                  inputErrors={inputErrors}
                   changed={draftChanged}
                   saveFailure={saveFailure}
                   deletable={current !== null}

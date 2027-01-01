@@ -2,9 +2,7 @@ import type { Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { maxAliasLength, maxGroupSegmentBytes, maxKeyFileNameBytes, maxSnippetNameBytes, maxWorkspaceNameCharacters } from "../rules/generated";
 import { aliasProblem, groupSegmentProblem, keyFileNameProblem, snippetNameProblem, workspaceNameProblem, type KeyFileNameProblem } from "../rules/rules";
-
-// japaneseCharacterBytes は、日本語の1文字の、UTF-8でのバイト数である。
-const japaneseCharacterBytes = 3;
+import { characterCountsWithin } from "./characterCounts";
 
 type NameRule = {
   problemOf: (name: string) => KeyFileNameProblem | null;
@@ -23,7 +21,7 @@ const nameRules = {
   snippet: {
     problemOf: snippetNameProblem,
     requiredKey: "nameProblem.empty",
-    tooLong: (t) => t("nameProblem.tooLongInBytes", { count: maxSnippetNameBytes, japaneseCount: Math.floor(maxSnippetNameBytes / japaneseCharacterBytes) }),
+    tooLong: (t) => t("nameProblem.tooLongInBytes", characterCountsWithin(maxSnippetNameBytes)),
   },
 } as const satisfies Record<string, NameRule>;
 

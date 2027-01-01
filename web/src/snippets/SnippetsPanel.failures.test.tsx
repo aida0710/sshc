@@ -45,10 +45,38 @@ it("explains a refused save in words instead of showing the failure code", async
   await user.click(screen.getAllByRole("button", { name: "Add snippet" })[0]!);
 
   await user.type(screen.getByRole("textbox", { name: "Name" }), "Broken");
-  await user.type(screen.getByRole("textbox", { name: "Command" }), "echo {{");
+  await user.type(screen.getByRole("textbox", { name: "Command" }), "echo");
   await user.click(screen.getByRole("button", { name: "Save" }));
 
   expect(await screen.findByText("The snippet or its variables have values that cannot be used.")).toBeVisible();
   expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Broken");
   expect(screen.queryByText("invalid_snippet")).not.toBeInTheDocument();
+});
+
+it("自動実行の割り当てに合わない変更の保存を断られると、どの接続先のどの変数かを出す", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue(library);
+  vi.mocked(snippetsApi.create).mockRejectedValue(new ApiError("invalid_snippet", 400, {
+    code: "invalid_snippet", message: "request rejected", reason: "variable_missing", field: "inputs.path", detail: "mirage",
+  }));
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["mirage"]} />);
+  await user.click((await screen.findAllByRole("button", { name: "Add snippet" }))[0]!);
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "Disk of a folder");
+  await user.type(screen.getByRole("textbox", { name: "Command" }), "du -sh {{{{path}}");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByText(/startup snippet of mirage do not fit the variable path/)).toBeVisible();
+});
+
+it("スニペットの数の上限で保存を断られると、上限に達したことを出す", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue(library);
+  vi.mocked(snippetsApi.create).mockRejectedValue(new ApiError("snippet_limit", 409, null));
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["mirage"]} />);
+  await user.click((await screen.findAllByRole("button", { name: "Add snippet" }))[0]!);
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "One more");
+  await user.type(screen.getByRole("textbox", { name: "Command" }), "uptime");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByText(/No more snippets can be saved/)).toBeVisible();
 });
