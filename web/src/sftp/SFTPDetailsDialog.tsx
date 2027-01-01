@@ -85,7 +85,8 @@ export function SFTPDetailsDialog({
   };
   const swipes = usePreviewStepping({ position: stepPosition, count: stepCount, onStep: stepTo, onClose });
   const overlay = useFilePreviewOverlay(preview);
-  const { download: saveLocalFile, problem: saveProblem } = usePreviewDownload(alias);
+  const { download: saveLocalFile, problemFor: saveProblemFor } = usePreviewDownload(alias);
+  const saveProblem = entry === null ? "" : saveProblemFor(entry.path);
   const windowName = entry === null ? t("sftp.detailsForCount", { count: entries.length }) : t("sftp.detailsFor", { name: entry.name });
 
   // Only a remote directory has its size counted; anything else reads nothing.
