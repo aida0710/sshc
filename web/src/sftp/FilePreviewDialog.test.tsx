@@ -152,6 +152,22 @@ describe("FilePreviewDialog", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
 
+  it("ダウンロードに失敗した理由は、別のファイルへ移ると消え、失敗したファイルへ戻ると出る", async () => {
+    vi.mocked(sftpApi.previewFile).mockResolvedValue(png);
+    vi.mocked(sftpTransferManager.addDownload).mockRejectedValue(new ApiError("sftp_transfer_limit", 429, null));
+    renderDialog("/srv/a.png", { paths: ["/srv/a.png", "/srv/b.png"] });
+    await screen.findByRole("img", { name: "a.png" });
+    await userEvent.click(screen.getByRole("button", { name: "Download" }));
+    await screen.findByRole("alert");
+
+    await userEvent.keyboard("{ArrowRight}");
+    await screen.findByRole("img", { name: "b.png" });
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.keyboard("{ArrowLeft}");
+    await screen.findByRole("img", { name: "a.png" });
+    expect(screen.getByRole("alert")).toBeTruthy();
+  });
+
   it("steps to the next and previous file with the arrow keys, and stops at the ends", async () => {
     vi.mocked(sftpApi.previewFile).mockResolvedValue(png);
     renderDialog("/tmp/b.png", { paths: ["/tmp/a.png", "/tmp/b.png", "/tmp/c.png"] });

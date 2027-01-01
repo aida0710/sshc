@@ -46,6 +46,7 @@ The CLI's `get` and `put` use the same HTTP API of the engine as the browser. [H
 - Choosing a host in the host picker connects right away.
 - A tab with no host chosen shows Local and the four most recently connected hosts as cards, as on Home. Pressing a card connects right away.
 - Restored tabs show their saved host and path without reconnecting in the background, and connect when you press **Connect**.
+- If the previous folder can no longer be opened, for example because it was deleted, **Home directory** opens your home directory instead.
 - A first connection opens the login user's home directory reported by the SFTP server.
 - It reuses the saved SSH configuration, host keys and credentials, as Terminal does.
 
@@ -203,6 +204,7 @@ The sshc engine streams the data between the two SFTP connections without a plai
 
 Local panes work on the machine running the sshc engine. They support folder creation, rename, and deletion.
 
+- **Download** in a file's Details saves that file to the browser's machine. It does not appear for folders or links.
 - Deletion bypasses the trash and recursively removes selected folders. Selecting a symlink removes only the link.
 - Deletion and rename of the root, home directory, or folders containing them are refused.
 - sshc temporary files and paths used by transfers are also protected.

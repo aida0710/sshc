@@ -7,7 +7,6 @@ export type PermissionsIntent = {
   directory: string;
   recursive: boolean;
   initialMode?: string;
-  isCurrent: () => boolean;
 };
 
 export type ConfirmedPermissions = { selection: ChmodSelection; plan: ChmodPlan };

@@ -1,5 +1,6 @@
 import type { ManagedTransferJob } from "./transferManager";
 import { localHostAlias } from "./localHost";
+import type { SFTPLocation } from "./sftpLocation";
 
 export type TransferEndpoint = { alias: string; path: string } | { browser: "source" | "destination"; path: string };
 
@@ -26,5 +27,16 @@ export function getTransferJobRoute(job: ManagedTransferJob): { source: Transfer
   return {
     source: { alias: job.sourceAlias || job.alias, path: job.sourcePath },
     destination: { alias: job.alias, path: job.remotePath },
+  };
+}
+
+// getTransferJobChanges は、転送ジョブが完了すると、どの接続先のどの項目を書き、どの項目を消すかを返す。ブラウザの側の
+// ファイルは、ペインの行にならないので含めない。
+export function getTransferJobChanges(job: ManagedTransferJob): { written: SFTPLocation | null; removed: SFTPLocation | null } {
+  const { source, destination } = getTransferJobRoute(job);
+  const removesSource = job.operation === "delete" || job.operation === "move";
+  return {
+    written: destination !== null && "alias" in destination ? destination : null,
+    removed: removesSource && "alias" in source ? source : null,
   };
 }
