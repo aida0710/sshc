@@ -235,13 +235,14 @@ func (manager *Manager) stopIfIdle(ctx context.Context, name string, idle time.D
 }
 
 // StopAll は、この engine が起動したルートをすべて、並べて停止する。engine を終える
-// ときに使う。
+// ときに使う。起動の途中のルートも打ち切り、コンテナを片付け終えるまで待つ。待たずに
+// プロセスを終えると、シークレットを渡したコンテナが残る。
 //
 // ひとつずつ停止すると、コンテナの停止を待つ時間がルートの数だけ積み重なる。
 func (manager *Manager) StopAll(ctx context.Context) {
 	var stopping sync.WaitGroup
 	for _, name := range manager.names() {
-		if !manager.state(name).isRunning() {
+		if !manager.state(name).isRunningOrStarting() {
 			continue
 		}
 		stopping.Add(1)

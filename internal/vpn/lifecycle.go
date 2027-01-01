@@ -153,6 +153,13 @@ func (state *routeState) isRunning() bool {
 	return state.running
 }
 
+// isRunningOrStarting は、この engine がこのルートを起動したままか、起動の途中かを返す。
+func (state *routeState) isRunningOrStarting() bool {
+	state.use.Lock()
+	defer state.use.Unlock()
+	return state.running || state.cancelStart != nil
+}
+
 // serves は、このルートが route の設定とシークレットのまま動いていて、中継を差し出しているかを
 // 返す。
 func (state *routeState) serves(route routeIdentity) bool {
