@@ -264,7 +264,7 @@ function DirectInputButton({ on, pinned, onTap }: { on: boolean; pinned: boolean
   );
 }
 
-// BarKeyButton は、押すと何かを送るキー（用意したキーか、自作のキー）である。grid は、そのキーを置く並び。
+// BarKeyButton は、押すと何かを送るキー（用意したキーか、カスタムキー）である。grid は、そのキーを置く並び。
 function BarKeyButton({ barKey, grid, onPress }: { barKey: KeyBarKey; grid: KeyGrid; onPress: (key: KeyBarKey) => void }) {
   const t = useTranslate();
   return (

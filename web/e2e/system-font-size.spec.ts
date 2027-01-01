@@ -42,7 +42,7 @@ for (const width of phoneWidths) for (const factor of enlargements) {
 // 名前に付けられる上限の8文字。全角の字は、半角の字のおよそ2倍の幅になる。
 const longestKeyNames = ["git pull", "ログを表示します"];
 
-// makeKey は、キーバーの設定で、選んでいるキーの後ろ（選んでいなければ、いつも出す段の最後）に自作のキーを置く。
+// makeKey は、キーバーの設定で、選んでいるキーの後ろ（選んでいなければ、いつも出す段の最後）にカスタムキーを置く。
 async function makeKey(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: "Make a key", exact: true }).click();
   const making = page.getByRole("dialog", { name: "Your own key" });

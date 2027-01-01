@@ -1833,7 +1833,7 @@ select:not([multiple]):not([size]) {
   transition: opacity var(--transition-duration-fade) var(--ease-enter);
 }
 /* キーバーのいつも出す段のスクロールする所（terminal/KeyBar.tsx）。キーが収まらず続きがある側の端を薄くして、スクロール
-   すると出るキーがあることを示す。見えている幅はキーの幅で割り切れるので、薄くするのは端のキーの外寄りだけになる。
+   すると出るキーがあることを示す。見えている幅は1列の幅で割り切れるので、薄くするのは端のキーの外寄りだけになる。
    薄くする幅は型を決めた変数（@property）に置き、端に着いたときと離れたときに 0.15秒で移す。 */
 @property --key-bar-fade-before {
   syntax: "<length>";
@@ -1859,8 +1859,8 @@ select:not([multiple]):not([size]) {
 }
 /* キーバーのキーの字（keybar/KeyFace.tsx）。OS のフォントサイズの拡大（ui/systemTextScale.ts）は字だけを大きくし、キーの幅は
    変えない。字は、1列のキーのいちばん長い名前（Ctrl、Home など）が1列の幅に収まる所まで大きくし、標準の大きさより小さくは
-   しない。どのキーも1列の幅から決めるので、並んだキーの字の大きさはそろう。2列以上を使うキー（keybar/keyColumns.ts）は、
-   そのうえで自分の名前が収まる大きさにする。 */
+   しない。どのキーも1列の幅から決めるので、並んだキーの字の大きさはそろう。名前がそれより長いカスタムキー
+   （keybar/keyColumns.ts）だけは、そのうえで自分の名前が収まる大きさにする。 */
 .sshc-key-letters {
   /* 縮めた字を、拡大された地の文の行に載せると、下に寄る。字だけの行にする。 */
   display: block;

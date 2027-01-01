@@ -3,7 +3,7 @@ import { monospaceTextEms } from "../ui/monospaceTextWidth";
 import { keyLook } from "./keyBarCatalog";
 import type { KeyBarKey } from "./keySequences";
 
-// キーは、並びの列を1つ使う。自作のキーの名前は8文字まで付けられ、1列に収まらないことがあるので、そのキーだけが
+// キーは、並びの列を1つ使う。カスタムキーの名前は8文字まで付けられ、1列に収まらないことがあるので、そのキーだけが
 // 名前の収まる数の列を使う。
 
 // KeyGrid は、キーの並びの、列のいちばん狭いときの幅（px）と、キーの字の大きさ（px）である。
