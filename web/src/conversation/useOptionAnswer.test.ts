@@ -58,11 +58,11 @@ function renderAnswer({ terminal }: ReturnType<typeof claudeCodeStandIn>) {
 
 describe("useOptionAnswer", () => {
   it.each([
-    ["開いたばかりで、2番目を押す", { chosen: 1, typed: "" }, 1, "Blue", ["ArrowDown", "Enter"]],
-    ["❯ を2番目へ動かしてあり、1番目を押す", { chosen: 2, typed: "" }, 0, "Red", ["ArrowUp", "Enter"]],
-    ["❯ を2番目へ動かしてあり、2番目を押す", { chosen: 2, typed: "" }, 1, "Blue", ["Enter"]],
-    ["自分で書く欄に打ちかけてあり、1番目を押す", { chosen: ownAnswerNumber, typed: "green" }, 0, "Red", ["ArrowUp", "ArrowUp", "Enter"]],
-  ])("ターミナルの ❯ がどこにあっても、押した選択肢で答える（%s）", async (_case, standIn, index, label, keys) => {
+    { state: "開いたばかりで、2番目を押す", standIn: { chosen: 1, typed: "" }, index: 1, label: "Blue", keys: ["ArrowDown", "Enter"] },
+    { state: "❯ を2番目へ動かしてあり、1番目を押す", standIn: { chosen: 2, typed: "" }, index: 0, label: "Red", keys: ["ArrowUp", "Enter"] },
+    { state: "❯ を2番目へ動かしてあり、2番目を押す", standIn: { chosen: 2, typed: "" }, index: 1, label: "Blue", keys: ["Enter"] },
+    { state: "自分で書く欄に打ちかけてあり、1番目を押す", standIn: { chosen: ownAnswerNumber, typed: "green" }, index: 0, label: "Red", keys: ["ArrowUp", "ArrowUp", "Enter"] },
+  ])("ターミナルの ❯ がどこにあっても、押した選択肢で答える（$state）", async ({ standIn, index, label, keys }) => {
     const claudeCode = claudeCodeStandIn(standIn);
     const { press, onStuck } = renderAnswer(claudeCode);
     await press(index, label);
