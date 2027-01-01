@@ -159,6 +159,16 @@ func TestAMisspelledKeywordIsReportedAsThatLineAndNotAsAnInclude(t *testing.T) {
 	}
 }
 
+// OpenSSH が読めない値は、設定ファイルの誤りとして知らせる。どの接続先の値の説明にも「読めない Include がある」と
+// 付けると、書いたユーザーは無関係の Include を調べることになる。
+func TestAValueOpenSSHCannotReadDoesNotMarkTheValuesOfAConnection(t *testing.T) {
+	graph := graphFor(t, map[string]string{testConfig: "Host pelican\n\tHostName 192.0.2.7\n\tBatchMode on\n"})
+
+	if notes := effective.Project(graph, "pelican").Complexities; len(notes) != 0 {
+		t.Errorf("complexities = %#v, want none", notes)
+	}
+}
+
 // OpenSSH は IdentityFile を積み上げる。最初の 1 つだけを勝たせると、2 行目を
 // 書いたユーザーには「この行は効いていない」と表示されることになる。
 //

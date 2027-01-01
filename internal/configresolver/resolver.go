@@ -62,6 +62,7 @@ func ForWorkspace(workspace *storage.Workspace) config.Resolver {
 		Normalise: workspace.Normalise,
 		Tokens:    tokens,
 		// 環境変数もプロセスの性質なので、uid と同じくここで読む。
-		LookupEnv: os.LookupEnv,
+		LookupEnv:     os.LookupEnv,
+		IsServiceName: isServiceName,
 	}
 }

@@ -48,7 +48,10 @@ type Resolver struct {
 	Tokens    map[byte]string
 	// LookupEnv は環境変数を引く。${NAME}。nil なら、どの変数にも値が無いものとして扱う。
 	LookupEnv func(name string) (string, bool)
-	MaxDepth  int
+	// IsServiceName は、name がこのマシンの TCP のサービスの名前（ssh など）かを返す。言い切れないときは真を返す。
+	// OpenSSH は Port にこの名前も書けるので、数でない Port を誤りと言えるかは、これで決まる。nil なら言い切らない。
+	IsServiceName func(name string) bool
+	MaxDepth      int
 	// GeneratedRegion は、そのファイルのうち、このアプリケーション自身が書いた
 	// Include が並ぶ範囲を、開始と終了のマーカー行の添字で返す。範囲はマーカー行を
 	// 含まない（start < index < end の行）。見つからなければ ok が false になる。

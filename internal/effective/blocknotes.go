@@ -58,8 +58,8 @@ func (notes *hostBlockNotes) observe(header blockHeader, kind string) []Complexi
 // できなくなる。グループを作る保存はまさにその状態を通る。
 //
 // 知らないキーワードの行は Include の話ではないので、別の印にして、書かれたキーワードを
-// 添える。引用符の閉じ忘れと値の無い行は、設定ファイルの誤りとして知らせるので、値の説明には
-// 印を付けない。それ以外の診断は、どれも Include についてのものである。
+// 添える。引用符の閉じ忘れ、値の無い行、OpenSSH が読めない値は、設定ファイルの誤りとして
+// 知らせるので、値の説明には印を付けない。それ以外の診断は、どれも Include についてのものである。
 func configDiagnosticNotes(diagnostics []config.Diagnostic) []Complexity {
 	var notes []Complexity
 	for _, diagnostic := range diagnostics {
@@ -71,7 +71,7 @@ func configDiagnosticNotes(diagnostics []config.Diagnostic) []Complexity {
 			Line: diagnostic.Line, Detail: diagnostic.Code,
 		}
 		switch diagnostic.Code {
-		case config.DiagnosticUnclosedQuote, config.DiagnosticDirectiveWithoutArgument:
+		case config.DiagnosticUnclosedQuote, config.DiagnosticDirectiveWithoutArgument, config.DiagnosticInvalidValue:
 			continue
 		case config.DiagnosticUnknownDirective:
 			note.Code, note.Detail = ComplexityUnknownDirective, diagnostic.Detail

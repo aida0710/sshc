@@ -44,6 +44,7 @@ describe("config diagnostics", () => {
   it.each([
     ["unclosed_quote", "ProxyCommandの引用符が閉じていません（config:4）", "The quote in ProxyCommand is never closed (config:4)"],
     ["directive_without_argument", "ProxyCommandに値がありません（config:4）", "ProxyCommand has no value (config:4)"],
+    ["invalid_value", "ProxyCommandの値をOpenSSHが解釈できません（config:4）", "OpenSSH cannot read the value of ProxyCommand (config:4)"],
   ])("names the keyword of a %s line, and counts it among the problems that stop ssh", (code, japanese, english) => {
     const problem = { severity: "warning", code, path: "config", line: 4, detail: "ProxyCommand" };
     expect(describeConfigDiagnostic(translator("ja"), problem)).toBe(japanese);

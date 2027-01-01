@@ -3458,6 +3458,8 @@ export const en = {
   "configDiagnostic.unclosedQuoteMany": "{count} lines have a quote that is never closed",
   "configDiagnostic.directiveWithoutArgument": "{detail} has no value ({where})",
   "configDiagnostic.directiveWithoutArgumentMany": "{count} lines have no value",
+  "configDiagnostic.invalidValue": "OpenSSH cannot read the value of {detail} ({where})",
+  "configDiagnostic.invalidValueMany": "OpenSSH cannot read {count} values",
   "configDiagnostic.unknown": "Configuration problem ({code}): {detail} ({where})",
   "configDiagnostic.unknownMany": "{count} configuration problems ({code})",
   "explorer.noConfigProblem": "No configuration problems",

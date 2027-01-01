@@ -3444,6 +3444,8 @@ export const ja = {
   "configDiagnostic.unclosedQuoteMany": "引用符が閉じていない行が{count}件あります",
   "configDiagnostic.directiveWithoutArgument": "{detail}に値がありません（{where}）",
   "configDiagnostic.directiveWithoutArgumentMany": "値の無い行が{count}件あります",
+  "configDiagnostic.invalidValue": "{detail}の値をOpenSSHが解釈できません（{where}）",
+  "configDiagnostic.invalidValueMany": "OpenSSHが解釈できない値が{count}件あります",
   "configDiagnostic.unknown": "設定の問題（{code}）：{detail}（{where}）",
   "configDiagnostic.unknownMany": "設定の問題（{code}）が{count}件あります",
   "explorer.noConfigProblem": "設定の問題はありません",
