@@ -64,8 +64,8 @@ func insertHostBlock(file *config.File, position int, lines []config.Line) {
 }
 
 // insertConnectionBlock は、接続先のブロックの行 lines を file に入れる。OpenSSH は最初に読んだ値を使うので、
-// `Host *` のように同じ接続先に効くブロックの下に入れると、接続先が自分で決めた値が負ける。そのようなブロックが
-// あれば最初のもののすぐ上に、無ければファイルの末尾に入れる。
+// `Host *` のように同じ接続先に効くブロックの下に入れると、そちらの値が優先され、接続先に指定した値が効かない。
+// そのようなブロックがあれば最初のもののすぐ上に、無ければファイルの末尾に入れる。
 func insertConnectionBlock(file *config.File, lines []config.Line) {
 	aliases := declaredAliases(lines)
 	position := len(file.Lines)
@@ -108,7 +108,10 @@ func DuplicateHostBlock(file *config.File, alias, newAlias string) error {
 	if err := RenameHostAlias(duplicate, block, alias, newAlias); err != nil {
 		return err
 	}
-	insertHostBlock(file, end, duplicate.Lines)
+	// 生成領域が元のブロックの中にあるときは、領域の下に入れる。領域の上に入れると、その Include が複製のブロックに
+	// 入り、複製した接続先でしか読まれなくなる。
+	position, _ := ClampToRegion(file, file.CommentRun(original.End), len(file.Lines))
+	insertHostBlock(file, position, duplicate.Lines)
 	return nil
 }
 
