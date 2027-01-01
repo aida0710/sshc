@@ -4264,6 +4264,7 @@ export const en = {
   "conversation.previousQuestion": "Back to the previous question",
   "conversation.reviewAnswers": "Send these answers?",
   "conversation.sendAnswers": "Send answers",
+  "conversation.answerNotSent": "The answer could not be sent. Answer in the terminal.",
   "conversation.answersStuck": "Not every answer could be sent. Finish answering in the terminal.",
   "conversation.attachImage": "Attach an image",
   "conversation.attachedImages": "Attached images",

@@ -102,12 +102,12 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
   const programStatus = session.programStatus;
   // askedQuestionVersion は、問いを出していると報告した状態の記録の番号である。出していなければ null。
   const askedQuestionVersion = connected && programStatus?.state === "blocked" && programStatus.kind === "question" ? programStatus.version : null;
-  function finishAnswerInTerminal() {
-    notice(t("conversation.answersStuck"));
+  function askToAnswerInTerminal(reason: "conversation.answerNotSent" | "conversation.answersStuck") {
+    notice(t(reason));
     setAnsweringInTerminal(true);
   }
-  const chooseOption = useOptionAnswer({ screen, sendKey, askedVersion: askedQuestionVersion, onStuck: finishAnswerInTerminal });
-  const questionAnswers = useQuestionAnswers({ screen, sendInput, sendKey, onStuck: finishAnswerInTerminal });
+  const chooseOption = useOptionAnswer({ screen, sendKey, askedVersion: askedQuestionVersion, onStuck: () => askToAnswerInTerminal("conversation.answerNotSent") });
+  const questionAnswers = useQuestionAnswers({ screen, sendInput, sendKey, onStuck: () => askToAnswerInTerminal("conversation.answersStuck") });
   const attached = useAttachedImages({
     attach: (image) => api.attachTerminalSessionConversationImage(sessionId, image),
     screen,
