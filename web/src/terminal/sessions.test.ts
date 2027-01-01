@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { OpenTerminalSessionResponse, TerminalSession } from "../api/terminalSessions";
-import { sessionSlotsLeft, terminalProblemKey, useTerminalSessions, type TerminalSessionsApi } from "./sessions";
+import { sessionSlotsLeft, terminalProblemKey, useTerminalSessions, type TerminalSessionsApi, type TerminalSessionsState } from "./sessions";
 
 const list = { sessions: [], maxSessions: 50 };
 
@@ -224,6 +224,82 @@ describe("useTerminalSessions", () => {
       expect(result.current.remoteRefusal).toBeNull();
     },
   );
+
+  describe("操作の答えを待つあいだにエンジンを選び直したとき", () => {
+    const shell = (id: string): TerminalSession => ({
+      id, kind: "shell", workspaceId: "default", title: id, startedAt: "2027-01-02T00:00:00Z", state: "connected", problem: "",
+    });
+    const listing = (...ids: string[]) => ({ sessions: ids.map(shell), maxSessions: 50 });
+    const openedOn = (id: string): OpenTerminalSessionResponse => ({ session: shell(id), streamTicket: "ticket" });
+
+    // heldAnswer は、answer を呼ぶまで届かない答えである。
+    function heldAnswer() {
+      let answer: () => void = () => {};
+      const answered = new Promise<void>((resolve) => { answer = resolve; });
+      return { answered, answer };
+    }
+
+    it.each<[string, (state: TerminalSessionsState) => Promise<unknown>]>([
+      ["開く", (state) => state.open({ kind: "shell" })],
+      ["まとめて開く", (state) => state.openEach([{ kind: "shell" }, { kind: "shell" }], () => {})],
+      ["閉じる", (state) => state.close("mirage-1")],
+      ["すべて閉じる", (state) => state.closeAll()],
+    ])("前のエンジンで%s操作の答えが届いても、今のエンジンの一覧はそのまま残る", async (_operation, start) => {
+      const { answered, answer } = heldAnswer();
+      const mirage = api({
+        terminalSessions: vi.fn().mockResolvedValue(listing("mirage-1", "mirage-2")),
+        openTerminalSession: vi.fn(async () => { await answered; return openedOn("mirage-3"); }),
+        closeTerminalSessionWithUndo: vi.fn(async () => { await answered; return listing("mirage-2"); }),
+      });
+      const here = api({ terminalSessions: vi.fn().mockResolvedValue(listing("here-1")) });
+      const { result, rerender } = renderHook(({ client }) => useTerminalSessions(client, translate), { initialProps: { client: mirage } });
+      await waitFor(() => expect(result.current.sessions).toHaveLength(2));
+      let operation: Promise<unknown> = Promise.resolve();
+      act(() => { operation = start(result.current); });
+      rerender({ client: here });
+      await waitFor(() => expect(result.current.sessions).toEqual([shell("here-1")]));
+
+      await act(async () => { answer(); await operation; });
+      expect(result.current.loaded).toBe(true);
+      expect(result.current.sessions).toEqual([shell("here-1")]);
+    });
+
+    it("前のエンジンで開けたセッションは開いた人に返し、今のエンジンで開いている途中かどうかは変えない", async () => {
+      const onMirage = heldAnswer();
+      const mirage = api({ openTerminalSession: vi.fn(async () => { await onMirage.answered; return openedOn("mirage-1"); }) });
+      const here = api({ openTerminalSession: vi.fn(() => new Promise<never>(() => {})) });
+      const { result, rerender } = renderHook(({ client }) => useTerminalSessions(client, translate), { initialProps: { client: mirage } });
+      await waitFor(() => expect(result.current.loaded).toBe(true));
+      let opening: Promise<TerminalSession | null> = Promise.resolve(null);
+      act(() => { opening = result.current.open({ kind: "shell" }); });
+      expect(result.current.opening).toBe(true);
+
+      rerender({ client: here });
+      expect(result.current.opening).toBe(false);
+      act(() => { void result.current.open({ kind: "shell" }); });
+      await act(async () => {
+        onMirage.answer();
+        expect(await opening).toEqual(shell("mirage-1"));
+      });
+      expect(result.current.opening).toBe(true);
+    });
+
+    it("前のエンジンに開くのを断られても、今のエンジンに断られている理由を出し続ける", async () => {
+      const { answered, answer } = heldAnswer();
+      const mirage = api({ openTerminalSession: vi.fn(async () => { await answered; throw new ApiError("remote_engine_not_running", 502, null); }) });
+      const unreachable = new ApiError("remote_engine_unreachable", 502, null);
+      const pelican = api({ terminalSessions: vi.fn().mockRejectedValue(unreachable) });
+      const { result, rerender } = renderHook(({ client }) => useTerminalSessions(client, translate), { initialProps: { client: mirage } });
+      await waitFor(() => expect(result.current.loaded).toBe(true));
+      let opening: Promise<unknown> = Promise.resolve();
+      act(() => { opening = result.current.open({ kind: "shell" }); });
+      rerender({ client: pelican });
+      await waitFor(() => expect(result.current.remoteRefusal).toBe(unreachable));
+
+      await act(async () => { answer(); await opening; });
+      expect(result.current.remoteRefusal).toBe(unreachable);
+    });
+  });
 
   it("says a run target could not be reached for an open only until its list answers", async () => {
     const unreachable = new ApiError("remote_engine_unreachable", 502, null);

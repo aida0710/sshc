@@ -29,6 +29,8 @@ export type RunTargetsState = {
   select: (alias: string | null, whenSelected?: () => void) => boolean;
   // add は、リモートセッションに足して、select と同じように選ぶ。足せたら true を返す。
   add: (alias: string, whenSelected?: () => void) => Promise<boolean>;
+  // remove は、一覧から外す。選んでいるものを外すときに保存していない下書きがあれば、外さずに終わる。画面が破棄してよいかを
+  // 確かめ、破棄すると決めたら、そのとき外す。
   remove: (alias: string) => Promise<void>;
   // api and localVersion are what the engine information dialog asks with.
   api: RemoteEnginesApi;
@@ -155,20 +157,28 @@ export function useRunTargets({
   }, [api, report, select]);
 
   const remove = useCallback(async (alias: string) => {
-    try {
-      adopt(await api.remove(alias));
-      // このタブが出しているものをほかのタブが外していても、一覧に残す。消すと、打っている途中のターミナルが
-      // localhost のものに替わる。
-      if (chosen !== null && chosen !== alias && engines.includes(chosen)) {
-        setEngines((current) => current.includes(chosen) ? current : [...current, chosen]);
+    // 画面が使っているものを外すと、画面は localhost のものに作り直される。select と同じく、保存していない下書きが
+    // あるときは、外す前に尋ねる。
+    const removeUnlessDrafted = async (): Promise<void> => {
+      if (alias === selected && !mayChange(() => void removeUnlessDrafted())) return;
+      try {
+        adopt(await api.remove(alias));
+        // このタブが出しているものをほかのタブが外していても、一覧に残す。消すと、打っている途中のターミナルが
+        // localhost のものに替わる。
+        if (chosen !== null && chosen !== alias && engines.includes(chosen)) {
+          setEngines((current) => current.includes(chosen) ? current : [...current, chosen]);
+        }
+        setProblem(null);
+        // もう外れているので、ここでは尋ねない。答えを待つあいだに下書きができて断られると、外したものがこのタブの選択に
+        // 残る。
+        if (chosen === alias) chooseTabRunTarget(null);
+        forgetRemovedRunTarget(alias);
+      } catch (error) {
+        report(error, alias, "remove");
       }
-      setProblem(null);
-      if (chosen === alias) select(null);
-      forgetRemovedRunTarget(alias);
-    } catch (error) {
-      report(error, alias, "remove");
-    }
-  }, [adopt, api, chosen, engines, report, select]);
+    };
+    await removeUnlessDrafted();
+  }, [adopt, api, chosen, engines, mayChange, report, selected]);
 
   const dismissProblem = useCallback(() => setProblem(null), []);
   const retryProblem = useCallback(async () => {

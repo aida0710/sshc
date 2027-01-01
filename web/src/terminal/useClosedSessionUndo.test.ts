@@ -26,6 +26,7 @@ function setup({ closeResult, closed = [pelican] }: { closeResult?: SessionClose
   };
   const splitView = { groups: [split], dispatch: vi.fn() };
   const revealTerminal = vi.fn();
+  // 型を付けないと、rerender の受け取る型が listed だけに決まり、runTarget を渡せない。
   const initialProps: { listed: ClosedSession[]; runTarget?: string | null } = { listed: closed };
   const hook = renderHook(({ listed, runTarget = null }: typeof initialProps) => useClosedSessionUndo({
     terminalSessions: { ...terminalSessions, closed: listed }, splitView, runTarget, revealTerminal,
@@ -55,6 +56,34 @@ describe("closing a session from the screen and undoing it", () => {
     terminalSessions.close.mockResolvedValueOnce({ kind: "undoable", closed: dunlin });
     act(() => result.current.closing.closeSession("dunlin"));
     await waitFor(() => expect(result.current.notices).toEqual([{ id: "pelican", sessions: [pelican] }, { id: "dunlin", sessions: [dunlin] }]));
+  });
+
+  it("閉じる答えを待つあいだに別のエンジンへ替えると、替えた先には取り消しの知らせを出さない", async () => {
+    const closed = [pelican];
+    const { result, rerender, terminalSessions } = setup({ closed });
+    let answer: (closing: { kind: "undoable"; closed: ClosedSession }) => void = () => {};
+    terminalSessions.close.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    act(() => result.current.closing.closeSession("pelican"));
+    rerender({ listed: closed, runTarget: "mirage" });
+
+    await act(async () => answer({ kind: "undoable", closed: pelican }));
+    expect(result.current.notices).toEqual([]);
+  });
+
+  it("戻す答えを待つあいだに別のエンジンへ替えると、分割の位置だけを戻し、ターミナルの画面へは移らない", async () => {
+    const closed = [pelican];
+    const { result, rerender, terminalSessions, splitView, revealTerminal } = setup({ closed });
+    const undo = pendingUndo();
+    terminalSessions.undoClose.mockReturnValueOnce(undo.asked);
+    act(() => { void result.current.undoClose("pelican"); });
+    rerender({ listed: closed, runTarget: "mirage" });
+
+    await act(async () => {
+      undo.answer("restored");
+      await undo.asked;
+    });
+    expect(splitView.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "restore", sessionIds: ["pelican"] }));
+    expect(revealTerminal).not.toHaveBeenCalled();
   });
 
   it("sends one close for a session whose close is pressed twice", async () => {

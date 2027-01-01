@@ -62,11 +62,13 @@ function endBeforeProse(text: string): string {
   return found === null ? text : text.slice(0, found.index + found[0].length);
 }
 
-export function withoutTrailingPunctuation(value: string, kind: "url" | "path"): string {
-  // A closing bracket may wrap a printed path, but also belongs to IPv6 URLs.
-  const pattern = kind === "path" ? trailingPunctuationPattern : /[.,;!?)。、）]+$/u;
-  return value.replace(pattern, "");
+function withoutTrailingPunctuation(value: string): string {
+  return value.replace(trailingPunctuationPattern, "");
 }
+
+// apostropheFollows は、「'」が直前にあるとアポストロフィになる文字（「I've」「users'」）である。日本語の字はこれに入れない。
+// 語の間に空白を置かない文では、字のすぐあとの「'」が引用を始める（「保存先は'/tmp/a b.png'です」）ため。
+const apostropheFollows = /[\p{Script=Latin}\p{N}]/u;
 
 type PrintedWord = { text: string; start: number; protected: boolean; complete: boolean };
 
@@ -88,8 +90,9 @@ function printedWords(line: string): PrintedWord[] {
         index += Math.min(2, line.length - index);
         continue;
       }
+      const isApostrophe = character === "'" && index > start && apostropheFollows.test(line[index - 1]!);
       if (character === quote) quote = "";
-      else if (quote === "" && /["'`]/u.test(character)) {
+      else if (quote === "" && /["'`]/u.test(character) && !isApostrophe) {
         quote = character;
         protectedWord = true;
       }
@@ -126,7 +129,7 @@ function fileURIPath(value: string, allowWindowsPaths: boolean): string | null {
 
 function wordPath(word: PrintedWord, allowWindowsPaths: boolean): TerminalLinkMatch | null {
   if (!word.complete) return null;
-  let text = endBeforeProse(withoutTrailingPunctuation(word.text, "path"));
+  let text = endBeforeProse(withoutTrailingPunctuation(word.text));
   let start = word.start;
   // Labels may touch an explicit path, but foo:bar.png and URI path segments
   // are whole words, not relative files. Drive letters must be checked first.
@@ -180,7 +183,7 @@ function ambiguousPathEnd(words: PrintedWord[], index: number): number {
   if (/^["'`]/u.test(first.text) || (!windows && !first.text.includes("/")) || trailingPunctuationPattern.test(first.text)) return index;
   for (let next = index + 1; next < words.length; next += 1) {
     const word = words[next]!;
-    const text = withoutTrailingPunctuation(word.text, "path").replace(sourceLocationPattern, "");
+    const text = withoutTrailingPunctuation(word.text).replace(sourceLocationPattern, "");
     if (word.protected || /^(?:\/|~|\$|\.{1,2}\/)/u.test(text) || /[:：=()[\]{}<>→←,;!?。、）]/u.test(text)) break;
     if (/\.[\p{L}\p{N}]+$/u.test(text)) return next;
     if (text.includes("/") || text !== word.text) break;

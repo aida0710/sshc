@@ -8,6 +8,10 @@ import type { IBuffer, IDisposable, IMarker, IParser } from "@xterm/xterm";
 
 export type CommandStatus = "running" | "succeeded" | "failed" | "finished";
 
+// UnterminatedLine は、改行で終わらなかった出力の最後の行である。次のプロンプトが同じ行に続けて出るので、どこまでが
+// 出力かは、コマンドが終わったときの画面からしか読めない。start は、折り返した行のいちばん上である。
+type UnterminatedLine = { readonly start: IMarker; readonly text: string };
+
 export type CommandBlock = {
   // start is the line of the prompt the command was typed at.
   readonly start: IMarker;
@@ -15,6 +19,8 @@ export type CommandBlock = {
   readonly output: IMarker;
   // end is the line the next prompt began on, once the command finished.
   end: IMarker | null;
+  // unterminatedLine は、出力が改行で終わったか、コマンドがまだ終わっていなければ null。
+  unterminatedLine: UnterminatedLine | null;
   readonly command: string;
   readonly directory: string;
   status: CommandStatus;
@@ -58,6 +64,31 @@ function typedCommand(buffer: IBuffer, from: { line: number; x: number }, output
     command += row.translateToString(!continued, line === from.line ? from.x : 0);
   }
   return command.trim();
+}
+
+// printedLines は、from から to までの行を、折り返しをつないで返す。lastColumn を渡すと、to の行はその桁の手前までを読む。
+function printedLines(buffer: IBuffer, { from, to, lastColumn }: { from: number; to: number; lastColumn?: number }): string[] {
+  const lines: string[] = [];
+  for (let line = from; line <= to; line += 1) {
+    const row = buffer.getLine(line);
+    if (row === undefined) break;
+    const text = row.translateToString(true, 0, line === to ? lastColumn : undefined);
+    if (row.isWrapped && lines.length > 0) lines[lines.length - 1] += text;
+    else lines.push(text);
+  }
+  return lines;
+}
+
+// unterminatedLineAt は、出力がカーソルの行の途中で終わっていれば、その行を返す。
+function unterminatedLineAt(view: BlockTerminal, outputLine: number): UnterminatedLine | null {
+  const buffer = view.buffer.active;
+  const cursorLine = buffer.baseY + buffer.cursorY;
+  if (buffer.cursorX === 0 || cursorLine < outputLine) return null;
+  let startLine = cursorLine;
+  while (startLine > outputLine && buffer.getLine(startLine)?.isWrapped === true) startLine -= 1;
+  const start = view.registerMarker(startLine - cursorLine);
+  if (start === undefined) return null;
+  return { start, text: printedLines(buffer, { from: startLine, to: cursorLine, lastColumn: buffer.cursorX }).join("") };
 }
 
 function exitCodeOf(detail: string): number | null {
@@ -105,7 +136,7 @@ export function trackCommandBlocks(view: BlockTerminal, { directory }: { directo
       typedFrom?.marker.dispose();
       typedFrom = null;
       prompt = null;
-      blocks.push({ start, output, end: null, command, directory: directory(), status: "running", exitCode: null, startedAt: null, finishedAt: null });
+      blocks.push({ start, output, end: null, unterminatedLine: null, command, directory: directory(), status: "running", exitCode: null, startedAt: null, finishedAt: null });
       changed();
     } else if (kind === "D") {
       const running = live().at(-1);
@@ -113,6 +144,7 @@ export function trackCommandBlocks(view: BlockTerminal, { directory }: { directo
       running.exitCode = exitCodeOf(detail);
       running.status = statusOf(running.exitCode);
       running.end = view.registerMarker(0) ?? null;
+      running.unterminatedLine = unterminatedLineAt(view, running.output.line);
       changed();
     }
     return false;
@@ -148,6 +180,7 @@ export function trackCommandBlocks(view: BlockTerminal, { directory }: { directo
         block.start.dispose();
         block.output.dispose();
         block.end?.dispose();
+        block.unterminatedLine?.start.dispose();
       }
       blocks = [];
     },
@@ -176,14 +209,10 @@ export function blockAtTop(blocks: readonly CommandBlock[], buffer: IBuffer): Co
 
 // outputText is what the command printed, as text.
 export function outputText(block: CommandBlock, buffer: IBuffer): string {
-  const last = lastLineOf(block, buffer);
-  const lines: string[] = [];
-  for (let line = block.output.line; line <= last; line += 1) {
-    const row = buffer.getLine(line);
-    if (row === undefined) break;
-    const text = row.translateToString(true);
-    if (row.isWrapped && lines.length > 0) lines[lines.length - 1] += text;
-    else lines.push(text);
-  }
-  return lines.join("\n").trimEnd();
+  const from = block.output.line;
+  const { unterminatedLine } = block;
+  if (unterminatedLine === null) return printedLines(buffer, { from, to: lastLineOf(block, buffer) }).join("\n").trimEnd();
+  // 消えた印の line は -1 なので、残っている行が無いときは、取っておいた最後の行だけになる。
+  const terminated = printedLines(buffer, { from, to: unterminatedLine.start.line - 1 });
+  return [...terminated, unterminatedLine.text].join("\n").trimEnd();
 }

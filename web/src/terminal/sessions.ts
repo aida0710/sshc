@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePolling } from "../ui/usePolling";
 import { useRequestGeneration, type IsCurrentRequest } from "../ui/useRequestGeneration";
+import { useStillInUse } from "../ui/useStillInUse";
 import { ApiError, failureCode } from "../api/client";
 import type {
   OpenTerminalSessionRequest,
@@ -119,7 +120,9 @@ export function useTerminalSessions(
   const [maxSessions, setMaxSessions] = useState(0);
   const [restoreOffer, setRestoreOffer] = useState<string | undefined>(undefined);
   const [pendingOperations, setPendingOperations] = useState(0);
-  const [pendingOpens, setPendingOpens] = useState(0);
+  // openingApis は、セッションを開く答えを待っている要求の宛先である。1つの要求に1つ入れる。エンジンを選び直したあとも
+  // 待っている前のエンジンの要求を、今のエンジンで開いている途中とは数えない。
+  const [openingApis, setOpeningApis] = useState<readonly TerminalSessionsApi[]>([]);
   // The problem of an operation belongs to the engine it was asked of. Choosing another engine hands this state to that
   // one, so an open still waiting on the previous engine that fails after the switch is not reported under the next.
   const [operationProblem, setOperationProblem] = useState({ api, text: "" });
@@ -145,6 +148,9 @@ export function useTerminalSessions(
   const refreshGeneration = useRequestGeneration();
   const mutationGeneration = useRequestGeneration();
   const busy = pendingOperations > 0;
+  // 操作の答えを待つあいだに、エンジンを選び直せる。操作は始めたときのエンジンへ最後まで送るが、その答えは、
+  // stillInUse が false なら、今のエンジンの一覧にも、読み取りの途中の答えにも触らせない。
+  const stillInUse = useStillInUse(api);
 
   const beginOperation = useCallback(() => {
     setPendingOperations((current) => current + 1);
@@ -154,12 +160,13 @@ export function useTerminalSessions(
     setPendingOperations((current) => Math.max(0, current - 1));
   }, []);
 
-  const beginMutation = useCallback(() => {
+  const beginMutation = useCallback((): IsCurrentRequest => {
+    if (!stillInUse()) return () => false;
     // A response from a list request which began before this mutation cannot
     // describe its result.
     refreshGeneration.retire();
     return mutationGeneration.begin();
-  }, [mutationGeneration, refreshGeneration]);
+  }, [mutationGeneration, refreshGeneration, stillInUse]);
 
   const adoptMutationListing = useCallback((
     listed: TerminalSessionList,
@@ -180,7 +187,7 @@ export function useTerminalSessions(
   }, [api, refreshGeneration]);
 
   const refresh = useCallback(async () => {
-    if (!enabled) return;
+    if (!enabled || !stillInUse()) return;
     const isCurrent = refreshGeneration.begin();
     try {
       const listed = await api.terminalSessions();
@@ -202,7 +209,7 @@ export function useTerminalSessions(
     } finally {
       if (isCurrent()) setAnsweredApi(api);
     }
-  }, [api, enabled, refreshGeneration]);
+  }, [api, enabled, refreshGeneration, stillInUse]);
 
   // applyMutation runs one request whose response is the listing after the
   // change. A response that lost the race to a newer mutation is discarded in
@@ -249,9 +256,6 @@ export function useTerminalSessions(
     setRestoreOffer(undefined);
     setOperationProblem({ api, text: "" });
     setListFailure(null);
-    // An open still waiting belongs to the previous engine; the new one is not
-    // being connected to.
-    setPendingOpens(0);
   }, [api, mutationGeneration, refreshGeneration]);
 
   useEffect(() => {
@@ -285,12 +289,14 @@ export function useTerminalSessions(
   // openOne asks the engine for one session and lists it as soon as it is made. A run target that could not be reached
   // is shown where the session would have appeared, as when its list cannot be read, rather than as a line in the
   // sidebar: that line would stay after the engine answers. Every other failure is the caller's to say.
+  // 待つあいだにエンジンを選び直していたら、開いたセッションを返すだけにする。前のエンジンの一覧は、戻ったときに読む。
   const openOne = useCallback(
     async (request: OpenTerminalSessionRequest): Promise<{ session: TerminalSession } | { error: unknown }> => {
       beginOperation();
-      setPendingOpens((current) => current + 1);
+      setOpeningApis((current) => [...current, api]);
       try {
         const opened = await api.openTerminalSession(request);
+        if (!stillInUse()) return { session: opened.session };
         // Any listing requested before the engine created this session cannot
         // contain it. Retire those and show the session now, so a workspace
         // pane given its ID never finds it missing from the list.
@@ -306,14 +312,14 @@ export function useTerminalSessions(
         void refresh();
         return { session: opened.session };
       } catch (error) {
-        if (isRunTargetRefusal(error)) setListFailure({ api, error, at: new Date(), whileOpening: true });
+        if (isRunTargetRefusal(error) && stillInUse()) setListFailure({ api, error, at: new Date(), whileOpening: true });
         return { error };
       } finally {
-        setPendingOpens((current) => Math.max(0, current - 1));
+        setOpeningApis((current) => withoutOne(current, api));
         finishOperation();
       }
     },
-    [api, beginMutation, beginOperation, finishOperation, refresh],
+    [api, beginMutation, beginOperation, finishOperation, refresh, stillInUse],
   );
 
   const open = useCallback(
@@ -541,10 +547,16 @@ export function useTerminalSessions(
   return {
     sessions: loaded ? sessions : noSessions,
     closed: loaded ? closed : noClosedSessions,
-    maxSessions, busy, problem, dismissProblem, remoteRefusal, remoteRefusalAt, openingRefused, opening: pendingOpens > 0, loaded, listReceived, restoreOffer,
+    maxSessions, busy, problem, dismissProblem, remoteRefusal, remoteRefusalAt, openingRefused, opening: openingApis.includes(api), loaded, listReceived, restoreOffer,
     rename, unpinTitle, open, openEach, reconnect, stopReconnect, answerHostKey, answerPasswordSave, close, undoClose, closeAll, refresh, markExited,
     programStateChanged, moveSession,
   };
+}
+
+// withoutOne は、apis から api を1つだけ除く。同じエンジンへの要求が、ほかにもまだ待っていることがある。
+function withoutOne(apis: readonly TerminalSessionsApi[], api: TerminalSessionsApi): readonly TerminalSessionsApi[] {
+  const removed = apis.indexOf(api);
+  return apis.filter((_, index) => index !== removed);
 }
 
 // sessionSlotsLeft is how many more sessions the engine in use lets open, counting those that have not ended; null until

@@ -66,9 +66,18 @@ describe("findTerminalLinks", () => {
   });
 
   it.each([
+    { line: "I've saved the report to /tmp/report.md", targets: ["/tmp/report.md"] },
+    { line: "Here's web/src/app.ts:42 and it's fixed in docs/a.md", targets: ["web/src/app.ts", "docs/a.md"] },
+    { line: "the users' file is /tmp/report.md", targets: ["/tmp/report.md"] },
+    { line: "it's in '/tmp/a b.png'", targets: ["/tmp/a b.png"] },
+  ])("finds the paths after an apostrophe in $line", ({ line, targets }) => {
+    expect(findTerminalLinks(line).map(({ target }) => target)).toEqual(targets);
+  });
+
+  it.each([
     '/tmp/a b.png', '/tmp/a b.png:12:3', '/tmp/a long name.png', '/tmp/a b/x.png', '/tmp/a b.png。', '/tmp/a b.png,',
     '/tmp/a\\ b c.png', '/tmp/a\\ b c/x.png',
-    'artifacts/a b.png', '"/tmp/a b.png', "'/tmp/a b.png", '`/tmp/a b.png',
+    'artifacts/a b.png', '"/tmp/a b.png', "'/tmp/a b.png", '`/tmp/a b.png', "保存先は'/tmp/a b.png'です",
     'foo:bar.png', 'foo:bar', 'ftp://host/tmp/x.png', 'ssh://host/tmp/x.png',
     'file://host/tmp/x.png', 'file:///tmp/%ZZ.png', 'file:///tmp/%00.png',
     '→C:/Users/aida/x.png', 'Saved to:C:/Users/aida/x.png',
@@ -93,6 +102,23 @@ describe("findTerminalLinks", () => {
     expect(findTerminalLinks("see https://example.test/a?q=1.")).toEqual([
       { kind: "url", text: "https://example.test/a?q=1", target: "https://example.test/a?q=1", start: 4, end: 30 },
     ]);
+  });
+
+  it.each([
+    // かっこで終わる URL
+    ["https://example.test/wiki/Rust_(language)", "https://example.test/wiki/Rust_(language)"],
+    ["see https://example.test/wiki/Rust_(language).", "https://example.test/wiki/Rust_(language)"],
+    // 文が URL を囲むかっこ
+    ["(see https://example.test/a)", "https://example.test/a"],
+    ["[docs](https://example.test/b)", "https://example.test/b"],
+    ["(https://example.test/wiki/Rust_(language))", "https://example.test/wiki/Rust_(language)"],
+    ["(see https://example.test/a).", "https://example.test/a"],
+    // URL に続くコロン
+    ["Could not fetch URL https://example.test/simple/pip/: connection error", "https://example.test/simple/pip/"],
+    ["open http://localhost:5173: ready", "http://localhost:5173"],
+    ["see https://example.test/a.ts:12:3", "https://example.test/a.ts:12:3"],
+  ])("opens the whole address, without the sentence around it, in %s", (line, target) => {
+    expect(findTerminalLinks(line).map((link) => ({ kind: link.kind, target: link.target }))).toEqual([{ kind: "url", target }]);
   });
 
   // 日本語の文では、URL のすぐあとに全角のかっこや句点が空白なしで続く。そこから先は URL ではない。

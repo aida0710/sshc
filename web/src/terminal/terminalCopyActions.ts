@@ -22,15 +22,14 @@ export type TerminalCopyActions = {
 };
 
 // terminalCopyActions saves the scrollback to a file, copies the selection with its colors, and copies the
-// recent output. notice reports what was done or that there was nothing to take; problem reports a refusal.
-export function terminalCopyActions({ view, serializeAddon, title, t, notice, problem }: {
+// recent output. notice は、済んだこと、取り出すものが無いこと、断られたことを知らせる。
+export function terminalCopyActions({ view, serializeAddon, title, t, notice }: {
   view: Terminal;
   serializeAddon: SerializeAddon;
   // title names the saved file; it is read when saving, so a renamed session saves under its new name.
   title: () => string;
   t: Translate;
   notice: (message: string) => void;
-  problem: (message: string) => void;
 }): TerminalCopyActions {
   // The browser may read the last saved file after the click; it is let go
   // once the next save replaces it or the terminal goes away.
@@ -43,7 +42,7 @@ export function terminalCopyActions({ view, serializeAddon, title, t, notice, pr
         lastSave = save;
       })
       .catch((error: unknown) => {
-        if (!(error instanceof AndroidSaveCancelled)) problem(t("terminal.saveScrollbackFailed"));
+        if (!(error instanceof AndroidSaveCancelled)) notice(t("terminal.saveScrollbackFailed"));
       });
   };
   return {
@@ -63,7 +62,7 @@ export function terminalCopyActions({ view, serializeAddon, title, t, notice, pr
       }
       void clipboard.writeTextAndHTML(copied.text, copied.html)
         .then(() => notice(t("copy.done")))
-        .catch(() => problem(t("terminal.clipboardRefused")));
+        .catch(() => notice(t("terminal.clipboardRefused")));
     },
     copyContext: () => {
       const text = recentBufferText(view.buffer.active);
@@ -73,7 +72,7 @@ export function terminalCopyActions({ view, serializeAddon, title, t, notice, pr
       }
       void clipboard.writeText(text)
         .then(() => notice(t("terminal.copyContextDone")))
-        .catch(() => problem(t("terminal.clipboardRefused")));
+        .catch(() => notice(t("terminal.clipboardRefused")));
     },
     copyCommandOutput: (block) => {
       const text = outputText(block, view.buffer.active);
@@ -83,7 +82,7 @@ export function terminalCopyActions({ view, serializeAddon, title, t, notice, pr
       }
       void clipboard.writeText(text)
         .then(() => notice(t("copy.done")))
-        .catch(() => problem(t("terminal.clipboardRefused")));
+        .catch(() => notice(t("terminal.clipboardRefused")));
     },
     // The file is named after the command, as the scrollback's is after the pane.
     saveCommandOutput: (block) => {

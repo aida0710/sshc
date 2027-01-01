@@ -3,6 +3,7 @@ import type { SplitPlacement } from "../splitView/splitPlacement";
 import { splitPlacementOf } from "../splitView/splitGroups";
 import { restoresBySplit } from "../splitView/splitPlacement";
 import type { SplitViewController } from "../splitView/useSplitView";
+import { useStillInUse } from "../ui/useStillInUse";
 import { keepStillClosed, latestUndoable, noticeUndoUntil, withoutSessions, type ClosedSessionsNotice } from "./closedSessions";
 import type { SessionClosing } from "./sessionClosingContext";
 import { sessionMotionsSettled, type SessionMotion } from "./sessionMotion";
@@ -48,6 +49,8 @@ export function useClosedSessionUndo({ terminalSessions, splitView, runTarget, r
     setNotices(noNotices);
     setMotions(noMotions);
   }
+  // 閉じる・戻す答えを待つあいだに選び直していたら、知らせも動きも、今の画面には出さない。
+  const runTargetStillShown = useStillInUse(runTarget);
 
   // 戻る動きの印を描いてから、その動きを待つ。印が描かれたことは、描画のあとの layout effect が知らせる。
   const committed = useRef<(() => void)[]>([]);
@@ -94,10 +97,10 @@ export function useClosedSessionUndo({ terminalSessions, splitView, runTarget, r
     void (async () => {
       const result = await close(id);
       closingIds.current.delete(id);
-      if (result.kind === "undoable") showNotice({ id, sessions: [result.closed] });
-      else placements.current.delete(id);
+      if (result.kind !== "undoable") placements.current.delete(id);
+      else if (runTargetStillShown()) showNotice({ id, sessions: [result.closed] });
     })();
-  }, [close, rememberPlacement, showNotice]);
+  }, [close, rememberPlacement, runTargetStillShown, showNotice]);
 
   const closeAll = useCallback(async () => {
     for (const session of sessions) rememberPlacement(session.id);
@@ -105,28 +108,27 @@ export function useClosedSessionUndo({ terminalSessions, splitView, runTarget, r
     for (const session of sessions) {
       if (!held.some((closedSession) => closedSession.id === session.id)) placements.current.delete(session.id);
     }
-    if (held.length === 0) return;
+    if (held.length === 0 || !runTargetStillShown()) return;
     closeAllSerial.current += 1;
     showNotice({ id: `all-${closeAllSerial.current}`, sessions: held });
-  }, [closeAllOnEngine, rememberPlacement, sessions, showNotice]);
+  }, [closeAllOnEngine, rememberPlacement, runTargetStillShown, sessions, showNotice]);
 
   // bringBack は、エンジンが戻したセッションを分割表示の元の位置に置き、ターミナルの画面を出して、戻った動きを見せる。
   const bringBack = useCallback(async (ids: readonly string[]) => {
-    const drawn = markCommitted();
     for (const restore of restoresBySplit(ids, (id) => placements.current.get(id) ?? null)) {
       splitView.dispatch({ type: "restore", ...restore });
     }
-    for (const id of ids) {
-      placements.current.delete(id);
-      setMotion(id, "restored");
-    }
+    for (const id of ids) placements.current.delete(id);
+    if (!runTargetStillShown()) return;
+    const drawn = markCommitted();
+    for (const id of ids) setMotion(id, "restored");
     revealTerminal();
     await drawn;
     await Promise.all(ids.map(async (id) => {
       await sessionMotionsSettled(id, "restored");
       endMotion(id, "restored");
     }));
-  }, [endMotion, markCommitted, revealTerminal, setMotion, splitView]);
+  }, [endMotion, markCommitted, revealTerminal, runTargetStillShown, setMotion, splitView]);
 
   // endUndoing は、答えの来たセッションを、また知らせに出せるようにする。
   const endUndoing = useCallback((ids: readonly string[]) => {

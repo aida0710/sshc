@@ -6,7 +6,7 @@ const live = { phase: "live" } as const;
 const session: TerminalSession = {
   id: "s1", kind: "ssh", alias: "web-01", workspaceId: "default", title: "web-01", startedAt: "2026-11-02T09:00:00Z", state: "connected", problem: "",
 };
-const quiet = { problem: "", link: live, answersHostKey: true };
+const quiet = { link: live, answersHostKey: true };
 
 describe("rowsSaidByCard", () => {
   it("names the row of each card that says the same", () => {

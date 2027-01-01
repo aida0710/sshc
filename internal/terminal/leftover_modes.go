@@ -1,6 +1,9 @@
 package terminal
 
-// leftoverModeReset は、終わったプログラムが有効にしたままのターミナルのモードを戻す列である。
+import "time"
+
+// leftoverModeReset は、終わったプログラムが有効にしたままのターミナルのモードを戻し、実行中だったコマンドの終了を
+// 伝える列である。
 //
 // 切断で終わったプログラムは、マウスの報告を止めるといった後始末の列を送れない。
 // そのままだと再接続した新しいシェルに、マウスの動きが「35;12;40M」のような文字で届く。
@@ -35,4 +38,16 @@ const leftoverModeReset = "" +
 	// DECSTR: 文字の属性、スクロール範囲、カーソルの表示、カーソルキーとキーパッドのモード、
 	// 書記素クラスタ（mode 2027、web/src/terminal/graphemeClusterMode.ts）。
 	// xterm.jsでは、代替画面の側に残したkitty keyboard protocolのフラグとスタックもここで戻る。
-	"\x1b[!p"
+	"\x1b[!p" +
+	// 終了コードの無いOSC 133;D。実行中のコマンドは、シェルごと止まると終わりの印が出ない。足さないと、画面は
+	// そのコマンドを実行中のまま出すか、次のシェルの最初のOSC 133;Dを付けて「成功」と出す。実行中のコマンドが
+	// 無ければ、画面はこれを無視する。画面が印を受けるのは通常の画面だけなので、代替画面を抜けたあとに置く
+	// （web/src/terminal/commandBlocks.ts）。
+	"\x1b]133;D\a"
+
+// endOfProcessOutput は、at に終わったシェルのプロセスの出力の最後へ足す列である。最後のOSC 133;Dには、ほかの
+// OSC 133;Dと同じく時刻を付ける（command_times.go）。付けないと、次のシェルの最初のOSC 133;Dの時刻が、終わらなかった
+// コマンドの終わりの時刻になる。
+func endOfProcessOutput(at time.Time) []byte {
+	return appendCommandTime([]byte(leftoverModeReset), commandTime{kind: 'D', at: at})
+}

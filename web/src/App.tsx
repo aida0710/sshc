@@ -479,9 +479,10 @@ export function App({
   });
   useOpenTappedNotification({ ready: state === "ready" && runTargets.listed, openNotifiedSession });
   const unreadSessions = useTerminalNotifications(terminalSessions.sessions, {
-    sessionsLoaded: terminalSessions.loaded,
+    listReceived: terminalSessions.listReceived,
     activeSessionId: terminalFace ? activeSessionId : null,
     runTarget: runTargets.selected,
+    others: runTargets.others,
     t,
     openNotifiedSession,
   });

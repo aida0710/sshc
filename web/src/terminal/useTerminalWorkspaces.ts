@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type SetStateAction } from "react";
 import { failureCode } from "../api/client";
 import { wasAborted } from "../api/readScope";
 import {
@@ -12,6 +12,7 @@ import type { Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { usePolling } from "../ui/usePolling";
 import { useRequestGeneration } from "../ui/useRequestGeneration";
+import { useStillInUse } from "../ui/useStillInUse";
 import { sessionListPollIntervalMs } from "./sessions";
 
 export type TerminalWorkspacesState = {
@@ -59,26 +60,35 @@ export function useTerminalWorkspaces({
     setProblem("");
   }, [api, listGeneration]);
 
+  // stillInUse が false なら、操作を始めたあとにエンジンを選び直している。前のエンジンの答えも失敗も、今の一覧には使わない。
+  const stillInUse = useStillInUse(api);
+  const adoptChange = useCallback((changed: SetStateAction<TerminalWorkspace[]>) => {
+    if (!stillInUse()) return;
+    listGeneration.retire();
+    setWorkspaces(changed);
+  }, [listGeneration, stillInUse]);
+
   const readList = useCallback(async () => {
+    if (!stillInUse()) return;
     const isCurrent = listGeneration.begin();
     const listed = await api.list();
     if (!isCurrent()) return;
     setWorkspaces(listed.workspaces);
     setMaxWorkspaces(listed.maxWorkspaces);
-  }, [api, listGeneration]);
+  }, [api, listGeneration, stillInUse]);
 
   const reload = useCallback(async () => {
     try {
       await readList();
     } catch (error) {
       // The screen left this engine, so there is nothing to say about it.
-      if (wasAborted(error)) return;
+      if (wasAborted(error) || !stillInUse()) return;
       // A run-target engine that cannot be reached is reported once, by the
       // session list beside this one.
       const code = failureCode(error);
       if (!code.startsWith("remote_engine_")) setProblem(translate(workspaceProblemKey(code)));
     }
-  }, [readList, translate]);
+  }, [readList, stillInUse, translate]);
 
   // A scheduled read that fails keeps the tree as it is and says nothing: the
   // session list beside it already reports an engine it cannot reach.
@@ -97,10 +107,10 @@ export function useTerminalWorkspaces({
     try {
       return await request();
     } catch (error) {
-      setProblem(translate(workspaceProblemKey(failureCode(error))));
+      if (stillInUse()) setProblem(translate(workspaceProblemKey(failureCode(error))));
       return null;
     }
-  }, [translate]);
+  }, [stillInUse, translate]);
 
   const create = useCallback(async (name: string) => {
     const created = await run(() => api.create(name));
@@ -113,19 +123,17 @@ export function useTerminalWorkspaces({
   const update = useCallback(async (id: string, change: UpdateTerminalWorkspaceRequest) => {
     const updated = await run(() => api.update(id, change));
     if (updated === null) return false;
-    listGeneration.retire();
-    setWorkspaces((current) => current.map((workspace) => workspace.id === id ? updated : workspace));
+    adoptChange((current) => current.map((workspace) => workspace.id === id ? updated : workspace));
     return true;
-  }, [api, listGeneration, run]);
+  }, [adoptChange, api, run]);
 
   const remove = useCallback(async (id: string) => {
     const listed = await run(() => api.remove(id));
     if (listed === null) return false;
-    listGeneration.retire();
-    setWorkspaces(listed.workspaces);
+    adoptChange(listed.workspaces);
     await onSessionsMoved();
     return true;
-  }, [api, listGeneration, onSessionsMoved, run]);
+  }, [adoptChange, api, onSessionsMoved, run]);
 
   const move = useCallback(async (id: string, beforeId: string | null) => {
     const listed = await run(() => api.move(id, beforeId));
@@ -135,10 +143,9 @@ export function useTerminalWorkspaces({
       await reload();
       return false;
     }
-    listGeneration.retire();
-    setWorkspaces(listed.workspaces);
+    adoptChange(listed.workspaces);
     return true;
-  }, [api, listGeneration, reload, run]);
+  }, [adoptChange, api, reload, run]);
 
   const dismissProblem = useCallback(() => setProblem(""), []);
   return { workspaces, maxWorkspaces, problem, dismissProblem, create, update, remove, move };

@@ -203,6 +203,45 @@ describe("useTerminalWorkspaceController", () => {
     await act(async () => { finish(null); await opening; });
   });
 
+  it.each<[string, (controller: ReturnType<typeof useTerminalWorkspaceController>) => Promise<unknown>]>([
+    ["1つ開く", (controller) => controller.openSSHSession("opened")],
+    ["まとめて開く", (controller) => controller.openSSHSessions(["opened"])],
+    ["横に並べて開く", (controller) => controller.openSessionInSplit({ kind: "ssh", alias: "opened" }, { targetSessionId: "m1", edge: "right" })],
+  ])("リモートセッションで%sのを待つあいだにこのマシンへ替えると、開けても画面を移さず、戻ったときに出す", async (_operation, start) => {
+    let answer: () => void = () => {};
+    const answered = new Promise<void>((resolve) => { answer = resolve; });
+    const open = vi.fn(async () => { await answered; return session("opened"); });
+    const openEach = vi.fn(async (_requests: unknown, opened: (session: TerminalSession) => void) => {
+      await answered;
+      opened(session("opened"));
+      return [];
+    });
+    const refresh = vi.fn().mockResolvedValue(undefined);
+    const navigate = vi.fn();
+    // 初期値の型を先に決める。renderHook は初期値から引数の型を決めるので、文字列だけにすると、あとで null を渡せない。
+    const onMirage: { runTarget: string | null; list: TerminalSession[] } = { runTarget: "mirage", list: [session("m1")] };
+    const { result, rerender } = renderHook(({ runTarget, list }: { runTarget: string | null; list: TerminalSession[] }) => useTerminalWorkspaceController({
+      runTarget,
+      terminalSessions: { closed: [], sessions: list, maxSessions: 50, refresh, open, openEach } as unknown as TerminalSessionsState,
+      workspaces,
+      section: "Files",
+      navigate,
+      closeNavigation: () => undefined,
+    }), { initialProps: onMirage });
+    await waitFor(() => expect(result.current.activeSessionId).toBe("m1"));
+    let opening: Promise<unknown> = Promise.resolve();
+    act(() => { opening = start(result.current); });
+    await act(async () => rerender({ runTarget: null, list: [session("h1")] }));
+    navigate.mockClear();
+
+    await act(async () => { answer(); await opening; });
+    expect(navigate).not.toHaveBeenCalled();
+    expect(result.current.activeSessionId).toBe("h1");
+
+    await act(async () => rerender({ runTarget: "mirage", list: [session("m1"), session("opened")] }));
+    expect(result.current.activeSessionId).toBe("opened");
+  });
+
   it("opens a session for each chosen connection in order and shows the first as soon as it opens", async () => {
     const openEach = vi.fn(async (_requests: unknown, opened: (session: TerminalSession) => void) => {
       opened(session("web"));

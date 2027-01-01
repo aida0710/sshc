@@ -113,9 +113,8 @@ export type TerminalStartOptions = {
 // どれも画面が生きているあいだ同じ関数なので、組み立てるときに1度受け取る。
 export type TerminalWiring = {
   link: (link: StreamLink) => void;
-  // notice は少しのあいだ出す知らせ、problem は断られた理由を伝える。
+  // notice は、少しのあいだ出す知らせ（済んだこと、断られた理由）を伝える。
   notice: (message: string) => void;
-  problem: (message: string) => void;
   directory: (directory: string) => void;
   progress: Dispatch<SetStateAction<TerminalProgress>>;
   // statusLineHeight は、プログラムが出すステータス行の高さを伝える。出ていなければ null。
@@ -130,6 +129,8 @@ export type TerminalWiring = {
   // reviewPaste は、確かめてから送る貼り付けを画面に渡す。dropPasteReview は、確かめている貼り付けを取り下げる。
   reviewPaste: (text: string) => void;
   dropPasteReview: () => void;
+  // forgetShell は、シェルが別のものに替わったときに、前のシェルの作業フォルダ・進み具合・貼り付けの確認を忘れさせる。
+  forgetShell: () => void;
   // pasteImages は、文字の無い貼り付けに入っていた画像を画面に渡す。
   pasteImages: (images: readonly Blob[]) => void;
   // zoom は、このターミナルだけのフォントサイズ（size）と、そのときの設定の大きさ（base）を伝える。null は
@@ -228,7 +229,6 @@ export function assembleTerminal({ container, live, start, wiring }: {
     title: () => terminalDisplayTitle(live().session),
     t: translate,
     notice: wiring.notice,
-    problem: wiring.problem,
   });
 
   const statusLine = createStatusLineTerminal(view);
@@ -260,7 +260,6 @@ export function assembleTerminal({ container, live, start, wiring }: {
     identity: () => live().terminalIdentity,
     reply: (sequence) => reportToProgram(sequence),
     notice: wiring.notice,
-    problem: wiring.problem,
     setDirectory: wiring.directory,
     setProgress: wiring.progress,
     programStatusReported: () => live().onProgramStateChanged?.(),
@@ -340,8 +339,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     // 出力だけでは、確かめている貼り付けを取り下げない。全画面のプログラムはいつも描き直すし、確認を
     // 開いたときのフォーカスの変化でも描き直す。
     onOutput: output.write,
-    // 貼り付けは、もう無いシェルに向けて確かめたものである。
-    onShellReplaced: wiring.dropPasteReview,
+    onShellReplaced: wiring.forgetShell,
     onConversation: wiring.conversation.received,
     onExit: (exit) => {
       view.options.cursorBlink = false;
@@ -505,7 +503,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     clipboard,
     coarsePointer: () => live().touch,
     settings: () => live().clipboardSettings,
-    refuse: () => wiring.problem(translate("terminal.clipboardRefused")),
+    refuse: () => wiring.notice(translate("terminal.clipboardRefused")),
     nothingToPaste: () => wiring.notice(translate("terminal.pasteEmpty")),
     pasteImages: wiring.pasteImages,
     // 貼り付けの知らせを有効にしたプログラムへは、貼り付けをプログラムへの答えとして送る。reportToProgram は画面を

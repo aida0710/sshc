@@ -8,7 +8,7 @@ import { TerminalCommandCard } from "./TerminalCommandCard";
 const marker = { line: 0 } as IMarker;
 
 function finished(directory: string): CommandBlock {
-  return { start: marker, output: marker, end: marker, command: "make test", directory, status: "succeeded", exitCode: 0, startedAt: null, finishedAt: null };
+  return { start: marker, output: marker, end: marker, unterminatedLine: null, command: "make test", directory, status: "succeeded", exitCode: 0, startedAt: null, finishedAt: null };
 }
 
 function renderCard(block: CommandBlock, home: string | undefined) {

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StreamHandlers, TerminalStream } from "./stream";
 import { ApiError } from "../api/client";
 import type { TerminalSession } from "../api/terminalSessions";
+import { clipboard } from "../ui/clipboard";
 import { reducedMotionQuery } from "../ui/reducedMotion";
 import { mobileViewportQuery } from "../ui/useMediaQuery";
 
@@ -780,6 +781,55 @@ describe("TerminalView", () => {
     expect(onOpenRemotePath).toHaveBeenCalledWith("bastion", "/srv/app", "browse");
   });
 
+  describe("シェルが知らせた作業フォルダ", () => {
+    const bastion: TerminalSession = { ...session, kind: "ssh", alias: "bastion", title: "bastion" };
+
+    // renderBastion は、bastion のターミナルを shown の状態で描き、シェルが作業フォルダを知らせたあとの画面を返す。show は、
+    // 一覧か設定が変わったあとの画面に描き直す。
+    async function renderBastion(shown: TerminalSession) {
+      const api = { streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket: vi.fn(async () => ({ streamTicket: "one-time" })) };
+      const view = (next: TerminalSession, osc52Enabled: boolean) => <TerminalView session={next} osc52Enabled={osc52Enabled} onOpenRemotePath={() => {}} api={api} />;
+      const { rerender } = render(view(shown, false));
+      await waitFor(() => expect(streams).toHaveLength(1));
+      await act(async () => {
+        streams[0]!.handlers.onReplay({ start: 0, next: 0, end: 0, truncated: false });
+        streams[0]!.handlers.onOutput(new TextEncoder().encode("\x1b]7;file://bastion/srv/app\x07"));
+        await new Promise((resolve) => setTimeout(resolve, outputWrittenMs));
+      });
+      return { show: (next: TerminalSession, osc52Enabled = false) => rerender(view(next, osc52Enabled)) };
+    }
+
+    async function directoryCanBeOpened(): Promise<boolean> {
+      await userEvent.click(screen.getByRole("button", { name: "More terminal actions" }));
+      return screen.queryByRole("menuitem", { name: "Open current directory in SFTP" }) !== null;
+    }
+
+    it.each(["connecting", "reconnecting"] as const)("%s のあいだに届いても、一覧が「接続済み」になったあとも使える", async (state) => {
+      const { show } = await renderBastion({ ...bastion, state });
+      show(bastion);
+      expect(await directoryCanBeOpened()).toBe(true);
+    });
+
+    it("OSC 52 の設定を切り替えても、使える", async () => {
+      const { show } = await renderBastion(bastion);
+      show(bastion, true);
+      expect(await directoryCanBeOpened()).toBe(true);
+    });
+
+    it("シェルとの接続が切れると、忘れる", async () => {
+      const { show } = await renderBastion(bastion);
+      show({ ...bastion, state: "reconnecting" });
+      show(bastion);
+      expect(await directoryCanBeOpened()).toBe(false);
+    });
+
+    it("一覧が切れたことを伝える前に別のシェルへ替わっても、忘れる", async () => {
+      await renderBastion(bastion);
+      act(() => streams[0]!.handlers.onShellReplaced());
+      expect(await directoryCanBeOpened()).toBe(false);
+    });
+  });
+
   it("shows the current SSH hop and connection phase in the header", () => {
     render(<TerminalView session={{
       ...session, kind: "ssh", alias: "destination", title: "destination", state: "connecting",
@@ -1054,6 +1104,32 @@ describe("TerminalView", () => {
     await userEvent.click(screen.getByRole("button", { name: "Japanese" }));
 
     expect(input).toHaveAccessibleName("ターミナルへの入力");
+  });
+
+  it("コピーを断られた知らせは、次にコピーできると残らない", async () => {
+    renderView();
+    await waitFor(() => expect(streams).toHaveLength(1));
+    await act(async () => {
+      streams[0]!.handlers.onOutput(new TextEncoder().encode("built\r\n"));
+      await new Promise((resolve) => setTimeout(resolve, outputWrittenMs));
+    });
+    const copyContext = async () => {
+      await userEvent.click(screen.getByRole("button", { name: "More terminal actions" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "Copy recent terminal context" }));
+    };
+    const writeText = vi.spyOn(clipboard, "writeText");
+    try {
+      writeText.mockRejectedValueOnce(new Error("clipboard_refused"));
+      await copyContext();
+      expect(await screen.findByText("The clipboard could not be accessed.")).toBeVisible();
+
+      writeText.mockResolvedValueOnce(undefined);
+      await copyContext();
+      expect(await screen.findByText("Recent terminal context copied.")).toBeVisible();
+      expect(screen.queryByText("The clipboard could not be accessed.")).toBeNull();
+    } finally {
+      writeText.mockRestore();
+    }
   });
 
   it("says what happens in the terminal in the language chosen after it was opened", async () => {

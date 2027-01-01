@@ -12,7 +12,7 @@ const noUnread: UnreadSessions = new Set();
 
 // useActivitySources は、状態ごとの並びに出すセッションを、sshc エンジンごとにまとめる。先頭が画面の選んでいる
 // エンジンで、ほかのエンジンはリモートセッションの一覧の読み（useOtherRunTargetSessions）から取る。まだ見ていない
-// 通知は、選んでいるエンジンのものしかこのブラウザは知らない。
+// 通知の印は、選んでいるエンジンのセッションにだけ付ける。
 export function useActivitySources({ runTarget, sessions, workspaces, unread, seenByRunTarget, others }: {
   runTarget: string | null;
   sessions: readonly TerminalSession[];
