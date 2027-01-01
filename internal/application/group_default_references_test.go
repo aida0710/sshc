@@ -7,7 +7,6 @@ import (
 
 	"sshc/internal/keys"
 	"sshc/internal/platform/windowsacl/acltest"
-	"sshc/internal/storage"
 )
 
 func saveGroups(t *testing.T, service *Service, groups ...GroupMetadata) {
@@ -18,37 +17,38 @@ func saveGroups(t *testing.T, service *Service, groups ...GroupMetadata) {
 	}
 }
 
-// expectGroupDefault は、グループの編集欄が読む metadata.json の、グループ name の keyword の既定値を確かめる。
-func expectGroupDefault(t *testing.T, service *Service, name string, want Setting) {
+// expectGroupDefaults は、グループの編集欄が読む metadata.json の、グループ want.Name の既定値に want.Settings が
+// あることを確かめる。
+func expectGroupDefaults(t *testing.T, service *Service, want GroupMetadata) {
 	t.Helper()
-	for _, group := range loadMetadata(t, service).Groups {
-		if group.Name != name {
-			continue
-		}
-		for _, setting := range group.Settings {
-			if setting.Keyword == want.Keyword && slices.Equal(setting.Values, want.Values) {
-				return
-			}
-		}
-		t.Errorf("group %s has the defaults %v, want %v among them", name, group.Settings, want)
+	groups := loadMetadata(t, service).Groups
+	index := slices.IndexFunc(groups, func(group GroupMetadata) bool { return group.Name == want.Name })
+	if index < 0 {
+		t.Errorf("group %s is not in the metadata", want.Name)
 		return
 	}
-	t.Errorf("group %s is not in the metadata", name)
+	for _, setting := range want.Settings {
+		if !slices.ContainsFunc(groups[index].Settings, func(stored Setting) bool {
+			return stored.Keyword == setting.Keyword && slices.Equal(stored.Values, setting.Values)
+		}) {
+			t.Errorf("group %s has the defaults %v, want %v among them", want.Name, groups[index].Settings, setting)
+		}
+	}
 }
 
-// expectGroupsFileAfterTheNextSave は、グループ group に接続先をもう1つ作って groups.sshc.conf を作り直し、その
-// メンバーの行に line があることを確かめる。
-func expectGroupsFileAfterTheNextSave(t *testing.T, service *Service, workspace *storage.Workspace, group, line string) {
+// groupsFileAfterTheNextSave は、グループ group に接続先をもう1つ作って groups.sshc.conf を作り直し、その中身を返す。
+func groupsFileAfterTheNextSave(t *testing.T, service *Service, group string) string {
 	t.Helper()
 	request := askOnConnectRequest()
 	request.Group = group
 	if _, err := service.CreateConnection(nil, request); err != nil {
 		t.Fatal(err)
 	}
-	compiled := readFile(t, workspace, DefaultGroupsFile)
-	if !strings.Contains(compiled, "lab-node") || !strings.Contains(compiled, "\t"+line+"\n") {
-		t.Errorf("groups file after the next save lacks %q:\n%s", line, compiled)
+	compiled := readFile(t, service.workspace, DefaultGroupsFile)
+	if !strings.Contains(compiled, request.Alias) {
+		t.Fatalf("the new member is not in the groups file:\n%s", compiled)
 	}
+	return compiled
 }
 
 func TestRenamingAGroupKeepsEveryGroupsDefaultKeyPointingAtTheMovedKey(t *testing.T) {
@@ -67,10 +67,16 @@ func TestRenamingAGroupKeepsEveryGroupsDefaultKeyPointingAtTheMovedKey(t *testin
 		t.Fatal(err)
 	}
 
-	expectGroupDefault(t, service, "jobs", Setting{Keyword: "IdentityFile", Values: []string{"~/.ssh/keys/jobs/id_work"}})
-	expectGroupDefault(t, service, "jobs", Setting{Keyword: "CertificateFile", Values: []string{"~/.ssh/keys/jobs/id_work.pub"}})
-	expectGroupDefault(t, service, "archive", Setting{Keyword: "IdentityFile", Values: []string{"%d/.ssh/keys/jobs/id_work"}})
-	expectGroupDefault(t, service, "lab", Setting{Keyword: "IdentityFile", Values: []string{"~/.ssh/keys/workshop/id_work"}})
+	for _, want := range []GroupMetadata{
+		{Name: "jobs", Settings: []Setting{
+			{Keyword: "IdentityFile", Values: []string{"~/.ssh/keys/jobs/id_work"}},
+			{Keyword: "CertificateFile", Values: []string{"~/.ssh/keys/jobs/id_work.pub"}},
+		}},
+		{Name: "archive", Settings: []Setting{{Keyword: "IdentityFile", Values: []string{"%d/.ssh/keys/jobs/id_work"}}}},
+		{Name: "lab", Settings: []Setting{{Keyword: "IdentityFile", Values: []string{"~/.ssh/keys/workshop/id_work"}}}},
+	} {
+		expectGroupDefaults(t, service, want)
+	}
 	compiled := readFile(t, workspace, DefaultGroupsFile)
 	if !strings.Contains(compiled, "Host lon-1\n\tIdentityFile ~/.ssh/keys/jobs/id_work\n") {
 		t.Errorf("the members do not get the moved key:\n%s", compiled)
@@ -90,7 +96,9 @@ func TestDeletingAChildGroupKeepsItsParentsDefaultKeyPointingAtTheMovedKey(t *te
 		t.Fatal(err)
 	}
 
-	expectGroupDefault(t, service, "work", Setting{Keyword: "IdentityFile", Values: []string{"~/.ssh/keys/work/id_eu"}})
+	expectGroupDefaults(t, service, GroupMetadata{
+		Name: "work", Settings: []Setting{{Keyword: "IdentityFile", Values: []string{"~/.ssh/keys/work/id_eu"}}},
+	})
 	if compiled := readFile(t, workspace, DefaultGroupsFile); !strings.Contains(compiled, "Host mirage\n\tIdentityFile ~/.ssh/keys/work/id_eu\n") {
 		t.Errorf("the members do not get the moved key:\n%s", compiled)
 	}
@@ -112,12 +120,16 @@ func TestRenamingAKeyKeepsTheGroupDefaultsPointingAtIt(t *testing.T) {
 	}
 
 	for _, group := range []string{"work", "archive"} {
-		expectGroupDefault(t, service, group, Setting{Keyword: "IdentityFile", Values: []string{"~/.ssh/id_build"}})
+		expectGroupDefaults(t, service, GroupMetadata{
+			Name: group, Settings: []Setting{{Keyword: "IdentityFile", Values: []string{"~/.ssh/id_build"}}},
+		})
 	}
 	if compiled := readFile(t, workspace, DefaultGroupsFile); !strings.Contains(compiled, "Host mirage\n\tIdentityFile ~/.ssh/id_build\n") {
 		t.Errorf("the members do not get the renamed key:\n%s", compiled)
 	}
-	expectGroupsFileAfterTheNextSave(t, service, workspace, "work", "IdentityFile ~/.ssh/id_build")
+	if compiled := groupsFileAfterTheNextSave(t, service, "work"); !strings.Contains(compiled, "\tIdentityFile ~/.ssh/id_build\n") {
+		t.Errorf("the next save brings back the old key:\n%s", compiled)
+	}
 }
 
 func TestRenamingAKeyNoGroupDefaultNamesLeavesTheMetadataFileAlone(t *testing.T) {
@@ -161,12 +173,17 @@ func TestRenamingAConnectionRenamesTheGroupDefaultJumpThatNamesIt(t *testing.T) 
 				t.Fatal(err)
 			}
 
-			expectGroupDefault(t, service, "work", Setting{Keyword: "ProxyJump", Values: []string{"ops@gateway"}})
-			expectGroupDefault(t, service, "archive", Setting{Keyword: "ProxyJump", Values: []string{"dunlin"}})
+			for group, jump := range map[string]string{"work": "ops@gateway", "archive": "dunlin"} {
+				expectGroupDefaults(t, service, GroupMetadata{
+					Name: group, Settings: []Setting{{Keyword: "ProxyJump", Values: []string{jump}}},
+				})
+			}
 			if compiled := readFile(t, workspace, DefaultGroupsFile); !strings.Contains(compiled, "\tProxyJump ops@gateway\n") {
 				t.Errorf("the members do not go through the renamed connection:\n%s", compiled)
 			}
-			expectGroupsFileAfterTheNextSave(t, service, workspace, "work", "ProxyJump ops@gateway")
+			if compiled := groupsFileAfterTheNextSave(t, service, "work"); !strings.Contains(compiled, "\tProxyJump ops@gateway\n") {
+				t.Errorf("the next save brings back the old name:\n%s", compiled)
+			}
 		})
 	}
 }
