@@ -309,10 +309,7 @@ export function useSFTPBrowser({
     canForward,
     load,
     track,
-    // Callers that write to the source observe this before the write and
-    // check it after, so that a host switched mid-flight cannot receive the
-    // result.
-    generation: loadGeneration,
+    // 接続先の項目を変える操作は、応答のあとにこれを確かめる。待つあいだに切り替えた接続先に、結果を出さないため。
     shows,
     selectHost,
     resetForHost,

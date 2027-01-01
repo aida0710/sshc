@@ -11,7 +11,7 @@ import { type RemoteEntry } from "./api";
 import { parentRowKey, type SFTPEntryListModel } from "./useSFTPEntryList";
 import { remoteJoin as join, remoteParentOf as parentOf, type SFTPSource } from "./sftpSource";
 import { startsAtHome } from "./remotePathInput";
-import type { SFTPBrowserModel } from "./useSFTPBrowser";
+import type { SFTPBrowserModel, SFTPLocation } from "./useSFTPBrowser";
 
 type SFTPInputChange =
   | { kind: "mkdir" }
@@ -54,16 +54,13 @@ export function useSFTPEntryActions({
   const t = useTranslate();
   const showToast = useToast();
   const { alias, path, source, setProblem } = browser;
-  const generation = browser.generation;
   const { selectedEntries, selectedEntry, rowKeys, setSelectedPaths, focusAfterReload, cancelPendingFocus } = list;
   const [acting, setActing] = useState(false);
   const [inputIntent, setInputIntent] = useState<SFTPInputIntent | null>(null);
   // Why the change asked for in the name dialog did not go through. It is shown
   // in the dialog, which stays open so that the name can be fixed and sent again.
   const [inputProblem, setInputProblem] = useState("");
-  const [deleteIntent, setDeleteIntent] = useState<{
-    entries: RemoteEntry[]; source: SFTPSource; path: string; isCurrent: () => boolean;
-  } | null>(null);
+  const [deleteIntent, setDeleteIntent] = useState<{ entries: RemoteEntry[]; source: SFTPSource; place: SFTPLocation } | null>(null);
   const deleting = deleteIntent?.entries ?? null;
   const [deleteProblem, setDeleteProblem] = useState("");
   // What the last change was, and how to put it back.
@@ -123,42 +120,37 @@ export function useSFTPEntryActions({
   }
 
   function makeDirectory(target: SFTPSource, name: string) {
-    const isCurrent = generation.observe();
-    const targetAlias = alias;
-    const targetPath = path;
+    const place = { alias, path };
     return changeFromDialog({
-      change: () => target.mkdir(targetPath, name),
+      change: () => target.mkdir(place.path, name),
       afterChange: async () => {
-        if (!isCurrent()) return;
-        focusAfterReload(target.join(targetPath, name));
-        await browser.load(targetPath, { alias: targetAlias });
+        if (!browser.shows(place)) return;
+        focusAfterReload(target.join(place.path, name));
+        await browser.load(place.path, { alias: place.alias });
       },
     });
   }
 
   function makeEmptyFile(name: string) {
-    const isCurrent = generation.observe();
-    const targetAlias = alias;
-    const targetPath = path;
-    const createdPath = join(targetPath, name);
+    const place = { alias, path };
+    const createdPath = join(place.path, name);
     return changeFromDialog({
-      change: () => sftpApi.createEmptyFile(targetAlias, createdPath),
+      change: () => sftpApi.createEmptyFile(place.alias, createdPath),
       afterChange: async () => {
-        if (!isCurrent()) return;
+        if (!browser.shows(place)) return;
         focusAfterReload(createdPath);
-        await browser.load(targetPath, { alias: targetAlias });
+        await browser.load(place.path, { alias: place.alias });
       },
     });
   }
 
   function rename(target: SFTPSource, entry: RemoteEntry, name: string) {
-    const isCurrent = generation.observe();
     const place = { alias, path };
     const renamed = target.join(target.parentOf(entry.path), name);
     return changeFromDialog({
       change: () => target.rename(entry, name),
       afterChange: async (updated) => {
-        if (!isCurrent()) return;
+        if (!browser.shows(place)) return;
         focusAfterReload(renamed);
         await refreshAfterChange();
         // 読み直しを待つあいだにペインが移っていたら、移った先に元の場所の［取り消す］を出さない。
@@ -252,7 +244,12 @@ export function useSFTPEntryActions({
   // 削除ジョブを積めなかったときは、確認ダイアログを開いたまま、その中に失敗を出す。
   // 一部でも積めたらダイアログを閉じ、失敗は画面に出す。
   async function remove() {
-    if (deleteIntent === null || acting || !deleteIntent.isCurrent()) return;
+    if (deleteIntent === null || acting) return;
+    // ターミナルのパスの操作は、確認を開いたままのペインを別の場所へ移せる。
+    if (!browser.shows(deleteIntent.place)) {
+      closeDeleteConfirmation();
+      return;
+    }
     if (deleteIntent.source.removeEntries !== undefined) {
       await removeImmediate(deleteIntent);
       return;
@@ -294,15 +291,20 @@ export function useSFTPEntryActions({
     setDeleteProblem("");
     try {
       await intent.source.removeEntries?.(intent.entries);
-      if (!intent.isCurrent()) return;
       setDeleteIntent(null);
+      if (!browser.shows(intent.place)) return;
       setSelectedPaths(new Set());
       await refreshAfterChange();
     } catch (error) {
-      if (intent.isCurrent()) setDeleteProblem(localMutationProblemText(t, error, "sftp.problem.deleteFailed"));
+      setDeleteProblem(localMutationProblemText(t, error, "sftp.problem.deleteFailed"));
     } finally {
       setActing(false);
     }
+  }
+
+  function closeDeleteConfirmation() {
+    cancelPendingFocus();
+    setDeleteIntent(null);
   }
 
   function deleteSelection() {
@@ -314,7 +316,7 @@ export function useSFTPEntryActions({
     focusAfterReload(survivor ?? rowKeys.filter((key) => !removed.has(key)).pop() ?? parentRowKey);
     onInteract?.();
     setDeleteProblem("");
-    setDeleteIntent({ entries: selectedEntries, source, path, isCurrent: generation.observe() });
+    setDeleteIntent({ entries: selectedEntries, source, place: { alias, path } });
   }
 
   function ask(change: SFTPInputChange) {
@@ -360,7 +362,7 @@ export function useSFTPEntryActions({
     deleteProblem,
     ask,
     cancelInput: () => setInputIntent(null),
-    cancelDelete: () => { if (acting) return; cancelPendingFocus(); setDeleteIntent(null); },
+    cancelDelete: () => { if (!acting) closeDeleteConfirmation(); },
     deleteSelection,
     renameSelection,
     copySelected,

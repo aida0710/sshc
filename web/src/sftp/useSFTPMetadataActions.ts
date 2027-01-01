@@ -17,15 +17,13 @@ export type MetadataValues = { name: string; target: string; uid: number; gid: n
 export function useSFTPMetadataActions(browser: SFTPBrowserModel, refreshAfterChange: () => Promise<unknown>) {
   const { sftp: { remoteMetadata: remoteMetadataApi } } = useEngineApis();
   const t = useTranslate();
-  const [opened, setOpened] = useState<{
-    intent: MetadataIntent; alias: string; directory: string; isCurrent: () => boolean;
-  } | null>(null);
+  const [opened, setOpened] = useState<{ intent: MetadataIntent; alias: string; directory: string } | null>(null);
   const [acting, setActing] = useState(false);
   const [problem, setProblem] = useState("");
 
   async function submit(values: MetadataValues) {
     if (opened === null || acting) return;
-    const { intent, alias, directory, isCurrent } = opened;
+    const { intent, alias, directory } = opened;
     setActing(true);
     setProblem("");
     try {
@@ -37,7 +35,7 @@ export function useSFTPMetadataActions(browser: SFTPBrowserModel, refreshAfterCh
         await remoteMetadataApi.changeOwnership(alias, { path: intent.entry.path, uid: values.uid, gid: values.gid, expectedRevision: intent.entry.revision });
       }
       setOpened(null);
-      if (isCurrent()) await refreshAfterChange();
+      if (browser.shows({ alias, path: directory })) await refreshAfterChange();
     } catch (error) {
       setProblem(sftpProblemText(t, error));
     } finally {
@@ -51,7 +49,7 @@ export function useSFTPMetadataActions(browser: SFTPBrowserModel, refreshAfterCh
     acting, problem, submit,
     ask(intent: MetadataIntent) {
       setProblem("");
-      setOpened({ intent, alias: browser.alias, directory: browser.path, isCurrent: browser.generation.observe() });
+      setOpened({ intent, alias: browser.alias, directory: browser.path });
     },
     cancel() { if (!acting) setOpened(null); },
   };

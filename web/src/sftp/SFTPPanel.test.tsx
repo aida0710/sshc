@@ -78,6 +78,26 @@ async function holdRow(row: HTMLElement, chosen: string) {
   return checkbox;
 }
 
+// chooseAction は、行を選び、その操作のメニューから1つを選ぶ。
+async function chooseAction(name: string, action: string) {
+  await userEvent.click(await screen.findByRole("button", { name }));
+  await userEvent.click(screen.getByRole("button", { name: `Actions for ${name}` }));
+  await userEvent.click(screen.getByRole("menuitem", { name: action }));
+}
+
+// queueDeletion は、edge の項目の削除を確認まで済ませ、転送に積む。終えるのは completeTransfers。
+async function queueDeletion(name: string) {
+  await chooseAction(name, "Delete");
+  const confirmation = screen.getByRole("dialog", { name: "Delete 1 item from edge?" });
+  await userEvent.click(within(confirmation).getByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+}
+
+async function completeTransfers() {
+  for (const job of sftpTransferManager.getSnapshot()) await api.updateTransfer(job.id, "complete");
+  await act(() => sftpTransferManager.reconcile());
+}
+
 describe("SFTPPanel uploads", () => {
   beforeEach(async () => {
 	resetSettingsForTests(settingsDocument({
@@ -1939,28 +1959,66 @@ describe("SFTPPanel uploads", () => {
     expect(screen.queryByText("Opening the file…")).not.toBeInTheDocument();
   });
 
+  describe("確認やダイアログを開いているあいだに、別の削除が完了して一覧を読み直したとき", () => {
+    const notes = { name: "notes.txt", path: "/remote/notes.txt", type: "file" as const, size: 5, mode: "-rw-r--r--", modifiedAt: "", revision: "rev" };
+    const old = { ...notes, name: "old.txt", path: "/remote/old.txt", revision: "old" };
+
+    async function completeDeletionOfOld() {
+      api.list.mockResolvedValue({ path: "/remote", entries: [notes] });
+      await completeTransfers();
+      await waitFor(() => expect(screen.queryByRole("button", { name: "old.txt" })).toBeNull());
+    }
+
+    beforeEach(async () => {
+      api.list.mockResolvedValue({ path: "/remote", entries: [notes, old] });
+      render(<SFTPPanel aliases={["edge"]} showTransfers={false} />);
+      await chooseHost("edge");
+      await queueDeletion("old.txt");
+    });
+
+    it("削除の確認の［Delete］で、確認に出ている項目を削除できる", async () => {
+      await chooseAction("notes.txt", "Delete");
+      const confirmation = screen.getByRole("dialog", { name: "Delete 1 item from edge?" });
+      await completeDeletionOfOld();
+      await userEvent.click(within(confirmation).getByRole("button", { name: "Delete" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(api.createTransfer).toHaveBeenLastCalledWith(expect.objectContaining({ alias: "edge", operation: "delete", remotePath: "/remote/notes.txt" }));
+    });
+
+    it("権限を変更すると、［Undo］が出る", async () => {
+      await chooseAction("notes.txt", "Change permissions");
+      const form = screen.getByRole("dialog", { name: "Change permissions" });
+      await completeDeletionOfOld();
+      fireEvent.change(within(form).getByRole("textbox", { name: "Permissions (octal, for example 640)" }), { target: { value: "600" } });
+      await userEvent.click(within(form).getByRole("button", { name: "Review changes" }));
+      await userEvent.click(within(await screen.findByRole("dialog", { name: "Confirm permission changes" })).getByRole("button", { name: "Apply" }));
+
+      expect(await screen.findByText("Permissions set to 600.")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Undo" })).toBeVisible();
+    });
+
+    it("シンボリックリンクを作ると、作ったリンクが一覧に出る", async () => {
+      const link = { ...notes, name: "latest", path: "/remote/latest", type: "symlink" as const, linkTarget: "notes.txt", targetType: "file" as const, revision: "link" };
+      const createSymlink = vi.spyOn(remoteMetadataApi, "createSymlink").mockResolvedValue(link);
+      await userEvent.click(screen.getByRole("button", { name: "Folder actions" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "Create symbolic link" }));
+      const form = screen.getByRole("dialog", { name: "Create symbolic link" });
+      await completeDeletionOfOld();
+      api.list.mockResolvedValue({ path: "/remote", entries: [notes, link] });
+      fireEvent.change(within(form).getByRole("textbox", { name: "Name" }), { target: { value: "latest" } });
+      fireEvent.change(within(form).getByRole("textbox", { name: "Points to" }), { target: { value: "notes.txt" } });
+      await userEvent.click(within(form).getByRole("button", { name: "Create" }));
+
+      expect(await screen.findByRole("button", { name: /^latest/ })).toBeInTheDocument();
+      createSymlink.mockRestore();
+    });
+  });
+
   describe("エディタを開いているあいだの、一覧の読み直し", () => {
     const notes = { name: "notes.txt", path: "/remote/notes.txt", type: "file" as const, size: 5, mode: "0644", modifiedAt: "", revision: "rev" };
     const old = { ...notes, name: "old.txt", path: "/remote/old.txt", revision: "old" };
     const openedText = { entry: notes, contents: "hello", revision: "rev" };
-
-    async function chooseAction(name: string, action: string) {
-      await userEvent.click(await screen.findByRole("button", { name }));
-      await userEvent.click(screen.getByRole("button", { name: `Actions for ${name}` }));
-      await userEvent.click(screen.getByRole("menuitem", { name: action }));
-    }
-
-    async function queueDeletion(name: string) {
-      await chooseAction(name, "Delete");
-      const confirmation = screen.getByRole("dialog", { name: "Delete 1 item from edge?" });
-      await userEvent.click(within(confirmation).getByRole("button", { name: "Delete" }));
-      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    }
-
-    async function finishQueuedDeletion() {
-      for (const job of sftpTransferManager.getSnapshot()) await api.updateTransfer(job.id, "complete");
-      await act(() => sftpTransferManager.reconcile());
-    }
 
     const findEditedText = () => screen.findByRole("textbox", { name: "Remote file contents" });
 
@@ -1980,7 +2038,7 @@ describe("SFTPPanel uploads", () => {
       api.list.mockImplementationOnce(() => new Promise((resolve) => {
         deliverListing = () => resolve({ path: "/remote", entries: [notes] });
       }));
-      await finishQueuedDeletion();
+      await completeTransfers();
       await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
       await userEvent.type(editedText, " there");
       deliverListing();
@@ -1996,7 +2054,7 @@ describe("SFTPPanel uploads", () => {
       await queueDeletion("old.txt");
       await chooseAction("notes.txt", "Edit file");
       await userEvent.type(await findEditedText(), " there");
-      await finishQueuedDeletion();
+      await completeTransfers();
 
       api.saveText.mockResolvedValue({ entry: { ...notes, revision: "saved" }, contents: "hello there", revision: "saved" });
       api.list
@@ -2019,7 +2077,7 @@ describe("SFTPPanel uploads", () => {
       await chooseAction("notes.txt", "Edit file");
 
       api.list.mockResolvedValue({ path: "/remote", entries: [notes] });
-      await finishQueuedDeletion();
+      await completeTransfers();
       await waitFor(() => expect(screen.queryByRole("button", { name: "old.txt" })).toBeNull());
       deliverText();
 
