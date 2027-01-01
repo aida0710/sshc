@@ -194,11 +194,11 @@ export const clearedPasswordChoice: Pick<BasicDraft, "passwordAction" | "confirm
 
 type FieldChange = { action: "inherit" } | { action: "set"; value: string } | undefined;
 
-function stringChange(field: DraftField, allowEmpty: boolean): FieldChange {
+// 継承した値に戻す変更は、欄を空にしたか戻したことを表す inherit だけで決める。値の無い行は開いたときから空なので、
+// 空かどうかで決めると、開いただけで変更したことになる。
+function stringChange(field: DraftField): FieldChange {
   if (!field.state.editable || field.state.origin === "complex") return undefined;
-  if (field.inherit || (allowEmpty && field.value === "" && field.state.origin === "direct")) {
-    return field.state.origin === "direct" ? { action: "inherit" } : undefined;
-  }
+  if (field.inherit) return field.state.origin === "direct" ? { action: "inherit" } : undefined;
   if (field.value === field.state.value) return undefined;
   return { action: "set", value: field.value };
 }
@@ -224,14 +224,14 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
     ? draft.savedTOTP
     : credentials.totps[0]?.name ?? "";
 
-  const hostNameChange = stringChange(hostName, false);
-  const userChange = stringChange(user, true);
+  const hostNameChange = stringChange(hostName);
+  const userChange = stringChange(user);
   const portChange = port.inherit
     ? port.state.origin === "direct" ? { action: "inherit" as const } : undefined
     : port.value === port.state.value
       ? undefined
       : { action: "set" as const, value: Number(port.value) };
-  const jumpChange = stringChange(draft.jump, true);
+  const jumpChange = stringChange(draft.jump);
   const vpnChange = draft.vpn === (detail.metadata.vpn ?? "") ? undefined : draft.vpn;
   const identityFileChange = keyState !== "editable" || selectedKey === initialKey
     ? undefined

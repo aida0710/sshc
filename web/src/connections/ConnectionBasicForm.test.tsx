@@ -496,6 +496,47 @@ describe("ConnectionBasicForm", () => {
     expect(harness.onSave).toHaveBeenCalledWith(expect.objectContaining({ hostName: { action: "inherit" } }));
   });
 
+  describe("a line written without a value", () => {
+    const withoutValue = (keyword: string, category: string, line: number): HostDetail["form"]["fields"][number] =>
+      ({ keyword, values: [], line, category, editable: true });
+    const detail = buildDetail([withoutValue("User", "basic", 2), withoutValue("ProxyJump", "jump", 3)]);
+
+    it("is not an unsaved change when the connection is only opened", async () => {
+      const onDirtyChange = vi.fn();
+      renderForm({ detail, onDirtyChange });
+      await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
+
+      expect(screen.getByLabelText("User")).toHaveValue("");
+      expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+      expect(onDirtyChange).not.toHaveBeenCalledWith(true);
+    });
+
+    it("stays as it is when another field is saved", async () => {
+      const user = userEvent.setup();
+      const { onSave } = renderForm({ detail });
+      await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
+      await user.type(screen.getByLabelText("Port"), "2222");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ port: { action: "set", value: 2222 } })));
+      expect(vi.mocked(onSave).mock.calls[0]![0]).not.toHaveProperty("user");
+      expect(vi.mocked(onSave).mock.calls[0]![0]).not.toHaveProperty("proxyJump");
+    });
+
+    it("is removed when the field goes back to the inherited value, and kept when that is discarded", async () => {
+      const user = userEvent.setup();
+      const { onSave } = renderForm({ detail });
+      await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
+      await user.click(screen.getByRole("button", { name: "Use inherited/default user" }));
+      await user.click(screen.getByRole("button", { name: "Discard changes" }));
+      expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Use inherited/default user" }));
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ user: { action: "inherit" } })));
+    });
+  });
+
   it("emits semantic set and inherit changes in one request", async () => {
     const user = userEvent.setup();
     const detail = buildDetail([
