@@ -412,6 +412,39 @@ describe("CommandPalette", () => {
 
       expect(foundConnections()).toEqual([]);
     });
+
+    describe("ユーザー名と同じ名前のスニペットがあるとき", () => {
+      const deploySnippet = {
+        id: "deploy", name: "deploy", description: "", command: "make release", variables: [],
+        createdAt: "2026-08-27T00:00:00Z", updatedAt: "2026-08-27T00:00:00Z",
+      };
+      const deployedBy = (alias: string) => ({ ...savedConnection(alias, { hostName: `${alias}.example.com`, port: "22" }), user: "deploy" });
+
+      beforeEach(() => {
+        vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [deploySnippet], startup: [] });
+      });
+
+      it("Enterで、接続せずにスニペットを開く", async () => {
+        const user = userEvent.setup();
+        const { onConnect, onOpenSnippet } = renderPalette({ hosts: [deployedBy("pelican"), deployedBy("dunlin")] });
+        // スニペットの一覧が届く前に打つと、先に見つかった接続先が選ばれたままになる。
+        await screen.findByText("deploy");
+
+        await user.type(screen.getByRole("searchbox"), "deploy{Enter}");
+
+        expect(onOpenSnippet).toHaveBeenCalledExactlyOnceWith(deploySnippet);
+        expect(onConnect).not.toHaveBeenCalled();
+      });
+
+      it("見つかった接続先が表示の上限より多くても、スニペットを表示する", async () => {
+        const moreThanShown = 120;
+        renderPalette({ hosts: Array.from({ length: moreThanShown }, (_, index) => deployedBy(`pelican-${index}`)) });
+
+        fireEvent.change(screen.getByRole("searchbox"), { target: { value: "deploy" } });
+
+        expect(await screen.findByText("deploy")).toBeInTheDocument();
+      });
+    });
   });
 
   it("opens the selected result with the keyboard and closes", async () => {
