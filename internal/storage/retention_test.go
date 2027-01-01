@@ -207,7 +207,7 @@ func TestPruningLeavesAnInterruptedChangeAndItsBackupsAlone(t *testing.T) {
 	interrupted := fmt.Sprintf("%s-%08x", started.Format(journalIdentifierTimeLayout), 0)
 	journal := writeWorkspaceFile(t, workspace, filepath.Join("sshc", journalDirectoryName, interrupted+".json"), "{}\n", 0o600)
 	backup := writeWorkspaceFile(t, workspace, filepath.Join("sshc", backupDirectoryName, interrupted, "config"), "Host before\n", 0o600)
-	// 中断した変更は数えないので、完了した記録は上限までそのまま残る。
+	// 中断した変更が残っているあいだは、完了した記録もそのまま残る。
 	finished := make([]string, RetainedHistoryRecords)
 	for index := range finished {
 		finished[index] = writeFinishedRecordFixture(t, manager, retentionTestStart.Add(time.Duration(-index)*time.Second), index+1)
@@ -225,6 +225,49 @@ func TestPruningLeavesAnInterruptedChangeAndItsBackupsAlone(t *testing.T) {
 	for _, identifier := range finished {
 		assertRecordKept(t, manager, identifier)
 	}
+}
+
+// マスターパスワードの変更は、ほかの記録の控えも書き換える。途中で止まったあとの起動時の片付けが
+// その控えを消すと、中断した変更を完了も取り消しもできなくなる。
+func TestPruningAtStartupLeavesAnInterruptedRewriteOfOldBackupsRecoverable(t *testing.T) {
+	stopAt := 0
+	for pruneAndRecoverARewriteStoppedAt(t, stopAt) {
+		stopAt++
+	}
+	if stopAt == 0 {
+		t.Fatal("the rewrite never stopped, so nothing was recovered")
+	}
+}
+
+// pruneAndRecoverARewriteStoppedAt は、古い記録の控えを書き換える変更を、変更の操作を stopAt 個
+// 通したところで止め、起動時と同じく片付けてから復旧する。止まる前に変更が終わったら false を返す。
+func pruneAndRecoverARewriteStoppedAt(t *testing.T, stopAt int) (stopped bool) {
+	t.Helper()
+	manager, workspace := newTestManager(t)
+	// 変更のときは保持の期間の内側にあり、次の起動のときには過ぎている記録。
+	expiring := writeFinishedRecordFixture(t, manager, retentionTestStart.Add(-HistoryRetentionPeriod+time.Hour), 1)
+	request := Request{Operation: "secret.rekey", Changes: []Change{{
+		Path:     filepath.Join(manager.backupsDirectory(), expiring, "config"),
+		Contents: []byte("sealed with the new key\n"), Precondition: existing("Host before\n"),
+	}}}
+	workspace.fileSystem = stoppingFileSystem{FileSystem: OSFileSystem{}, budget: &crashBudget{limit: stopAt}}
+	stopped = runUntilStopped(func() {
+		if _, err := manager.CommitAtomicDiscardBackups(request); err != nil {
+			t.Fatalf("the rewrite failed without stopping: %v", err)
+		}
+	})
+
+	workspace.fileSystem = OSFileSystem{}
+	restarted := NewManager(workspace, func() time.Time {
+		return retentionTestStart.Add(24 * time.Hour)
+	}, bytes.NewReader(bytes.Repeat([]byte{0x6b}, 4096)))
+	if err := restarted.PruneHistory(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := recoverEveryPending(restarted, preferRollback); err != nil {
+		t.Errorf("stopped after %d operations: %v", stopAt, err)
+	}
+	return stopped
 }
 
 func TestAChangeFinishesEvenWhenPruningFails(t *testing.T) {

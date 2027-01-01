@@ -47,8 +47,9 @@ type Manager struct {
 	// これらを注入するのは、シークレットがどこにあるかは secret パッケージの領分であり、
 	// このパッケージはそれを尋ねるために import してはならないからだ。鍵 vault が
 	// パスフレーズを探すために import しないのと同じ理屈である。Seal を持たない
-	// マネージャは平文でバックアップを書く。マスターパスワードを持つ配線は、いずれも
-	// 両方を設定する。
+	// マネージャは平文でバックアップを書く。sshcエンジンの配線は、いずれも両方を設定する。
+	// CLI の接続（sshc ssh と sshc run）は鍵を持たないので、どちらも設定しない。その平文の
+	// 控えも読めるよう、Unseal は暗号文でない控えに ErrBackupNotSealed を返す。
 	Seal   func(plaintext []byte) ([]byte, error)
 	Unseal func(sealed []byte) ([]byte, error)
 	// AfterCommit reports a completed file mutation after the workspace lock has

@@ -41,6 +41,9 @@ func (s *Service) OpenBackup(sealed []byte) ([]byte, error) {
 	if vault == nil {
 		return nil, ErrLocked
 	}
+	if !envelope.HasMagic(sealed) {
+		return nil, fmt.Errorf("%w: %w", storage.ErrBackupNotSealed, envelope.ErrNotAnEnvelope)
+	}
 	return vault.OpenBytes(sealed)
 }
 
@@ -236,6 +239,11 @@ func (s *Service) reSealKeyBoundArtifacts(reSeal keyBoundReSeal) ([]storage.Chan
 			return readErr
 		}
 		resealed, sealErr := s.reSealBackup(path, body, reSeal)
+		if sealErr != nil && !envelope.HasMagic(body) && s.workspace.BackupMayBePlaintext(path) {
+			// CLI が平文で残した控え。断ると、この控えが保持の上限で消えるまでマスター
+			// パスワードを変更できない。
+			resealed, sealErr = reSeal.Vault.SealBytes(body)
+		}
 		if sealErr != nil {
 			relative, relativeErr := filepath.Rel(backups, path)
 			if relativeErr != nil {

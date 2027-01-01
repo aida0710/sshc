@@ -18,9 +18,38 @@ const (
 	// ReadBackup は、暗号化したときの鍵ではなく、サービスがいま持っている鍵で開く
 	// からだ。
 	BackupDirectoryName = backupDirectoryName
+	// MetadataFileName は、~/.ssh/sshc にある、接続先などの設定のファイルの名前。中身は
+	// application の領分だが、CLI も書くので、平文の控えを見分けるためにここに置く。
+	MetadataFileName = "metadata.json"
 )
 
-// ReadBackup は世代バックアップをひとつ読み、それを開く。
+// ErrBackupNotSealed は、Unseal が受け取った控えが暗号文ではないことを表す。Unseal は、鍵が
+// 合わないときや暗号文が壊れているときに、これを返してはならない。
+var ErrBackupNotSealed = errors.New("the backup is not sealed")
+
+// BackupMayBePlaintext は、控え path を、暗号文でなければ平文の控えとして扱ってよいかを返す。
+//
+// シークレットの鍵を持たない CLI（sshc ssh と sshc run）は、変更前の中身を平文のまま控える。
+// CLI が書くのは、ホスト鍵を保存する known_hosts と、検出した OS を保存する metadata.json で
+// ある。~/.ssh/sshc の下のほかのファイルは鍵を持つ sshcエンジンだけが書くので、その控えが
+// 暗号文でなければ壊れている。壊れた Vault の控えを平文として暗号化し直したり書き戻したり
+// しないよう、そちらは含めない。
+func (w *Workspace) BackupMayBePlaintext(path string) bool {
+	relative, ok := nativepath.RelativeBelow(filepath.Join(w.StateDir(), backupDirectoryName), path)
+	if !ok {
+		return false
+	}
+	identifier, name, ok := strings.Cut(relative, string(filepath.Separator))
+	if !ok || !validJournalIdentifier(identifier) {
+		return false
+	}
+	original := filepath.Join(w.Root(), name)
+	return !privateStateContains(w.StateDir(), original) ||
+		sameJournalPath(original, filepath.Join(w.StateDir(), MetadataFileName))
+}
+
+// ReadBackup は世代バックアップをひとつ読み、それを開く。CLI が残した平文の控え
+// （BackupMayBePlaintext）は、そのまま返す。
 //
 // 読み手はすべてここを通る。下の巻き戻しと、ファイルひとつの復元を提案する履歴
 // 画面である。したがって「バックアップは暗号文である」ことを知る場所はひとつだけ
@@ -38,6 +67,9 @@ func (m *Manager) ReadBackup(path string) ([]byte, error) {
 		return contents, nil
 	}
 	plaintext, err := m.Unseal(contents)
+	if errors.Is(err, ErrBackupNotSealed) && m.workspace.BackupMayBePlaintext(path) {
+		return contents, nil
+	}
 	// 暗号化された側も同じシークレットの写しである。開いたあとまで抱えない。
 	clear(contents)
 	return plaintext, err
