@@ -153,6 +153,19 @@ func (stream *convertedStream) Write(buffer []byte) (int, error) {
 	return stream.writer.Write(buffer)
 }
 
+// Flush は、変換前のストリームが溜めている送信の残りを送らせる。telnet.Conn は末尾の
+// CR を次の Write か Flush まで溜めるので、これが無いと Enter が次のキーまで届かない。
+// 変換の側に残る書きかけの文字は、続きの Write を待つのでここでは送らない。
+func (stream *convertedStream) Flush() error {
+	stream.writeMutex.Lock()
+	defer stream.writeMutex.Unlock()
+	flusher, ok := stream.raw.(interface{ Flush() error })
+	if !ok {
+		return nil
+	}
+	return flusher.Flush()
+}
+
 func (stream *convertedStream) Close() error {
 	stream.closeOnce.Do(func() {
 		var flush error

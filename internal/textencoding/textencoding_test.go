@@ -74,6 +74,15 @@ func TestWrapperPreservesTransportCapabilities(t *testing.T) {
 	if err := wrapped.(interface{ SetWindowSize(uint16, uint16) error }).SetWindowSize(132, 43); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := wrapped.Write([]byte("公\r")); err != nil {
+		t.Fatal(err)
+	}
+	if err := wrapped.(interface{ Flush() error }).Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if want := []byte{0xb8, 0xf8, '\r'}; !bytes.Equal(raw.writtenBeforeFlush, want) {
+		t.Fatalf("written before Flush = %x, want %x", raw.writtenBeforeFlush, want)
+	}
 	if !raw.discarded || raw.width != 132 || raw.height != 43 {
 		t.Fatalf("capabilities were not delegated: %#v", raw)
 	}
@@ -96,12 +105,17 @@ func (stream *memoryStream) Close() error                     { stream.closed = 
 
 type capableStream struct {
 	memoryStream
-	discarded     bool
-	width, height uint16
+	discarded          bool
+	writtenBeforeFlush []byte
+	width, height      uint16
 }
 
 func (stream *capableStream) DiscardPending(context.Context, time.Duration) error {
 	stream.discarded = true
+	return nil
+}
+func (stream *capableStream) Flush() error {
+	stream.writtenBeforeFlush = bytes.Clone(stream.written.Bytes())
 	return nil
 }
 func (stream *capableStream) SetWindowSize(width, height uint16) error {

@@ -232,30 +232,12 @@ func runTransportFailureCleanup(ctx context.Context, stream io.Writer, cleanup t
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanup.Timeout)
 	defer cancel()
 	done := make(chan error, 1)
-	go func() {
-		for len(payload) > 0 {
-			written, err := stream.Write(payload)
-			if err != nil {
-				done <- errors.New("cleanup write failed")
-				return
-			}
-			if written <= 0 {
-				done <- errors.New("cleanup write made no progress")
-				return
-			}
-			if written > len(payload) {
-				done <- errors.New("cleanup write returned an invalid byte count")
-				return
-			}
-			payload = payload[written:]
-		}
-		done <- nil
-	}()
+	go func() { done <- streamrun.WriteAll(stream, payload) }()
 	select {
 	case err := <-done:
 		report.Success = err == nil
 		if err != nil {
-			report.Error = err.Error()
+			report.Error = "cleanup write failed"
 		}
 	case <-cleanupCtx.Done():
 		report.Error = "cleanup write timed out"

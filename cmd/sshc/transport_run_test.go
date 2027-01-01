@@ -274,6 +274,23 @@ func TestRunTransportFailureCleanupIsBounded(t *testing.T) {
 	}
 }
 
+func TestTransportFailureCleanupDeliversACarriageReturnLineEndingOverTelnet(t *testing.T) {
+	stream, server := openPipedTelnet(t, textencoding.UTF8)
+	reported := make(chan *transportFailureCleanupReport, 1)
+	go func() {
+		reported <- runTransportFailureCleanup(context.Background(), stream, transportFailureCleanup{
+			Send: "exit", LineEnding: streamrun.EndingCR, Timeout: telnetDeliveryLimit,
+		})
+	}()
+
+	if got := readFromTelnetClient(t, server, len("exit\r\n")); got != "exit\r\n" {
+		t.Fatalf("server received %q", got)
+	}
+	if report := <-reported; !report.Success || report.Error != "" {
+		t.Fatalf("report = %#v", report)
+	}
+}
+
 func TestRunTransportAutomationEncodesInvalidUTF8(t *testing.T) {
 	called := defaultTransportInvocation(transportTelnet, true)
 	called.Target = "console.example"
