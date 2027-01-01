@@ -48,7 +48,7 @@ export function ConversationComposer({ field, text, sendable, placeholder, enter
   // field は、文を打つ欄を入れる ref である。
   field: RefObject<HTMLTextAreaElement | null>;
   text: string;
-  // sendable は、いま送れるかである。false のあいだも onSubmit は走り、送れない理由を知らせる。
+  // sendable は、いま送れるかである。false のあいだも、文か画像があれば onSubmit は走り、送れない理由を知らせる。
   sendable: boolean;
   // placeholder は、送ることが文字を送る以外のこと（つなぎ直す）をするときの案内である。
   placeholder: string | undefined;
