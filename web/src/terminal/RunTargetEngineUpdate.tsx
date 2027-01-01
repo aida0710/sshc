@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useEffectEvent, type ReactNode } from "react";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
 import { useTranslate } from "../i18n/context";
 import { CommandOutput } from "../ui/CommandOutput";
@@ -47,7 +47,10 @@ export function RunTargetEngineUpdate({
   const elapsed = useElapsedSeconds(updating);
   const succeeded = info.lastResult?.succeeded === true;
 
-  useEffect(() => { if (succeeded) onUpdated(); }, [succeeded, onUpdated]);
+  // 読み直しは、成功するたびに1回だけ頼む。読み直しても互換の番号が合わずに断られると、この画面は描き直されて
+  // onUpdated が新しい関数になる。それを effect の依存に入れると、断られるたびにまた読み直し、止まらなくなる。
+  const updated = useEffectEvent(onUpdated);
+  useEffect(() => { if (succeeded) updated(); }, [succeeded]);
 
   return (
     <div className="flex flex-col gap-3">
