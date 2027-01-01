@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
+import { isDetailsSummary } from "./detailsSummary";
 import { isElementVisible } from "./elementVisibility";
 import { isImeComposing } from "./imeComposition";
 import { focusRaisesKeyboard } from "./softKeyboard";
@@ -52,8 +53,19 @@ export function isDismissibleLayerOpen(): boolean {
 
 function focusableElements(container: HTMLElement): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>(
-    'a[href], button, input, select, textarea, [tabindex]',
+    'a[href], button, input, select, textarea, summary, [tabindex]',
   )].filter((element) => !element.hasAttribute("disabled") && element.tabIndex >= 0 && isElementVisible(element));
+}
+
+function focusableElementsOf(layer: Layer): HTMLElement[] {
+  return layer.containers().flatMap((container) => container === null ? [] : focusableElements(container));
+}
+
+// firstControl は、最初のフォーカスを入れる先を指定していないレイヤーで、それを入れる部品である。補足を開く折りたたみの
+// 見出しは、ほかに部品があれば選ばない。
+function firstControl(layer: Layer): HTMLElement | null {
+  const focusable = focusableElementsOf(layer);
+  return focusable.find((element) => !isDetailsSummary(element)) ?? focusable[0] ?? null;
 }
 
 // The element to focus in a layer that opens. In place of a text field on a phone it is the panel, so a form or a
@@ -91,21 +103,27 @@ function handleClickOutside(event: MouseEvent) {
   layer.dismiss("outside");
 }
 
+// hasFocusableAhead は、active からTab（backwardsならShift+Tab）で進む先が、focusableに残っているかを返す。active が
+// focusableに入っていないこともある。ブラウザは、あふれてスクロールできる枠にも、tabindexなしでフォーカスを入れる。
+function hasFocusableAhead({ focusable, active, backwards }: { focusable: readonly HTMLElement[]; active: Element; backwards: boolean }): boolean {
+  const ahead = backwards ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+  return focusable.some((element) => (active.compareDocumentPosition(element) & ahead) !== 0);
+}
+
 // フォーカスを閉じ込めるレイヤーでは、最後の要素からのTabを最初の要素へ、最初の要素からの
-// Shift+Tabを最後の要素へ回す。レイヤーの外にあるフォーカスは、レイヤーの中へ戻す。
+// Shift+Tabを最後の要素へ回す。レイヤーの外と枠そのものにあるフォーカスは、レイヤーの中の要素へ移す。
 function keepTabInLayer(layer: Layer, event: KeyboardEvent) {
   if (!layer.trapFocus) return;
-  const focusable = layer.containers().flatMap((container) =>
-    container === null ? [] : focusableElements(container),
-  );
-  const first = focusable[0] ?? layer.containers()[0] ?? null;
+  const containers = layer.containers();
+  const focusable = focusableElementsOf(layer);
+  const first = focusable[0] ?? containers[0] ?? null;
   const last = focusable[focusable.length - 1] ?? first;
   if (first === null || last === null) return;
   const active = document.activeElement;
-  if (event.shiftKey ? active === first || !focusable.includes(active as HTMLElement) : active === last || !focusable.includes(active as HTMLElement)) {
-    event.preventDefault();
-    (event.shiftKey ? last : first).focus();
-  }
+  const insideLayer = active !== null && containers.some((container) => container !== active && container?.contains(active) === true);
+  if (insideLayer && hasFocusableAhead({ focusable, active, backwards: event.shiftKey })) return;
+  event.preventDefault();
+  (event.shiftKey ? last : first).focus();
 }
 
 // レイヤーが使うキーを最前面のレイヤーで扱う。Tabはフォーカスをレイヤーの中で回し、Escapeは
@@ -252,9 +270,7 @@ export function useDismissibleLayer({
     listen();
     notifyAndroidBackClosersChanged();
     if (trapFocus) {
-      const target = layer.initialFocus() ?? layer.containers().flatMap((container) =>
-        container === null ? [] : focusableElements(container),
-      )[0] ?? layer.containers()[0] ?? null;
+      const target = layer.initialFocus() ?? firstControl(layer) ?? layer.containers()[0] ?? null;
       (raisesKeyboard ? target : focusTargetKeepingKeyboardDown(layer, target))?.focus();
     }
     return () => {
