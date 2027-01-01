@@ -22,12 +22,33 @@ const maximumHeldEntries = 1500;
 // そこから後ろを newest で置き換える（道具の呼び出しは、結果が届くと変わる）。無ければ、別の会話（/clear のあと）か、
 // 間が空くほど進んだ会話なので、newest だけにする。
 export function withNewestPart(held: ConversationHistory | null, newest: Conversation): ConversationHistory {
-  const first = newest.entries[0];
-  const overlap = held === null || first === undefined ? -1 : held.entries.findIndex((entry) => entry.id === first.id);
+  // 前の発言があるのに項目が1つも無い答えは、記録の終わりに、項目にならない長い行が続いているだけで、会話は替わって
+  // いない。/clear のあとの新しい記録には、前の発言が無い。
+  if (held !== null && held.entries.length > 0 && newest.entries.length === 0 && newest.earlier) {
+    return { ...held, revision: newest.revision, queued: newest.queued };
+  }
+  const overlap = held === null ? -1 : overlapAt(held, newest);
   if (held === null || overlap < 0) {
     return { entries: newest.entries, earlier: newest.earlier, cursor: newest.cursor, revision: newest.revision, queued: newest.queued };
   }
   return bounded({ ...held, entries: [...held.entries.slice(0, overlap), ...newest.entries], revision: newest.revision, queued: newest.queued });
+}
+
+// overlapAt は、終わりの部分 newest の最初の項目が、持っている会話 held の何番目にあるかを返す。無ければ -1。
+function overlapAt(held: ConversationHistory, newest: Conversation): number {
+  const first = newest.entries[0];
+  return first === undefined ? -1 : held.entries.findIndex((entry) => entry.id === first.id);
+}
+
+// startsPastHeld は、終わりの部分 newest が、持っている会話 held より先から始まっていて、あいだの発言が抜けているかも
+// しれないかを返す。画像を含む長い行の後ろに返事が届くと、エンジンは返事だけを答えるので、1つ進んだだけでも起きる。
+export function startsPastHeld(held: ConversationHistory | null, newest: Conversation): boolean {
+  return held !== null && held.entries.length > 0 && newest.entries.length > 0 && newest.earlier && overlapAt(held, newest) < 0;
+}
+
+// withPartBefore は、終わりの部分 newest の前に、それより前の部分 before をつないで、1つの終わりの部分にする。
+export function withPartBefore(newest: Conversation, before: Conversation): Conversation {
+  return { ...before, entries: [...before.entries, ...newest.entries], revision: newest.revision, queued: newest.queued };
 }
 
 // withEarlierPart は、持っている会話 held の前に、それより前の部分 earlier をつなぐ。

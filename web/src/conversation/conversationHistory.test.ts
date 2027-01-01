@@ -20,6 +20,18 @@ describe("withNewestPart", () => {
     const held = withNewestPart(null, part(["a", "b"]));
     expect(ids(withNewestPart(held, part(["x", "y"])))).toEqual(["x", "y"]);
   });
+
+  it("前の発言があるのに項目が1つも無い答えでは、持っている会話を残す", () => {
+    const held = withNewestPart(null, part(["a", "b"], { earlier: true, cursor: "100" }));
+    const next = withNewestPart(held, part([], { earlier: true, cursor: "900", revision: "r2", queued: ["c"] }));
+    expect(ids(next)).toEqual(["a", "b"]);
+    expect(next).toMatchObject({ cursor: "100", revision: "r2", queued: ["c"] });
+  });
+
+  it("前の発言も項目も無い答えでは、会話を空にする", () => {
+    const held = withNewestPart(null, part(["a", "b"]));
+    expect(ids(withNewestPart(held, part([])))).toEqual([]);
+  });
 });
 
 describe("withEarlierPart", () => {
