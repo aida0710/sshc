@@ -20,6 +20,7 @@ import type { TerminalScreen } from "./terminalScreen";
 import { useAttachedImages } from "./useAttachedImages";
 import { usePermissionChoices } from "./usePermissionChoices";
 import { useConversation, type ConversationNotices, type ConversationSource } from "./useConversation";
+import { useOptionAnswer } from "./useOptionAnswer";
 import { useQuestionAnswers } from "./useQuestionAnswers";
 import { useQuestionPage } from "./useQuestionPage";
 import { useStoppedPrompt } from "./useStoppedPrompt";
@@ -98,15 +99,15 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     saveConversationView(next);
   }, []);
 
-  const questionAnswers = useQuestionAnswers({
-    screen,
-    sendInput,
-    sendKey,
-    onStuck: () => {
-      notice(t("conversation.answersStuck"));
-      setAnsweringInTerminal(true);
-    },
-  });
+  const programStatus = session.programStatus;
+  // askedQuestionVersion は、問いを出していると報告した状態の記録の番号である。出していなければ null。
+  const askedQuestionVersion = connected && programStatus?.state === "blocked" && programStatus.kind === "question" ? programStatus.version : null;
+  function finishAnswerInTerminal() {
+    notice(t("conversation.answersStuck"));
+    setAnsweringInTerminal(true);
+  }
+  const chooseOption = useOptionAnswer({ screen, sendKey, askedVersion: askedQuestionVersion, onStuck: finishAnswerInTerminal });
+  const questionAnswers = useQuestionAnswers({ screen, sendInput, sendKey, onStuck: finishAnswerInTerminal });
   const attached = useAttachedImages({
     attach: (image) => api.attachTerminalSessionConversationImage(sessionId, image),
     screen,
@@ -114,7 +115,6 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     onProblem: (problem) => notice(t(problem === "too-large" ? "conversation.imageTooLarge" : "conversation.imageNotSent")),
   });
 
-  const programStatus = session.programStatus;
   const permissionChoices = usePermissionChoices({
     screen,
     askedVersion: connected && programStatus?.state === "blocked" && programStatus.kind === "permission" ? programStatus.version : null,
@@ -122,7 +122,7 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     onStillOpen: () => setAnsweringInTerminal(true),
   });
 
-  const questionPage = useQuestionPage({ screen, asking: connected && programStatus?.state === "blocked" && programStatus.kind === "question", sendInput, sendKey });
+  const questionPage = useQuestionPage({ screen, asking: askedQuestionVersion !== null, sendInput, sendKey });
 
   // terminalInputClear は、ターミナルの Claude Code の入力欄に、送っていない文が無いかを確かめる。チャットの文は貼り付けと
   // Enter で送るので、ターミナルで打ちかけた文があると、その後ろにつながって一緒に送られる。あれば送らずに知らせる。
@@ -200,11 +200,7 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     permissionScreenSubject: permissionChoices.subject,
     choosingPermissionOption: permissionChoices.choosing,
     choosePermissionOption: permissionChoices.choose,
-    // 問いは1番目の選択肢を選んだ状態で出る。番号のキーに頼らず、下へ移ってから決める。
-    chooseOption(index) {
-      for (let moved = 0; moved < index; moved += 1) sendKey({ key: "ArrowDown" });
-      sendKey({ key: "Enter" });
-    },
+    chooseOption,
     showTerminal: () => setAnsweringInTerminal(true),
   };
   return { conversation, loadingEarlier: read.loadingEarlier, loadEarlier: read.loadEarlier, loadImage, view, setView, actions };

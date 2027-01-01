@@ -263,7 +263,7 @@ describe("ConversationPanel", () => {
       { id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", questions: [scope] }) },
     ]), { programStatus: { state: "blocked", kind: "question", version: 1, changedAt: "2026-12-08T09:00:00Z" } });
     await userEvent.click(screen.getByRole("button", { name: /両方/ }));
-    expect(given.chooseOption).toHaveBeenCalledWith(1);
+    expect(given.chooseOption).toHaveBeenCalledWith(1, "両方");
   });
 
   const severalQuestions = conversationOf([
@@ -355,7 +355,7 @@ describe("ConversationPanel", () => {
 
     expect(screen.getByText("好きな果物はどれですか？")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /みかん/ }));
-    expect(given.chooseOption).toHaveBeenCalledWith(1);
+    expect(given.chooseOption).toHaveBeenCalledWith(1, "みかん");
     expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", "Write another answer and send");
   });
 

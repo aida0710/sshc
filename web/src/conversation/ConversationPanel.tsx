@@ -80,7 +80,8 @@ export type ConversationActions = {
   questionPage: QuestionPageControl;
   choosingPermissionOption: boolean;
   choosePermissionOption: (index: number) => void;
-  chooseOption: (index: number) => void;
+  // chooseOption は、1つの問いから1つ選ぶ形の問いに、index 番目（0 から）の選択肢 label で答える。
+  chooseOption: (index: number, label: string) => void;
   showTerminal: () => void;
 };
 
@@ -339,7 +340,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
                 questionPage={actions.questionPage}
                 choosingPermissionOption={actions.choosingPermissionOption}
                 onChoosePermissionOption={(index) => actThenType(() => actions.choosePermissionOption(index))}
-                onChoose={(index) => actThenType(() => actions.chooseOption(index))}
+                onChoose={(index, label) => actThenType(() => actions.chooseOption(index, label))}
                 answersDraft={actions.questionAnswers.draftOf(askedKey)}
                 onChooseAnswers={(chosen) => actions.questionAnswers.choose(askedKey, chosen)}
                 onSendAnswers={() => actThenType(() => void actions.questionAnswers.send(askedKey, askedCall?.questions ?? []))}
