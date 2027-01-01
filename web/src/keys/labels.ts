@@ -1,3 +1,4 @@
+import { codeText, type CodeMessages } from "../i18n/codeText";
 import type { Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import type { KeyVariant } from "./api";
@@ -21,6 +22,28 @@ const keyKindLabels: Record<string, MessageKey> = {
 
 export function describeKeyKind(kind: string, t: Translate): string {
   return t(keyKindLabels[kind] ?? "keys.kind.other");
+}
+
+// unreadableReasons は、スキャンが種類を判定しなかったファイルの理由（internal/keys/inventory.go の Reason*）の文である。
+const unreadableReasons: CodeMessages = {
+  depth_exceeded: "keys.unreadableReason.depthExceeded",
+  file_too_large: "keys.unreadableReason.fileTooLarge",
+  too_many_files: "keys.unreadableReason.tooManyFiles",
+};
+
+export function describeUnreadableReason(reason: string, t: Translate): string {
+  return codeText(t, reason, { messages: unreadableReasons, fallback: "keys.unreadableReason.readFailed" });
+}
+
+// unresolvedReasons は、設定が指す鍵の場所を決められない理由（internal/keys/references.go の Reason*）の文である。
+const unresolvedReasons: CodeMessages = {
+  outside_workspace: "keys.unresolvedReason.outsideSSHDirectory",
+  relative_path: "keys.unresolvedReason.relativePath",
+  unsupported_token: "keys.unresolvedReason.unsupportedToken",
+};
+
+export function describeUnresolvedReason(reason: string, t: Translate): string {
+  return codeText(t, reason, { messages: unresolvedReasons, fallback: "keys.unresolvedReason.unknown" });
 }
 
 // The engine names algorithms as internal/keys/material.go does; the page writes them as OpenSSH users

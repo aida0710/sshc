@@ -27,6 +27,12 @@ export const relocationRefusalMessages: CodeMessages = {
   relocate_not_supported: "keys.relocateNotSupported",
 };
 
+// groupMoveRefusalMessages は、鍵をまとめてグループへ移動する操作の拒否の文である。名前は入力しないので、名前に
+// ついての文（relocationRefusalMessages の invalid_request と name_conflict）は使わない。
+export const groupMoveRefusalMessages: CodeMessages = {
+  relocate_not_supported: "keys.relocateNotSupported",
+};
+
 export const trashRefusalMessages: CodeMessages = {
   name_conflict: "keys.trashNameConflict",
 };

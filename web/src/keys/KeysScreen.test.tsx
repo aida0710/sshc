@@ -902,31 +902,31 @@ describe("KeysScreen", () => {
   it("names the files it could not classify instead of leaving them out", async () => {
     const inventory = buildInventory();
     inventory.unreadable = [
-      { relativePath: "sockets/agent.sock", reason: "not_a_regular_file" },
-      { relativePath: "vault", reason: "permission_denied" },
+      { relativePath: "backup.img", reason: "file_too_large" },
+      { relativePath: "vault", reason: "read_failed" },
     ];
     render(<KeysScreen api={buildApi({ inventory: vi.fn().mockResolvedValue(inventory) })} />);
 
-    expect(await screen.findByText(/sockets\/agent\.sock — not_a_regular_file/)).toBeInTheDocument();
-    expect(screen.getByText(/vault — permission_denied/)).toBeInTheDocument();
+    expect(await screen.findByText("backup.img — the file is too large")).toBeInTheDocument();
+    expect(screen.getByText("vault — could not be read")).toBeInTheDocument();
     expect(screen.getByText(/missing from the table above/)).toBeInTheDocument();
   });
 
-  it("reports a configuration entry pointing at a key that is not there", async () => {
+  it("reports a configuration entry whose key sshc cannot locate, and why", async () => {
     const inventory = buildInventory();
     inventory.unresolvedReferences = [
       {
         directive: "IdentityFile",
-        value: "~/.ssh/id_gone",
+        value: "id_relative",
         configPath: "config",
         line: 14,
-        reason: "file_missing",
+        reason: "relative_path",
       },
     ];
     render(<KeysScreen api={buildApi({ inventory: vi.fn().mockResolvedValue(inventory) })} />);
 
     expect(
-      await screen.findByText(/IdentityFile ~\/\.ssh\/id_gone — config:14 \(file_missing\)/),
+      await screen.findByText("IdentityFile id_relative — config:14 (a relative path, so its location is unknown)"),
     ).toBeInTheDocument();
   });
 
@@ -1753,7 +1753,7 @@ describe("organising keys into folders", () => {
       references: [],
       skipped: [],
       notes: [],
-      blockers: keyId === "key-two" ? ["an Include glob would read the destination as configuration"] : [],
+      blockers: keyId === "key-two" ? ["key_destination_occupied:legacy", "key_reference_outside_workspace:/etc/ssh/ssh_config"] : [],
       transactionId: "tx",
     }));
     render(
@@ -1769,8 +1769,24 @@ describe("organising keys into folders", () => {
 
     expect(await screen.findByText("Moved 1.")).toBeInTheDocument();
     expect(
-      screen.getByText(/keys\/work\/legacy cannot be moved: an Include glob would read the destination as configuration/),
+      screen.getByText("keys/work/legacy cannot be moved: legacy already exists, /etc/ssh/ssh_config is outside ~/.ssh and cannot be rewritten"),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    { code: "external_change", status: 409, message: /^id_loose: A key or configuration file changed in another window, the CLI or sync/ },
+    { code: "vault_locked", status: 409, message: /^id_loose: The Vault was locked/ },
+    { code: "operation_failed", status: 500, message: /^id_loose: The key could not be moved\.$/ },
+  ])("says why the engine refused to move a chosen key: $code", async ({ code, status, message }) => {
+    const user = userEvent.setup();
+    const relocate = vi.fn().mockRejectedValue(new ApiError(code, status, null));
+    render(<KeysScreen api={buildApi({ inventory: vi.fn().mockResolvedValue(grouped()), relocate })} groups={["work"]} />);
+
+    await user.click(await screen.findByRole("checkbox", { name: "Choose id_loose" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Move into" }), "work");
+    await user.click(screen.getByRole("button", { name: "Move" }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
   });
 });
 

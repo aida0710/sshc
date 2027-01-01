@@ -117,7 +117,8 @@ export type MoveOutcome = {
   moved: string[];
   unchanged: string[];
   blocked: { path: string; blockers: string[] }[];
-  failed: string[];
+  // error は relocate が投げたもの。断られた理由の文は、画面が keyRefusalText で作る。
+  failed: { path: string; error: unknown }[];
 };
 
 type Relocate = (keyId: string, change: KeyLocationInput) => Promise<RelocateKeyResponse>;
@@ -139,8 +140,8 @@ export async function moveInto(relocate: Relocate, items: KeyItem[], target: Mov
         continue;
       }
       outcome.moved.push(path);
-    } catch {
-      outcome.failed.push(path);
+    } catch (error) {
+      outcome.failed.push({ path, error });
     }
   }
   return outcome;

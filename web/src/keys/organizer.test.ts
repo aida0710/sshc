@@ -161,8 +161,9 @@ describe("moveInto", () => {
   });
 
   it("keeps going when one call fails outright", async () => {
+    const refusal = new Error("network");
     const relocate = vi.fn(async (id: string) => {
-      if (id === "keys/work/id_a") throw new Error("network");
+      if (id === "keys/work/id_a") throw refusal;
       return relocated();
     });
 
@@ -171,7 +172,7 @@ describe("moveInto", () => {
       name: "personal",
     });
 
-    expect(outcome.failed).toEqual(["keys/work/id_a"]);
+    expect(outcome.failed).toEqual([{ path: "keys/work/id_a", error: refusal }]);
     expect(outcome.moved).toEqual(["keys/work/id_b"]);
   });
 
