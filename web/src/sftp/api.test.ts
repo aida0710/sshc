@@ -44,6 +44,20 @@ describe("sftpApi resumable download", () => {
     expect(diagnostic).not.toHaveBeenCalled();
   });
 
+  it("leaves a lost connection during a transfer to the list of transfers, and reports it for other changes", async () => {
+    const diagnostic = vi.fn();
+    whenRequestFailed(diagnostic);
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
+    const upload = { alias: "mirage", id: "transfer_test01", remotePath: "/remote/file.bin" };
+
+    await expect(sftpApi.appendUpload({ ...upload, offset: 0, total: 4, chunk: new Blob(["abcd"]), range: false })).rejects.toThrow("Failed to fetch");
+    await expect(sftpApi.updateTransfer(upload.id, "reconnect")).rejects.toThrow("Failed to fetch");
+    expect(diagnostic).not.toHaveBeenCalled();
+
+    await expect(sftpApi.rename("mirage", "/a", "/b")).rejects.toThrow("Failed to fetch");
+    expect(diagnostic).toHaveBeenCalledWith(expect.objectContaining({ code: "network_request_failed" }));
+  });
+
   it("leaves directory-list connection failures to the SFTP panel", async () => {
     const diagnostic = vi.fn();
     whenRequestFailed(diagnostic);

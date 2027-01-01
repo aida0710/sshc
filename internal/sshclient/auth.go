@@ -142,6 +142,10 @@ func (a Auth) keyboard(target Target, prompt Prompter, stored storedCredentials)
 	answeredQuestions := map[string]bool{}
 	return func(name, instruction string, questions []string, echos []bool) ([]string, error) {
 		a.observe("keyboard-interactive")
+		if len(questions) == 0 {
+			a.trace.keyboardMessage(name, instruction)
+			return nil, nil
+		}
 		a.traceChallenge(name, questions, echos)
 		round := newKeyboardRound(questions, echos)
 		asksLoginPassword := round.asksLoginPassword(answeredQuestions)

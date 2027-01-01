@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { changeDisplayLanguage, expect, openApplication, openLocalShell, test } from "./support/environment";
@@ -35,10 +35,10 @@ const entries = [
 ];
 
 const pushCall = { id: "t6", kind: "tool", tool: tool("Bash", "git push origin fix/sftp-sort-order", { state: "pending" }) };
-const questionCall = {
-  id: "t7", kind: "tool",
-  tool: { ...tool("AskUserQuestion", "", { state: "pending" }), questions: [{ text: "ローカルの一覧は、どの画面まで直しますか？", options: ["SFTPのローカル側だけ", "ファイルを選ぶダイアログも", "両方と、アップロードの一覧も"], multiSelect: false }] },
-};
+// colorQuestion と sizesQuestion は、本物の Claude Code の問いの画面の見本（claude_code_prompts/question）と同じ問いである。
+const colorQuestion = { text: "Which color do you like?", options: ["Red", "Blue"], multiSelect: false };
+const sizesQuestion = { text: "Which sizes do you need?", options: ["Small", "Large"], multiSelect: true };
+const questionCallOf = (...questions: object[]) => ({ id: "t7", kind: "tool", tool: { ...tool("AskUserQuestion", "", { state: "pending" }), questions } });
 
 const severalQuestionsCall = {
   id: "t8", kind: "tool",
@@ -82,11 +82,25 @@ const reportAsClaudeCode = (fields: string, shows: ShownScreen) =>
   `PS1=''; clear; printf '\\033]7501;${fields}:app=claude-code\\033\\\\'; ${showCommand(shows)}cat -v`;
 
 async function runClaudeCodeStandIn(page: Page, fields: string, shows: ShownScreen = "") {
+  await runInLocalShell(page, reportAsClaudeCode(fields, shows));
+}
+
+async function runInLocalShell(page: Page, command: string) {
   await openLocalShell(page);
   await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText(/[$#%>]/, { timeout: 20_000 });
   await terminalKeyboard(page).focus();
-  await page.keyboard.type(reportAsClaudeCode(fields, shows));
+  await page.keyboard.type(command);
   await page.keyboard.press("Enter");
+}
+
+// runColorQuestionStandIn は、シェルに、colorQuestion を出した Claude Code の代わりをさせる。矢印のキー（3バイト）を1つ
+// 受け取ると、❯ を Blue へ移した画面を描き、Enter を受け取ると、問いを閉じて、受け取った矢印を「answered:」の後ろに出す。
+async function runColorQuestionStandIn(page: Page, home: string) {
+  const onRed = join(recordedScreens, "question", "ask-2.1.357-40x24.txt");
+  const onBlue = join(home, "color-question-on-blue.txt");
+  await writeFile(onBlue, (await readFile(onRed, "utf8")).replace("❯ 1. Red", "  1. Red").replace("  2. Blue", "❯ 2. Blue"));
+  const readArrow = "stty -icanon -echo min 3; arrow=$(dd bs=3 count=1 2>/dev/null | cat -v); stty min 1";
+  await runInLocalShell(page, `PS1=''; clear; ${programStatusCommand("state=blocked:kind=question:app=claude-code")}; cat '${onRed}'; ${readArrow}; clear; cat '${onBlue}'; read go; clear; echo "answered:$arrow"; cat -v`);
 }
 
 // permissionPromptWithoutOptions は、選択肢が画面に収まっていない許可の確認である。チャットは、選択肢を読めないので、
@@ -429,15 +443,15 @@ test("a plan is read in its card, and every option stays on the screen however l
 
 test("on a phone the chat takes the place of the key bar, and a question is answered by its options", async ({ page, installation }) => {
   test.setTimeout(90_000);
-  await answerConversation(page, [questionCall]);
+  await answerConversation(page, [questionCallOf(colorQuestion)]);
   await openApplication(page, installation);
-  await runClaudeCodeStandIn(page, "state=blocked:kind=question");
+  await runColorQuestionStandIn(page, installation.home);
   await page.setViewportSize(phoneScreen);
   await waitForTerminalLayout(page);
   const rowsInTerminal = await drawnRowCount(page);
   await showView(page, "Chat");
   const log = page.getByRole("log", { name: "Conversation with Claude Code" });
-  await expect(log).toContainText("ローカルの一覧は、どの画面まで直しますか？");
+  await expect(log).toContainText("Which color do you like?");
   // チャットはキーバーと入力欄の上に重なる。下のターミナルは行数を保ち、Claude Code は描き直さない。
   expect(await drawnRowCount(page)).toBe(rowsInTerminal);
   // 続けて呼んだ道具は1行にまとまり、開くと呼び出しが出る。
@@ -448,9 +462,9 @@ test("on a phone the chat takes the place of the key bar, and a question is answ
   await capture(page, "phone-conversation-question");
 
   // 2番目の選択肢は、下へ1つ移ってから Enter。
-  await page.getByRole("log", { name: "Claude Codeとの会話" }).getByRole("button", { name: /ファイルを選ぶダイアログも/ }).click();
+  await page.getByRole("log", { name: "Claude Codeとの会話" }).getByRole("button", { name: /Blue/ }).click();
   await page.getByRole("button", { name: /^表示を切り替える/ }).click();
-  await expect(page.getByRole("region", { name: /のターミナル$/ })).toContainText("^[[B");
+  await expect(page.getByRole("region", { name: /のターミナル$/ })).toContainText("answered:^[[B");
 });
 
 test("on a phone a command is picked from the ones offered after a slash, and the work is stopped from the chat", async ({ page, installation }) => {
@@ -937,24 +951,24 @@ test("what is typed after moving to a chat, or after answering its card, goes in
 });
 
 test("several questions are answered together from the chat, one key at a time", async ({ page, installation }) => {
-  await answerConversation(page, [severalQuestionsCall]);
+  await answerConversation(page, [questionCallOf(colorQuestion, sizesQuestion)]);
   await openApplication(page, installation);
   await runClaudeCodeStandIn(page, "state=blocked:kind=question", { recorded: "question/several-questions-2.1.357-80x24.txt" });
   await showView(page, "Chat");
   const log = page.getByRole("log", { name: "Conversation with Claude Code" });
   const send = log.getByRole("button", { name: "Send answers" });
-  await log.getByRole("radio", { name: /ファイルを選ぶダイアログも/ }).click();
+  await log.getByRole("radio", { name: /Blue/ }).click();
   // どの問いにも答えるまでは送れない。
   await expect(send).toBeDisabled();
-  await log.getByRole("checkbox", { name: /lint/ }).click();
-  await log.getByRole("checkbox", { name: /単体テスト/ }).click();
+  await log.getByRole("checkbox", { name: /Large/ }).click();
+  await log.getByRole("checkbox", { name: /Small/ }).click();
   await capture(page, "conversation-several-questions");
   await send.click();
   // 送ったあとは、Claude Code が問いを閉じるまで、もう1度は送れない（番号のキーは選ぶ・外すの切り替えである）。
   await expect(send).toBeDisabled();
-  // 1つ選ぶ問いは番号（2）で選び、いくつも選べる問いは番号（1、3）で選んでから → で進み、Enter で送る。
+  // 1つ選ぶ問いは番号（2）で選び、いくつも選べる問いは番号（1、2）で選んでから → で進み、Enter で送る。
   await showView(page, "Terminal");
-  await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText("213^[[C");
+  await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText("212^[[C");
 });
 
 test("the options of each question stand apart from its text", async ({ page, installation }) => {
@@ -1202,7 +1216,7 @@ test("with nothing chosen, the chat's text keeps its sizes on a PC and a phone",
 // chooseChatLook は、Settings → Terminal でチャットの見た目を選んで保存する。
 async function chooseChatLook(page: Page, look: { fontSize: string; width: string; font: string; spacing: string }) {
   await openChatSettings(page);
-  await page.getByRole("spinbutton", { name: "Chat font size" }).fill(look.fontSize);
+  await page.getByRole("textbox", { name: "Chat font size" }).fill(look.fontSize);
   await page.getByRole("combobox", { name: "Chat width" }).selectOption({ label: look.width });
   await page.getByRole("combobox", { name: "Chat font family" }).selectOption({ label: look.font });
   await page.getByRole("combobox", { name: "Chat spacing" }).selectOption({ label: look.spacing });

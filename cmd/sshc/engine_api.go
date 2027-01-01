@@ -181,7 +181,7 @@ func noRedirectClient(base *http.Client) *http.Client {
 }
 
 func (engine *engineAPI) getJSON(ctx context.Context, path string, target any) error {
-	return engine.doAPI(ctx, http.MethodGet, path, nil, target)
+	return engine.exchange(ctx, engineCall{method: http.MethodGet, path: path, into: target})
 }
 
 func (engine *engineAPI) sendJSON(
@@ -206,7 +206,7 @@ func (engine *engineAPI) sendJSONWithAction(
 	if payload != nil {
 		body = &oneShotSecretPayload{body: payload}
 	}
-	return engine.doAPIWithAction(ctx, method, path, actionToken, body, target)
+	return engine.exchange(ctx, engineCall{method: method, path: path, actionToken: actionToken, body: body, into: target})
 }
 
 // sendSecretJSON takes ownership of payload and zeroes it on every exit. The
@@ -227,33 +227,40 @@ func (engine *engineAPI) sendSecretJSON(
 	if payload != nil {
 		body = &oneShotSecretPayload{body: payload}
 	}
-	return engine.doAPI(ctx, method, path, body, target)
+	return engine.exchange(ctx, engineCall{method: method, path: path, body: body, into: target})
 }
 
-func (engine *engineAPI) doAPI(
-	ctx context.Context, method, path string, body io.Reader, target any,
-) error {
-	return engine.doAPIWithAction(ctx, method, path, "", body, target)
+// engineCall は、借りたセッションで送る JSON の API の要求 1 回と、応答の読み方である。
+type engineCall struct {
+	method string
+	path   string
+	// actionToken は、確認の要る操作の一回限りの token である。空なら付けない。
+	actionToken string
+	// body は JSON として送る本文である。nil なら本文を付けない。
+	body io.Reader
+	// into は応答の JSON を読む先である。nil なら本文が空であることだけを確かめる。
+	into any
+	// limit は into へ読む本文の上限である。0 なら maxEngineAPIResponse を使う。
+	limit int
 }
 
-func (engine *engineAPI) doAPIWithAction(
-	ctx context.Context, method, path, actionToken string, body io.Reader, target any,
-) error {
-	request, err := http.NewRequestWithContext(ctx, method, engine.origin+path, body)
+// exchange は要求を送り、成功の応答を読む。断られたときは engineProblem を返す。
+func (engine *engineAPI) exchange(ctx context.Context, call engineCall) error {
+	request, err := http.NewRequestWithContext(ctx, call.method, engine.origin+call.path, call.body)
 	if err != nil {
 		return errEngineInvalidResponse
 	}
 	request.AddCookie(&engine.cookie)
 	request.Header.Set(httpserver.CSRFHeader, engine.csrf)
 	request.Header.Set("Sec-Fetch-Site", "same-origin")
-	if actionToken != "" {
-		request.Header.Set(httpserver.ActionHeader, actionToken)
+	if call.actionToken != "" {
+		request.Header.Set(httpserver.ActionHeader, call.actionToken)
 	}
-	mutation := method != http.MethodGet && method != http.MethodHead
+	mutation := call.method != http.MethodGet && call.method != http.MethodHead
 	if mutation {
 		request.Header.Set("Origin", engine.origin)
 	}
-	if body != nil {
+	if call.body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
 
@@ -267,10 +274,14 @@ func (engine *engineAPI) doAPIWithAction(
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
 		return decodeEngineProblem(response)
 	}
-	if target == nil {
+	if call.into == nil {
 		return consumeEngineResponse(response, mutation)
 	}
-	if err := decodeEngineJSONResponse(response, target); err != nil {
+	limit := call.limit
+	if limit == 0 {
+		limit = maxEngineAPIResponse
+	}
+	if err := decodeBoundedJSONResponse(response, call.into, limit); err != nil {
 		if ctx.Err() != nil {
 			return transportProblem(ctx.Err(), mutation)
 		}

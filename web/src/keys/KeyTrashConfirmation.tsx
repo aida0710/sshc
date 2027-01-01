@@ -2,6 +2,7 @@ import { useTranslate } from "../i18n/context";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { hintText } from "../ui/form";
 import type { KeyItem } from "./api";
+import { describeReferrerWithLocation } from "./labels";
 import { Notice } from "../ui/surface";
 
 // KeyTrashConfirmation asks before a key goes to the trash, as a dialog like the permanent delete: what
@@ -42,7 +43,7 @@ export function KeyTrashConfirmation({
               <ul className="mt-1 flex flex-col gap-0.5 font-mono text-xs text-ink-muted">
                 {item.references.map((reference, index) => (
                   <li key={`${reference.configPath}-${reference.line}-${index}`}>
-                    {`${reference.hostPatterns.join(" ")} · ${reference.configPath}:${reference.line}`}
+                    {describeReferrerWithLocation(reference, t)}
                   </li>
                 ))}
               </ul>

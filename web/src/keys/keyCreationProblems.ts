@@ -1,5 +1,6 @@
 import { ApiError } from "../api/client";
 import type { Translate } from "../i18n/context";
+import { maxKeyFileNameBytes } from "../rules/generated";
 import { nameProblemMessage } from "../ui/nameProblemMessage";
 
 // KeyCreationField は、鍵を作るフォームで、直すように言う欄である。
@@ -15,7 +16,7 @@ const maxCommentLength = 127;
 const longerThan = (value: string, limit: number) => [...value].length > limit;
 
 const invalidComment = (t: Translate, { hardware }: { hardware: boolean }): string =>
-  t(hardware ? "keys.hardwareCommentInvalid" : "keys.commentInvalid");
+  t(hardware ? "keys.hardwareCommentInvalid" : "keys.commentInvalid", { count: maxCommentLength });
 
 // unsendableKeyCreationFields は、送る前に分かる欄の問題を返す。
 export function unsendableKeyCreationFields(t: Translate, { fileName, comment, choosesPassphrase, hardware }: {
@@ -45,7 +46,7 @@ export function refusedKeyCreationFields(
     case "passphrase_required":
       return { passphrase: t("keys.passphraseMissing") };
     case "invalid_request":
-      if (error.problem?.field === "fileName") return { fileName: t("keys.fileNameInvalid") };
+      if (error.problem?.field === "fileName") return { fileName: t("keys.fileNameInvalid", { count: maxKeyFileNameBytes }) };
       if (error.problem?.field === "comment") return { comment: invalidComment(t, { hardware }) };
       return null;
     default:

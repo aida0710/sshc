@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"sshc/internal/storage"
 )
@@ -116,7 +117,9 @@ func ignoreExpression(pattern string) (string, error) {
 			if index >= len(pattern) {
 				return "", ErrInvalidIgnoreRules
 			}
-			body.WriteString(regexp.QuoteMeta(string(pattern[index])))
+			expression, width := literalCharacterExpression(pattern[index:])
+			body.WriteString(expression)
+			index += width - 1
 		case '*':
 			if index+1 < len(pattern) && pattern[index+1] == '*' {
 				index++
@@ -154,7 +157,9 @@ func ignoreExpression(pattern string) (string, error) {
 			body.WriteByte(']')
 			index = end
 		default:
-			body.WriteString(regexp.QuoteMeta(string(character)))
+			expression, width := literalCharacterExpression(pattern[index:])
+			body.WriteString(expression)
+			index += width - 1
 		}
 	}
 
@@ -167,6 +172,18 @@ func ignoreExpression(pattern string) (string, error) {
 	// that behavior as an optional descendant suffix.
 	suffix := "(?:/.*)?$"
 	return prefix + body.String() + suffix, nil
+}
+
+// literalCharacterExpression は、text の先頭の1文字だけに一致する正規表現と、その文字の
+// バイト数を返す。バイトごとに取り出すと、日本語のような複数バイトの文字が別の文字に変わり、
+// 除外したはずのファイルを送ってしまう。
+//
+// UTF-8 として読めないバイトは U+FFFD として書く。そのまま書くと正規表現を作れず、規則を
+// 読めないことになって同期が止まる。regexp は名前の側の読めないバイトも U+FFFD として比べるので、
+// 同じバイト列の名前には一致する。
+func literalCharacterExpression(text string) (string, int) {
+	character, width := utf8.DecodeRuneInString(text)
+	return regexp.QuoteMeta(string(character)), width
 }
 
 // Match reports whether relative is excluded after applying every rule. The
@@ -185,6 +202,18 @@ func (rules IgnoreRules) Match(relative string) bool {
 		}
 	}
 	return ignored
+}
+
+// coversDirectory は、directory の下のファイルをすべて除外するかを返す。規則はフォルダの名前に
+// 一致すれば下の全部に一致するが、「!」の規則があると、下のどれかを戻しているかもしれない。
+// そのときは false を返す。
+func (rules IgnoreRules) coversDirectory(directory string) bool {
+	for _, rule := range rules.rules {
+		if rule.negated {
+			return false
+		}
+	}
+	return rules.Match(directory)
 }
 
 func ignoreRulesForDocument(document []byte, present bool) (IgnoreRules, []byte, error) {
@@ -211,7 +240,7 @@ func (s *Service) loadIgnoreRules() (IgnoreRules, []byte, bool, error) {
 	document, err := s.workspace.FileSystem().ReadFile(absolute)
 	present := err == nil
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return IgnoreRules{}, nil, false, err
+		return IgnoreRules{}, nil, false, namingLocalFile(err, IgnorePath)
 	}
 	rules, effective, err := ignoreRulesForDocument(document, present)
 	return rules, effective, present, err
@@ -230,7 +259,11 @@ func (s *Service) Exclusions() (ExclusionView, error) {
 	if err != nil {
 		return ExclusionView{}, err
 	}
-	relatives, err := s.walkWorkspace()
+	// 読めないフォルダがあっても一覧を出す。止めると、そのフォルダを除外する規則も書けない。
+	relatives, err := s.walkWorkspace(workspaceSelection{
+		ignore:         func(string) bool { return false },
+		skipUnreadable: func(string) bool { return true },
+	})
 	if err != nil {
 		return ExclusionView{}, err
 	}
@@ -260,7 +293,7 @@ func (s *Service) SaveExclusions(document string) (ExclusionView, error) {
 		}
 		precondition = storage.Precondition{Exists: true, Digest: storage.Digest(current)}
 	} else if !errors.Is(err, fs.ErrNotExist) {
-		return ExclusionView{}, err
+		return ExclusionView{}, namingLocalFile(err, IgnorePath)
 	}
 	if _, err := s.transactions.Commit(storage.Request{
 		Operation: "sync.ignore",

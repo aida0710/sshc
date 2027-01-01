@@ -208,6 +208,26 @@ func TestTwoMachinesSettingUpOneEmptyTargetAtOnceKeepOneKey(t *testing.T) {
 	}
 }
 
+// 接続を確認したあとで同期先のスナップショットが消えたら、確認からやり直すよう断る。
+func TestSetupRefusesATargetWhoseSnapshotWasDeletedAfterTheCheck(t *testing.T) {
+	bucket := &fakeBucket{}
+	first := newInstallation(t, bucket, map[string]string{"config": "Host first\n"})
+	setUpTarget(t, first, remotesync.DirectionBoth, syncPassphrase)
+	second := newInstallation(t, bucket, map[string]string{})
+	inspection, err := remotesync.InspectSetupTarget(context.Background(), second.client, second.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bucket.vanishesBeforeGet = remotesync.ObjectName
+	persisted := false
+	err = second.service.CompleteSetup(context.Background(), second.config, second.credentials, second.client,
+		inspection, syncPassphrase, func() error { persisted = true; return nil })
+	if !errors.Is(err, remotesync.ErrSetupTargetChanged) || persisted {
+		t.Fatalf("CompleteSetup = %v, persisted=%v, want ErrSetupTargetChanged", err, persisted)
+	}
+}
+
 // 設定の保存に失敗したら、置いたスナップショットを消し、同期の記録も元に戻す。残すと、誰も
 // 知らないキーで暗号化した世代のせいで、次の設定でキーを求められてしまう。
 func TestAFailedSaveRemovesTheSetupSnapshotAndKeepsTheOldRecord(t *testing.T) {

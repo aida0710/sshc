@@ -28,8 +28,7 @@ export function chooseRunTarget({ targets, link, showTerminal }: {
     else showTerminal();
     return;
   }
-  targets.select(alias);
   // SSH の接続先の sshc エンジンには接続が要り、その経過はターミナルの領域に出る。セッションが無いと分かれば、
   // Home がターミナルに代わる（useHomeWithoutSessions）。
-  if (alias !== null) showTerminal();
+  targets.select(alias, alias === null ? undefined : showTerminal);
 }

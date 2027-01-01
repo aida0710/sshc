@@ -21,7 +21,8 @@ const components: Components = {
   // すぐ後ろの空白と合わせて、文の始まりがほかの項目とそろう幅にする。番号の付いた項目では、番号の後ろに置く（空行の
   // ある一覧では、項目の中の段落に入る）。
   input: ({ checked }) => <input type="checkbox" checked={checked} disabled className="-ml-5 mr-0.5 size-3.5 align-[-0.125em] [ol>li>&]:ml-0 [ol>li>p>&]:ml-0" />,
-  ol: ({ children }) => <ol className="list-decimal space-y-(--conversation-list-item-gap) pl-5">{children}</ol>,
+  // 番号の付いた一覧は、コードブロックや段落で区切られると、別の一覧になる。続きの番号は start で届く。
+  ol: ({ start, children }) => <ol start={start} className="list-decimal space-y-(--conversation-list-item-gap) pl-5">{children}</ol>,
   a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer" className="text-accent underline">{children}</a>,
   blockquote: ({ children }) => <blockquote className="border-l-2 border-line pl-3 text-ink-muted">{children}</blockquote>,
   pre: ({ node }) => node === undefined ? null : <MarkdownCodeBlock block={node} />,

@@ -400,6 +400,7 @@ func TestNoResponseCarriesASecretItIsNotEntitledTo(t *testing.T) {
 	record(http.MethodGet, "/api/v1/config/overview", nil)
 	record(http.MethodGet, "/api/v1/config/file?path=config", nil)
 	record(http.MethodGet, "/api/v1/config/host?path=config&alias=bastion", nil)
+	record(http.MethodGet, "/api/v1/config/unincluded-files", nil)
 	record(http.MethodGet, "/api/v1/metadata", nil)
 	record(http.MethodGet, "/api/v1/history", nil)
 	record(http.MethodGet, "/api/v1/keys", nil)

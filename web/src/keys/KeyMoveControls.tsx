@@ -1,6 +1,8 @@
 import { useTranslate } from "../i18n/context";
+import { describeBlockers } from "../ui/blockerMessage";
 import { control } from "../ui/form";
 import { Button, Notice } from "../ui/surface";
+import { groupMoveRefusalMessages, keyRefusalText } from "./keyRefusals";
 import type { MoveOutcome, MoveTarget } from "./organizer";
 
 // ChosenKeysBar は、チェックした鍵をまとめてフォルダへ移すための帯である。
@@ -9,6 +11,7 @@ export function ChosenKeysBar({
   count,
   groups,
   target,
+  moving,
   onTargetChange,
   onMove,
   onClear,
@@ -16,6 +19,7 @@ export function ChosenKeysBar({
   count: number;
   groups: string[];
   target: string;
+  moving: boolean;
   onTargetChange: (target: string) => void;
   onMove: (target: MoveTarget) => void;
   onClear: () => void;
@@ -39,6 +43,8 @@ export function ChosenKeysBar({
       </select>
       <Button
         kind="primary"
+        busy={moving}
+        busyLabel={t("busy.moving")}
         onClick={() => onMove(target === "" ? { kind: "ungrouped" } : { kind: "group", name: target })}
       >
         {t("keys.moveChosen")}
@@ -59,12 +65,15 @@ export function KeyMoveOutcomeNotice({ outcome }: { outcome: MoveOutcome }) {
     >
       {outcome.blocked.map((entry) => (
         <p key={entry.path}>
-          {t("keys.moveBlocked", { path: entry.path, reason: entry.blockers.join(" / ") })}
+          {t("keys.moveBlocked", { path: entry.path, reason: describeBlockers(entry.blockers, t) })}
         </p>
       ))}
-      {outcome.failed.map((path) => (
+      {outcome.failed.map(({ path, error }) => (
         <p key={path}>
-          {t("keys.moveFailed", { path })}
+          {t("keys.moveFailed", {
+            path,
+            reason: keyRefusalText(t, error, { failedMessage: "keys.relocateFailed", reasons: groupMoveRefusalMessages }),
+          })}
         </p>
       ))}
     </Notice>

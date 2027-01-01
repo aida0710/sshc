@@ -895,6 +895,7 @@ func TestRenameRefusesNamesTheListCannotShow(t *testing.T) {
 		"   ",
 		"esc\x1b[2J",
 		"newline\nsecond",
+		"ops\u202edunlin",
 		strings.Repeat("x", terminal.MaxTitle+1),
 	} {
 		if err := registry.Rename(session.ID(), refused); !errors.Is(err, terminal.ErrInvalidTitle) {

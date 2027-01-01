@@ -10,6 +10,10 @@ import (
 
 func releaseEngineConsole() error { return nil }
 
+// stopIgnoringInterrupts は、Windows だけで要る（engine_console_windows.go）。Unix では、
+// notifySignals が SIGINT を受け取るようにした時点で無視が外れ、シェルには既定の動作で渡る。
+func stopIgnoringInterrupts() error { return nil }
+
 func redirectEngineOutput(output *os.File) (func(), error) {
 	stdout, err := unix.Dup(1)
 	if err != nil {

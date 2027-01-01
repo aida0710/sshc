@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { continueAfterDiscard } from "./continueAfterDiscard";
 import type { BrowserLocation, NavigateLocationOptions, NavigationBlocker } from "./useSectionRoute";
 import { useUnsavedDraftGuard } from "./useUnsavedDraftGuard";
 
@@ -31,7 +32,7 @@ export function useDraftDiscardConfirmation({
 
   const leaveBlocker = useCallback<NavigationBlocker>((next) => {
     if (navigationKeepsDraft?.(next) === true) return true;
-    setPendingAction(() => () => onNavigateLocation?.(`${next.pathname}${next.search}`));
+    setPendingAction(() => () => continueAfterDiscard(next, onNavigateLocation));
     return false;
   }, [navigationKeepsDraft, onNavigateLocation]);
   useUnsavedDraftGuard({ dirty, heldOnLock, blocker: leaveBlocker, onNavigationBlockerChange });

@@ -98,17 +98,36 @@ func TestMatchesHostCoversPlainPatternsAndHashedEntries(t *testing.T) {
 func TestSearchFindsHostsKeyTypesAndFingerprints(t *testing.T) {
 	file := knownhosts.ParseFile([]byte(fixtureFile))
 
-	if found := knownhosts.Search(file, "bastion"); len(found) != 1 || found[0].Number != 2 {
+	if found := knownhosts.Search(file, "bastion", nil); len(found) != 1 || found[0].Number != 2 {
 		t.Errorf("host search = %#v", found)
 	}
-	if found := knownhosts.Search(file, "bytFrSjx"); len(found) != 4 {
+	if found := knownhosts.Search(file, "bytFrSjx", nil); len(found) != 4 {
 		t.Errorf("fingerprint search = %d entries, want every entry", len(found))
 	}
-	if found := knownhosts.Search(file, ""); len(found) != 4 {
+	if found := knownhosts.Search(file, "", nil); len(found) != 4 {
 		t.Errorf("empty query = %d entries, want every entry", len(found))
 	}
-	if found := knownhosts.Search(file, "ED25519"); len(found) != 4 {
+	if found := knownhosts.Search(file, "ED25519", nil); len(found) != 4 {
 		t.Errorf("key type search is case-insensitive: %#v", found)
+	}
+}
+
+func TestSearchFindsAHashedEntryByItsConnection(t *testing.T) {
+	file := knownhosts.ParseFile([]byte(fixtureFile))
+	names := []knownhosts.ConnectionName{
+		{Alias: "pelican", Field: "bastion.example.com"},
+		{Alias: "dunlin", Field: "[db.example.com]:2222"},
+	}
+
+	if found := knownhosts.Search(file, "Pelican", names); len(found) != 1 || found[0].Number != 6 {
+		t.Errorf("connection search = %#v, want only the hashed entry", found)
+	}
+	// ハッシュ化されていないエントリは、画面にホストの名前で出る。
+	if found := knownhosts.Search(file, "dunlin", names); len(found) != 0 {
+		t.Errorf("entry shown by its host = %#v, want no match by its connection", found)
+	}
+	if found := knownhosts.Search(file, "pelican", nil); len(found) != 0 {
+		t.Errorf("no connections = %#v, want no match", found)
 	}
 }
 

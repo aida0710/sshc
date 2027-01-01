@@ -108,6 +108,7 @@ export function useSessionHistory({ current, recording, jumping, isGone, show }:
       // 一覧を断ったエンジンへは移ったので、位置はそのままにする。開けるようになったら、出たセッションを足す。
       if (outcome === "unlisted") transit.current = null;
     });
+    // 下書きの破棄を確かめているときは、まだ移っていない。破棄してから開いたら、新しく見たものとして足す。
     if (!started) {
       transit.current = null;
       commit(withIndex(historyRef.current, indexBefore));

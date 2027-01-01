@@ -18,11 +18,14 @@ const unknownTotalBytes = -1;
 //
 // The browser may read a local save's blob after the save returns, so the
 // blobs are released when the preview closes, not before.
-export function usePreviewDownload(alias: string): { download: (path: string) => void; problem: string } {
+//
+// problemFor は、path のダウンロードに失敗した理由を返す。プレビューは、開いたまま前後のファイルへ移れる。理由だけを持つと、
+// 移った先のファイルの失敗に見える。
+export function usePreviewDownload(alias: string): { download: (path: string) => void; problemFor: (path: string) => string } {
   const sftpTransferManager = useSftpTransferManager();
   const { sftp: { files: sftpApi } } = useEngineApis();
   const t = useTranslate();
-  const [problem, setProblem] = useState("");
+  const [failure, setFailure] = useState<{ path: string; problem: string } | null>(null);
   const saves = useRef<BrowserSave[]>([]);
 
   useEffect(() => () => {
@@ -31,7 +34,7 @@ export function usePreviewDownload(alias: string): { download: (path: string) =>
   }, []);
 
   function download(path: string) {
-    setProblem("");
+    setFailure(null);
     void (async () => {
       try {
         if (alias !== localHostAlias) {
@@ -42,10 +45,10 @@ export function usePreviewDownload(alias: string): { download: (path: string) =>
         if (save !== null) saves.current.push(save);
       } catch (error) {
         if (error instanceof AndroidSaveCancelled) return;
-        setProblem(sftpProblemText(t, error));
+        setFailure({ path, problem: sftpProblemText(t, error) });
       }
     })();
   }
 
-  return { download, problem };
+  return { download, problemFor: (path) => failure?.path === path ? failure.problem : "" };
 }

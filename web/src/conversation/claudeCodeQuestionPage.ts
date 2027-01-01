@@ -29,7 +29,7 @@ export type ClaudeCodeQuestionPage = { count: number; answered: boolean } & (
 // 確かめる（useQuestionPage）。
 export function claudeCodeQuestionPage(screenText: string, columns: number): ClaudeCodeQuestionPage | null {
   const shown = claudeCodeQuestionRows(screenText);
-  if (shown === null || shown.tabs === null || shown.options.some(({ rows }) => rows.some((row) => boxDrawing.test(row)))) return null;
+  if (shown === null || shown.omitsOptions || shown.tabs === null || shown.options.some(({ rows }) => rows.some((row) => boxDrawing.test(row)))) return null;
   const page = { count: shown.tabs.length, answered: shown.tabs.some((tab) => tab.endsWith("✔")) };
   const titles = shown.tabs.map((tab) => `${tab.replace(chosenMark, "")}:`);
   if (shown.options[0]?.rows[0] === submitAnswers) return { ...page, kind: "review", answers: answerLines(shown.question, titles) };

@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import type { KeyItem, RelocateKeyResponse } from "./api";
 import {
+  filesMovedWithKey,
   folderRows,
   includeKeyPairContext,
   itemsInFolder,
   keyItemGroups,
   keyListPath,
   moveInto,
+  openFolderOf,
   sameFolder,
   shownItems,
   type Folder,
@@ -99,11 +101,28 @@ describe("folderRows", () => {
     expect(groups.map((row) => row.depth)).toEqual([1, 2, 1]);
   });
 
-  it("does not invent a folder from a path nothing declares", () => {
-    const rows = folderRows([item("keys/ghost/id_a")], [], 0);
+  it("lists a folder that is not a declared group while it holds a key, and takes no keys into it", () => {
+    const rows = folderRows([item("keys/pelican/id_a"), item("keys/work/id_b")], ["work"], 0);
 
-    expect(rows.some((row) => row.folder.kind === "group")).toBe(false);
+    expect(rows.filter((row) => row.folder.kind === "group")).toEqual([
+      { folder: { kind: "group", name: "pelican" }, count: 1, depth: 1, moveTarget: null },
+      { folder: { kind: "group", name: "work" }, count: 1, depth: 1, moveTarget: { kind: "group", name: "work" } },
+    ]);
     expect(rows.find((row) => row.folder.kind === "ungrouped")?.count).toBe(0);
+  });
+});
+
+describe("openFolderOf", () => {
+  it("keeps the chosen folder while it is listed", () => {
+    const rows = folderRows([item("keys/pelican/id_a")], [], 0);
+
+    expect(openFolderOf(rows, { kind: "group", name: "pelican" })).toEqual({ kind: "group", name: "pelican" });
+  });
+
+  it("goes back to every key once the last key has left a folder that is not a declared group", () => {
+    const rows = folderRows([item("id_a")], [], 0);
+
+    expect(openFolderOf(rows, { kind: "group", name: "pelican" })).toEqual({ kind: "all" });
   });
 });
 
@@ -161,8 +180,9 @@ describe("moveInto", () => {
   });
 
   it("keeps going when one call fails outright", async () => {
+    const refusal = new Error("network");
     const relocate = vi.fn(async (id: string) => {
-      if (id === "keys/work/id_a") throw new Error("network");
+      if (id === "keys/work/id_a") throw refusal;
       return relocated();
     });
 
@@ -171,7 +191,7 @@ describe("moveInto", () => {
       name: "personal",
     });
 
-    expect(outcome.failed).toEqual(["keys/work/id_a"]);
+    expect(outcome.failed).toEqual([{ path: "keys/work/id_a", error: refusal }]);
     expect(outcome.moved).toEqual(["keys/work/id_b"]);
   });
 
@@ -277,6 +297,39 @@ describe("keyItemGroups", () => {
       "private",
       "public",
     ]);
+  });
+});
+
+describe("filesMovedWithKey", () => {
+  const fingerprint = "SHA256:work";
+  const privateKey: KeyItem = { ...item("id_work"), fingerprint };
+  const publicKey: KeyItem = { ...item("id_work.pub"), kind: "public_key", fingerprint };
+  const certificate: KeyItem = {
+    ...item("id_work-cert.pub"),
+    kind: "certificate",
+    certificate: {
+      keyId: "dunlin", principals: ["dunlin"], validBefore: 0, neverExpires: true,
+      signedKeyType: "ssh-ed25519", signedKeyFingerprint: fingerprint,
+    },
+  };
+  const copyInAnotherFolder: KeyItem = { ...item("backup/id_work"), fingerprint };
+  const items = [copyInAnotherFolder, privateKey, certificate, publicKey, item("id_other")];
+
+  function pathsMovedWith(key: KeyItem): string[] {
+    return filesMovedWithKey(items, key).map((moved) => moved.relativePath);
+  }
+
+  it("takes the public key and the certificate, and leaves a copy of the private key behind", () => {
+    expect(pathsMovedWith(privateKey)).toEqual(["id_work", "id_work-cert.pub", "id_work.pub"]);
+  });
+
+  it("takes nothing else with a public key or a certificate", () => {
+    expect(pathsMovedWith(publicKey)).toEqual(["id_work.pub"]);
+    expect(pathsMovedWith(certificate)).toEqual(["id_work-cert.pub"]);
+  });
+
+  it("takes nothing else with a private key whose fingerprint is not known", () => {
+    expect(pathsMovedWith({ ...privateKey, fingerprint: "" })).toEqual(["id_work"]);
   });
 });
 

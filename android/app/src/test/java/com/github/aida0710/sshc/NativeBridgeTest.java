@@ -6,11 +6,44 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayOutputStream;
+import java.io.FileNotFoundException;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 import org.junit.Test;
 
 public final class NativeBridgeTest {
+    /** 前の内容のある保存先。実際の保存先と同じく、開くと前の内容が消える。 */
+    private static final class ExistingFile implements NativeBridge.SaveDestination {
+        private final ByteArrayOutputStream contents = new ByteArrayOutputStream();
+        boolean closed;
+
+        ExistingFile(String previous) {
+            byte[] bytes = previous.getBytes(StandardCharsets.UTF_8);
+            contents.write(bytes, 0, bytes.length);
+        }
+
+        @Override
+        public OutputStream open() {
+            contents.reset();
+            return new OutputStream() {
+                @Override
+                public void write(int value) {
+                    contents.write(value);
+                }
+
+                @Override
+                public void close() {
+                    closed = true;
+                }
+            };
+        }
+
+        String text() {
+            return new String(contents.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
     private static final class Host implements NativeBridge.Host {
         String requestId;
         String name;
@@ -230,11 +263,65 @@ public final class NativeBridgeTest {
         assertEquals(id, host.requestId);
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        assertTrue(bridge.openSave(id, output));
+        bridge.acceptSaveDestination(id, () -> output);
         assertEquals("", bridge.writeSaveChunk(id, "c3NoYw=="));
         assertEquals("", bridge.finishSave(id));
         assertArrayEquals("sshc".getBytes(StandardCharsets.UTF_8), output.toByteArray());
         assertEquals("save_not_ready", bridge.writeSaveChunk(id, "YQ=="));
+    }
+
+    @Test
+    public void 書き込みが届かなければ選んだファイルの前の内容を消さない() {
+        NativeBridge bridge = new NativeBridge(new Host());
+        ExistingFile chosen = new ExistingFile("previous");
+        bridge.acceptSaveDestination("save_request_123", chosen);
+        // 読み込み直したページの要求は、前のページの保存先に届かない。
+        assertEquals("save_not_ready", bridge.writeSaveChunk("save_request_456", "c3NoYw=="));
+        bridge.close();
+        assertEquals("previous", chosen.text());
+    }
+
+    @Test
+    public void 空の内容を保存すると前の内容が消える() {
+        NativeBridge bridge = new NativeBridge(new Host());
+        ExistingFile chosen = new ExistingFile("previous");
+        bridge.acceptSaveDestination("save_request_123", chosen);
+        assertEquals("", bridge.finishSave("save_request_123"));
+        assertEquals("", chosen.text());
+        assertTrue(chosen.closed);
+    }
+
+    @Test
+    public void 途中で止まった保存が残っていても次の保存ができる() {
+        NativeBridge bridge = new NativeBridge(new Host());
+        ExistingFile interrupted = new ExistingFile("");
+        bridge.acceptSaveDestination("save_request_123", interrupted);
+        assertEquals("", bridge.writeSaveChunk("save_request_123", "YQ=="));
+
+        ExistingFile next = new ExistingFile("previous");
+        bridge.acceptSaveDestination("save_request_456", next);
+        assertTrue(interrupted.closed);
+        assertEquals("save_not_ready", bridge.writeSaveChunk("save_request_123", "YQ=="));
+        assertEquals("", bridge.writeSaveChunk("save_request_456", "c3NoYw=="));
+        assertEquals("", bridge.finishSave("save_request_456"));
+        assertEquals("sshc", next.text());
+    }
+
+    @Test
+    public void 保存先を開けなければ保存の失敗を返す() {
+        NativeBridge bridge = new NativeBridge(new Host());
+        String id = "save_request_123";
+        bridge.acceptSaveDestination(id, () -> {
+            throw new FileNotFoundException();
+        });
+        assertEquals("save_write_failed", bridge.writeSaveChunk(id, "YQ=="));
+        bridge.acceptSaveDestination(id, () -> {
+            throw new SecurityException();
+        });
+        assertEquals("save_write_failed", bridge.writeSaveChunk(id, "YQ=="));
+        bridge.acceptSaveDestination(id, () -> null);
+        assertEquals("save_finish_failed", bridge.finishSave(id));
+        assertEquals("save_not_ready", bridge.finishSave(id));
     }
 
     @Test

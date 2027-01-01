@@ -24,6 +24,25 @@ describe("searchPalette", () => {
     expect(searchPalette([file], "host config")).toEqual([]);
   });
 
+  describe("行に出していない値（fallbackSearch）でも探す接続先", () => {
+    const pelican: SearchableItem = { ...host("pelican"), fallbackSearch: "deploy@birds.example.com:2222" };
+    const snippet: SearchableItem = { kind: "snippet", name: "deploy", label: "deploy", detail: "make release", search: "snippet" };
+    const namesFound = (items: SearchableItem[], query: string) => searchPalette(items, query).map((item) => `${item.kind}:${item.name}`);
+
+    it("その値だけで見つかると、ほかの種類の結果の後ろに並ぶ", () => {
+      expect(namesFound([pelican, snippet], "deploy")).toEqual(["snippet:deploy", "host:pelican"]);
+    });
+
+    it("名前でも見つかると、種類の順のまま並ぶ", () => {
+      const named: SearchableItem = { ...host("deploy-01"), fallbackSearch: "deploy@birds.example.com" };
+      expect(namesFound([pelican, named, snippet], "deploy")).toEqual(["host:deploy-01", "snippet:deploy", "host:pelican"]);
+    });
+
+    it("名前とその値に分かれた語でも見つかる", () => {
+      expect(namesFound([pelican, host("dunlin"), snippet], "pelican 2222")).toEqual(["host:pelican"]);
+    });
+  });
+
   it("keeps every item in its order when nothing is typed", () => {
     const items = [host("b"), host("a")];
     expect(searchPalette(items, "  ").map((item) => item.name)).toEqual(["b", "a"]);

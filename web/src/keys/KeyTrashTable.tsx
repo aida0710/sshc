@@ -22,8 +22,10 @@ function trashStatusText(entry: TrashEntry, t: Translate): string {
 // KeyTrashTable is what the trash entry of the left list opens, in place of the keys: restorable entries
 // come back whole, the rest wait out the retention or are purged after an explicit confirmation. Like the
 // keys, it is a table where its container (keytable) has room and one card per entry where it has not.
-export function KeyTrashTable({ trash, onRestore, onPurge }: {
+export function KeyTrashTable({ trash, restoringEntry, onRestore, onPurge }: {
   trash: TrashListResponse;
+  // restoringEntry は、復元を待っているエントリの id。待っていなければ null。
+  restoringEntry: string | null;
   onRestore: (entryId: string) => Promise<void>;
   // Resolves once the entry is gone; the confirmation closes on its own.
   onPurge: (entryId: string) => Promise<boolean>;
@@ -82,7 +84,15 @@ export function KeyTrashTable({ trash, onRestore, onPurge }: {
               <td className={`text-xs text-ink-muted ${cell}`}>{trashStatusText(entry, t)}</td>
               <td className={`ml-auto text-right ${cell}`}>
                 <span className="inline-flex items-center gap-1">
-                  <Button small onClick={() => void onRestore(entry.id)}>{t("keys.restore")}</Button>
+                  <Button
+                    small
+                    busy={restoringEntry === entry.id}
+                    busyLabel={t("busy.restoring")}
+                    disabled={restoringEntry !== null}
+                    onClick={() => void onRestore(entry.id)}
+                  >
+                    {t("keys.restore")}
+                  </Button>
                   <Button kind="dangerText" onClick={() => setPendingPurge(entry.id)}>{t("keys.purge")}</Button>
                 </span>
               </td>

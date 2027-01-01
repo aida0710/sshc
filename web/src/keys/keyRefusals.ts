@@ -2,6 +2,7 @@ import { ApiError, failureCode } from "../api/client";
 import { codeText, type CodeMessages } from "../i18n/codeText";
 import type { Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
+import { maxKeyFileNameBytes } from "../rules/generated";
 import { saveProblemMessage } from "../ui/saveProblemMessage";
 
 // keyRefusalMessages は、どの鍵の操作でも起きる拒否の code（sshcエンジンの internal/httpserver/keys.go の keyProblem と、
@@ -27,6 +28,12 @@ export const relocationRefusalMessages: CodeMessages = {
   relocate_not_supported: "keys.relocateNotSupported",
 };
 
+// groupMoveRefusalMessages は、鍵をまとめてグループへ移動する操作の拒否の文である。名前は入力しないので、名前に
+// ついての文（relocationRefusalMessages の invalid_request と name_conflict）は使わない。
+export const groupMoveRefusalMessages: CodeMessages = {
+  relocate_not_supported: "keys.relocateNotSupported",
+};
+
 export const trashRefusalMessages: CodeMessages = {
   name_conflict: "keys.trashNameConflict",
 };
@@ -44,6 +51,7 @@ export function agentAdditionRefusalMessages({ typedPassphrase }: { typedPassphr
 
 export const agentRemovalRefusalMessages: CodeMessages = {
   agent_unavailable: "keys.agentRemoveUnavailable",
+  public_key_missing: "keys.agentRemovePublicKeyMissing",
 };
 
 export const storedPassphraseRefusalMessages: CodeMessages = {
@@ -62,5 +70,7 @@ export function keyRefusalText(
   if (error instanceof ApiError && error.code === "config_syntax_error" && error.problem !== null) {
     return saveProblemMessage(error.problem, t);
   }
-  return codeText(t, failureCode(error), { messages: { ...keyRefusalMessages, ...reasons }, fallback: failedMessage });
+  // count を入れるのは、鍵のファイル名を使用できない文（keys.fileNameInvalid）だけである。
+  const translate = (key: MessageKey) => t(key, { count: maxKeyFileNameBytes });
+  return codeText(translate, failureCode(error), { messages: { ...keyRefusalMessages, ...reasons }, fallback: failedMessage });
 }

@@ -16,6 +16,7 @@ import {
   useThisMachineSettings,
   type SettingsDocument,
   type SettingsPreset,
+  type UnsavedChange,
 } from "./settingsStore";
 import { currentTabRunTarget, useTabRunTarget } from "./tabRunTarget";
 
@@ -89,6 +90,6 @@ export function chooseScreenPreset(presetId: string): Promise<void> {
 
 // updateScreenPreset は、画面だけが読む設定を、この画面が読むプリセットに保存する。Settings の外の操作
 // （ターミナルの［…］のタッチ操作、テーマの切り替え）が使う。
-export function updateScreenPreset(change: (preset: SettingsPreset) => SettingsPreset): Promise<void> {
-  return updateThisMachinePreset(currentScreenPreset().id, change);
+export function updateScreenPreset(change: (preset: SettingsPreset) => SettingsPreset, unsaved?: UnsavedChange): Promise<void> {
+  return updateThisMachinePreset(currentScreenPreset().id, change, unsaved);
 }

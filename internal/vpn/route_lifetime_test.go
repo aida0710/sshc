@@ -172,6 +172,33 @@ func TestACanceledStartStillRemovesItsContainer(t *testing.T) {
 	requireRemoved(t, dockerCalls(t, calls), manager.containerName(profile.Name))
 }
 
+// sshcエンジンの終了（Close と StopAll）は、起動の途中のルートのコンテナも、止めて消し終える
+// まで待つ。Terminal の接続は終了のときに起動を待たないので、ここで待たないと、コンテナを
+// 残したままプロセスが終わる。
+func TestStoppingAllRoutesWaitsUntilTheRouteBeingStartedIsRemoved(t *testing.T) {
+	calls := dockerCallsFile(t)
+	sending := filepath.Join(t.TempDir(), "sending")
+	manager := managerWithDocker(t, routeScript{
+		calls: calls, exec: "touch '" + sending + "'; exec sleep 30",
+	}.String())
+	profile := validProfile()
+	started := make(chan error, 1)
+	go func() {
+		started <- manager.Start(context.Background(), profile.Name, fixedRoute(profile, validSecrets()))
+	}()
+	waitFor(t, "起動が設定を渡すところまで進む", fileExists(sending))
+	ctx, cancel := context.WithTimeout(context.Background(), promptly)
+	defer cancel()
+
+	manager.Close()
+	manager.StopAll(ctx)
+
+	requireRemoved(t, dockerCalls(t, calls), manager.containerName(profile.Name))
+	if err := receiveWithin(t, started, "Start"); !errors.Is(err, ErrRouteStopped) {
+		t.Fatalf("Start = %v, want ErrRouteStopped", err)
+	}
+}
+
 // 前回の engine のコンテナを回収すると予告したあいだは、ルートを起動しない。起動した
 // コンテナを、同じ engine の回収が止めてしまわないためである。
 func TestAStartWaitsForTheDiscardOfOrphans(t *testing.T) {

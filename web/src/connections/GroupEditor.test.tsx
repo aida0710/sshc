@@ -59,4 +59,14 @@ describe("GroupEditor", () => {
 
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
+
+  it("asks for a value instead of adding a directive without one", async () => {
+    const user = userEvent.setup();
+    renderEditor({ group: { name: "work", settings: [{ keyword: "Compression", values: ["yes"] }] } });
+    await user.type(screen.getByLabelText("Setting"), "ServerAliveInterval");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    expect(screen.getByText("Enter a value for ServerAliveInterval.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
 });

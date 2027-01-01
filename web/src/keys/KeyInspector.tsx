@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
-import { describeAlgorithm, describeKeyKind, noteLabels } from "./labels";
+import { describeAlgorithm, describeKeyKind, describeReferrer, describeReferrerWithLocation, noteLabels } from "./labels";
 import { certificateLines } from "./KeyTable";
 import type { KeyItem } from "./api";
 
@@ -8,7 +8,10 @@ import type { KeyItem } from "./api";
 // public key and certificate files that go with a private key (related).
 export function KeyInspector({ item, related, now }: { item: KeyItem; related: KeyItem[]; now: number }) {
   const t = useTranslate();
-  const references = item.references.map((reference) => reference.hostPatterns.join(" "));
+  // Hostのパターンからは接続先が分かるが、Matchの条件とブロックの外の行は、場所が無いと設定の中から探せない。
+  const references = item.references.map((reference) =>
+    reference.hostPatterns.length > 0 ? describeReferrer(reference, t) : describeReferrerWithLocation(reference, t),
+  );
 
   return (
     <div className="flex flex-col gap-4">

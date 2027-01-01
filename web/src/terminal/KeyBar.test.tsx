@@ -79,6 +79,23 @@ describe("mobile key bar", () => {
     expect(screen.getByRole("button", { name: "Extra keys" })).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("名前が1列に収まらないキーには2列を渡し、行の幅をキーの数ではなく列の数で分ける", () => {
+    // 幅 360px のスマホの行。1列のキーが8個と、8文字の名前のキーで、10列になる。
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(340);
+    showMobileKeyBar(releasedModifiers, {
+      keys: [
+        { key: "Escape" }, { key: "Tab" }, { key: "Enter" }, { key: "Home" },
+        { key: "ArrowLeft" }, { key: "ArrowUp" }, { key: "ArrowDown" }, { key: "ArrowRight" },
+        { label: "git pull", text: "git pull" },
+      ],
+      moreKeys: [],
+    });
+
+    expect(screen.getByRole("button", { name: "git pull" }).style.getPropertyValue("--key-columns")).toBe("2");
+    const row = document.querySelector("[data-key-bar-keys]")!.parentElement!;
+    expect(row.style.getPropertyValue("--key-bar-key-width")).toBe("34px");
+  });
+
   it("sends an extra key and returns to the compact bar, leaving an open keyboard open", () => {
     const { onKey } = showMobileKeyBar();
     const input = document.createElement("textarea");

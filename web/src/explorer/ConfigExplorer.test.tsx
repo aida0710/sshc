@@ -17,7 +17,7 @@ const LockableConfigExplorer = lockableRoute(ConfigExplorerPage);
 
 vi.mock("../api/config", async () => {
   const actual = await vi.importActual<typeof import("../api/config")>("../api/config");
-  return { ...actual, configApi: { overview: vi.fn(), file: vi.fn(), preview: vi.fn(), save: vi.fn(), createFile: vi.fn(), undoChange: vi.fn() } };
+  return { ...actual, configApi: { overview: vi.fn(), unincludedFiles: vi.fn(), file: vi.fn(), preview: vi.fn(), save: vi.fn(), createFile: vi.fn(), undoChange: vi.fn() } };
 });
 
 const overview = {
@@ -60,6 +60,7 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/config");
   vi.clearAllMocks();
   vi.mocked(configApi.overview).mockResolvedValue(overview as never);
+  vi.mocked(configApi.unincludedFiles).mockResolvedValue([]);
   vi.mocked(configApi.file).mockImplementation(async (path) => ({
     file: { path, absolute: `/home/tester/.ssh/${path}` },
     contents: path === "config" ? "Include conf.d/*.conf\n" : "Host nas\n\tUser aida\n",
@@ -167,6 +168,38 @@ describe("ConfigExplorer", () => {
     expect(await screen.findByRole("button", { name: "config" })).toBeInTheDocument();
     expect(screen.getByText("conf.d/*.conf")).toBeInTheDocument();
     expect(screen.getByText("No file matches this Include: conf.d/*.conf (config:2)")).toBeInTheDocument();
+  });
+
+  it("どのIncludeからも読まれないファイルを、件数とフォルダを添えて並べ、選ぶと開いて編集できる", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.unincludedFiles).mockResolvedValue(["drafts/30-lab.conf", "old.conf"]);
+    render(<ConfigExplorer />);
+
+    const section = (await screen.findByText("Files not included: 2")).closest("details")!;
+    const rows = within(section).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual(["30-lab.confdrafts/", "old.conf"]);
+
+    await user.click(within(section).getByRole("button", { name: "drafts/30-lab.conf" }));
+
+    const editor = await screen.findByLabelText(/File text.*drafts\/30-lab\.conf/);
+    expect(editor).toBeEnabled();
+    expect(within(section).getByRole("button", { name: "drafts/30-lab.conf" })).toHaveAttribute("aria-current", "true");
+  });
+
+  it("Includeされていないファイルが無ければ、その節を出さない", async () => {
+    render(<ConfigExplorer />);
+
+    await screen.findByRole("button", { name: "config" });
+    expect(screen.queryByText(/Files not included/)).not.toBeInTheDocument();
+  });
+
+  it("Includeされていないファイルを答えない古いsshcエンジンでも、Include階層を出す", async () => {
+    vi.mocked(configApi.unincludedFiles).mockRejectedValue(new ApiError("request_failed", 404, null));
+    render(<ConfigExplorer />);
+
+    expect(await screen.findByRole("button", { name: "conf.d/10-home.conf" })).toBeInTheDocument();
+    expect(screen.queryByText(/Files not included/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("counts a line OpenSSH cannot read among the problems instead of saying there are none", async () => {
@@ -657,6 +690,25 @@ describe("ConfigExplorer", () => {
     await user.click(screen.getByRole("button", { name: "Create" }));
 
     await waitFor(() => expect(configApi.createFile).toHaveBeenCalledWith("conf.d/30-lab.conf", "# created by sshc\n"));
+  });
+
+  it("どこからもIncludeされていないファイルを作ると、ほかのファイルを開いたあとも一覧から開き直せる", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.createFile).mockImplementation(async (path) => {
+      vi.mocked(configApi.unincludedFiles).mockResolvedValue([path]);
+      return { transactionId: "t2", written: [path], preview: { operation: "config.file_raw", diffs: [] } };
+    });
+    render(<ConfigExplorer />);
+    await user.click(await screen.findByRole("button", { name: "Create file" }));
+    await user.type(screen.getByLabelText("New file path"), "drafts/30-lab.conf");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    await screen.findByLabelText(/File text.*drafts\/30-lab\.conf/);
+
+    await user.click(screen.getByRole("button", { name: "config" }));
+    await screen.findByLabelText(/File text — config/);
+    await user.click(screen.getByRole("button", { name: "drafts/30-lab.conf" }));
+
+    expect(await screen.findByLabelText(/File text.*drafts\/30-lab\.conf/)).toBeInTheDocument();
   });
 
   it.each([

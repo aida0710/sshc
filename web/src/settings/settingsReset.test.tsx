@@ -50,7 +50,7 @@ describe("既定に戻すボタン", () => {
 
     await userEvent.click(await within(region).findByRole("button", resetFontSize));
 
-    expect(within(region).getByLabelText("Font size")).toHaveValue(null);
+    expect(within(region).getByLabelText("Font size")).toHaveValue("");
     expect(saveBar()).not.toBeNull();
     expect(server.document().presets[0]?.terminal?.fontSize).toBe(16);
 

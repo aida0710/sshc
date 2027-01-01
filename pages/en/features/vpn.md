@@ -255,6 +255,8 @@ A directive missing from the table is still refused unless sshc has checked it a
 
 For these the screen names only the line, not the directive: the file holds secrets, so words sshc has not checked are not shown.
 
+Directives such as `block-outside-dns`, `register-dns` and `ip-win32`, which configuration files made for Windows may contain, do not exist in the OpenVPN inside the container (Linux), so they are skipped when connecting.
+
 `setenv` may set only `CLIENT_CERT`, `FORWARD_COMPATIBLE` and `PUSH_PEER_INFO`, which OpenVPN and its servers read, and names starting with `UV_` or `IV_`. Other variables could change how the script sshc has OpenVPN run behaves. A directive behind `setenv opt` is checked as if it were written on its own.
 
 Both the accepted and the refused directives were checked against the OpenVPN 2.6 manual.

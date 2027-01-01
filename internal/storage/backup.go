@@ -76,11 +76,13 @@ func (m *Manager) ReadBackup(path string) ([]byte, error) {
 }
 
 func (m *Manager) validBackupReadPath(path string) bool {
-	if !m.validLoadedWorkspacePath(path) {
-		return false
-	}
-	backupRoot := filepath.Join(m.workspace.StateDir(), backupDirectoryName)
-	relative, ok := nativepath.RelativeBelow(backupRoot, path)
+	return m.validLoadedWorkspacePath(path) && m.workspace.IsBackupPath(path)
+}
+
+// IsBackupPath は、path が世代バックアップの場所（backups/<変更の ID>/ の下）かを返す。backups に
+// ほかのプログラムやユーザーが置いたファイルは、sshc の書いたものではないので含めない。
+func (w *Workspace) IsBackupPath(path string) bool {
+	relative, ok := nativepath.RelativeBelow(filepath.Join(w.StateDir(), backupDirectoryName), path)
 	if !ok {
 		return false
 	}

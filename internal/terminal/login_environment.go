@@ -44,13 +44,18 @@ func LoginEnvironment(environ []string, version, identity string) []string {
 	return append(kept, identityEnvironment(identity, version)...)
 }
 
-// launchingTerminalVariables と launchingTerminalPrefixes は、ターミナルが中のシェルのために
+// launchingTerminalVariables と launchingTerminalPrefixes は、ターミナルや tmux が中のシェルのために
 // 置く変数である。sshcエンジンを起動したターミナルのものが、そのまま継がれてくる。TERMINFO は
 // Ghostty や kitty が自分の terminfo の場所に向けるもので、継ぐと xterm-256color を引けなくなる。
 var launchingTerminalVariables = []string{
 	"COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERM_SESSION_ID", "TERMINAL_EMULATOR", "TERMINFO",
 	"LC_TERMINAL", "LC_TERMINAL_VERSION", "COLORFGBG", "VTE_VERSION", "WINDOWID",
 	"WT_SESSION", "WT_PROFILE_ID",
+	// tmux、screen、Zellij が中のシェルに置く、つないでいるセッションの印である。継ぐと、シェルで実行した tmux は
+	// 入れ子だと判断して断り、ペインの操作は外側の画面に届く。TMUX_TMPDIR や ZELLIJ_CONFIG_DIR のような
+	// ユーザーの設定は残すので、接頭辞ではなく名前を挙げる。screen の WINDOW は一般的な名前で、
+	// ユーザーの変数と見分けられないので残す。
+	"TMUX", "TMUX_PANE", "STY", "ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID",
 	// sshc のターミナルの中で sshcエンジンを起動したときの、そのターミナルのセッションである。
 	SessionIDVariable,
 }

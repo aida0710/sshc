@@ -65,22 +65,13 @@ func (d Dialer) Probe(ctx context.Context, target Target) (Probe, error) {
 // 記録付きで接続する。
 //
 // 手前のホップも認証を要求するが、応答したい問いは「最後のホストに認証できるか」
-// である。手前で止まったなら、それはそのまま失敗として返る。
+// である。手前で止まったなら、止まった踏み台の名前を添えた失敗を返す。添えないと、最後のホストの失敗に見える。
 func (d Dialer) probeChain(
 	ctx context.Context, target Target, authentication *handshakeAuthentication, recorder *methodRecorder,
 ) (*ssh.Client, []io.Closer, error) {
-	var through *jumpHost
-	var opened []io.Closer
-	for _, hop := range target.JumpRoute() {
-		client, err := d.connectOne(ctx, hopConnection{
-			hopDial: hopDial{target: hop, through: through}, prompt: noPrompt, number: 1, count: 1,
-		})
-		if err != nil {
-			closeAll(opened)
-			return nil, nil, err
-		}
-		opened = append(opened, client)
-		through = &jumpHost{client: client, name: connectionTarget(hop)}
+	through, opened, err := d.connectJumpHosts(ctx, target.JumpRoute(), noPrompt, nil)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	if target.Algorithms.Problem != nil {

@@ -23,4 +23,12 @@ describe("nameProblemMessage", () => {
     expect(nameProblemMessage(t, "keyFile", "id_work.pub")).toBe("nameProblem.publicKeyExtension");
     expect(nameProblemMessage(t, "group", "id_work.pub")).toBe("");
   });
+
+  it("双方向制御文字のある名前は、ワークスペースに使用できない", () => {
+    expect(nameProblemMessage(t, "workspace", "ops\u202edunlin")).toBe("nameProblem.bidirectionalControl");
+  });
+
+  it("ゼロ幅接合子でつないだ絵文字は、ワークスペースの名前に使用できる", () => {
+    expect(nameProblemMessage(t, "workspace", "\u{1F469}\u200d\u{1F4BB}")).toBe("");
+  });
 });

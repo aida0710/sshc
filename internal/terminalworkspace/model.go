@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"sshc/internal/validate"
 )
 
 const (
@@ -74,4 +76,14 @@ func normalizeName(name string, builtIn bool) (string, error) {
 		}
 	}
 	return name, nil
+}
+
+// normalizeEnteredName は、ワークスペースを作るときと名前を変えるときに受け取った名前を、normalizeName の規則に
+// 加えて、双方向制御文字が無いことも確かめて返す。保存した名前を読むときは確かめない。読むときに断ると、
+// 双方向制御文字の入った名前を前に保存したファイルで、ワークスペースの一覧も変更もすべて失敗する。
+func normalizeEnteredName(name string, builtIn bool) (string, error) {
+	if validate.HasBidirectionalControl(name) {
+		return "", ErrInvalidName
+	}
+	return normalizeName(name, builtIn)
 }

@@ -1,12 +1,13 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, apiClient } from "../api/client";
 import { LanguageProvider, ShownMachineWording, useTranslate, useLanguage } from "./context";
 import { fakeAndroidBridge } from "../android/fakeAndroidBridge";
 import { en, ja } from "./messages";
 import { detectLocale } from "./locale";
 import { localStorageKeys } from "../ui/browserStorageKeys";
-import { resetSettingsForTests, showRunTargetForTests, updateGlobalSettings } from "../settings/settingsStore";
+import { refreshSettings, resetSettingsForTests, showRunTargetForTests, updateGlobalSettings } from "../settings/settingsStore";
 import { fakeSettingsServer, settingsDocument } from "../testing/settingsServer";
 
 afterEach(() => {
@@ -333,6 +334,28 @@ describe("the synced language", () => {
 
     expect(screen.getByText("locale:ja")).toBeInTheDocument();
     expect(window.localStorage.getItem(localStorageKeys.locale)).toBe("ja");
+  });
+
+  // ロックの前に読んだ設定は、ロック画面でも残っている。ロック中は、設定を書くことも読み直すこともできない。
+  it("ロック画面で選んだ言語は、次に設定を読めるまで画面に残る", async () => {
+    const stored = settingsDocument({ global: { language: "en" } });
+    const locked = new ApiError("vault_locked", 409, null);
+    const write = vi.spyOn(apiClient, "mutate").mockRejectedValue(locked);
+    const read = vi.spyOn(apiClient, "read").mockRejectedValue(locked);
+    resetSettingsForTests(stored);
+    render(<LanguageProvider><Probe /></LanguageProvider>);
+    expect(screen.getByText("locale:en")).toBeInTheDocument();
+
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "to japanese" })); });
+
+    expect(write).toHaveBeenCalledOnce();
+    expect(read).toHaveBeenCalledOnce();
+    expect(screen.getByText("locale:ja")).toBeInTheDocument();
+
+    read.mockResolvedValue(stored);
+    await act(() => refreshSettings());
+
+    expect(screen.getByText("locale:en")).toBeInTheDocument();
   });
 
   it("follows the browser once the settings drop the chosen language, forgetting the copy", async () => {

@@ -99,7 +99,7 @@ function localRootOf(value: string): string {
   return /^[A-Za-z]:\//.test(value) ? value.slice(0, 3) : "/";
 }
 
-export function localParentOf(value: string): string {
+function localParentOf(value: string): string {
   const normalized = value.replace(/\\/g, "/");
   const root = localRootOf(normalized);
   if (normalized === root || normalized === root.replace(/\/$/, "")) return value;

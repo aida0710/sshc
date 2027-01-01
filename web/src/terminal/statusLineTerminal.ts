@@ -53,8 +53,9 @@ export function createStatusLineTerminal(screen: Terminal): StatusLineTerminal {
       const current = terminal();
       if (current.element !== undefined) return;
       current.open(element);
-      // The line takes no input: Tab passes it by, and a click there leaves the typing on the screen.
+      // この行には文字を打てない。Tab で止まらず、スクリーンリーダーには入力欄として出さず、押しても打つ先を画面に残す。
       current.textarea?.setAttribute("tabindex", "-1");
+      current.textarea?.setAttribute("aria-hidden", "true");
       element.addEventListener("mousedown", (event) => {
         event.preventDefault();
         event.stopPropagation();

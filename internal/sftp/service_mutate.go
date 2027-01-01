@@ -117,7 +117,6 @@ func (s Service) replace(
 	remote Remote,
 	target string,
 	source io.Reader,
-	mode fs.FileMode,
 	maxBytes int64,
 	verify func() error,
 ) (written int64, resultErr error) {
@@ -142,6 +141,9 @@ func (s Service) replace(
 		}
 	}()
 
+	if err := hideUnfinishedFile(temporaryFile{remote: remote, path: temporary}); err != nil {
+		return 0, err
+	}
 	written, err = copyContext(ctx, file, source, maxBytes)
 	if err != nil {
 		return written, err
@@ -151,7 +153,7 @@ func (s Service) replace(
 	if closeErr != nil {
 		return written, closeErr
 	}
-	if err := remote.Chmod(temporary, mode.Perm()); err != nil {
+	if err := inheritReplacedAttributes(temporaryFile{remote: remote, path: temporary}, target); err != nil {
 		return written, err
 	}
 	if verify != nil {
@@ -174,5 +176,5 @@ func (s Service) temporaryPath(target string) (string, error) {
 	if _, err := rand.Read(suffix[:]); err != nil {
 		return "", err
 	}
-	return path.Join(path.Dir(target), "."+path.Base(target)+".sshc-"+hex.EncodeToString(suffix[:])+".tmp"), nil
+	return temporarySiblingPath(target, ".sshc-"+hex.EncodeToString(suffix[:])+".tmp"), nil
 }
