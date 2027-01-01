@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"sshc/internal/storage"
 )
@@ -98,13 +99,42 @@ func (manager *launchdServiceManager) definitionSteps() serviceDefinitionSteps {
 	}
 }
 
-// bootoutIfLoaded は、読み込まれている agent を外す。読み込まれていなければ何もしない。
+// bootoutIfLoaded は、読み込まれている agent を外し、その engine が終わるまで待つ。読み込まれていなければ
+// 何もしない。
 func (manager *launchdServiceManager) bootoutIfLoaded(ctx context.Context) error {
 	loaded, err := manager.isLoaded(ctx)
 	if err != nil || !loaded {
 		return err
 	}
-	return manager.run(ctx, "bootout", manager.target())
+	if err := manager.run(ctx, "bootout", manager.target()); err != nil {
+		return err
+	}
+	return manager.waitUntilUnloaded(ctx)
+}
+
+// waitUntilUnloaded は、外した agent が launchd から消えるまで待つ。
+//
+// launchctl bootout は、engine に SIGTERM を送ると、終了を待たずに成功を返す。engine が終わるまで agent は
+// 残り、そのあいだの bootstrap は Input/output error で失敗して、engine が止まったままになる。bootout の
+// --wait は、終わらない engine を上限なしに待つので使わない。
+func (manager *launchdServiceManager) waitUntilUnloaded(ctx context.Context) error {
+	timeout := time.NewTimer(engineReleaseTimeout)
+	defer timeout.Stop()
+	ticker := time.NewTicker(engineReadyPollInterval)
+	defer ticker.Stop()
+	for {
+		loaded, err := manager.isLoaded(ctx)
+		if err != nil || !loaded {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-timeout.C:
+			return fmt.Errorf("the engine stopped by launchctl bootout did not exit within %s", engineReleaseTimeout)
+		case <-ticker.C:
+		}
+	}
 }
 
 func (manager *launchdServiceManager) Status(ctx context.Context) (serviceState, error) {

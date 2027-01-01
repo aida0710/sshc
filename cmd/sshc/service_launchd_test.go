@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"sshc/internal/handoff"
 	"sshc/internal/platform/windowsacl/acltest"
@@ -79,6 +80,84 @@ func TestLaunchdServiceInstallWritesAPlistAndBootstrapsIt(t *testing.T) {
 	if len(runner.calls) != 2 || strings.Join(runner.calls[1], " ") != "bootstrap gui/501 "+manager.plistPath() {
 		t.Fatalf("launchctl calls = %#v", runner.calls)
 	}
+}
+
+// launchdStoppingAnEngine は、engine が終わるまで外した agent を残す launchd を真似る。本物の launchd と同じく、
+// bootout は終了を待たずに成功を返し、agent が残っているあいだの bootstrap は失敗する。
+type launchdStoppingAnEngine struct {
+	// printsUntilGone は、bootout のあと、agent がまだ残っていると答える print の回数である。負の値なら消えない。
+	printsUntilGone int
+	// afterPrintWhileStopping は、engine の終了を待つ print に答えるたびに呼ぶ。nil なら何もしない。
+	afterPrintWhileStopping func()
+	isStopping              bool
+	isGone                  bool
+	bootstraps              int
+}
+
+func (launchd *launchdStoppingAnEngine) Run(_ context.Context, arguments ...string) (serviceCommandResult, error) {
+	switch arguments[0] {
+	case "print":
+		return launchd.print(), nil
+	case "bootout":
+		launchd.isStopping = true
+	case "bootstrap":
+		if !launchd.isGone {
+			return serviceCommandResult{ExitCode: 5, Output: []byte("Bootstrap failed: 5: Input/output error")}, nil
+		}
+		launchd.bootstraps++
+	}
+	return serviceCommandResult{}, nil
+}
+
+func (launchd *launchdStoppingAnEngine) print() serviceCommandResult {
+	if launchd.isStopping && launchd.printsUntilGone == 0 {
+		launchd.isGone = true
+	}
+	if launchd.isGone {
+		return serviceCommandResult{ExitCode: 113, Output: []byte("Could not find service")}
+	}
+	if !launchd.isStopping {
+		return serviceCommandResult{Output: []byte("state = running\n\tpid = 4242\n")}
+	}
+	launchd.printsUntilGone--
+	if launchd.afterPrintWhileStopping != nil {
+		launchd.afterPrintWhileStopping()
+	}
+	return serviceCommandResult{Output: []byte("state = SIGTERMed\n\tpid = 4242\n")}
+}
+
+func TestLaunchdServiceInstallStartsTheNewEngineOnceTheOldOneHasExited(t *testing.T) {
+	launchd := &launchdStoppingAnEngine{printsUntilGone: 2}
+	manager := testLaunchdServiceManager(t, launchd)
+	if err := manager.Install(context.Background(), "/opt/sshc/bin/sshc"); err != nil {
+		t.Fatal(err)
+	}
+	if launchd.bootstraps != 1 {
+		t.Fatalf("the agent was started %d times, want 1", launchd.bootstraps)
+	}
+}
+
+func TestLaunchdServiceInstallStopsWaitingForTheOldEngineWhenCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	launchd := &launchdStoppingAnEngine{printsUntilGone: -1, afterPrintWhileStopping: cancel}
+	manager := testLaunchdServiceManager(t, launchd)
+	if err := manager.Install(ctx, "/opt/sshc/bin/sshc"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("install error = %v, want %v", err, context.Canceled)
+	}
+}
+
+func TestLaunchdServiceInstallReportsAnOldEngineThatNeverExits(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		manager := testLaunchdServiceManager(t, &launchdStoppingAnEngine{printsUntilGone: -1})
+		err := manager.Install(context.Background(), "/opt/sshc/bin/sshc")
+		if err == nil || !strings.Contains(err.Error(), "did not exit within") {
+			t.Fatalf("install error = %v, want the wait for the old engine to give up", err)
+		}
+		if _, err := os.Stat(manager.plistPath()); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("the plist was written while the old engine was still running: %v", err)
+		}
+	})
 }
 
 // systemd の Restart=on-failure と同じく、置き換えや SIGTERM で 0 で終わった engine は起こさない。
@@ -227,8 +306,9 @@ func TestLaunchdServiceRestartAndDisableTouchOnlyTheManagedAgent(t *testing.T) {
 		t.Fatalf("restart call = %q", got)
 	}
 
+	// print（読み込み済み）、bootout、print（agent が消えた）の順に答える。
 	runner.calls = nil
-	runner.results = []serviceCommandResult{{ExitCode: 0}}
+	runner.results = []serviceCommandResult{{ExitCode: 0}, {ExitCode: 0}, {ExitCode: 113, Output: []byte("Could not find service")}}
 	removed, err := manager.Disable(context.Background())
 	if err != nil || !removed {
 		t.Fatalf("disable = %v, %v", removed, err)
