@@ -90,6 +90,10 @@ export function SecretsPanel({
   const [adding, setAdding] = useState(false);
   const [openPanel, setOpenPanel] = useState<{ rowId: string; panel: RowPanel } | null>(null);
   const [pendingDeletion, setPendingDeletion] = useState<PendingDeletion | null>(null);
+  // savedCounts は、行の id ごとの、編集を保存した回数である。行の key に足して、保存のたびに行を作り直す。名前を
+  // 変えずにシークレットだけを変えたワンタイムパスワードの行は、作り直さないと、前のシークレットのコードを期限まで
+  // 出し続ける。
+  const [savedCounts, setSavedCounts] = useState<Readonly<Record<string, number>>>({});
   // editDirty is whether the open edit panel has changes not saved yet; opening another or leaving drops them.
   const [editDirty, setEditDirty] = useState(false);
   const draftDiscard = useDraftDiscardConfirmation({
@@ -229,7 +233,7 @@ export function SecretsPanel({
                 const panel = openPanel?.rowId === row.id ? openPanel.panel : null;
                 return (
                   <CredentialRow
-                    key={row.id}
+                    key={`${row.id}:${savedCounts[row.id] ?? 0}`}
                     row={row}
                     keyHostUsageComplete={credentialList.keyHostUsageComplete}
                     panel={panel}
@@ -241,6 +245,7 @@ export function SecretsPanel({
                         api={api}
                         onSaved={(list) => {
                           setCredentialList(list);
+                          setSavedCounts((current) => ({ ...current, [row.id]: (current[row.id] ?? 0) + 1 }));
                           setError("");
                           setOpenPanel(null);
                           showToast(t("draft.saved"), { tone: "success" });

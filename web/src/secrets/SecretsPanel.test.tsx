@@ -245,6 +245,30 @@ describe("SecretsPanel", () => {
     expect(screen.getByText("333 333")).toBeVisible();
   });
 
+  it("ワンタイムパスワードのシークレットだけを変えて保存すると、新しいシークレットのコードに変わる", async () => {
+    const user = userEvent.setup();
+    const codesOfFormerSecret = { previous: "111111", current: "222222", next: "333333", periodSeconds: 30, remainingSeconds: 17 };
+    const saved = {
+      credentials: [{ kind: "totp", name: "production-otp", uses: ["bastion"], hosts: ["bastion"] }],
+      dedicatedKeyPassphrases: [], keyHostUsageComplete: true,
+    };
+    const api = buildApi({
+      totpCodes: vi.fn().mockResolvedValueOnce(codesOfFormerSecret).mockResolvedValue({ ...codesOfFormerSecret, current: "555555" }),
+      updateCredential: vi.fn().mockResolvedValue(saved),
+    });
+    render(<SecretsPanel api={api} kind="totp" />);
+    expect(await screen.findByText("222 222")).toBeVisible();
+
+    const menu = await openRowMenu(user, "production-otp");
+    await user.click(within(menu).getByRole("menuitem", { name: "Edit" }));
+    const form = await screen.findByRole("region", { name: "Edit one-time password" });
+    await user.type(await within(form).findByLabelText("Setup key or otpauth URI"), "2");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("555 555")).toBeVisible();
+    expect(screen.queryByText("222 222")).not.toBeInTheDocument();
+  });
+
   it("takes a one-time password off a host from the row's assigned hosts", async () => {
     const user = userEvent.setup();
     const api = buildApi();
