@@ -28,7 +28,8 @@ function configuredPathInSSHDirectory(detail: HostDetail): string | null {
   const value = values[0];
   if (values.length !== 1 || value === undefined || !value.startsWith(sshDirectory)) return null;
   const path = value.slice(sshDirectory.length);
-  if (path.includes("%") || path.includes("${")) return null;
+  // 「\」は、Windows ではフォルダの区切りになる。一覧の「/」の区切りとは比べられない。
+  if (path.includes("%") || path.includes("${") || path.includes("\\")) return null;
   const segments = path.split("/");
   if (segments[0] === stateDirectory || segments.some((segment) => ["", ".", ".."].includes(segment))) return null;
   return path;

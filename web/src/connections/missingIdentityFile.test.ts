@@ -56,6 +56,7 @@ describe("isIdentityFileMissing", () => {
     { situation: "接続するまで決まらないパス", identityFile: "~/.ssh/id_%h" },
     { situation: "環境変数を含むパス", identityFile: "~/.ssh/${ROLE}" },
     { situation: "途中で上のフォルダへ戻るパス", identityFile: "~/.ssh/../keys/id_gone" },
+    { situation: "「\\」で区切ったパス", identityFile: "~/.ssh/keys\\work\\id_gone" },
     { situation: "一覧が読まない状態フォルダの中", identityFile: "~/.ssh/sshc/id_gone" },
     { situation: "none", identityFile: "none" },
   ])("$situationを指定しても、無いとはみなさない", ({ identityFile }) => {
