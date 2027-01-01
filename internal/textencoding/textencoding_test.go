@@ -89,6 +89,41 @@ func TestWrapperPreservesTransportCapabilities(t *testing.T) {
 	}
 }
 
+func TestAnExpiredReadReturnsBeforeTheRestOfTheCharacterArrives(t *testing.T) {
+	// 「受」は 8E F3。1バイト目のあとで読み取りの期限が切れ、2バイト目はその後に届く。
+	raw := &expiringStream{reads: [][]byte{{0x8e}, nil, {0xf3}}}
+	wrapped, err := textencoding.Wrap(raw, textencoding.ShiftJIS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := wrapped.(interface{ SetReadTimeout(time.Duration) error }).SetReadTimeout(time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if raw.timeout != time.Second {
+		t.Fatalf("read timeout = %s, want %s", raw.timeout, time.Second)
+	}
+	buffer := make([]byte, 16)
+	if count, err := wrapped.Read(buffer); count != 0 || err != nil {
+		t.Fatalf("the expired Read returned %q, %v", buffer[:count], err)
+	}
+	if count, err := wrapped.Read(buffer); string(buffer[:count]) != "受" || err != nil {
+		t.Fatalf("the next Read returned %q, %v", buffer[:count], err)
+	}
+	if count, err := wrapped.Read(buffer); count != 0 || err != io.EOF {
+		t.Fatalf("the Read after the end returned %q, %v", buffer[:count], err)
+	}
+}
+
+func TestWrappingAStreamWithoutReadTimeoutsDoesNotClaimThem(t *testing.T) {
+	wrapped, err := textencoding.Wrap(&memoryStream{}, textencoding.ShiftJIS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, claims := wrapped.(interface{ SetReadTimeout(time.Duration) error }); claims {
+		t.Fatal("the wrapper claims read timeouts that the stream does not have")
+	}
+}
+
 var legacyEncodings = []textencoding.Name{textencoding.ShiftJIS, textencoding.EUCJP, textencoding.ISO2022JP}
 
 // typedWithUnsupportedCharacters は、どの文字コードにもそのままでは無い文字（波ダッシュ、マイナス、
@@ -200,5 +235,26 @@ func (stream *capableStream) Flush() error {
 }
 func (stream *capableStream) SetWindowSize(width, height uint16) error {
 	stream.width, stream.height = width, height
+	return nil
+}
+
+// expiringStream は、reads を順に返す。nil の要素は、読み取りの期限が切れたことを表す。
+type expiringStream struct {
+	memoryStream
+	reads   [][]byte
+	timeout time.Duration
+}
+
+func (stream *expiringStream) Read(buffer []byte) (int, error) {
+	if len(stream.reads) == 0 {
+		return 0, io.EOF
+	}
+	next := stream.reads[0]
+	stream.reads = stream.reads[1:]
+	return copy(buffer, next), nil
+}
+
+func (stream *expiringStream) SetReadTimeout(timeout time.Duration) error {
+	stream.timeout = timeout
 	return nil
 }

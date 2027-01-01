@@ -65,7 +65,14 @@ func codec(name Name) (encoding.Encoding, error) {
 
 // DecodeReader exposes remote bytes as UTF-8.
 func DecodeReader(source io.Reader, name Name) (io.Reader, error) {
-	return readThrough(source, name, decoder)
+	selected, err := codec(name)
+	if err != nil {
+		return nil, err
+	}
+	if selected == nil {
+		return source, nil
+	}
+	return newDecodingReader(source, decoder(selected)), nil
 }
 
 // EncodeReader は、手元の UTF-8 を接続先の文字コードにして返す。文字コードに無い文字では
@@ -151,7 +158,29 @@ func wrap(stream io.ReadWriteCloser, name Name, encoder chooseTransformer) (io.R
 	if err != nil {
 		return nil, err
 	}
-	return &convertedStream{raw: stream, reader: reader, writer: writer}, nil
+	converted := &convertedStream{raw: stream, reader: reader, writer: writer}
+	if limited, ok := stream.(readTimeoutSetter); ok {
+		return &readTimeoutStream{convertedStream: converted, limited: limited}, nil
+	}
+	return converted, nil
+}
+
+// readTimeoutSetter は、次の Read を待つ長さを決められるストリーム。0 で期限を外す。
+// 期限が切れた Read は (0, nil) を返す。
+type readTimeoutSetter interface {
+	SetReadTimeout(time.Duration) error
+}
+
+// readTimeoutStream は、変換前のストリームが SetReadTimeout を持つときの convertedStream である。
+// streamrun は SetReadTimeout の有無で、出力が止んだかを確かめられる相手かを決める。持たない相手で
+// 何もしない SetReadTimeout を見せると、確かめられると取り違えるので、型を分ける。
+type readTimeoutStream struct {
+	*convertedStream
+	limited readTimeoutSetter
+}
+
+func (stream *readTimeoutStream) SetReadTimeout(timeout time.Duration) error {
+	return stream.limited.SetReadTimeout(timeout)
 }
 
 type convertedStream struct {
