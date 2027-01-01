@@ -113,7 +113,7 @@ sshc service status
 sshc vault unlock
 ```
 
-`sshc service install`は`~/Library/LaunchAgents/io.github.aida0710.sshc.plist`を0600で原子的に作成し、現在のGUIユーザードメインへ`launchctl bootstrap`で登録します。launchdのPID、sshc handoffのPID、status APIが一致してから成功を返します。再登録時は既存のsshc管理エージェントを`bootout`してから新しい定義を読み込みます。plistは`KeepAlive`の`SuccessfulExit`を`false`に設定し、systemdの`Restart=on-failure`と同じく、`sshc engine`が0以外で終了した場合だけ再起動します。`sshc engine --replace`による置き換えやSIGTERMで0で終了した場合は再起動しないため、エージェントに戻すには`sshc service install`を再実行します。
+`sshc service install`は`~/Library/LaunchAgents/io.github.aida0710.sshc.plist`を0600で原子的に作成し、現在のGUIユーザードメインへ`launchctl bootstrap`で登録します。launchdのPID、sshc handoffのPID、status APIが一致してから成功を返します。再登録時は既存のsshc管理エージェントを`bootout`し、そのsshcエンジンが終了してから新しい定義を読み込みます。plistは`KeepAlive`の`SuccessfulExit`を`false`に設定し、systemdの`Restart=on-failure`と同じく、`sshc engine`が0以外で終了した場合だけ再起動します。`sshc engine --replace`による置き換えやSIGTERMで0で終了した場合は再起動しないため、エージェントに戻すには`sshc service install`を再実行します。
 
 plistは`sshc engine --background`を起動します。launchdは、行き先を書いていないエージェントの出力を捨てるためです。sshcエンジンは同じプロセスのまま、出力を`~/.ssh/sshc/logs/engine.log`へ書きます。
 
