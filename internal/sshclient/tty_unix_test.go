@@ -5,7 +5,6 @@ package sshclient_test
 import (
 	"context"
 	"testing"
-	"time"
 
 	"sshc/internal/localterminal/localterminaltest"
 	"sshc/internal/sshclient"
@@ -19,19 +18,11 @@ func TestAttachTellsTheRemoteTheSizeOfTheTerminalItDrawsOn(t *testing.T) {
 	want := terminal.Size{Cols: 132, Rows: 43}
 	output := localterminaltest.Open(t, want)
 
+	// 先に終わらせておくと、Attach は大きさを伝えたあと、入力を待たずに戻る。
 	process := newFakeProcess(terminal.ExitInfo{})
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		if _, err := sshclient.Attach(context.Background(), process, input, output); err != nil {
-			t.Errorf("Attach = %v", err)
-		}
-	}()
 	process.finish()
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
-		t.Fatal("Attach kept waiting after the session ended")
+	if _, err := sshclient.Attach(context.Background(), process, input, output); err != nil {
+		t.Fatal(err)
 	}
 
 	if _, sizes := process.recorded(); len(sizes) != 1 || sizes[0] != want {
