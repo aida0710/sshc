@@ -211,14 +211,13 @@ export function App({
     openPalette,
     openPaletteFromNavigation,
   } = useShellLayers({ mobileLayout, ready: state === "ready", section, onBackWithoutLayer: goBackOnAndroid });
-  // On the top of Home, Back leaves the app: Android takes it there and draws its own way home (backOwnership.ts).
-  // Anywhere else, a Back that goes to another page shrinks the page under the finger (backGestureMotion.ts).
+  // Home の一番上では、「戻る」でアプリを離れる（backOwnership.ts）。ロック画面など、区画の代わりに出す画面でも同じに
+  // する。ページが受け取ると、見えていない区画の履歴が戻り、ロックのあいだ残しておく下書きも捨てられる。
+  // ほかの所でページを移る「戻る」は、指に合わせてページを縮める（backGestureMotion.ts）。
   const onTopOfHome = location.pathname === "/" && location.search === "";
-  useBackOwnership(onTopOfHome);
-  const backMovesPage = useCallback(
-    () => state === "ready" && !onTopOfHome && !somethingForBackToClose(),
-    [state, onTopOfHome],
-  );
+  const backLeavesApp = state !== "ready" || onTopOfHome;
+  useBackOwnership(backLeavesApp);
+  const backMovesPage = useCallback(() => !backLeavesApp && !somethingForBackToClose(), [backLeavesApp]);
   useBackGestureMotion(backMovesPage);
 
   // Android's Back once nothing is left to close: Home from the top of a section, one step back inside one
