@@ -9,8 +9,8 @@ const planFailureMessages: CodeMessages = {
 };
 
 // connectionFailureMessages は、接続できなかった理由の code（sshcエンジンの internal/httpserver/sshconnect.go の
-// connectProblem と knownConnectFailure）の文である。ターミナルの接続と同じ文で言う。自動再接続やターミナルの表示に
-// 触れる文はこの画面に当てはまらないので、rk. の文に分ける。
+// connectProblem と knownConnectFailure、remotekey.go の remoteKeyProblem）の文である。ターミナルの接続と同じ文で言う。
+// 自動再接続やターミナルの表示に触れる文はこの画面に当てはまらないので、rk. の文に分ける。
 const connectionFailureMessages: CodeMessages = {
   alias_unresolvable: "terminal.unresolvable",
   jump_depth_exceeded: "terminal.jumpDepthExceeded",
@@ -26,6 +26,7 @@ const connectionFailureMessages: CodeMessages = {
   key_passphrase_required: "terminal.keyPassphraseRequired",
   authentication_unavailable: "terminal.authenticationUnavailable",
   authentication_rejected: "rk.authenticationRejected",
+  prompt_unavailable: "rk.promptUnavailable",
   proxy_authentication_required: "rk.proxyAuthenticationRequired",
   connect_refused: "terminal.connectRefused",
   connect_timed_out: "terminal.connectTimedOut",

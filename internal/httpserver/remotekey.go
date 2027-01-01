@@ -13,6 +13,7 @@ import (
 	"sshc/internal/platform"
 	"sshc/internal/remotekey"
 	"sshc/internal/session"
+	"sshc/internal/sshclient"
 	"sshc/internal/validate"
 )
 
@@ -90,6 +91,10 @@ func remoteKeyProblem(c *echo.Context, err error) error {
 	}
 	if code, known := knownConnectFailure(err); known {
 		return problem(c, http.StatusUnprocessableEntity, code)
+	}
+	// 保存した値が拒否された失敗も ErrPromptUnavailable として見分けられるので、拒否（connectProblem）より後に見る。
+	if errors.Is(err, sshclient.ErrPromptUnavailable) {
+		return problem(c, http.StatusUnprocessableEntity, "prompt_unavailable")
 	}
 	return unexpectedProblem(c, "registration_failed", err)
 }

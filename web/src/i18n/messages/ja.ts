@@ -3370,6 +3370,8 @@ export const ja = {
     "接続先のホスト鍵が変更されています。変更された理由を確認し、Known Hostsで古い鍵を削除してから、やり直してください。",
   "rk.authenticationRejected":
     "サーバーが認証を拒否しました。登録中はパスワードなどの入力を求めません。使用する鍵を確認するか、Vaultに保存したパスワードを接続先に割り当ててから、やり直してください。",
+  "rk.promptUnavailable":
+    "サーバーがパスワードなどの入力を要求しました。登録中は入力できないため、Connectionsで接続先を開き、［基本］でパスワードまたはワンタイムパスワードを設定してから、やり直してください。",
   "rk.proxyAuthenticationRequired":
     "ProxyCommandの認証が必要です。ターミナルでこの接続先に接続し、案内に従ってログインしてから、やり直してください。",
   "rk.vpnRouteRefused":

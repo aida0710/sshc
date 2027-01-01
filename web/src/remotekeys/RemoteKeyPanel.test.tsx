@@ -330,6 +330,7 @@ describe("RemoteKeyPanel", () => {
   it.each([
     ["host_key_unknown", 422, "The key was not registered. The host key is not in known_hosts. Add it in Known Hosts, then try again."],
     ["known_hosts_symlink", 422, "The key was not registered. The host key could not be saved because known_hosts is a symbolic link."],
+    ["prompt_unavailable", 422, "The key was not registered. The server asked for a password or code, which cannot be entered during registration."],
     ["connect_refused", 422, "The key was not registered. The connection was refused."],
     ["registration_failed", 500, "The key was not registered. The remote host was left as it was."],
   ])("登録できなかった理由（%s）を、内部のcodeではなく文で伝える", async (code, status, message) => {

@@ -3383,6 +3383,8 @@ export const en = {
     "The host key changed. Find out why it changed, delete the old key in Known Hosts, then try again.",
   "rk.authenticationRejected":
     "The server rejected authentication. Registration never asks for a password. Check the key it uses, or assign a password saved in the Vault to this connection, then try again.",
+  "rk.promptUnavailable":
+    "The server asked for a password or code, which cannot be entered during registration. Open the connection in Connections, set its password or one-time password on the Basic tab, then try again.",
   "rk.proxyAuthenticationRequired":
     "The ProxyCommand needs authentication. Connect to this host in a terminal, follow the login instructions, then try again.",
   "rk.vpnRouteRefused":

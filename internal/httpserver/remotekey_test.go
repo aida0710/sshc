@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -286,6 +287,9 @@ func TestRemoteKeyRegisterSaysWhyItCouldNotConnect(t *testing.T) {
 	}{
 		{sshclient.ErrHostKeyUnknown, "host_key_unknown"},
 		{sshclient.ErrAuthenticationRejected, "authentication_rejected"},
+		// 保存したパスワードを拒否された失敗は、入力を求められない失敗でもある。保存していない場合と区別する。
+		{errors.Join(sshclient.ErrAuthenticationRejected, sshclient.ErrPromptUnavailable), "authentication_rejected"},
+		{sshclient.ErrPromptUnavailable, "prompt_unavailable"},
 		{&net.DNSError{Err: "no such host", Name: "r100", IsNotFound: true}, "connect_host_not_found"},
 		{context.DeadlineExceeded, "connect_timed_out"},
 	} {
