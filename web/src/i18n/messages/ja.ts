@@ -3380,8 +3380,8 @@ export const ja = {
   "rk.remoteRuns":
     "接続先で次のコマンドを実行し、鍵を標準入力へ渡します：",
   "rk.remoteCommandLabel": "リモートコマンド",
-  "rk.connectingRuns": "接続時にリモートコマンドが実行されます",
-  "rk.acknowledgeRuns": "実行されるリモートコマンドを確認しました",
+  "rk.connectingRuns": "接続時に{shownMachine}でコマンドが実行されます",
+  "rk.acknowledgeRuns": "実行されるコマンドを確認しました",
   "rk.manualHeading":
     "sshcからこの接続先へ鍵を登録できません。次の手順を手動で実行してください：",
   "rk.finished": "登録が完了しました",

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RemoteKeyPanel } from "./RemoteKeyPanel";
 import { ApiError } from "../api/client";
+import { LanguageProvider } from "../i18n/context";
 import type { RemoteKeyPlan, RemoteKeysApi } from "./api";
 import type { KeysApi } from "../keys/api";
 
@@ -347,6 +348,19 @@ describe("RemoteKeyPanel", () => {
         actionToken: plan.actionToken,
       }),
     );
+  });
+
+  it("接続時に実行されるコマンドを、接続先ではなくクライアントで実行するものとして確認する", async () => {
+    const user = userEvent.setup();
+    const api = buildApi({ plan: vi.fn().mockResolvedValue({ ...plan, executableDirectives: [proxyCommand] }) });
+    render(<LanguageProvider initial="ja"><RemoteKeyPanel api={api} keys={buildKeys()} hosts={["bastion"]} /></LanguageProvider>);
+    await waitFor(() => expect(screen.getByLabelText("~/.sshの公開鍵")).toHaveValue("key-pub"));
+    await user.click(screen.getByRole("checkbox", { name: "bastion" }));
+    await user.click(screen.getByRole("button", { name: "登録内容を確認" }));
+
+    const confirmation = await screen.findByRole("region", { name: "リモート登録の確認" });
+    expect(within(confirmation).getByRole("heading", { name: "接続時にクライアントでコマンドが実行されます" })).toBeVisible();
+    expect(within(confirmation).getByLabelText("実行されるコマンドを確認しました")).toBeVisible();
   });
 
   it("says the plan failed, without the refusal's internal code, and never offers a confirmation", async () => {
