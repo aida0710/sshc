@@ -22,6 +22,9 @@ var modifierTargets = []string{"cell_id", "path"}
 
 // modifierLines は、Summary にも書く中身にも入らないが、呼び出しが何に対して何をするかを変える入力を、
 // 「項目: 値」の行にして返す。無ければ ""。summarized は Summary にした値で、同じ値は繰り返さない。
+//
+// 画面の許可のカードは、コマンドの後ろに続く行を、項目の名前で見分けて別の枠に出す。項目を足すときは、
+// web/src/conversation/toolCallModifiers.ts にも足す。
 func modifierLines(input map[string]json.RawMessage, summarized string) string {
 	var lines []string
 	for _, key := range modifierSwitches {

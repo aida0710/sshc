@@ -3,6 +3,7 @@ import type { PermissionScreenSubject } from "./claudeCodePermissionScreen";
 import type { ConversationToolCall } from "./conversationBlocks";
 import { revealInvisibleCharacters } from "../ui/unicodeFormatCharacters";
 import { ProposedPlan } from "./ProposedPlan";
+import { separateModifiers } from "./toolCallModifiers";
 import { summaryStartsDetail } from "./toolCallTarget";
 import { ToolCallDetail } from "./ToolCallDetail";
 
@@ -35,7 +36,9 @@ export function PermissionSubject({ call, message, screenSubject }: { call: Conv
   if (call?.plan !== undefined) return <ProposedPlan plan={call.plan} />;
   const asked = call ?? { summary: message, detail: "", detailKind: "plain" as const };
   const summary = revealInvisibleCharacters(asked.summary);
-  const detail = revealInvisibleCharacters(asked.detail);
+  const { input, modifiers } = separateModifiers(asked);
+  const detail = revealInvisibleCharacters(input);
+  const shownModifiers = revealInvisibleCharacters(modifiers);
   // Summary の1行に収まらない値の全体が Detail にあるときは、同じ行を2度出さない。
   const summaryRepeated = summaryStartsDetail(asked);
   return (
@@ -46,7 +49,9 @@ export function PermissionSubject({ call, message, screenSubject }: { call: Conv
           <ToolCallDetail detail={detail} kind={asked.detailKind} className={inputBlock} />
         </>
       )}
-      {summary === asked.summary && detail === asked.detail ? null : <p className="mt-1.5 text-xs text-notice-ink">{t("conversation.invisibleCharactersShown")}</p>}
+      {/* 枠は中でスクロールする。同じ枠に続けると、長いコマンドでは指定が隠れ、気付かずに許可してしまう。 */}
+      {modifiers === "" ? null : <pre className={inputBlock}>{shownModifiers}</pre>}
+      {summary === asked.summary && detail === input && shownModifiers === modifiers ? null : <p className="mt-1.5 text-xs text-notice-ink">{t("conversation.invisibleCharactersShown")}</p>}
     </>
   );
 }
