@@ -367,6 +367,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
       {status.configured ? (
         <SyncExclusionsPanel
           api={api}
+          lastSyncedAt={status.lastSyncedAt}
           onSaved={() => {
             void refreshPushDraft();
           }}

@@ -2848,6 +2848,8 @@ export const ja = {
   "sync.exclusions.invalid": "除外ルールの書式が正しくありません。",
   "sync.exclusions.loadFailed": "同期対象を読み込めませんでした。",
   "sync.exclusions.saveFailed": "除外設定を保存できませんでした。",
+  "sync.exclusions.changedSinceRead":
+    "表示したあとに除外ルールが変更されたため、保存していません。［変更を破棄］で最新のルールを表示してから、もう一度変更してください。",
   "sync.setup.check": "接続を確認",
   "sync.setup.empty": "接続できました。このパスには同期データがありません。",
   "sync.setup.existing": "既存の同期データが見つかりました。",

@@ -2850,6 +2850,8 @@ export const en = {
   "sync.exclusions.invalid": "The exclusion rules are not valid.",
   "sync.exclusions.loadFailed": "Could not load the synchronization files.",
   "sync.exclusions.saveFailed": "Could not save the exclusion rules.",
+  "sync.exclusions.changedSinceRead":
+    "The exclusion rules changed after they were shown, so nothing was saved. Use Discard changes to show the latest rules, then make your change again.",
   "sync.setup.check": "Check connection",
   "sync.setup.empty": "Connected. This path has no sync data.",
   "sync.setup.existing": "Existing sync data was found.",
