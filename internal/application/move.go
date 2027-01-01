@@ -20,6 +20,13 @@ func blockExtent(file *config.File, block config.Block) (start, end int) {
 	return ClampToRegion(file, file.CommentRun(block.Header), file.CommentRun(block.End))
 }
 
+// commentStart は、行番号 header の見出しに付くコメントの最初の行である。コメントが無ければ header を返す。生成領域のすぐ下の
+// 見出しでは、領域の終わりの行もコメントの形をしているが、見出しに付くコメントには含めない。
+func commentStart(file *config.File, header int) int {
+	start, _ := ClampToRegion(file, file.CommentRun(header), header)
+	return start
+}
+
 // ExtractHostBlock は alias を宣言するブロックを取り除き、その行を返す。
 func ExtractHostBlock(file *config.File, alias string) ([]config.Line, error) {
 	block, ok := FindHostBlock(file, alias)

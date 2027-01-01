@@ -376,7 +376,7 @@ func SetHostComment(file *config.File, block config.Block, text string) error {
 	if block.Kind != config.BlockHost || block.Header < 0 || block.Header >= len(file.Lines) {
 		return ErrHostNotFound
 	}
-	start := file.CommentRun(block.Header)
+	start := commentStart(file, block.Header)
 	indent := file.Lines[block.Header].Indent
 	replacement := config.RenderComment(text, indent, blockEnding(file, block))
 
