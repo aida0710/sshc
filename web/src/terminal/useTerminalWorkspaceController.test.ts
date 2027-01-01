@@ -225,7 +225,7 @@ describe("useTerminalWorkspaceController", () => {
       section: "Files",
       navigate,
       closeNavigation: () => undefined,
-    }), { initialProps: { runTarget: "mirage" as string | null, list: [session("m1")] } });
+    }), { initialProps: { runTarget: "mirage", list: [session("m1")] } });
     await waitFor(() => expect(result.current.activeSessionId).toBe("m1"));
     let opening: Promise<unknown> = Promise.resolve();
     act(() => { opening = start(result.current); });

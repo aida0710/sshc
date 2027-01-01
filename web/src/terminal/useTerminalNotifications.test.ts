@@ -254,7 +254,7 @@ describe("useTerminalNotifications", () => {
           activeSessionId: null, listReceived: listed.listReceived, runTarget: engine, others: noOthers, t: translate, openNotifiedSession,
         });
         return { listed, unread };
-      }, { initialProps: { engine: "mirage" as string | null } });
+      }, { initialProps: { engine: "mirage" } });
       await waitFor(() => expect(result.current.listed.listReceived).toBe(true));
       answerOfMirage = async () => listing(notified(1));
       await act(async () => { await result.current.listed.refresh(); });
