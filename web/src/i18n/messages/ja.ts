@@ -4053,7 +4053,7 @@ export const ja = {
   "keys.unreadableHeading": "内容を確認できなかったファイル",
   "keys.unreadableNote":
     "これらは~/.sshの中にあり、上の表には含まれていません。これらに対して何も変更していません。",
-  "keys.unresolvedHeading": "存在しない鍵を参照している設定エントリ",
+  "keys.unresolvedHeading": "場所を確認していない鍵の設定",
   "keys.agentHeading": "ssh-agent",
   "keys.agentEmpty": "ssh-agentに接続できましたが、鍵は登録されていません。",
   "keys.agentIdentitiesCaption": "ssh-agentに登録されている鍵",

@@ -928,6 +928,7 @@ describe("KeysScreen", () => {
     expect(
       await screen.findByText("IdentityFile id_relative — config:14 (a relative path, so its location is unknown)"),
     ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Key settings sshc did not check" })).toBeInTheDocument();
   });
 
   it("shows a certificate's principals and marks one that has run out", async () => {

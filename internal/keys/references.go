@@ -3,6 +3,7 @@ package keys
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 
 	"sshc/internal/config"
 	"sshc/internal/effective"
@@ -99,14 +100,20 @@ func matchDirective(keyword string) (string, bool) {
 	return "", false
 }
 
+// noKeyFile は、IdentityFile と CertificateFile に書く「鍵のファイルを使わない」という指定である。
+// OpenSSH は大文字と小文字を区別しない。
+const noKeyFile = "none"
+
 // record は、ディレクティブの値ひとつが指すファイルを解決し、索引に記録する。
 func (index *ReferenceIndex) record(workspace *storage.Workspace, reference Reference) {
 	directive, value, configPath, line := reference.Directive, reference.Value, reference.ConfigPath, reference.Line
 	if directive == "IdentityAgent" {
+		// 値は ssh-agent のソケットで、鍵のファイルではない。鍵の参照にも、場所を決められない鍵にも数えない。
 		index.agent = append(index.agent, reference)
-		if value == "none" || value == "SSH_AUTH_SOCK" {
-			return
-		}
+		return
+	}
+	if strings.EqualFold(value, noKeyFile) {
+		return
 	}
 
 	// Home に対して展開し、Root に対して比較する。~/.ssh がリンク経由で到達される

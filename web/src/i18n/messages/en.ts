@@ -4062,8 +4062,7 @@ export const en = {
   "keys.unreadableHeading": "Files this scan could not classify",
   "keys.unreadableNote":
     "These are inside ~/.ssh and are missing from the table above. Nothing was changed about them.",
-  "keys.unresolvedHeading":
-    "Configuration entries pointing at a key that is not there",
+  "keys.unresolvedHeading": "Key settings sshc did not check",
   "keys.agentHeading": "ssh-agent",
   "keys.agentEmpty": "ssh-agent is reachable, but no keys are registered.",
   "keys.agentIdentitiesCaption": "Keys registered with ssh-agent",
