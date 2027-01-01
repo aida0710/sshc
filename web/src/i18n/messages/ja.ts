@@ -2662,7 +2662,7 @@ export const ja = {
   "notice.group_member_missing":
     "このグループのメンバーに対応するHostブロックが設定にありません。",
   "refusal.directory_not_empty":
-    "フォルダが空ではありません。先に中のファイルを削除してください。ファイルを削除すると、そのファイルを直接参照するInclude行も削除されます。",
+    "フォルダが空ではありません。先に中のファイルを削除してください。ファイルを削除すると、そのファイルを直接参照するIncludeの指定も削除されます。",
   "refusal.not_a_directory": "指定したパスはフォルダではなくファイルです。",
   "refusal.group_is_declared":
     "{detail}は宣言済みのグループです。Connectionsのグループの「…」から名前の変更や削除をしてください。中の接続先、接続先の既定値、鍵も一緒に移動します。",
@@ -3428,7 +3428,7 @@ export const ja = {
   "explorer.confirmDelete": "削除する",
   "explorer.cancelDelete": "キャンセル",
   "explorer.deleteIsRecoverable":
-    "削除すると、このファイルを直接参照するInclude行も削除します。バックアップは保存されるため、履歴から復元できます。",
+    "削除すると、このファイルを直接参照するIncludeの指定も削除します。バックアップは保存されるため、履歴から復元できます。",
   "explorer.newFileNote":
     "新しいファイルをOpenSSHに読み込ませるには、~/.ssh/configのIncludeから参照してください。接続をグループ間で移動するには、［Connections］を使用します。",
   "configDiagnostic.includeNoMatch": "Includeに一致するファイルがありません：{detail}（{where}）",
@@ -3927,7 +3927,7 @@ export const ja = {
   "host.primaryGroup": "所属グループ",
   "host.groupNone": "なし",
   "host.groupNoneMeans":
-    "「なし」を選ぶと接続は~/.ssh/configの末尾へ戻ります。",
+    "「なし」を選ぶと、接続先は~/.ssh/configへ戻ります。",
   "host.moveToGroup": "このグループへ移動",
   "host.comment": "コメント",
   "host.commentNote":

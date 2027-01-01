@@ -3442,7 +3442,7 @@ export const en = {
   "explorer.confirmDelete": "Delete it",
   "explorer.cancelDelete": "Keep it",
   "explorer.deleteIsRecoverable":
-    "Deleting this file also removes Include lines that directly reference it. A backup is kept so the file can be restored from History.",
+    "Deleting this file also removes it from the Include lines that directly reference it. A backup is kept so the file can be restored from History.",
   "explorer.newFileNote":
     "To make OpenSSH read a new file, reference it with an Include directive in ~/.ssh/config. Move connections between groups on the Connections screen.",
   "configDiagnostic.includeNoMatch": "No file matches this Include: {detail} ({where})",
@@ -3938,7 +3938,7 @@ export const en = {
   "host.primaryGroup": "Primary group",
   "host.groupNone": "None",
   "host.groupNoneMeans":
-    "Choosing none moves the connection back into ~/.ssh/config, at the end of the file.",
+    "Choosing none moves the connection back into ~/.ssh/config.",
   "host.moveToGroup": "Move to this group",
   "host.comment": "Comment",
   "host.commentNote":
