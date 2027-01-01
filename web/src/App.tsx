@@ -157,7 +157,6 @@ export function App({
   // 残した下書きは、ロックを解除して開いた画面にだけ戻す。
   useEffect(() => releaseHeldDrafts, [section]);
   usePreloadedSectionPages(state === "ready");
-  const handoffs = useSectionHandoffs({ navigate, navigateLocation });
   // Choosing another engine makes its screens anew. A screen with an unsaved draft is asked first, as when leaving it
   // for the terminal.
   const mayChangeEngine = useCallback(() => mayLeaveFor("Terminal"), [mayLeaveFor]);
@@ -166,6 +165,7 @@ export function App({
   const runTargets = useRunTargets({
     translate: t, enabled: state === "ready", localVersion: version, mayChange: mayChangeEngine, otherSessionsShown: sessionListGrouping === "status",
   });
+  const handoffs = useSectionHandoffs({ runTarget: runTargets.selected, navigate, navigateLocation });
   // 設定はエンジンが使えるようになってから読む。画面は、選んでいるリモートセッションのエンジンの設定（キー設定の
   // プリセットも）で描く。アプリの枠は設定を待つ（settingsLoaded）ので、既定の幅や表示で先に開かない。
   usePresetLibrarySync(state === "ready");
