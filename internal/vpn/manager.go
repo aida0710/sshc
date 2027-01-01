@@ -369,7 +369,7 @@ func (manager *Manager) startLocked(
 		manager.stopContainer(ctx, name)
 	}
 	if err := manager.openRoute(ctx, route, secrets); err != nil {
-		// 取り消しと停止で打ち切った起動は失敗ではない。待っている起動は、これまでどおり起動する。
+		// 取り消しと停止で打ち切った起動は失敗ではない。記録せず、待っている起動に起動させる。
 		if ctx.Err() == nil {
 			state.noteFailedStart(route, err)
 		}
