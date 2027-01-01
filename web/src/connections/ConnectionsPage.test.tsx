@@ -1917,6 +1917,26 @@ describe("ConnectionsPage", () => {
     expect(await screen.findByRole("region", { name: "gpu-01" })).toBeInTheDocument();
   });
 
+  it("drops the question about deleting a connection when the browser goes back, instead of asking it about the next one opened", async () => {
+    const user = userEvent.setup();
+    const edgeHost = { ...overview.hosts[0], identity: { path: "config", alias: "edge" }, patterns: ["edge"], line: 4 };
+    vi.mocked(configApi.overview).mockResolvedValue({ ...overview, hosts: [...overview.hosts, edgeHost] } as never);
+    vi.mocked(configApi.host).mockImplementation(async (_path, alias) =>
+      (alias === "edge" ? { ...detail, form: { ...detail.form, entry: edgeHost } } : detail) as never);
+    render(<RoutedConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+
+    await user.click(await screen.findByRole("button", { name: /^bastion/ }));
+    await chooseConnectionAction(user, "bastion", "Delete…");
+    expect(screen.getByRole("button", { name: "Delete it" })).toBeInTheDocument();
+    act(() => window.history.back());
+    await waitFor(() => expect(window.location.search).toBe(""));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Delete it" })).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: /^edge/ }));
+    expect(await screen.findByRole("region", { name: "edge" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete it" })).not.toBeInTheDocument();
+  });
+
   it("keeps the selected host and URL when deletion fails", async () => {
     const user = userEvent.setup();
     const onNavigateLocation = vi.fn();

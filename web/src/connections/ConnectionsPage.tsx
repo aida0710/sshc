@@ -191,6 +191,8 @@ export function ConnectionsPage({
       setProblem(null);
       setLocalError("");
       setManaging(null);
+      // 開いたままブラウザの「戻る」で移ると、次に開いた接続先の削除を尋ねる確認になる。
+      setConfirmingDelete(false);
     },
     onIdentityFollowed: () => selected.forget(),
   });
