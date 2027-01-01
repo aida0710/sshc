@@ -545,14 +545,33 @@ func TestUpdateConnectionEndpointRejectsInvalidTOTPUnionMembers(t *testing.T) {
 	}
 }
 
+// refusedConnectionUpdate は、断られる基本設定の保存と、その理由である。
+type refusedConnectionUpdate struct {
+	name       string
+	body       map[string]any
+	prepare    func(*testing.T, *connectionHTTPHarness)
+	wantStatus int
+	wantCode   string
+}
+
+// unsettledDestination は、設定のファイルの末尾に settings があるために接続先を 1 つに決められない保存である。
+func unsettledDestination(name, settings, wantCode string) refusedConnectionUpdate {
+	contents := connectionHTTPConfig + settings
+	body := connectionUpdateBody(map[string]any{"kind": "unchanged"})
+	body["base"] = contents
+	return refusedConnectionUpdate{
+		name: name, body: body, wantStatus: 422, wantCode: wantCode,
+		prepare: func(t *testing.T, harness *connectionHTTPHarness) {
+			t.Helper()
+			if err := os.WriteFile(filepath.Join(harness.root, "config"), []byte(contents), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		},
+	}
+}
+
 func TestUpdateConnectionEndpointMapsValidationAndConflicts(t *testing.T) {
-	tests := []struct {
-		name       string
-		body       map[string]any
-		prepare    func(*testing.T, *connectionHTTPHarness)
-		wantStatus int
-		wantCode   string
-	}{
+	tests := []refusedConnectionUpdate{
 		{
 			name: "no change", body: map[string]any{
 				"identity": map[string]any{"path": "config", "alias": "existing"},
@@ -650,6 +669,8 @@ func TestUpdateConnectionEndpointMapsValidationAndConflicts(t *testing.T) {
 				}
 			}, wantStatus: 422, wantCode: "password_ineligible",
 		},
+		unsettledDestination("match exec", "\nMatch exec \"true\"\n\tUser hidden\n", "alias_unresolvable"),
+		unsettledDestination("jump loop", "\tProxyJump existing\n", "jump_depth_exceeded"),
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

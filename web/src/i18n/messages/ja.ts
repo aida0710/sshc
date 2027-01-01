@@ -2731,6 +2731,10 @@ export const ja = {
     "設定ファイルに記述できない値があります。改行や、閉じていない引用符がないかを確認してください。",
   "refusal.region_damaged":
     "~/.ssh/configにあるsshc生成ブロックのマーカーが片方しかありません。生成範囲を特定できないため、何も書き込んでいません。",
+  "refusal.alias_unresolvable":
+    "Match execやCanonicalizeHostnameのように、sshcが評価しない設定があり、接続先を1つに決められないため、何も書き込んでいません。理由は接続先の［最終的な値］タブで確認できます。変更するときは、SSH Configの画面でファイルを編集してください。",
+  "refusal.jump_depth_exceeded":
+    "踏み台（ProxyJump）の階層が上限を超えているため、何も書き込んでいません。踏み台が自分自身を経由していないかを確認し、SSH Configの画面でファイルを編集してください。",
   "refusal.region_include_exists":
     "~/.ssh/configの{line}行目のIncludeが、グループを保存するとsshcが生成するIncludeと重なるため、何も書き込んでいません。最初のHost行より上にある、connections/の中とグループの設定ファイルを読み込むInclude行をすべて削除してから、もう一度保存してください。",
   "notice.group_not_declared":

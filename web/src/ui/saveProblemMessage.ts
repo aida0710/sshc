@@ -9,6 +9,7 @@ import { describeBlockers } from "./blockerMessage";
 const refusalKeys: Record<string, MessageKey> = {
   ...workspaceRefusalMessages,
   alias_already_declared: "refusal.alias_already_declared",
+  alias_unresolvable: "refusal.alias_unresolvable",
   authentication_routes_changed: "refusal.authentication_routes_changed",
   changed_after_deletion: "deletionUndo.changedAfterDeletion",
   config_conflict: "preview.conflictError",
@@ -27,6 +28,7 @@ const refusalKeys: Record<string, MessageKey> = {
   group_is_declared: "refusal.group_is_declared",
   group_not_declared: "refusal.group_not_declared",
   internal_error: "refusal.internal_error",
+  jump_depth_exceeded: "refusal.jump_depth_exceeded",
   metadata_changed: "refusal.metadata_changed",
   not_a_directory: "refusal.not_a_directory",
   not_found: "refusal.not_found",

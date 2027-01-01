@@ -247,6 +247,11 @@ func (h VaultHandlers) Eligible(c *echo.Context) error {
 	}
 	if h.Service != nil && h.Binding != nil {
 		binding, err := h.Binding(alias)
+		if _, unresolved := unresolvedConnectionProblem(err); unresolved {
+			// 接続先を 1 つに決められなければ、割り当てが今の接続先のものかも決まらない。ほかの項目は設定から分かるので、
+			// 結び付けの状態だけを省いて答える。
+			return c.JSON(http.StatusOK, answer)
+		}
 		if err != nil {
 			return unexpectedProblem(c, "config_unreadable", err)
 		}
@@ -575,6 +580,9 @@ func (h VaultHandlers) passwordBinding(c *echo.Context, alias string) (string, b
 		return "", false, unexpectedProblem(c, "config_unreadable", nil)
 	}
 	binding, err := h.Binding(alias)
+	if code, unresolved := unresolvedConnectionProblem(err); unresolved {
+		return "", false, problem(c, http.StatusConflict, code)
+	}
 	if err != nil {
 		return "", false, unexpectedProblem(c, "config_unreadable", err)
 	}
