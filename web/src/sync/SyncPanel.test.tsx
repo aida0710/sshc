@@ -1563,6 +1563,20 @@ describe("SyncPanel", () => {
       await screen.findByText("https://acc.r2.cloudflarestorage.com/sshc"),
     ).toBeInTheDocument();
   });
+
+  it("unlocks the vault on Enter in the master password field", async () => {
+    const api = buildApi({ ...unconfigured, locked: true }, nothingToDo, {
+      unlockVault: vi.fn().mockResolvedValue(vaultStatus()),
+    });
+    render(<SyncPanel api={api} />);
+
+    await userEvent.type(await screen.findByLabelText("Master password"), "the master password{Enter}");
+
+    await waitFor(() =>
+      expect(api.unlockVault).toHaveBeenCalledWith("the master password"),
+    );
+  });
+
   it("points at the key, not the master password, when the snapshot does not open", async () => {
     const api = buildApi(configured, nothingToDo, {
       pushSnapshot: vi

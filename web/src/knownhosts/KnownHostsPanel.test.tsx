@@ -617,6 +617,19 @@ describe("what can be scanned", () => {
   });
 
   it.each([
+    { place: "above the listing", entries: [entry] },
+    { place: "while nothing is trusted yet", entries: [] },
+  ])("scans the typed host on Enter in the field $place", async ({ entries }) => {
+    const api = buildApi({ knownHosts: vi.fn().mockResolvedValue({ path: "~/.ssh/known_hosts", entries }) });
+    render(<ToastProvider><KnownHostsPanel api={api} /></ToastProvider>);
+
+    await userEvent.type(await screen.findByLabelText("Host to scan"), "r100:2222{Enter}");
+
+    expect(api.scanKnownHosts).toHaveBeenCalledWith("r100", 2222);
+    expect(await screen.findByRole("row", { name: /new\.example\.com/ })).toBeVisible();
+  });
+
+  it.each([
     ["", "Enter a host to scan."],
     ["東京", /This host name cannot be used/],
     ["pelican@r100", /This host name cannot be used/],
