@@ -17,7 +17,7 @@ export function SyncUnlockCard({ master, busy, failure, onMasterChange, onUnlock
   const t = useTranslate();
   return (
     <PageSection heading={t("sync.bucketHeading")} hint={t("sync.sealed")}>
-      <div className="flex max-w-sm flex-col gap-4">
+      <form onSubmit={(event) => { event.preventDefault(); onUnlock(); }} className="flex max-w-sm flex-col gap-4">
         <PasswordField
           label={t("secrets.master")}
           value={master}
@@ -25,16 +25,16 @@ export function SyncUnlockCard({ master, busy, failure, onMasterChange, onUnlock
         />
         <Button
           kind="primary"
+          type="submit"
           busy={busy}
           busyLabel={t("busy.unlocking")}
           disabled={master === ""}
-          onClick={onUnlock}
           className="self-start"
         >
           {t("secrets.unlock")}
         </Button>
         {failure}
-      </div>
+      </form>
     </PageSection>
   );
 }

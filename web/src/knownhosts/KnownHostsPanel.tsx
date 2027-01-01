@@ -1,5 +1,5 @@
 import { Tag } from "../ui/Tag";
-import { useId, useState } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useTranslate, type Translate } from "../i18n/context";
 import { failureCode } from "../api/client";
 import type { KnownHostCandidate, KnownHostEntry, KnownHostsApi } from "../api/knownHosts";
@@ -113,7 +113,8 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
     await listing.reload();
   }
 
-  async function scan() {
+  async function scan(event: FormEvent) {
+    event.preventDefault();
     setOperationFailure(null);
     const destination = readScanDestination(scanHost);
     if (typeof destination === "string") {
@@ -228,7 +229,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
     />
   );
   const scanButton = (layout: string) => (
-    <Button kind="primary" className={layout} busy={action.running === "scan"} busyLabel={t("busy.scanning")} disabled={action.running !== null} onClick={() => void scan()}>
+    <Button kind="primary" type="submit" className={layout} busy={action.running === "scan"} busyLabel={t("busy.scanning")} disabled={action.running !== null}>
       {t("kh.scan")}
     </Button>
   );
@@ -252,10 +253,10 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
             detail={t("kh.emptyDetail")}
             action={(
               <>
-                <div className={`mt-1 flex w-full gap-2 ${compact ? "flex-col" : ""}`}>
+                <form onSubmit={(event) => void scan(event)} className={`mt-1 flex w-full gap-2 ${compact ? "flex-col" : ""}`}>
                   {scanHostField("min-w-0 flex-1")}
                   {scanButton(compact ? "w-full" : "")}
-                </div>
+                </form>
                 {scanHostErrorLine}
               </>
             )}
@@ -280,10 +281,10 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
       {failureNotice}
 
       <PageSection heading={t("kh.scanHeading")} headingId="known-hosts-scan-heading" hint={t("kh.scanHint")}>
-        <div className="flex flex-wrap items-center gap-2">
+        <form onSubmit={(event) => void scan(event)} className="flex flex-wrap items-center gap-2">
           {scanHostField("sm:max-w-[360px]")}
           {scanButton("")}
-        </div>
+        </form>
         {scanHostErrorLine}
 
         {scanned ? <div className="mt-3"><Notice compact live={false}>{t("kh.unverifiedNotice")}</Notice></div> : null}
