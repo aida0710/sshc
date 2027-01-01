@@ -1034,6 +1034,7 @@ export const ja = {
   "snippets.problem.timedOut": "タイムアウトしました",
   "snippets.problem.cancelled": "キャンセルで停止しました",
   "snippets.problem.runFailed": "コマンドを実行できませんでした",
+  "snippets.outputTruncated": "出力が長いため、途中までを表示しています。",
   "snippets.cancel": "中止",
   "snippets.startup": "接続時の自動実行",
   "snippets.startupTarget": "接続先",

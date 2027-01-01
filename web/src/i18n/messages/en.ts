@@ -1030,6 +1030,7 @@ export const en = {
   "snippets.problem.timedOut": "Timed out",
   "snippets.problem.cancelled": "Stopped by cancellation",
   "snippets.problem.runFailed": "Could not run the command",
+  "snippets.outputTruncated": "The output is long, so only its beginning is shown.",
   "snippets.cancel": "Cancel",
   "snippets.startup": "Connection startup",
   "snippets.startupTarget": "Host",

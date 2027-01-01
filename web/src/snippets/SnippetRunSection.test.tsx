@@ -94,3 +94,31 @@ it("says that one run takes no more than 64 hosts, and does not send more", asyn
   expect(screen.queryByText("One run takes up to 64 connections.")).toBeNull();
   expect(screen.getByRole("button", { name: "Preview execution" })).toBeEnabled();
 });
+
+it("出力が途中で切れた接続先にだけ、途中までであることを出す", () => {
+  render(
+    <SnippetRunSection
+      aliases={["r100", "pelican"]}
+      targets={["r100", "pelican"]}
+      preview={null}
+      job={{
+        id: "job", status: "completed", startedAt: "2026-10-27T00:00:00Z",
+        results: [
+          { targetId: "r100", alias: "r100", status: "succeeded", exitCode: 0, stdout: "first lines", truncated: true },
+          { targetId: "pelican", alias: "pelican", status: "succeeded", exitCode: 0, stdout: "every line" },
+        ],
+      }}
+      previewing={false}
+      running={false}
+      cancelling={false}
+      busy={false}
+      onTargetsChange={vi.fn()}
+      onPreview={vi.fn()}
+      onRun={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
+
+  const notice = screen.getByText("The output is long, so only its beginning is shown.");
+  expect(notice.parentElement).toHaveTextContent("first lines");
+});

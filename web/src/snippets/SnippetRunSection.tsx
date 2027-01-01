@@ -5,7 +5,7 @@ import { PageSection } from "../ui/page";
 import { Button } from "../ui/surface";
 import type { Job, Preview } from "./api";
 import { snippetProblemLabelKey, snippetStatusLabelKey } from "./snippetLabels";
-import { codeBlock, fieldErrorText } from "../ui/form";
+import { codeBlock, fieldErrorText, fieldNoticeText } from "../ui/form";
 
 // maxRunTargets は、1回の実行で選べる接続先の数。sshcエンジンの上限（internal/snippets の MaxTargets）と同じ。
 const maxRunTargets = 64;
@@ -118,6 +118,7 @@ export function SnippetRunSection({
                 {result.stderr ? (
                   <pre className="mt-1 max-h-40 overflow-auto rounded-md bg-danger/10 p-2 text-xs text-danger">{result.stderr}</pre>
                 ) : null}
+                {result.truncated ? <p className={`mt-1 ${fieldNoticeText}`}>{t("snippets.outputTruncated")}</p> : null}
               </div>
             );
           })}
