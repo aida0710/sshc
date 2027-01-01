@@ -50,6 +50,7 @@ export const syncRefusals: Record<string, MessageKey> = {
   sync_workspace_busy: "sync.workspaceBusy",
   sync_pending_transaction: "sync.pendingTransaction",
   sync_local_path_unportable: "sync.localPathUnportable",
+  sync_local_file_too_large: "sync.localFileTooLarge",
 };
 
 // Failures whose problem names the local file at fault. The path is relative
@@ -57,4 +58,5 @@ export const syncRefusals: Record<string, MessageKey> = {
 // only the code) the wording in syncRefusals is used.
 export const syncPathRefusals: Record<string, MessageKey> = {
   sync_local_path_unportable: "sync.localPathUnportableAt",
+  sync_local_file_too_large: "sync.localFileTooLargeAt",
 };

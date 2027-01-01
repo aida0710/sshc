@@ -104,6 +104,7 @@ var failureRules = []failureRule{
 	// ErrPendingTransaction は ErrWorkspaceBusy を包む。待っても解消しないので、先に分ける。
 	{is(ErrPendingTransaction), Failure{"sync_pending_transaction", FailureConflict}},
 	{is(ErrLocalPathUnportable), Failure{"sync_local_path_unportable", FailureConflict}},
+	{is(ErrLocalFileTooLarge), Failure{"sync_local_file_too_large", FailureConflict}},
 	{is(ErrWorkspaceBusy), Failure{"sync_workspace_busy", FailureConflict}},
 }
 

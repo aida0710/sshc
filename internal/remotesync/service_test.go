@@ -802,6 +802,44 @@ func TestCollectRefusesAPathWindowsCannotRepresent(t *testing.T) {
 	}
 }
 
+// 上限を超えたファイルは同期できない。どのファイルかを示し、除外すれば残りを送れる。
+func TestCollectNamesAFileOverTheSizeLimitUntilItIsExcluded(t *testing.T) {
+	const oversized = "backups/connections.tar"
+	installation := newInstallation(t, &fakeBucket{}, map[string]string{
+		"config": "Host pelican\n", oversized: strings.Repeat("x", storage.MaxFileSize+1),
+	})
+	_, _, err := installation.service.Collect()
+	var tooLarge *remotesync.OversizedFileError
+	if !errors.As(err, &tooLarge) || tooLarge.Path != oversized {
+		t.Fatalf("Collect = %v, want the oversized local file %q", err, oversized)
+	}
+	// 送信の下書きは中身を持たずに集めるので、別の読み方でも同じ失敗になることを確かめる。
+	if _, err := installation.service.PushDraft(); !errors.As(err, &tooLarge) || tooLarge.Path != oversized {
+		t.Fatalf("PushDraft = %v, want the oversized local file %q", err, oversized)
+	}
+
+	if _, err := installation.service.SaveExclusions(remotesync.DefaultIgnoreDocument + "/" + oversized + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := installation.service.Collect(); err != nil {
+		t.Fatalf("Collect after excluding the file = %v", err)
+	}
+}
+
+func TestPullNamesASynchronizedFileThatGrewOverTheSizeLimit(t *testing.T) {
+	bucket := &fakeBucket{}
+	sender := newInstallation(t, bucket, map[string]string{"config": "Host pelican\n", "notes.txt": "short\n"})
+	if _, err := sender.service.PushUsing(context.Background(), keyOf(syncPassphrase), ""); err != nil {
+		t.Fatal(err)
+	}
+	receiver := newInstallation(t, bucket, map[string]string{"notes.txt": strings.Repeat("x", storage.MaxFileSize+1)})
+	_, err := receiver.service.Pull(context.Background(), syncPassphrase, remotesync.ResolveNone)
+	var tooLarge *remotesync.OversizedFileError
+	if !errors.As(err, &tooLarge) || tooLarge.Path != "notes.txt" {
+		t.Fatalf("Pull = %v, want the oversized local file notes.txt", err)
+	}
+}
+
 // 送らないファイルの名前は、移植できなくても送信や除外設定の画面を止めない。
 // 止めると、名前を除外するための画面そのものが開けなくなる。
 func TestAnUnportableNameThatIsNotSentBlocksNeitherCollectNorExclusions(t *testing.T) {

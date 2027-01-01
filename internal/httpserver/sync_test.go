@@ -868,19 +868,37 @@ func TestSyncProblemClassifiesLocalWorkspaceRaces(t *testing.T) {
 	}
 }
 
-// 送る対象のファイル名が移植できないときは、スナップショットの破損ではなく
-// ローカルの名前の問題として返し、名前を変えるか除外すべきファイルを示す。
-func TestSyncProblemNamesTheLocalFileWhoseNameIsNotPortable(t *testing.T) {
-	recorder := syncProblemResponse(errors.Join(errors.New("collect"), &remotesync.UnportablePathError{Path: "connections/aux.conf"}))
-	var body struct {
-		Code string `json:"code"`
-		Path string `json:"path"`
-	}
-	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
-		t.Fatal(err)
-	}
-	if recorder.Code != http.StatusConflict || body.Code != "sync_local_path_unportable" || body.Path != "connections/aux.conf" {
-		t.Fatalf("problem = %d: %s", recorder.Code, recorder.Body.String())
+// 送る対象のファイルが原因のときは、スナップショットの破損や内部エラーではなく、このマシンの
+// ファイルの問題として返し、名前を変えるか除外すべきファイルを示す。
+func TestSyncProblemNamesTheLocalFileAtFault(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		err  error
+		code string
+		path string
+	}{
+		{
+			name: "a name other machines cannot use", err: &remotesync.UnportablePathError{Path: "connections/aux.conf"},
+			code: "sync_local_path_unportable", path: "connections/aux.conf",
+		},
+		{
+			name: "a file over the size limit", err: &remotesync.OversizedFileError{Path: "backups/connections.tar"},
+			code: "sync_local_file_too_large", path: "backups/connections.tar",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			recorder := syncProblemResponse(errors.Join(errors.New("collect"), test.err))
+			var body struct {
+				Code string `json:"code"`
+				Path string `json:"path"`
+			}
+			if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+				t.Fatal(err)
+			}
+			if recorder.Code != http.StatusConflict || body.Code != test.code || body.Path != test.path {
+				t.Fatalf("problem = %d: %s", recorder.Code, recorder.Body.String())
+			}
+		})
 	}
 }
 

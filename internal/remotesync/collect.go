@@ -125,6 +125,31 @@ func (e *UnportablePathError) Error() string {
 
 func (e *UnportablePathError) Unwrap() error { return ErrLocalPathUnportable }
 
+// ErrLocalFileTooLarge は、同期の対象のローカルのファイルが、storage.PayloadLimit を超えることを
+// 報告する。スナップショット全体の上限（ErrSnapshotTooLarge）とは違い、直すのはその1つのファイルである。
+var ErrLocalFileTooLarge = errors.New("a local file to synchronize is larger than the supported maximum")
+
+// OversizedFileError は、ErrLocalFileTooLarge に当たったファイルを、ユーザーが除外できるように、
+// ワークスペースからの相対パスで示す。
+type OversizedFileError struct {
+	Path string
+}
+
+func (e *OversizedFileError) Error() string {
+	return fmt.Sprintf("%v: %s", ErrLocalFileTooLarge, e.Path)
+}
+
+func (e *OversizedFileError) Unwrap() error { return ErrLocalFileTooLarge }
+
+// namingOversizedFile は、relative を読めなかった理由 err が大きさの上限なら、どのファイルかを
+// 示す失敗に変える。ほかの理由はそのまま返す。
+func namingOversizedFile(err error, relative string) error {
+	if errors.Is(err, storage.ErrFileTooLarge) {
+		return &OversizedFileError{Path: relative}
+	}
+	return err
+}
+
 func excluded(relative string) bool {
 	for _, segment := range strings.Split(relative, "/") {
 		// storage transaction の一時ファイル。クラッシュ後に残っても別のマシンへ運ばない。
@@ -220,7 +245,7 @@ func (s *Service) collect(contents map[string][]byte) (Manifest, error) {
 			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
-			return Manifest{}, err
+			return Manifest{}, namingOversizedFile(err, relative)
 		}
 		var observed fs.FileMode
 		if info, err := s.workspace.FileSystem().Lstat(absolute); err == nil {
@@ -416,7 +441,7 @@ func (s *Service) localDigests(remote Manifest, base *Manifest, ignoreRules Igno
 			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
-			return nil, err
+			return nil, namingOversizedFile(err, path)
 		}
 		info, err := s.workspace.FileSystem().Lstat(localPath)
 		if err != nil {
