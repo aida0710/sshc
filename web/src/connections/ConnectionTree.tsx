@@ -215,6 +215,7 @@ export function ConnectionTree({
         chosen={checked.keys.has(item.key)}
         choosing={checked.keys.size > 0 || selectionMode}
         showCheckbox={selectionMode}
+        longPressChooses={compact}
         draggable={!drag.movesDisabled && !selectionMode}
         menuItems={selectionMode ? [] : connectionActions?.(host) ?? []}
         menuOpen={openMenu === menuKey}

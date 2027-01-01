@@ -568,6 +568,23 @@ describe("the connection list and the list of groups", () => {
         expect(onOpen).toHaveBeenCalledExactlyOnceWith("nas");
       });
 
+      // contextMenuByTouch は、指で押したままにしたときにブラウザが送る contextmenu を、nas の行に送る。
+      function contextMenuByTouch() {
+        fireEvent(screen.getByRole("button", { name: "nas" }), new PointerEvent("contextmenu", { bubbles: true, cancelable: true, pointerType: "touch" }));
+      }
+
+      it("opens the menu of the row on a PC with a touch screen, as a right click does", () => {
+        render(<ConnectionLists connectionActions={() => [{ label: "Rename…", onSelect: vi.fn() }]} />);
+        contextMenuByTouch();
+        expect(screen.getByRole("menuitem", { name: "Rename…" })).toBeInTheDocument();
+      });
+
+      it("opens no menu on a phone, where it chooses the row", () => {
+        render(<ConnectionLists compact connectionActions={() => [{ label: "Rename…", onSelect: vi.fn() }]} />);
+        contextMenuByTouch();
+        expect(screen.queryByRole("menuitem", { name: "Rename…" })).toBeNull();
+      });
+
       it("opens connections again once the window is widened to the PC layout while choosing", () => {
         const onOpen = vi.fn();
         const { rerender } = render(<LongPressTree compact onOpen={onOpen} />);
