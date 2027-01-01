@@ -826,7 +826,7 @@ func TestCollectNamesAFileOverTheSizeLimitUntilItIsExcluded(t *testing.T) {
 	}
 }
 
-func TestPullNamesASynchronizedFileThatGrewOverTheSizeLimit(t *testing.T) {
+func TestPullNamesALocalFileOverTheSizeLimitUntilItIsMovedAway(t *testing.T) {
 	bucket := &fakeBucket{}
 	sender := newInstallation(t, bucket, map[string]string{"config": "Host pelican\n", "notes.txt": "short\n"})
 	if _, err := sender.service.PushUsing(context.Background(), keyOf(syncPassphrase), ""); err != nil {
@@ -837,6 +837,13 @@ func TestPullNamesASynchronizedFileThatGrewOverTheSizeLimit(t *testing.T) {
 	var tooLarge *remotesync.OversizedFileError
 	if !errors.As(err, &tooLarge) || tooLarge.Path != "notes.txt" {
 		t.Fatalf("Pull = %v, want the oversized local file notes.txt", err)
+	}
+
+	// 受信は、受信するスナップショットの除外ルールを使うので、このマシンで除外しても進まない。そのため画面は、
+	// ~/.ssh の外への移動を案内する。
+	receiver.remove(t, "notes.txt")
+	if _, err := receiver.service.Pull(context.Background(), syncPassphrase, remotesync.ResolveNone); err != nil {
+		t.Fatalf("Pull after moving the file away = %v", err)
 	}
 }
 

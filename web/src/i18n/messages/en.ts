@@ -3030,9 +3030,9 @@ export const en = {
   "sync.localPathUnportableAt":
     "~/.ssh/{path} has a name other machines cannot use as the same name (a Windows reserved name, a name containing a character Windows does not allow in file names such as : or ?, a name ending in a period or space, or a name that differs from another only in letter case), so nothing was sent. Rename it or exclude it in Files to sync.",
   "sync.localFileTooLarge":
-    "A file in ~/.ssh is larger than 1 MiB, so sync could not run. Exclude it in Files to sync.",
+    "A file in ~/.ssh is larger than 1 MiB, so sync could not run. If sending fails, exclude it in Files to sync. If receiving fails, move it out of ~/.ssh.",
   "sync.localFileTooLargeAt":
-    "~/.ssh/{path} is larger than 1 MiB, so sync could not run. Exclude it in Files to sync.",
+    "~/.ssh/{path} is larger than 1 MiB, so sync could not run. If sending fails, exclude it in Files to sync. If receiving fails, move it out of ~/.ssh.",
   "sync.endpointPath":
     "The endpoint is the account address only — no bucket name and no path. Put the bucket name in the field below.",
   "sync.endpointNotHTTPS":
