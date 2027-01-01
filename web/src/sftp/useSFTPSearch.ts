@@ -83,7 +83,9 @@ export function useSFTPSearch({
     if (search !== null) return runSearch(search.query, search.root);
     // 表示中のフォルダの読み直しなので、refresh を付ける。付けないとフォルダの移動として扱われ、バックグラウンドの
     // 削除や、名前の変更の取り消しが終わったときに、そのあいだに開いたエディタが編集中の内容ごと閉じる。
-    return browser.load(directory, { alias: targetAlias, refresh: true });
+    // 取り消しを待つあいだに別のフォルダへ移っていると、元のフォルダへの移動になる。［戻る］で移った先へ行けるように、
+    // 履歴には残す（表示中のフォルダなら、履歴は変わらない）。
+    return browser.load(directory, { alias: targetAlias, refresh: true, record: true });
   }
 
   function refreshCurrent() {

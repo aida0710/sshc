@@ -255,6 +255,34 @@ describe("SFTPPanel uploads", () => {
     expect(api.list).toHaveBeenCalledWith("edge", "");
   });
 
+  it("名前の変更の取り消しを待つあいだに別のフォルダへ移ると、取り消しが終わったあと［Back］で移った先へ行ける", async () => {
+    const project = { name: "project", path: "/remote/project", type: "directory", size: 0, mode: "0755", modifiedAt: "", revision: "project" };
+    const old = { ...project, name: "old.txt", path: "/remote/old.txt", type: "file", revision: "old" };
+    api.list.mockImplementation(async (_alias: string, path: string) => path === "/remote/project"
+      ? { path, entries: [] }
+      : { path: "/remote", entries: [project, old] });
+    render(<SFTPPanel aliases={["edge"]} showTransfers={false} />);
+    await chooseHost("edge");
+    await userEvent.click(await screen.findByRole("button", { name: "old.txt" }));
+    await userEvent.click(screen.getByRole("button", { name: "Actions for old.txt" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const dialog = screen.getByRole("dialog", { name: "Rename" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "New name" }), { target: { value: "diary.txt" } });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Rename" }));
+
+    let finishUndo: () => void = () => undefined;
+    api.rename.mockImplementationOnce(() => new Promise<void>((resolve) => { finishUndo = resolve; }));
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await userEvent.dblClick(screen.getByRole("button", { name: "project" }));
+    const currentPath = () => screen.getByTestId("sftp-current-path");
+    await waitFor(() => expect(currentPath()).toHaveAttribute("data-path", "/remote/project"));
+    finishUndo();
+    await waitFor(() => expect(currentPath()).toHaveAttribute("data-path", "/remote"));
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+
+    await waitFor(() => expect(currentPath()).toHaveAttribute("data-path", "/remote/project"));
+  });
+
   it("filters the current directory without clearing hidden selections", async () => {
     api.list.mockResolvedValue({
       path: "/remote",
