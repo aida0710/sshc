@@ -88,6 +88,40 @@ describe("trackCommandBlocks", () => {
   });
 });
 
+describe("改行で終わらない出力", () => {
+  it.each([
+    { printed: "foo", output: "foo" },
+    { printed: "a\r\nb", output: "a\nb" },
+  ])("$output の最後の行を、同じ行に続くプロンプトと次のコマンドを除いて写す", async ({ printed, output }) => {
+    const { view, tracked, write } = harness();
+    await write(`${A}$ ${B}printf\r\n${C}${printed}${D(0)}${A}$ ${B}ls`);
+
+    expect(outputText(tracked.blocks()[0]!, view.buffer.active)).toBe(output);
+  });
+
+  it.each([
+    { columns: 80, change: "広げて" },
+    { columns: 25, change: "狭めて" },
+  ])("折り返した最後の行は、あとで幅を$changeも、つなげて写す", async ({ columns }) => {
+    const { view, tracked, write } = harness();
+    const wrapped = "y".repeat(100);
+    // xterm.js は、カーソルのある行を折り返し直さない。次のコマンドまで進めて、出力の行からカーソルを離す。
+    await write(`${A}$ ${B}curl\r\n${C}first\r\n${wrapped}${D(0)}${A}$ ${B}ls\r\n${C}`);
+
+    view.resize(columns, view.rows);
+
+    expect(outputText(tracked.blocks()[0]!, view.buffer.active)).toBe(`first\n${wrapped}`);
+  });
+
+  it("行の右端ちょうどで終わった出力も、最後の行を写す", async () => {
+    const { view, tracked, write } = harness();
+    const full = "z".repeat(view.cols);
+    await write(`${A}$ ${B}printf\r\n${C}${full}${D(0)}${A}$ ${B}`);
+
+    expect(outputText(tracked.blocks()[0]!, view.buffer.active)).toBe(full);
+  });
+});
+
 describe("コマンドの実行中にシェルのプロセスが終わったとき", () => {
   // エンジンは、終わったプロセスの出力の最後に、この列と時刻を足す（internal/terminal/leftover_modes.go）。
   const processEnded = (at: number) => `${leftoverModeReset.sequence}${time("D", at)}\r\n[sshc] disconnected\r\n`;
