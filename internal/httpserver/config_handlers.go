@@ -33,6 +33,7 @@ func registerConfigRoutes(engine *echo.Echo, handlers ConfigHandlers) {
 	engine.GET("/api/v1/config/overview", handlers.Overview)
 	engine.GET("/api/v1/config/host", handlers.Host)
 	engine.GET("/api/v1/config/file", handlers.File)
+	engine.GET("/api/v1/config/unincluded-files", handlers.UnincludedFiles)
 	engine.POST("/api/v1/config/preview", handlers.Preview)
 	engine.POST("/api/v1/config/save", handlers.Save)
 	engine.POST("/api/v1/config/groups/rename", handlers.RenameGroup)
@@ -84,6 +85,17 @@ func (h ConfigHandlers) File(c *echo.Context) error {
 		return serviceProblem(c, err)
 	}
 	return c.JSON(http.StatusOK, contents)
+}
+
+// UnincludedFiles は、どの Include からも読まれない設定ファイルを返す。Overview の項目にしないのは、この項目を知らない
+// 画面とリモートセッションの相手（互換の番号が同じ前のバージョン）が、応答の知らない項目を断るためである。この操作が無い
+// 相手は 404 を返すので、画面は一覧にこの節を出さないだけで済む。
+func (h ConfigHandlers) UnincludedFiles(c *echo.Context) error {
+	paths, err := h.Service.UnincludedFiles()
+	if err != nil {
+		return serviceProblem(c, err)
+	}
+	return c.JSON(http.StatusOK, api.UnincludedConfigFiles{Paths: paths})
 }
 
 func (h ConfigHandlers) Preview(c *echo.Context) error {

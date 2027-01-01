@@ -2459,6 +2459,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/config/unincluded-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The configuration files under ~/.ssh that no Include reached from ~/.ssh/config reads. Only regular files named *.conf that can be opened with getConfigFile are listed. An engine older than this operation answers 404, and the screen then leaves the list out. */
+        get: operations["listUnincludedConfigFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config/preview": {
         parameters: {
             query?: never;
@@ -5718,6 +5735,10 @@ export interface components {
             digest: string;
             editable: boolean;
             exists: boolean;
+        };
+        UnincludedConfigFiles: {
+            /** @description Paths relative to ~/.ssh, in order. */
+            paths: string[];
         };
         HostDetail: {
             form: components["schemas"]["HostForm"];
@@ -11280,6 +11301,30 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    listUnincludedConfigFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The files no Include reads */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnincludedConfigFiles"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
         };
     };
     previewConfigEdit: {

@@ -229,36 +229,12 @@ func (s *Service) presentGroupDirectories() ([]string, error) {
 
 func (s *Service) unreachedConnectionFiles(graph *config.Graph) []Notice {
 	root := s.workspace.Root()
-	base := filepath.Join(root, ConnectionsDirectory)
 	var notices []Notice
-
-	var walk func(directory string, depth int)
-	walk = func(directory string, depth int) {
-		if depth > MaxGroupSegments {
-			return
-		}
-		entries, err := s.workspace.FileSystem().ReadDir(directory)
-		if err != nil {
-			return
-		}
-		for _, entry := range entries {
-			path := filepath.Join(directory, entry.Name())
-			if entry.IsDir() {
-				walk(path, depth+1)
-				continue
-			}
-			if !strings.HasSuffix(entry.Name(), groupFileSuffix) {
-				continue
-			}
-			if _, reached := graph.Nodes[path]; reached {
-				continue
-			}
-			notices = appendNotice(notices, Notice{
-				Code: NoticeGroupFileUnreached,
-				Path: NewFileRef(root, path).Path,
-			})
-		}
+	for _, path := range s.unincludedConfPaths(s.includedFiles(graph), filepath.Join(root, ConnectionsDirectory), MaxGroupSegments) {
+		notices = appendNotice(notices, Notice{
+			Code: NoticeGroupFileUnreached,
+			Path: NewFileRef(root, path).Path,
+		})
 	}
-	walk(base, 0)
 	return notices
 }
