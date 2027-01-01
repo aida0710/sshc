@@ -382,6 +382,38 @@ describe("CommandPalette", () => {
     expect(window.localStorage).toHaveLength(0);
   });
 
+  describe("接続先のアドレスを入力したとき", () => {
+    const savedConnection = (alias: string, address: { hostName: string; port: string }) => ({
+      ...paletteProps().hosts[0]!, identity: { path: "conf.d/lab.conf", alias }, patterns: [alias], user: "ops", ...address,
+    });
+    const pelican = savedConnection("pelican", { hostName: "birds.example.com", port: "2222" });
+    const dunlin = savedConnection("dunlin", { hostName: "2001:db8::1", port: "22" });
+    const foundConnections = () => screen.queryAllByRole("option", { name: /Connect to/ }).map((option) => option.textContent);
+
+    it.each([
+      { typed: "birds.example.com", found: "pelican" },
+      { typed: "BIRDS", found: "pelican" },
+      { typed: "2222", found: "pelican" },
+      { typed: "birds 2222", found: "pelican" },
+      { typed: "ops@birds.example.com:2222", found: "pelican" },
+      { typed: "2001:db8::1", found: "dunlin" },
+    ])("$typed で、そのアドレスの接続先だけが見つかる", ({ typed, found }) => {
+      renderPalette({ hosts: [pelican, dunlin] });
+
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value: typed } });
+
+      expect(foundConnections()).toEqual([expect.stringContaining(`Connect to ${found}`)]);
+    });
+
+    it("アドレスに書かない既定のポートでは見つからない", () => {
+      renderPalette({ hosts: [dunlin] });
+
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value: "22" } });
+
+      expect(foundConnections()).toEqual([]);
+    });
+  });
+
   it("opens the selected result with the keyboard and closes", async () => {
     const user = userEvent.setup();
     const onConnect = vi.fn();
