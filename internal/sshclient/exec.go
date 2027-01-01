@@ -82,7 +82,7 @@ func (d Dialer) Run(ctx context.Context, target Target, command Command) (Output
 	}
 	return runCommand(ctx, commandRun{
 		client: client, encoding: strict.Encoding, command: command, started: started,
-		// Run は session.Run の最中にも ctx の所有下にある。チャンネルだけでなく
+		// Run は、コマンドが終わるのを待つあいだも ctx の所有下にある。チャンネルだけでなく
 		// 輸送も閉じるのは、応答しない相手の Close を待たずに解除するためである。
 		abandon: disconnect,
 	})
@@ -126,7 +126,6 @@ func runCommand(ctx context.Context, run commandRun) (Output, error) {
 	if err != nil {
 		return failed(), err
 	}
-	session.Stdin = encoded.In
 	session.Stdout = encoded.Out
 	session.Stderr = encoded.Err
 
@@ -148,7 +147,7 @@ func runCommand(ctx context.Context, run commandRun) (Output, error) {
 	}()
 
 	output := Output{ExitCode: RemoteFailureExit}
-	runErr := session.Run(command.Line)
+	runErr := runWithInput(session, command.Line, encoded.In)
 	encodingErr := closeEncoding()
 	output.Stdout, output.Stderr = stdout.Bytes(), stderr.Bytes()
 	output.Truncated = stdout.Truncated() || stderr.Truncated()
