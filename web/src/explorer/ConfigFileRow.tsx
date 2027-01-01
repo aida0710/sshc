@@ -39,7 +39,10 @@ export function ConfigFileRow({
         </span>
         <span title={path} className={`min-w-0 truncate font-mono text-ui text-ink ${current ? "font-semibold" : ""}`}>{fileName(path)}</span>
       </button>
-      {note === "" ? null : <p className="-mt-1 pb-2 pl-[34px] pr-2.5 text-xs text-ink-faint [overflow-wrap:anywhere]">{note}</p>}
+      {/* note は名前に寄せるためにボタンの下端へ 4px 重ねる。重なった所を押してもボタンに届くように、押す相手にしない。 */}
+      {note === "" ? null : (
+        <p className="pointer-events-none -mt-1 pb-2 pl-[34px] pr-2.5 text-xs text-ink-faint [overflow-wrap:anywhere]">{note}</p>
+      )}
     </li>
   );
 }
