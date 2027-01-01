@@ -2206,6 +2206,17 @@ describe("SFTPPanel uploads", () => {
       expect(screen.getByText("Permission denied. Check the permissions on the host.")).toBeVisible();
     });
 
+    it("完了したあとの読み直しに失敗しても、次に読み直せると、失敗した理由を消す", async () => {
+      await queueTransfer("put");
+      api.list.mockRejectedValueOnce(new ApiError("sftp_failed", 502, null));
+      await completeTransfers();
+      expect(await screen.findByText("Could not connect.")).toBeVisible();
+      await queueTransfer("put");
+      await completeTransfers();
+
+      await waitFor(() => expect(screen.queryByText("Could not connect.")).toBeNull());
+    });
+
     it("配下を検索しているあいだなら、検索の結果を表示する", async () => {
       await queueTransfer("put");
       let deliverResults: () => void = () => undefined;

@@ -70,6 +70,8 @@ export function useSFTPBrowser({
   const [entries, setEntries] = useState<RemoteEntry[]>([]);
   const [reading, setReading] = useState<"asked" | "background" | null>(null);
   const [problem, setProblem] = useState("");
+  // backgroundProblem は、バックグラウンドの読み取りが失敗した理由。次のバックグラウンドの読み取りは、これだけを消す。
+  const backgroundProblem = useRef("");
   // folderFailed は、最後に失敗した読み取りが、ホームでないフォルダを開けなかったためか。ホームなら開けるかもしれない。
   const [folderFailed, setFolderFailed] = useState(false);
   // connection is what the engine reported while this pane connected: the stage
@@ -134,7 +136,13 @@ export function useSFTPBrowser({
   function startReading(pending: string, { background = false }: ReadingOptions) {
     setReading(background ? "background" : "asked");
     setPendingPath(pending);
-    if (!background) setProblem("");
+    const replaceable = backgroundProblem.current;
+    setProblem((current) => background && current !== replaceable ? current : "");
+  }
+
+  function reportReadingProblem(message: string, { background = false }: ReadingOptions) {
+    backgroundProblem.current = background ? message : "";
+    setProblem(message);
   }
 
   async function load(nextPath: string = latest.current.path, options: LoadOptions = {}): Promise<RemoteEntry[] | null> {
@@ -197,11 +205,11 @@ export function useSFTPBrowser({
       if (code === "invalid_request") {
         // A listing's only free input is the path typed into the pane, so the
         // engine refusing the request means it cannot open that path.
-        setProblem(t("sftp.pathCannotOpen"));
+        reportReadingProblem(t("sftp.pathCannotOpen"), options);
       } else if (!target.local && code === "sftp_failed") {
-        setProblem(t("sftp.connectionFailed"));
+        reportReadingProblem(t("sftp.connectionFailed"), options);
       } else {
-        setProblem(sftpProblemText(t, error, target.local ? "sftp.problem.failed" : "sftp.connectionFailed"));
+        reportReadingProblem(sftpProblemText(t, error, target.local ? "sftp.problem.failed" : "sftp.connectionFailed"), options);
       }
       return null;
     } finally {
@@ -224,7 +232,7 @@ export function useSFTPBrowser({
       return isCurrent() ? result : null;
     } catch (error) {
       if (isCurrent()) {
-        setProblem(sftpProblemText(t, error));
+        reportReadingProblem(sftpProblemText(t, error), options);
       }
       return null;
     } finally {
