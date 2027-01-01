@@ -35,7 +35,7 @@ describe("RunTargetEngineUpdate", () => {
     const { rerender } = render(shown(readAgain));
     await user.click(screen.getByRole("button", { name: "Update r100" }));
     expect(await screen.findByText("Updated.")).toBeVisible();
-    expect(readAgain).toHaveBeenCalledOnce();
+    await waitFor(() => expect(readAgain).toHaveBeenCalledOnce());
 
     const readAgainAfterRefusal = vi.fn();
     rerender(shown(readAgainAfterRefusal));
