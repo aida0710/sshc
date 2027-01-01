@@ -11313,7 +11313,10 @@ export interface operations {
     };
     saveConfigEdit: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description With kind file_raw, creates the file and its missing folders, and answers destination_exists when anything is already at path. */
+                newFile?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;

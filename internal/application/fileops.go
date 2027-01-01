@@ -70,13 +70,9 @@ func (s *Service) planFileRename(graph *config.Graph, request EditRequest) (plan
 	if _, err := s.workspace.ResolveForWrite(source); err != nil {
 		return planned{}, err
 	}
-	if err := s.checkConfigurationPath(destination); err != nil {
+	directories, err := s.vacantConfigurationPath(destination)
+	if err != nil {
 		return planned{}, err
-	}
-	if _, exists, err := s.readFile(destination); err != nil {
-		return planned{}, err
-	} else if exists {
-		return planned{}, ErrDestinationExists
 	}
 
 	current, exists, err := s.readConfigurationFile(source)
@@ -92,10 +88,6 @@ func (s *Service) planFileRename(graph *config.Graph, request EditRequest) (plan
 		}
 	}
 
-	directories, err := s.missingParentOf(destination)
-	if err != nil {
-		return planned{}, err
-	}
 	prepared := planned{
 		operation: "config." + string(EditFileRename),
 		moves: []storage.Move{{
@@ -365,14 +357,13 @@ func (s *Service) planDirectoryCreate(graph *config.Graph, request EditRequest) 
 	if err != nil {
 		return planned{}, err
 	}
-	if _, statErr := s.workspace.FileSystem().Lstat(target); statErr == nil {
-		return planned{}, ErrDestinationExists
-	} else if !errors.Is(statErr, fs.ErrNotExist) {
-		return planned{}, statErr
+	parents, err := s.vacantPath(target)
+	if err != nil {
+		return planned{}, err
 	}
 	return planned{
 		operation:   "config." + string(EditDirectoryCreate),
-		directories: []string{target},
+		directories: append(parents, target),
 		base:        map[string][]byte{},
 		baseline:    diagnosticBaseline(graph),
 		preview: SavePreview{
@@ -428,15 +419,4 @@ func (s *Service) declaredGroupAt(graph *config.Graph, relative string) (string,
 		}
 	}
 	return "", false
-}
-
-// missingParentOf は、absolute を置くフォルダが無ければ、それを返す。計画の directories に入れて、同じ
-// トランザクションで作るためである。ある場合に返さないのは、ワークスペースの根をそこに入れると断られるため。
-func (s *Service) missingParentOf(absolute string) ([]string, error) {
-	parent := filepath.Dir(absolute)
-	_, err := s.workspace.FileSystem().Lstat(parent)
-	if errors.Is(err, fs.ErrNotExist) {
-		return []string{parent}, nil
-	}
-	return nil, err
 }

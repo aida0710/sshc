@@ -117,6 +117,11 @@ export function createConfigApi(base: string, reads?: ReadScope) {
     async save(request: EditRequest): Promise<SaveResult> {
       return validateSaveResult(await postJSON<unknown>(`${base}/config/save`, request));
     },
+    // createFile は、新しいファイルを作る。もう何かあるパスなら、sshc エンジンが destination_exists で断る。
+    async createFile(path: string, contents: string): Promise<SaveResult> {
+      const request: EditRequest = { kind: "file_raw", path, base: "", raw: contents };
+      return validateSaveResult(await postJSON<unknown>(`${base}/config/save?newFile=true`, request));
+    },
     async createConnection(request: CreateConnectionRequest): Promise<CreateConnectionResponse> {
       return validateCreateConnectionResponse(await postJSON<unknown>(`${base}/connections`, request));
     },

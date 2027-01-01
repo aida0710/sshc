@@ -17,7 +17,7 @@ var nonConfigurationFileNames = []string{
 
 // readConfigurationFile は、Config Explorerのファイル操作（読み込み、ファイル全体の
 // 編集、改名の元、削除）が設定ファイルとして扱う absolute を読む。設定ファイルでなければ
-// ErrNotEditable を返し、中身を返さない。まだ無いファイルは exists が false になる。
+// ErrNotConfigurationFile を返し、中身を返さない。まだ無いファイルは exists が false になる。
 //
 // 名前で断れるもの（sshcの状態ファイルや鍵のディレクトリ）は読む前に断る。状態ファイルを
 // 読んでから断ると、断るだけの操作でVaultの鍵を読み、Windowsでは状態ファイルのACLの
@@ -33,14 +33,14 @@ func (s *Service) readConfigurationFile(absolute string) (contents []byte, exist
 	}
 	switch keys.ClassifyContents(contents) {
 	case keys.KindPrivateKey, keys.KindPublicKey, keys.KindCertificate, keys.KindKnownHosts:
-		return nil, false, ErrNotEditable
+		return nil, false, ErrNotConfigurationFile
 	}
 	return contents, exists, nil
 }
 
 // checkConfigurationPath は、absolute が名前だけで設定ファイルでないと決まるものか
 // （sshcの状態ディレクトリと keys/ の下、known_hosts など）を確かめ、そうなら
-// ErrNotEditable を返す。改名先のように、まだ中身の無いパスにも使う。
+// ErrNotConfigurationFile を返す。改名先のように、まだ中身の無いパスにも使う。
 //
 // この境界をUIの一覧だけに任せると、新規ファイル欄や改名欄に打ち込んだ名前で、
 // sshcの状態ファイル（local-vault-keyなど）を書き換えたり、衝突の差分に秘密鍵の
@@ -53,12 +53,12 @@ func (s *Service) checkConfigurationPath(absolute string) error {
 	}
 	segments := strings.Split(relative, "/")
 	if s.isReservedDirectory(segments[0]) {
-		return ErrNotEditable
+		return ErrNotConfigurationFile
 	}
 	name := segments[len(segments)-1]
 	for _, reserved := range nonConfigurationFileNames {
 		if strings.EqualFold(name, reserved) {
-			return ErrNotEditable
+			return ErrNotConfigurationFile
 		}
 	}
 	return nil

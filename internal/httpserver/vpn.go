@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strconv"
 
 	"github.com/labstack/echo/v5"
 
@@ -64,13 +63,9 @@ func profileNamed(handle func(c *echo.Context, name string) error) echo.HandlerF
 // いなければ checking を付けて返す。画面は、プロファイルの一覧を先に見せ、ルートの
 // 状態はあとから読み直して埋める。
 func (h VPNHandlers) Overview(c *echo.Context) error {
-	wait := true
-	if raw := c.QueryParam("waitForRoutes"); raw != "" {
-		parsed, err := strconv.ParseBool(raw)
-		if err != nil {
-			return problem(c, http.StatusBadRequest, "invalid_request")
-		}
-		wait = parsed
+	wait, ok := boolQueryParam(c, "waitForRoutes", true)
+	if !ok {
+		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
 	return h.overview(c, wait)
 }

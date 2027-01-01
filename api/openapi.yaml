@@ -4175,6 +4175,12 @@ paths:
   /api/v1/config/save:
     post:
       operationId: saveConfigEdit
+      parameters:
+        - name: newFile
+          in: query
+          required: false
+          description: With kind file_raw, creates the file and its missing folders, and answers destination_exists when anything is already at path.
+          schema: { type: boolean, default: false }
       requestBody:
         required: true
         content:

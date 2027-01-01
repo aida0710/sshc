@@ -1,14 +1,14 @@
-// The Config Explorer's path field names a place inside ~/.ssh, relative to it
-// (conf.d/30-lab.conf). Typed the way a shell writes it (~/.ssh/conf.d), it
-// means the same place. Any other path starting at ~ or / is outside ~/.ssh,
-// and sending it would make a folder literally named ~ inside ~/.ssh.
+// SSH Config のパスの欄は、~/.ssh の中の場所を ~/.ssh からの相対パス（conf.d/30-lab.conf）で指す。シェルと同じ
+// 書き方（~/.ssh/conf.d）で入力しても、同じ場所を指す。~ や / や .. で始まるほかのパスは ~/.ssh の外である。
+// そのまま送ると、~ という名前のフォルダを ~/.ssh の中に作ることになる。
 const sshDirectoryPrefix = "~/.ssh/";
+const outsideStart = /^(~(\/|$)|\/|\.\.(\/|$))/;
 
 export type SSHDirectoryPath = { relative: string } | { outside: true };
 
 export function sshDirectoryPath(typed: string): SSHDirectoryPath {
   const trimmed = typed.trim();
   const relative = trimmed.startsWith(sshDirectoryPrefix) ? trimmed.slice(sshDirectoryPrefix.length) : trimmed;
-  if (relative === "~" || relative.startsWith("~/") || relative.startsWith("/")) return { outside: true };
+  if (outsideStart.test(relative)) return { outside: true };
   return { relative };
 }

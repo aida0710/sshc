@@ -40,6 +40,19 @@ describe("configApi", () => {
     expect(overview.hosts[0]?.identity.alias).toBe("bastion");
   });
 
+  it("asks the engine to refuse a new file when something is already at its path", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ transactionId: "t1", written: ["conf.d/30-lab.conf"], preview: { operation: "config.file_raw", diffs: [] } }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    ));
+    vi.stubGlobal("fetch", fetcher);
+
+    await configApi.createFile("conf.d/30-lab.conf", "# created by sshc\n");
+
+    expect(fetcher.mock.calls[0]?.[0]).toBe("/api/v1/config/save?newFile=true");
+    expect(sentJson(fetcher.mock.calls[0]?.[1] as RequestInit)).toEqual({ kind: "file_raw", path: "conf.d/30-lab.conf", base: "", raw: "# created by sshc\n" });
+  });
+
   it("rejects an overview whose shape does not match the contract", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
       JSON.stringify({ entry: {}, files: [], hosts: "not-an-array", metadata: {}, diagnostics: [], notices: [] }),
