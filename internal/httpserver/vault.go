@@ -76,7 +76,7 @@ func registerVaultRoutes(engine *echo.Echo, handlers VaultHandlers) {
 	engine.GET("/api/v1/passwords/:alias/eligibility", handlers.Eligible)
 	engine.GET("/api/v1/credentials", handlers.ListCredentials)
 	engine.PUT("/api/v1/credentials/:kind/assign", handlers.AssignCredential)
-	engine.DELETE("/api/v1/credentials/:kind/assign/:subject", withDecodedPathParam("subject", handlers.UnassignCredential))
+	engine.DELETE("/api/v1/credentials/:kind/assign/:subject", subjectNamed(handlers.UnassignCredential))
 	engine.PUT("/api/v1/credentials/:kind/:name", credentialNamed(handlers.SetCredential))
 	engine.PATCH("/api/v1/credentials/:kind/:name", credentialNamed(handlers.UpdateCredential))
 	engine.POST("/api/v1/credentials/:kind/:name/reveal", credentialNamed(handlers.RevealCredential))
@@ -87,6 +87,11 @@ func registerVaultRoutes(engine *echo.Echo, handlers VaultHandlers) {
 // credentialNamed は、パスの :name を認証情報の名前に戻してから handle を呼ぶ。
 func credentialNamed(handle func(c *echo.Context, name string) error) echo.HandlerFunc {
 	return withDecodedPathParam("name", handle)
+}
+
+// subjectNamed は、パスの :subject を割り当て先（接続名か鍵のパス）に戻してから handle を呼ぶ。
+func subjectNamed(handle func(c *echo.Context, subject string) error) echo.HandlerFunc {
+	return withDecodedPathParam("subject", handle)
 }
 
 // status は Vault の状態を返す。/api/v1/passwords の状態の取得、作成、ロックの解除、
