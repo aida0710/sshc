@@ -27,6 +27,7 @@ export type RunTargetsState = {
   // false を返す（同じものを選んだときは true）。
   select: (alias: string | null) => boolean;
   add: (alias: string) => Promise<boolean>;
+  // remove は、一覧から外す。選んでいるものを外すときに、保存していない下書きを残すと決めたら、外さずに終わる。
   remove: (alias: string) => Promise<void>;
   // api and localVersion are what the engine information dialog asks with.
   api: RemoteEnginesApi;
@@ -148,6 +149,9 @@ export function useRunTargets({
   }, [api, report, select]);
 
   const remove = useCallback(async (alias: string) => {
+    // 画面が使っているものを外すと、画面は localhost のものに作り直される。select と同じく、保存していない下書きが
+    // あるときは、外す前に尋ねる。
+    if (alias === selected && !mayChange()) return;
     try {
       adopt(await api.remove(alias));
       // このタブが出しているものをほかのタブが外していても、一覧に残す。消すと、打っている途中のターミナルが
@@ -156,12 +160,14 @@ export function useRunTargets({
         setEngines((current) => current.includes(chosen) ? current : [...current, chosen]);
       }
       setProblem(null);
-      if (chosen === alias) select(null);
+      // もう外れているので、ここでは尋ねない。答えを待つあいだに下書きができて断られると、外したものがこのタブの選択に
+      // 残る。
+      if (chosen === alias) chooseTabRunTarget(null);
       forgetRemovedRunTarget(alias);
     } catch (error) {
       report(error, alias, "remove");
     }
-  }, [adopt, api, chosen, engines, report, select]);
+  }, [adopt, api, chosen, engines, mayChange, report, selected]);
 
   const dismissProblem = useCallback(() => setProblem(null), []);
   const retryProblem = useCallback(async () => {

@@ -1,9 +1,9 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { apiClient } from "../api/client";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
 import { refreshSettings, resetSettingsForTests } from "../settings/settingsStore";
-import { forgetTabRunTargetForTests } from "../settings/tabRunTarget";
+import { currentTabRunTarget, forgetTabRunTargetForTests } from "../settings/tabRunTarget";
 import { fakeSettingsServer } from "../testing/settingsServer";
 import { useRunTargets } from "./useRunTargets";
 
@@ -24,8 +24,10 @@ function tab(stored = "") {
     { read: async () => ({ sessions: [], maxSessions: 50 }) },
   );
   const api = enginesAPI(["r100", "mirage"]);
-  const open = () => renderHook(() => useRunTargets({ translate: (key) => key, enabled: true, localVersion: "v0", api }));
-  return { server, api, open };
+  // mayChange は、画面に保存していない下書きがあるときに false を返す（App の mayLeaveFor）。
+  const mayChange = vi.fn(() => true);
+  const open = () => renderHook(() => useRunTargets({ translate: (key) => key, enabled: true, localVersion: "v0", mayChange, api }));
+  return { server, api, mayChange, open };
 }
 
 // chooseInAnotherTab は、ほかのタブがマシンを選び、このタブが次の読み直しでそれを知るところを真似る。
@@ -141,4 +143,48 @@ it("出しているリモートセッションをほかのタブが外したあ�
 
   expect(result.current.selected).toBe("r100");
   expect(result.current.engines).toEqual(["r100"]);
+});
+
+describe("保存していない下書きがあるとき", () => {
+  it("出しているリモートセッションを外そうとすると、先に尋ね、外さずに残す", async () => {
+    const { api, mayChange, open } = tab("r100");
+    const { result } = open();
+    await waitFor(() => expect(result.current.listed).toBe(true));
+    mayChange.mockReturnValue(false);
+
+    await act(async () => { await result.current.remove("r100"); });
+
+    expect(mayChange).toHaveBeenCalledOnce();
+    expect(api.remove).not.toHaveBeenCalled();
+    expect(result.current.selected).toBe("r100");
+    expect(result.current.engines).toEqual(["r100", "mirage"]);
+  });
+
+  it("出していないリモートセッションは、尋ねずに外す", async () => {
+    const { mayChange, open } = tab("r100");
+    const { result } = open();
+    await waitFor(() => expect(result.current.listed).toBe(true));
+    mayChange.mockReturnValue(false);
+
+    await act(async () => { await result.current.remove("mirage"); });
+
+    expect(mayChange).not.toHaveBeenCalled();
+    expect(result.current.selected).toBe("r100");
+    expect(result.current.engines).toEqual(["r100"]);
+  });
+
+  it("外す答えを待つあいだに下書きができても、外したものをこのタブの選択に残さない", async () => {
+    const { mayChange, open } = tab("r100");
+    const { result } = open();
+    await waitFor(() => expect(result.current.listed).toBe(true));
+
+    await act(async () => {
+      const removed = result.current.remove("r100");
+      mayChange.mockReturnValue(false);
+      await removed;
+    });
+
+    expect(result.current.selected).toBeNull();
+    expect(currentTabRunTarget()).toBeNull();
+  });
 });
