@@ -91,6 +91,7 @@ describe("mobile key bar", () => {
       moreKeys: [],
     });
 
+    expect(screen.getByRole("button", { name: "git pull" }).style.getPropertyValue("--key-columns")).toBe("2");
     const row = document.querySelector("[data-key-bar-keys]")!.parentElement!;
     expect(row.style.getPropertyValue("--key-bar-key-width")).toBe("34px");
   });
