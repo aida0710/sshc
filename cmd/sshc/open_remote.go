@@ -8,16 +8,8 @@ import (
 	"net/http"
 
 	"sshc/internal/httpserver"
-	"sshc/internal/remoteengine"
-	"sshc/internal/sshclient"
 	"sshc/internal/validate"
 )
-
-// openRemoteTimeout は、`sshc open <alias>` がこのマシンのエンジンの答えを待つ上限である。
-// エンジンはその間に、接続先へ SSH で接続し（ConnectTimeout が無ければ 30 秒）、接続先で
-// sshc open を走らせる（EntranceLimit）。connectTimeout は、このマシンのエンジンとの
-// やり取りの分である。
-const openRemoteTimeout = sshclient.DefaultTimeout + remoteengine.EntranceLimit + connectTimeout
 
 // runOpenRemote は、alias の SSH の接続先で動いているエンジンを、このマシンのエンジンの
 // 中継を通して開く URL を出力する。open が true の場合だけ URL をブラウザへ渡す。
@@ -35,8 +27,12 @@ func runOpenRemote(ctx context.Context, alias string, environment commandEnviron
 	if environment.client != nil {
 		client = *environment.client
 	}
-	client.Timeout = openRemoteTimeout
+	// CLI の側では待つ上限を決めない。エンジンは、接続先への SSH の接続と接続先のコマンドの
+	// それぞれに上限を持ち、VPN のルートの起動や承認を待つ分まで含めて必ず答える。ここで先に
+	// 打ち切ると、続いていた接続の試みも取り消される。やめるのは Ctrl+C である。
+	client.Timeout = 0
 	return openUIURL(ctx, environment, uiURLRequest{
+		waiting: fmt.Sprintf("connecting to %s over SSH", alias),
 		call:    handoffCall{method: http.MethodPost, path: httpserver.RemoteEnginePath, body: bytes.NewReader(body)},
 		client:  &client,
 		explain: func(refusal engineProblem) string { return remoteEngineRefusal(alias, refusal) },

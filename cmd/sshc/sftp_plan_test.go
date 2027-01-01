@@ -1,11 +1,17 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -312,4 +318,202 @@ func TestPutReportsATakenNameThatIsNotAFolder(t *testing.T) {
 	if !sftpIsExists(err) {
 		t.Fatalf("sftpEnsureRemoteDirectory() = %v, want sftp_exists", err)
 	}
+}
+
+// folderEngine は、フォルダの一覧と作成に答える接続先のエンジンである。unlisted に載せたフォルダは
+// あるが、その一覧は権限が無いと断る。created は、作ったフォルダを作った順に返す。
+func folderEngine(t *testing.T, folders map[string][]api.SFTPEntry, unlisted ...string) (engine *engineAPI, created func() []string) {
+	t.Helper()
+	var mutex sync.Mutex
+	var made []string
+	server := engineTestServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		mutex.Lock()
+		defer mutex.Unlock()
+		if request.Method == http.MethodPost {
+			var folder struct {
+				Path string `json:"path"`
+			}
+			if err := json.NewDecoder(request.Body).Decode(&folder); err != nil {
+				t.Error(err)
+			}
+			entry := api.SFTPEntry{Name: path.Base(folder.Path), Path: folder.Path, Type: api.Directory}
+			parent := path.Dir(folder.Path)
+			folders[parent], folders[folder.Path] = append(folders[parent], entry), nil
+			made = append(made, folder.Path)
+			writeTestJSON(response, http.StatusCreated, entry)
+			return
+		}
+		remotePath := request.URL.Query().Get("path")
+		if remotePath == "~" {
+			remotePath = "/home/edge"
+		}
+		entries, exists := folders[remotePath]
+		switch {
+		case slices.Contains(unlisted, remotePath):
+			writeTestJSON(response, http.StatusForbidden, map[string]string{"code": "sftp_permission_denied", "message": "denied"})
+		case !exists:
+			writeTestJSON(response, http.StatusNotFound, map[string]string{"code": "sftp_not_found", "message": "not found"})
+		default:
+			writeTestJSON(response, http.StatusOK, httpserver.SFTPListing{Path: remotePath, Entries: entries})
+		}
+	}))
+	t.Cleanup(server.Close)
+	return testSFTPEngine(server), func() []string {
+		mutex.Lock()
+		defer mutex.Unlock()
+		return slices.Clone(made)
+	}
+}
+
+func TestPutCreatesFoldersInsideALinkedRemoteFolder(t *testing.T) {
+	engine, created := folderEngine(t, map[string][]api.SFTPEntry{
+		"/":     {{Name: "data", Path: "/data", Type: api.Symlink, LinkTarget: new("/mnt/disk"), TargetType: new(api.SFTPEntryTargetTypeDirectory)}},
+		"/data": {},
+	})
+	if err := sftpEnsureRemoteDirectory(t.Context(), engine, "pelican", "/data/new/site"); err != nil {
+		t.Fatalf("sftpEnsureRemoteDirectory() = %v, want the link to be used as the folder it points to", err)
+	}
+	if got, want := created(), []string{"/data/new", "/data/new/site"}; !slices.Equal(got, want) {
+		t.Fatalf("created folders = %v, want %v", got, want)
+	}
+}
+
+func TestPutRefusesARemoteLinkThatDoesNotPointToAFolder(t *testing.T) {
+	for name, target := range map[string]*api.SFTPEntryTargetType{
+		"a file": new(api.SFTPEntryTargetTypeFile), "nothing": nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			engine, _ := folderEngine(t, map[string][]api.SFTPEntry{
+				"/": {{Name: "data", Path: "/data", Type: api.Symlink, LinkTarget: new("elsewhere"), TargetType: target}},
+			})
+			if err := sftpEnsureRemoteDirectory(t.Context(), engine, "pelican", "/data"); !errors.Is(err, errSFTPTypeMismatch) {
+				t.Fatalf("sftpEnsureRemoteDirectory() = %v, want %v", err, errSFTPTypeMismatch)
+			}
+		})
+	}
+}
+
+// unlistedHome は、ほかのユーザーの名前を見せないよう、/home の一覧を断るサーバーである。
+func unlistedHome(t *testing.T) (*engineAPI, func() []string) {
+	t.Helper()
+	return folderEngine(t, map[string][]api.SFTPEntry{
+		"/":     {{Name: "home", Path: "/home", Type: api.Directory}},
+		"/home": nil,
+		"/home/edge": {
+			{Name: "notes.txt", Path: "/home/edge/notes.txt", Type: api.File, Size: 5},
+		},
+	}, "/home")
+}
+
+func TestPutWorksInAHomeWhoseParentCannotBeListed(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "site")
+	if err := os.Mkdir(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	page := filepath.Join(source, "index.html")
+	if err := os.WriteFile(page, []byte("page"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, test := range map[string]struct {
+		called   sftpInvocation
+		wantFile string
+	}{
+		"a file into the home":            {sftpInvocation{Source: page, Destination: "~"}, "/home/edge/index.html"},
+		"a file under a new name":         {sftpInvocation{Source: page, Destination: "~/new.html"}, "/home/edge/new.html"},
+		"a folder into the home":          {sftpInvocation{Source: source, Destination: "~", Recursive: true}, "/home/edge/site/index.html"},
+		"a folder under a new name":       {sftpInvocation{Source: source, Destination: "~/project", Recursive: true}, "/home/edge/project/index.html"},
+		"a folder two levels below ~/new": {sftpInvocation{Source: source, Destination: "~/new/site", Recursive: true}, "/home/edge/new/site/index.html"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			engine, created := unlistedHome(t)
+			test.called.Action, test.called.Alias = sftpPut, "pelican"
+			plan, err := buildSFTPPutPlan(t.Context(), engine, test.called)
+			if err != nil {
+				t.Fatalf("buildSFTPPutPlan() = %v", err)
+			}
+			if len(plan.Files) != 1 || plan.Files[0].Destination != test.wantFile {
+				t.Fatalf("planned files = %+v, want %s", plan.Files, test.wantFile)
+			}
+			for _, directory := range plan.Directories {
+				if err := sftpEnsureRemoteDirectory(t.Context(), engine, "pelican", directory); err != nil {
+					t.Fatalf("sftpEnsureRemoteDirectory(%s) = %v", directory, err)
+				}
+			}
+			if folder := path.Dir(test.wantFile); folder != "/home/edge" && !slices.Contains(created(), folder) {
+				t.Fatalf("created folders = %v, want %s among them", created(), folder)
+			}
+		})
+	}
+}
+
+func TestGetTakesAHomeWhoseParentCannotBeListed(t *testing.T) {
+	engine, _ := unlistedHome(t)
+	destination := t.TempDir()
+	plan, err := buildSFTPGetPlan(t.Context(), engine, sftpInvocation{
+		Action: sftpGet, Alias: "pelican", Source: "~", Destination: destination, Recursive: true,
+	})
+	if err != nil {
+		t.Fatalf("buildSFTPGetPlan() = %v", err)
+	}
+	if want := filepath.Join(destination, "edge", "notes.txt"); len(plan.Files) != 1 || plan.Files[0].Destination != want {
+		t.Fatalf("planned files = %+v, want %s", plan.Files, want)
+	}
+}
+
+func TestPutReportsTheRefusedListingWhenTheDestinationCannotBeOpenedEither(t *testing.T) {
+	engine, _ := unlistedHome(t)
+	source := filepath.Join(t.TempDir(), "one.txt")
+	if err := os.WriteFile(source, []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := buildSFTPPutPlan(t.Context(), engine, sftpInvocation{Action: sftpPut, Alias: "pelican", Source: source, Destination: "/home/nobody"})
+	if !sftpIsPermissionDenied(err) {
+		t.Fatalf("buildSFTPPutPlan() = %v, want sftp_permission_denied", err)
+	}
+}
+
+// 2万件の一覧の応答は、ほかの API の応答の上限（maxEngineAPIResponse）より大きい。sshc エンジンは
+// 1 つのフォルダの 10万項目までを返すので、CLI もそのフォルダの中のファイルを転送できる。
+func TestPlansWorkInARemoteDirectoryWithTwentyThousandFiles(t *testing.T) {
+	const fileCount = 20_000
+	entries := make([]api.SFTPEntry, fileCount)
+	for index := range entries {
+		name := fmt.Sprintf("measurement-%05d.csv", index)
+		entries[index] = api.SFTPEntry{
+			Name: name, Path: "/data/" + name, Type: api.File, Size: 5, Mode: "-rw-r--r--",
+			ModifiedAt: time.Date(2019, 5, 6, 7, 8, 9, 0, time.UTC), Revision: strings.Repeat("0", 64),
+		}
+	}
+	var calls atomic.Int32
+	engine := listingEngine(t, map[string][]api.SFTPEntry{
+		"/":     {{Name: "data", Path: "/data", Type: api.Directory}},
+		"/data": entries,
+	}, &calls)
+	lastFile := entries[fileCount-1]
+
+	for name, called := range map[string]sftpInvocation{
+		"one file":         {Source: lastFile.Path, Destination: t.TempDir()},
+		"the whole folder": {Source: "/data", Destination: t.TempDir(), Recursive: true, MaxEntries: fileCount + 1},
+	} {
+		t.Run("get "+name, func(t *testing.T) {
+			called.Action, called.Alias = sftpGet, "pelican"
+			if _, err := buildSFTPGetPlan(t.Context(), engine, called); err != nil {
+				t.Fatalf("buildSFTPGetPlan() = %v", err)
+			}
+		})
+	}
+
+	t.Run("put one file", func(t *testing.T) {
+		source := filepath.Join(t.TempDir(), lastFile.Name)
+		if err := os.WriteFile(source, []byte("one"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		plan, err := buildSFTPPutPlan(t.Context(), engine, sftpInvocation{Action: sftpPut, Alias: "pelican", Source: source, Destination: lastFile.Path})
+		if err != nil {
+			t.Fatalf("buildSFTPPutPlan() = %v", err)
+		}
+		if len(plan.Files) != 1 || !plan.Files[0].Exists {
+			t.Fatalf("planned files = %+v, want the one file that already exists remotely", plan.Files)
+		}
+	})
 }

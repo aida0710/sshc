@@ -774,6 +774,106 @@ func TestSyncNowCallsExistingEngineOperationOnce(t *testing.T) {
 	}
 }
 
+// blockedBy は、同期が detail の理由で止まっている状態にする。
+func blockedBy(detail string) func(*api.SyncStatus) {
+	return func(status *api.SyncStatus) {
+		status.Auto.Phase, status.Auto.Detail = api.AutoSyncPhaseBlocked, &detail
+	}
+}
+
+// syncCommandOutput は、runSync が標準出力と標準エラー出力に書いた内容である。
+type syncCommandOutput struct{ stdout, stderr strings.Builder }
+
+// runSyncAgainstStatus は、どの要求にも status を返すエンジンを相手に called を実行し、終了コードと
+// 出力を返す。
+func runSyncAgainstStatus(t *testing.T, called syncInvocation, status api.SyncStatus) (int, *syncCommandOutput) {
+	t.Helper()
+	_, server, stateDir := newSyncCommandHarness(t, func(response http.ResponseWriter, _ *http.Request) {
+		response.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(response).Encode(status)
+	})
+	defer server.Close()
+	output := &syncCommandOutput{}
+	code := runSync(context.Background(), called, commandEnvironment{
+		stateDir: stateDir, client: server.Client(), stdout: &output.stdout, stderr: &output.stderr,
+	})
+	return code, output
+}
+
+func TestSyncNowFailsWhenNothingWasSynced(t *testing.T) {
+	for name, test := range map[string]struct {
+		change     func(*api.SyncStatus)
+		wantKind   string
+		wantAdvice string
+	}{
+		"both sides changed a file": {blockedBy("conflicts"), "sync_blocked_conflicts", "sshc sync pull --force"},
+		"receiving deletes a file":  {blockedBy("removals"), "sync_blocked_removals", "sshc sync pull --force"},
+		"another machine pushed":    {blockedBy("remote_moved"), "sync_blocked_remote_moved", "sshc sync push --force"},
+		"the remote was deleted":    {blockedBy("remote_deleted"), "sync_blocked_remote_deleted", "deleted from the bucket"},
+		"a newer engine's reason":   {blockedBy("quarantined"), "sync_blocked", "waiting for your decision"},
+		"no sync target":            {func(status *api.SyncStatus) { status.Configured = false }, "sync_not_configured", "sshc sync setup"},
+		// 鍵を外したあとの phase は、外す前の巡回の値のままである。
+		"no sync key": {func(status *api.SyncStatus) { status.KeyConfigured = false }, "sync_not_configured", "sshc sync setup"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			status := syncStatusFixture()
+			test.change(&status)
+			code, output := runSyncAgainstStatus(t, syncInvocation{Action: syncNow}, status)
+			if code != exitFailure || output.stdout.Len() != 0 || !strings.Contains(output.stderr.String(), test.wantAdvice) {
+				t.Fatalf("code = %d, stdout = %q, stderr = %q", code, output.stdout.String(), output.stderr.String())
+			}
+
+			code, output = runSyncAgainstStatus(t, syncInvocation{Action: syncNow, JSON: true}, status)
+			if code != exitFailure {
+				t.Fatalf("code with --json = %d, want %d", code, exitFailure)
+			}
+			var envelope commandEnvelope
+			if err := json.Unmarshal([]byte(output.stdout.String()), &envelope); err != nil {
+				t.Fatal(err)
+			}
+			if envelope.Success || envelope.Result != nil || envelope.Failure == nil ||
+				*envelope.Failure != (commandFailure{Kind: test.wantKind, Retryable: false}) {
+				t.Fatalf("envelope = %+v, failure = %+v", envelope, envelope.Failure)
+			}
+		})
+	}
+}
+
+// エンジンは、受信専用のマシンからの送信と、送信専用のマシンでの受信を断る。
+func TestSyncNowSuggestsOnlyWhatTheSyncDirectionAllows(t *testing.T) {
+	const acceptRemote, replaceRemote = "sshc sync pull --force", "sshc sync push --force"
+	for name, test := range map[string]struct {
+		direction   api.SyncDirection
+		detail      string
+		wantAccept  bool
+		wantReplace bool
+	}{
+		"send and receive": {api.SyncDirectionBoth, "remote_moved", true, true},
+		"receive only":     {api.SyncDirectionPull, "conflicts", true, false},
+		"send only":        {api.SyncDirectionPush, "remote_moved", false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			status := syncStatusFixture()
+			status.Direction = test.direction
+			blockedBy(test.detail)(&status)
+			_, output := runSyncAgainstStatus(t, syncInvocation{Action: syncNow}, status)
+			advice := output.stderr.String()
+			if strings.Contains(advice, acceptRemote) != test.wantAccept || strings.Contains(advice, replaceRemote) != test.wantReplace {
+				t.Fatalf("advice = %q, want pull --force: %t, push --force: %t", advice, test.wantAccept, test.wantReplace)
+			}
+		})
+	}
+}
+
+func TestSyncAutoSucceedsWhileSyncWaitsForADecision(t *testing.T) {
+	status := syncStatusFixture()
+	blockedBy("conflicts")(&status)
+	code, output := runSyncAgainstStatus(t, syncInvocation{Action: syncAuto, Enabled: true}, status)
+	if code != 0 || output.stderr.Len() != 0 || !strings.Contains(output.stdout.String(), "blocked") {
+		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, output.stdout.String(), output.stderr.String())
+	}
+}
+
 func TestSyncAutoSendsExactPersistentSettingAndReturnsJSONStatus(t *testing.T) {
 	for _, enabled := range []bool{true, false} {
 		t.Run(map[bool]string{true: "on", false: "off"}[enabled], func(t *testing.T) {

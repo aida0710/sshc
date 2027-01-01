@@ -285,7 +285,7 @@ prod-*
 - Quick Commands and snippets
 - Pre-send review for pastes containing line breaks or control characters
 - OSC 52 clipboard, Kitty keyboard protocol and JIS keyboards (every OSC sequence sshc takes is listed in [Supported escape sequences](/en/reference/escape-sequences))
-- Per-connection UTF-8, Shift_JIS, EUC-JP and ISO-2022-JP
+- Per-connection UTF-8, Shift_JIS, EUC-JP and ISO-2022-JP (a typed character that the encoding lacks is sent as `〓`)
 
 ### Text size
 

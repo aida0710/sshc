@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -83,7 +84,7 @@ func runSync(ctx context.Context, called syncInvocation, environment commandEnvi
 		var status api.SyncStatus
 		var err error
 		if called.Action == syncNow {
-			err = engine.sendJSON(ctx, http.MethodPost, "/api/v1/sync/now", struct{}{}, &status)
+			status, err = runSyncNow(ctx, engine)
 		} else {
 			err = engine.sendJSON(ctx, http.MethodPut, "/api/v1/sync/auto",
 				api.AutoSyncRequest{Enabled: called.Enabled}, &status)
@@ -197,13 +198,26 @@ func runSyncPush(ctx context.Context, engine *engineAPI, force bool) (api.PushRe
 func finishSyncFailure(asJSON bool, err error, stdout, stderr io.Writer) int {
 	return finishCommandFailure(commandFailureReport{
 		cause: err, failure: classifySyncFailure(err),
-		asJSON: asJSON, stdout: stdout, stderr: stderr, writeHuman: writeHumanSyncFailure,
+		asJSON: asJSON, stdout: stdout, stderr: stderr,
+		writeHuman: func(stderr io.Writer, failure commandFailure) {
+			var blocked syncBlockedError
+			if errors.As(err, &blocked) {
+				fmt.Fprintf(stderr, "sshc: nothing was synced: %s\n", blocked.advice())
+				return
+			}
+			writeHumanSyncFailure(stderr, failure)
+		},
 	})
 }
 
 // classifySyncFailure は、sync に固有の失敗を見分け、それ以外は共通の種類に分ける。
 func classifySyncFailure(err error) commandFailure {
+	var blocked syncBlockedError
 	switch {
+	case errors.As(err, &blocked):
+		return commandFailure{Kind: string(blocked.kind), Retryable: false}
+	case errors.Is(err, errSyncNotConfigured):
+		return commandFailure{Kind: "sync_not_configured", Retryable: false}
 	case errors.Is(err, errSyncSetupInput):
 		return commandFailure{Kind: "invalid_setup_input", Retryable: false}
 	case errors.Is(err, errSyncSetupIncomplete):

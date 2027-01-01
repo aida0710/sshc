@@ -13,6 +13,7 @@ import (
 	"golang.org/x/term"
 
 	"sshc/internal/app"
+	"sshc/internal/localterminal"
 	"sshc/internal/terminal"
 )
 
@@ -318,13 +319,14 @@ func chooseTUIHost(ctx context.Context, picker tuiPicker) (string, error) {
 	model := &tuiModel{hosts: hosts, query: picker.initialQuery}
 	// ターミナルはまとめて届ける。矢印キーは 3 バイトで、貼り付けはそれより遥かに長い。
 	buffer := make([]byte, 1024)
+	typed := localterminal.RawInput(input)
 	for {
 		width, height, sizeErr := term.GetSize(int(output.Fd()))
 		if sizeErr != nil {
 			width, height = int(terminal.DefaultSize().Cols), int(terminal.DefaultSize().Rows)
 		}
 		renderTUI(output, model, width, height)
-		read, err := readTerminalUnlessStopped(ctx, input, buffer)
+		read, err := readTerminalUnlessStopped(ctx, typed, buffer)
 		if err != nil {
 			if ctx.Err() != nil {
 				return "", err
