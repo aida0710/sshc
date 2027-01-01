@@ -133,12 +133,51 @@ describe("SecretsPanel", () => {
 
     await user.click(await screen.findByRole("button", { name: "Add" }));
     const form = screen.getByRole("region", { name: "Add an account password" });
+    await user.type(within(form).getByLabelText("Name"), "pelican-vm");
+    await user.type(within(form).getByLabelText("Password"), "s3cret");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(api.storeCredential).toHaveBeenCalledWith("password", "pelican-vm", "s3cret"));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Add an account password" })).not.toBeInTheDocument());
+  });
+
+  it("refuses to add a name its kind already has, and keeps what was typed for another name", async () => {
+    const user = userEvent.setup();
+    const api = buildApi();
+    render(<SecretsPanel api={api} kind="password" />);
+
+    await user.click(await screen.findByRole("button", { name: "Add" }));
+    const form = screen.getByRole("region", { name: "Add an account password" });
     await user.type(within(form).getByLabelText("Name"), "office-vm");
     await user.type(within(form).getByLabelText("Password"), "s3cret");
     await user.click(within(form).getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(api.storeCredential).toHaveBeenCalledWith("password", "office-vm", "s3cret"));
-    await waitFor(() => expect(screen.queryByRole("region", { name: "Add an account password" })).not.toBeInTheDocument());
+    expect(await screen.findByText("A credential with that name already exists. Choose another name.")).toBeInTheDocument();
+    expect(api.storeCredential).not.toHaveBeenCalled();
+    expect(within(form).getByLabelText("Password")).toHaveValue("s3cret");
+
+    await user.type(within(form).getByLabelText("Name"), "-2");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(api.storeCredential).toHaveBeenCalledWith("password", "office-vm-2", "s3cret"));
+    await waitFor(() => expect(screen.queryByText("A credential with that name already exists. Choose another name.")).not.toBeInTheDocument());
+  });
+
+  it("adds a name that only another kind, or a passphrase kept for one key, has", async () => {
+    const user = userEvent.setup();
+    const api = buildApi();
+    render(<SecretsPanel api={api} kind="key_passphrase" />);
+
+    for (const name of ["office-vm", "id_owned"]) {
+      await user.click(await screen.findByRole("button", { name: "Add" }));
+      const form = screen.getByRole("region", { name: "Add a key passphrase" });
+      await user.type(within(form).getByLabelText("Name"), name);
+      await user.type(within(form).getByLabelText("Key passphrase"), "a passphrase");
+      await user.click(within(form).getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(api.storeCredential).toHaveBeenCalledWith("key_passphrase", name, "a passphrase"));
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Add a key passphrase" })).not.toBeInTheDocument());
+    }
   });
 
   it("keeps what was typed in the form when storing fails", async () => {

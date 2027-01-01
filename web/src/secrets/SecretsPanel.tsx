@@ -158,6 +158,17 @@ export function SecretsPanel({
     }).catch(() => setError(t("secrets.failed")));
   }
 
+  // 保存の API は、同じ名前があれば値を置き換える。［追加］で前の値を失わせないよう、送る前に断る。
+  async function storeNewCredential(name: string, secret: string): Promise<boolean> {
+    if (rows.some((row) => row.source === "named" && row.name === name)) {
+      setError(t("secrets.nameExists"));
+      return false;
+    }
+    const stored = await run(() => api.storeCredential(kind, name, secret), t("secrets.storeFailed"));
+    if (stored) setAdding(false);
+    return stored;
+  }
+
   function deletionOf(row: Row): PendingDeletion {
     return row.source === "named"
       ? { name: row.name, perform: () => api.deleteCredential(kind, row.name) }
@@ -198,11 +209,7 @@ export function SecretsPanel({
           <CredentialAddPanel
             kind={kind}
             onCancel={() => setAdding(false)}
-            onStore={async (name, secret) => {
-              const stored = await run(() => api.storeCredential(kind, name, secret), t("secrets.storeFailed"));
-              if (stored) setAdding(false);
-              return stored;
-            }}
+            onStore={storeNewCredential}
           />
         ) : null}
         {rows.length === 0 ? (adding || error !== "" ? null : (
