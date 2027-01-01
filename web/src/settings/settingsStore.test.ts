@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiClient } from "../api/client";
+import { apiClient, ApiError } from "../api/client";
 import { settingsDocument } from "../testing/settingsServer";
 import {
   currentSettings,
@@ -133,5 +133,52 @@ describe("settingsStore with a remote session chosen", () => {
 
     await act(async () => { finishWrite(); await written; });
     expect(interfaceState(currentThisMachineSettings(), "runTarget")).toBe("r200");
+  });
+});
+
+describe("設定を書けず、読み直しもできないとき", () => {
+  const unreachable = new ApiError("remote_engine_unreachable", 502, null);
+  const settingsChanged = new ApiError("settings_changed", 409, null);
+
+  // engineRefusing は、言語が英語の設定を読んだあと、次の変更を refusal で断り、読み取りにも答えなくなったエンジン。
+  function engineRefusing(refusal: ApiError) {
+    resetSettingsForTests(settingsDocument({ global: { language: "en" } }));
+    vi.spyOn(apiClient, "mutate").mockRejectedValueOnce(refusal).mockResolvedValue({ transactionId: "test", written: [] });
+    vi.spyOn(apiClient, "read").mockRejectedValue(unreachable);
+  }
+  const chooseJapanese = () => updateGlobalSettings((settings) => ({ ...settings, language: "ja" }));
+
+  it.each([unreachable, settingsChanged])("$code で断られた変更を残さず、失敗を返す", async (refusal) => {
+    engineRefusing(refusal);
+
+    await expect(chooseJapanese()).rejects.toBe(refusal);
+
+    expect(currentSettings()?.global.language).toBe("en");
+  });
+
+  it("同じ変更をやり直すと、もう一度送る", async () => {
+    engineRefusing(unreachable);
+    await expect(chooseJapanese()).rejects.toThrow();
+
+    await chooseJapanese();
+
+    expect(currentSettings()?.global.language).toBe("ja");
+    expect(vi.mocked(apiClient.mutate)).toHaveBeenCalledTimes(2);
+  });
+
+  it("読み直しを待つあいだに変えた画面の並びは残す", async () => {
+    engineRefusing(unreachable);
+    let failRead: () => void = () => {};
+    vi.mocked(apiClient.read).mockImplementation(() => new Promise((_resolve, reject) => { failRead = () => reject(unreachable); }));
+
+    const refused = expect(chooseJapanese()).rejects.toThrow();
+    await waitFor(() => expect(vi.mocked(apiClient.read)).toHaveBeenCalled());
+    const kept = setInterfaceState("sftpPanes", "[]");
+    failRead();
+    await refused;
+    await kept;
+
+    expect(currentSettings()?.global.language).toBe("en");
+    expect(interfaceState(currentThisMachineSettings(), "sftpPanes")).toBe("[]");
   });
 });

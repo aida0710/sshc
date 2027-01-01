@@ -80,6 +80,9 @@ export function createSettingsDocumentStore(base: string): SettingsDocumentStore
   // unsettledWrites は、画面に先に出したが、エンジンがまだ書き終えていない変更の数。その間に読んだ設定は、その変更の
   // 前のものかもしれないので出さない。書き終えたら revision を進め、書いている間に始めた読み取りも捨てる。
   let unsettledWrites = 0;
+  // acceptedRefreshes は、refresh が読んで受け入れた設定の数。書けなかった変更を戻すときに、待つあいだに新しい設定を
+  // 読めていたかを見分ける。
+  let acceptedRefreshes = 0;
 
   function publish(next: SettingsState) {
     state = next;
@@ -97,7 +100,9 @@ export function createSettingsDocumentStore(base: string): SettingsDocumentStore
       if (signal.aborted) return;
       // An unchanged document is not published again, so the screens keep the objects they hold and draw nothing
       // anew every few seconds.
-      if (startedRevision === revision && unsettledWrites === 0 && !sameJSON(document, state.document)) publish({ ...state, document, loadFailed: false });
+      if (startedRevision !== revision || unsettledWrites > 0) return;
+      acceptedRefreshes += 1;
+      if (!sameJSON(document, state.document)) publish({ ...state, document, loadFailed: false });
     } catch {
       if (!signal.aborted && state.document === null) publish({ ...state, document: null, loadFailed: true });
     }
@@ -120,6 +125,23 @@ export function createSettingsDocumentStore(base: string): SettingsDocumentStore
     }
   }
 
+  // rereadAfterFailedWrite は、書けなかった変更を画面の設定から除く。読み直した設定を出し、読み直せなければ、変更を
+  // 重ねる前の設定（unchanged）に戻す。残すと、エンジンに届いていない値を保存済みの設定として扱い、設定の画面が
+  // 未保存の変更は無いと判断する。答えは、読み直せたか。
+  async function rereadAfterFailedWrite(unchanged: SettingsDocument): Promise<boolean> {
+    revision += 1;
+    const refreshesBefore = acceptedRefreshes;
+    const reread = await readDocument().catch(() => null);
+    if (reread !== null) {
+      publish({ ...state, document: reread });
+      return true;
+    }
+    if (acceptedRefreshes !== refreshesBefore) return true;
+    // setInterfaceState は前の書き込みを待たずに画面の並びを変えるので、並びは今のものを残す。
+    if (state.document !== null) publish({ ...state, document: { ...unchanged, state: state.document.state } });
+    return false;
+  }
+
   // writeWithRetry shows the change at once, sends it, and when the engine says the base moved (another machine
   // or tab changed the same settings), reads the settings again and redoes the change once on top of them.
   async function writeWithRetry(change: (document: SettingsDocument) => { next: SettingsDocument; send: () => Promise<unknown> } | null) {
@@ -135,10 +157,8 @@ export function createSettingsDocumentStore(base: string): SettingsDocumentStore
         await settle(planned.send);
         return;
       } catch (error) {
-        revision += 1;
-        const document = await readDocument().catch(() => null);
-        publish({ ...state, document: document ?? state.document });
-        if (failureCode(error) !== settingsChangedCode || attempt > 0) throw error;
+        const reread = await rereadAfterFailedWrite(document);
+        if (!reread || failureCode(error) !== settingsChangedCode || attempt > 0) throw error;
       }
     }
   }

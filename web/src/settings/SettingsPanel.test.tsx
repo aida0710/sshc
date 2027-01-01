@@ -516,6 +516,24 @@ describe("SettingsPanel", () => {
     expect(laptopPort).toHaveValue(50002);
   });
 
+  it("保存も設定の読み直しもできないと、失敗を伝え、未保存の変更を残す", async () => {
+    const user = userEvent.setup();
+    await showRemoteSession();
+    render(<SettingsPanel api={buildApi()} page="SFTP" />);
+    const speed = screen.getByRole("spinbutton", { name: "Speed limit" });
+    await user.clear(speed);
+    await user.type(speed, "500");
+    const unreachable = new ApiError("remote_engine_unreachable", 502, null);
+    vi.mocked(apiClient.mutate).mockRejectedValue(unreachable);
+    vi.mocked(apiClient.read).mockRejectedValue(unreachable);
+
+    await user.click(saveButton());
+
+    await waitFor(() => expect(saveBar()).toHaveTextContent("The settings could not be saved."));
+    expect(saveButton()).toBeEnabled();
+    expect(speed).toHaveValue(500);
+  });
+
   it("keeps the notification sound and volume in the preset being edited", async () => {
     const user = userEvent.setup();
     render(<SettingsPanel api={buildApi()} page="Notifications" />);
