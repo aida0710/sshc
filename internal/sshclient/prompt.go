@@ -331,15 +331,20 @@ func (b *InputBuffer) Write(p []byte) (int, error) {
 // append に伸ばさせない。append は古い配列をそのまま手放すので、まだ読まれていないパスワードが
 // そこに残る。
 func (b *InputBuffer) enqueue(p []byte) {
-	held, added := len(b.data), len(p)
-	if held > maxShellInputBacklog || added > maxShellInputBacklog {
-		// Write と WriteExact は上限までしか渡さないので、ここには来ない。下で確保する大きさの足し算が
-		// 桁あふれしないことを、呼び出し側の約束に頼らずに言えるようにする。
+	held := len(b.data)
+	needed := held + len(p)
+	if needed > maxShellInputBacklog {
+		// Write と WriteExact は上限までしか渡さないので、ここには来ない。確保する大きさが上限の中に
+		// あることを、呼び出し側の約束に頼らずに、計算した値で確かめる。
 		return
 	}
-	if needed := held + added; needed > cap(b.data) {
+	if needed > cap(b.data) {
 		// 続けて届く貼り付けのたびに全体を写さないよう、溜まっている分の倍は確保する。
-		grown := make([]byte, held, needed+held)
+		capacity := needed + held
+		if capacity > 2*maxShellInputBacklog {
+			return
+		}
+		grown := make([]byte, held, capacity)
 		copy(grown, b.data)
 		clear(b.data)
 		b.data = grown
