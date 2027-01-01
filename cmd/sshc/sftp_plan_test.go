@@ -1,13 +1,17 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -313,6 +317,79 @@ func TestPutReportsATakenNameThatIsNotAFolder(t *testing.T) {
 	err := sftpEnsureRemoteDirectory(t.Context(), engine, "pelican", "/srv/Docs")
 	if !sftpIsExists(err) {
 		t.Fatalf("sftpEnsureRemoteDirectory() = %v, want sftp_exists", err)
+	}
+}
+
+// folderEngine は、フォルダの一覧と作成に答える接続先のエンジンである。unlisted に載せたフォルダは
+// あるが、その一覧は権限が無いと断る。created は、作ったフォルダを作った順に返す。
+func folderEngine(t *testing.T, folders map[string][]api.SFTPEntry, unlisted ...string) (engine *engineAPI, created func() []string) {
+	t.Helper()
+	var mutex sync.Mutex
+	var made []string
+	server := engineTestServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		mutex.Lock()
+		defer mutex.Unlock()
+		if request.Method == http.MethodPost {
+			var folder struct {
+				Path string `json:"path"`
+			}
+			if err := json.NewDecoder(request.Body).Decode(&folder); err != nil {
+				t.Error(err)
+			}
+			entry := api.SFTPEntry{Name: path.Base(folder.Path), Path: folder.Path, Type: api.Directory}
+			parent := path.Dir(folder.Path)
+			folders[parent], folders[folder.Path] = append(folders[parent], entry), nil
+			made = append(made, folder.Path)
+			writeTestJSON(response, http.StatusCreated, entry)
+			return
+		}
+		remotePath := request.URL.Query().Get("path")
+		if remotePath == "~" {
+			remotePath = "/home/edge"
+		}
+		entries, exists := folders[remotePath]
+		switch {
+		case slices.Contains(unlisted, remotePath):
+			writeTestJSON(response, http.StatusForbidden, map[string]string{"code": "sftp_permission_denied", "message": "denied"})
+		case !exists:
+			writeTestJSON(response, http.StatusNotFound, map[string]string{"code": "sftp_not_found", "message": "not found"})
+		default:
+			writeTestJSON(response, http.StatusOK, httpserver.SFTPListing{Path: remotePath, Entries: entries})
+		}
+	}))
+	t.Cleanup(server.Close)
+	return testSFTPEngine(server), func() []string {
+		mutex.Lock()
+		defer mutex.Unlock()
+		return slices.Clone(made)
+	}
+}
+
+func TestPutCreatesFoldersInsideALinkedRemoteFolder(t *testing.T) {
+	engine, created := folderEngine(t, map[string][]api.SFTPEntry{
+		"/":     {{Name: "data", Path: "/data", Type: api.Symlink, LinkTarget: new("/mnt/disk"), TargetType: new(api.SFTPEntryTargetTypeDirectory)}},
+		"/data": {},
+	})
+	if err := sftpEnsureRemoteDirectory(t.Context(), engine, "pelican", "/data/new/site"); err != nil {
+		t.Fatalf("sftpEnsureRemoteDirectory() = %v, want the link to be used as the folder it points to", err)
+	}
+	if got, want := created(), []string{"/data/new", "/data/new/site"}; !slices.Equal(got, want) {
+		t.Fatalf("created folders = %v, want %v", got, want)
+	}
+}
+
+func TestPutRefusesARemoteLinkThatDoesNotPointToAFolder(t *testing.T) {
+	for name, target := range map[string]*api.SFTPEntryTargetType{
+		"a file": new(api.SFTPEntryTargetTypeFile), "nothing": nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			engine, _ := folderEngine(t, map[string][]api.SFTPEntry{
+				"/": {{Name: "data", Path: "/data", Type: api.Symlink, LinkTarget: new("elsewhere"), TargetType: target}},
+			})
+			if err := sftpEnsureRemoteDirectory(t.Context(), engine, "pelican", "/data"); !errors.Is(err, errSFTPTypeMismatch) {
+				t.Fatalf("sftpEnsureRemoteDirectory() = %v, want %v", err, errSFTPTypeMismatch)
+			}
+		})
 	}
 }
 

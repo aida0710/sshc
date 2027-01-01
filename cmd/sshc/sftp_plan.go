@@ -571,7 +571,7 @@ func sftpEnsureRemoteDirectory(ctx context.Context, engine *engineAPI, alias, re
 	}
 	entry, err := sftpRemoteStat(ctx, engine, alias, remotePath)
 	if err == nil {
-		if entry.Type != api.Directory {
+		if sftpEntryOpensAs(entry) != api.Directory {
 			return errSFTPTypeMismatch
 		}
 		return nil
