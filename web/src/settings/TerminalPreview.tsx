@@ -11,6 +11,7 @@ import { defaultFontSize, fontSizeRange } from "../terminal/fontSize";
 import { backgroundPlacementStyle } from "../terminal/backgroundPlacement";
 import type { CursorStyle } from "../terminal/terminalLook";
 import { brightColorKeys, normalColorKeys, paletteColorProperty } from "../terminal/paletteColors";
+import { wholeNumberOf } from "../ui/wholeNumberEntry";
 
 // 見本の行の高さ（字の大きさの倍率）。行の高さの設定は、これに掛ける。
 const previewLineHeight = 1.7;
@@ -39,8 +40,8 @@ export function TerminalPreview({ draft, palette: chosenPalette, size = "compact
   const shownPalette = paletteAttributes(palette, useEditedPalettes());
   const fontChoice = { name: draft.font, family: draft.fontFamily };
   const backgroundURL = useBackgroundImage(background, "shownEngine");
-  const chosenSize = Number(fontSize);
-  const previewSize = Number.isFinite(chosenSize) && chosenSize >= fontSizeRange.min && chosenSize <= fontSizeRange.max ? chosenSize : defaultFontSize;
+  const chosenSize = wholeNumberOf(fontSize);
+  const previewSize = chosenSize >= fontSizeRange.min && chosenSize <= fontSizeRange.max ? chosenSize : defaultFontSize;
   const hasBackground = background !== "" && backgroundURL !== "";
   const style = {
     color: "var(--ui-term-fg)",

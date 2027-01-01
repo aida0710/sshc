@@ -4,21 +4,18 @@ import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { BackgroundPicker } from "../terminal/BackgroundPicker";
 import { OptionalColorField } from "./OptionalColorField";
-import {
-  defaultBrowserScrollbackLines,
-  maxBrowserScrollbackLines,
-  minBrowserScrollbackLines,
-} from "../terminal/browserScrollback";
-import { defaultRetainedTerminals, maxRetainedTerminals, minRetainedTerminals } from "../splitView/retainedSessions";
+import { defaultBrowserScrollbackLines } from "../terminal/browserScrollback";
+import { defaultRetainedTerminals } from "../splitView/retainedSessions";
 import type { DescribableControlProps } from "../ui/describeControl";
 import { useFieldError } from "../ui/fieldError";
 import { FieldRow } from "../ui/FieldRow";
 import { CheckboxField, control, sizedControl } from "../ui/form";
+import { wholeNumberEntry } from "../ui/wholeNumberEntry";
 import { SettingAnchor, SettingRow } from "./SettingRow";
 import { useSettingAnchor } from "./settingSpotlight";
 import { ChoiceSelect } from "./ChoiceSelect";
 import type { ProgramBackgroundFill } from "../terminal/programBackground";
-import { defaultMaxSessions, defaultReplayBufferKiB, maxSessionsRange, replayBufferKiBRange, backgroundNameChanged, type TerminalDraft } from "./terminalSettingsDraft";
+import { defaultMaxSessions, defaultReplayBufferKiB, backgroundNameChanged, type TerminalDraft } from "./terminalSettingsDraft";
 import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
 import { BackgroundPlacementField } from "./TerminalLayoutFields";
 import { LightPaletteField } from "./LightPaletteField";
@@ -94,19 +91,16 @@ function ProgramBackgroundField(props: TerminalGroupProps) {
 
 // FontSizeInput は、フォントサイズの欄と単位である。FieldRow は渡した部品に説明を結び付けるので、説明を欄へ渡す。
 // 単位を名前の一部として読ませないよう、欄は自分の名前（label）を持つ。placeholder は、空欄のときに使う大きさである。
-export function FontSizeInput({ value, onChange, label, range, placeholder, ...description }: {
+export function FontSizeInput({ value, onChange, label, placeholder, ...description }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
-  range: { readonly min: number; readonly max: number };
   placeholder: string;
 } & DescribableControlProps) {
   return (
     <span className="flex items-center gap-2">
       <input
-        type="number"
-        min={range.min}
-        max={range.max}
+        {...wholeNumberEntry}
         aria-label={label}
         {...description}
         className={`${sizedControl("w-[110px]")} font-mono`}
@@ -158,9 +152,7 @@ function EngineLimitInputs({ draft, edit, problems, ...description }: TerminalGr
       <label {...maxSessionsAnchor} className={limitLabel}>
         {t("terminal.maxSessionsShort")}
         <input
-          type="number"
-          min={maxSessionsRange.min}
-          max={maxSessionsRange.max}
+          {...wholeNumberEntry}
           aria-label={t("terminal.maxSessionsLabel")}
           {...maxSessions}
           className={`${sizedControl("w-[72px]")} font-mono`}
@@ -172,9 +164,7 @@ function EngineLimitInputs({ draft, edit, problems, ...description }: TerminalGr
       <label {...scrollbackAnchor} className={limitLabel}>
         {t("terminal.scrollbackShort")}
         <input
-          type="number"
-          min={replayBufferKiBRange.min}
-          max={replayBufferKiBRange.max}
+          {...wholeNumberEntry}
           aria-label={t("terminal.scrollbackLabel")}
           {...scrollback}
           className={`${sizedControl("w-[84px]")} font-mono`}
@@ -199,9 +189,7 @@ function ScreenLimitInputs({ draft, edit, problems, ...description }: TerminalGr
       <label {...browserScrollbackAnchor} className={limitLabel}>
         {t("terminal.browserScrollbackShort")}
         <input
-          type="number"
-          min={minBrowserScrollbackLines}
-          max={maxBrowserScrollbackLines}
+          {...wholeNumberEntry}
           aria-label={t("terminal.browserScrollbackLabel")}
           {...browserScrollback}
           className={`${sizedControl("w-[84px]")} font-mono`}
@@ -214,9 +202,7 @@ function ScreenLimitInputs({ draft, edit, problems, ...description }: TerminalGr
       <label {...retainedTerminalsAnchor} className={limitLabel}>
         {t("terminal.retainedTerminalsShort")}
         <input
-          type="number"
-          min={minRetainedTerminals}
-          max={maxRetainedTerminals}
+          {...wholeNumberEntry}
           aria-label={t("terminal.retainedTerminalsLabel")}
           {...retainedTerminals}
           className={`${sizedControl("w-[64px]")} font-mono`}

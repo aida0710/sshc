@@ -178,7 +178,7 @@ describe("SettingsPanel", () => {
 
     await user.selectOptions(within(navigation).getByRole("combobox", { name: "Preset to edit" }), "phone");
     const region = screen.getByRole("region", { name: "Terminal" });
-    expect(within(region).getByLabelText("Font size")).toHaveValue(13);
+    expect(within(region).getByLabelText("Font size")).toHaveValue("13");
     await user.clear(within(region).getByLabelText("Font size"));
     await user.type(within(region).getByLabelText("Font size"), "14");
     // What acts on the saved presets waits until the changes are saved or discarded.
@@ -202,7 +202,7 @@ describe("SettingsPanel", () => {
     await user.selectOptions(within(navigation).getByRole("combobox", { name: "Preset to edit" }), "phone");
     expect(screen.getByText("Preset: Phone")).toBeVisible();
     const sessions = within(screen.getByRole("region", { name: "Sessions" })).getByLabelText("Sessions open at once");
-    expect(sessions).toHaveValue(3);
+    expect(sessions).toHaveValue("3");
     await user.clear(sessions);
     await user.type(sessions, "4");
     await saveSettings(user);
@@ -281,7 +281,7 @@ describe("SettingsPanel", () => {
     expect(within(navigation).queryByRole("combobox", { name: "Preset to edit" })).toBeNull();
     expect(await screen.findByText("pelican's preset: Wide")).toBeVisible();
     const sessions = within(screen.getByRole("region", { name: "Sessions" })).getByLabelText("Sessions open at once");
-    expect(sessions).toHaveValue(9);
+    expect(sessions).toHaveValue("9");
     await user.clear(sessions);
     await user.type(sessions, "5");
     await user.click(saveButton());
@@ -556,7 +556,7 @@ describe("SettingsPanel", () => {
 
     resetSettingsForTests(settingsDocument({ presets: [{ id: "default", terminal: numberField.stored }] }));
     await waitFor(() => expect(field).toBeEnabled());
-    expect(field).toHaveValue(2);
+    expect(field).toHaveValue("2");
   });
 
   it.each(numberFields)("says on $page that the settings could not be read and keeps the fields closed", async (numberField) => {
@@ -679,16 +679,16 @@ describe("SettingsPanel", () => {
 
     const terminal = await screen.findByRole("region", { name: "Terminal" });
     openTerminalTab(terminal, "Behaviour");
-    expect(within(terminal).getByLabelText("Browser scrollback (lines)")).toHaveAttribute("max", "100000");
-    expect(within(terminal).getByLabelText("Terminals kept hidden")).toHaveAttribute("max", "99");
+    expect(within(terminal).getByLabelText("Browser scrollback (lines)")).toBeInTheDocument();
+    expect(within(terminal).getByLabelText("Terminals kept hidden")).toBeInTheDocument();
     expect(within(terminal).queryByLabelText("Engine replay buffer (KiB)")).toBeNull();
     expect(within(terminal).queryByLabelText("Sessions open at once")).toBeNull();
     expect(within(terminal).queryByLabelText(/^Reconnect after a dropped connection/)).toBeNull();
 
     rerender(<SettingsPanel api={buildApi()} page="Sessions" />);
     const sessions = await screen.findByRole("region", { name: "Sessions" });
-    expect(within(sessions).getByLabelText("Engine replay buffer (KiB)")).toHaveAttribute("max", "4096");
-    expect(within(sessions).getByLabelText("Sessions open at once")).toHaveAttribute("max", "200");
+    expect(within(sessions).getByLabelText("Engine replay buffer (KiB)")).toBeInTheDocument();
+    expect(within(sessions).getByLabelText("Sessions open at once")).toBeInTheDocument();
     expect(within(sessions).queryByLabelText("Browser scrollback (lines)")).toBeNull();
     expect(within(sessions).queryByLabelText("Terminals kept hidden")).toBeNull();
     expect(within(sessions).getByLabelText(/^Reconnect after a dropped connection/)).toBeVisible();
@@ -741,8 +741,8 @@ describe("SettingsPanel", () => {
     render(<SettingsPanel api={buildApi()} page="Sessions" />);
 
     const region = await screen.findByRole("region", { name: "Sessions" });
-    await waitFor(() => expect(within(region).getByLabelText("Sessions open at once")).toHaveValue(4));
-    expect(within(region).getByLabelText("Engine replay buffer (KiB)")).toHaveValue(null);
+    await waitFor(() => expect(within(region).getByLabelText("Sessions open at once")).toHaveValue("4"));
+    expect(within(region).getByLabelText("Engine replay buffer (KiB)")).toHaveValue("");
     expect(within(region).getByLabelText(/^Starting directory/)).toHaveValue("");
   });
 
@@ -753,7 +753,7 @@ describe("SettingsPanel", () => {
 
     const region = await screen.findByRole("region", { name: "Sessions" });
     const replayBuffer = within(region).getByLabelText("Engine replay buffer (KiB)");
-    await waitFor(() => expect(replayBuffer).toHaveValue(64));
+    await waitFor(() => expect(replayBuffer).toHaveValue("64"));
 
     await user.clear(replayBuffer);
     await user.type(replayBuffer, "128");
@@ -777,11 +777,30 @@ describe("SettingsPanel", () => {
     expect(presetSaved()?.terminal).toBeUndefined();
   });
 
+  it.each([
+    { page: "Sessions", label: "Sessions open at once", stored: { maxSessions: 120 }, added: "-", problem: "Sessions open at once: enter a whole number from 1 to 200." },
+    { page: "Sessions", label: "Engine replay buffer (KiB)", stored: { scrollbackBytes: 1_048_576 }, added: "e", problem: "Replay buffer: enter a whole number from 16 to 4096 KiB." },
+    { page: "Terminal", label: "Font size", stored: { fontSize: 18 }, added: "e", problem: "Font size: enter a whole number from 8 to 32 px." },
+  ] as const)("$label に数として読めない字が混ざると、誤りを出して保存を止め、保存済みの値を残す", async ({ page, label, stored, added, problem }) => {
+    const user = userEvent.setup();
+    withSettings({ presets: [{ id: "default", terminal: stored }] });
+    render(<SettingsPanel api={buildApi()} page={page} />);
+    const region = await screen.findByRole("region", { name: page });
+    const field = within(region).getByLabelText(label);
+
+    await user.type(field, added);
+
+    expect(field).toBeInvalid();
+    expect(within(region).getByText(problem)).toBeVisible();
+    expect(saveButton()).toBeDisabled();
+    expect(presetSaved()?.terminal).toEqual(stored);
+  });
+
   it("範囲の中でも整数でない数は、整数で指定するよう伝える", async () => {
     const user = userEvent.setup();
     render(<SettingsPanel api={buildApi()} page="Terminal" />);
     const region = await screen.findByRole("region", { name: "Terminal" });
-    const fontSize = within(region).getByRole("spinbutton", { name: "Font size" });
+    const fontSize = within(region).getByRole("textbox", { name: "Font size" });
     await user.clear(fontSize);
     await user.type(fontSize, "14.5");
 
@@ -830,7 +849,7 @@ describe("SettingsPanel", () => {
     await user.click(within(region).getByRole("tab", { name: "Behaviour" }));
 
     expect(within(region).getByRole("tab", { name: "Behaviour" })).toHaveAttribute("aria-selected", "true");
-    expect(within(region).getByLabelText("Terminals kept hidden")).toHaveValue(7);
+    expect(within(region).getByLabelText("Terminals kept hidden")).toHaveValue("7");
     await saveSettings(user);
     expect(presetSaved()?.terminal).toEqual({ retainedTerminals: 7, fontSize: 14 });
   });
