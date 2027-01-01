@@ -224,12 +224,12 @@ func (s *Service) reSealKeyBoundArtifacts(reSeal keyBoundReSeal) ([]storage.Chan
 		if readErr != nil {
 			return readErr
 		}
-		resealed, sealErr := s.reSealBackup(path, body, reSeal)
 		// 名前だけでは飛ばさない。~/.ssh にある同じ名前のファイルを sshc が控えたものなら、
 		// 暗号化してあり、前の鍵のまま残すと開けなくなる。
-		if errors.Is(sealErr, envelope.ErrNotAnEnvelope) && isFileManagerMetadata(entry.Name()) {
+		if isFileManagerMetadata(entry.Name()) && !envelope.HasMagic(body) {
 			return nil
 		}
+		resealed, sealErr := s.reSealBackup(path, body, reSeal)
 		if sealErr != nil {
 			relative, relativeErr := filepath.Rel(backups, path)
 			if relativeErr != nil {
