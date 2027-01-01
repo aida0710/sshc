@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient, whenLocked, whenRequestFailed } from "../api/client";
 import { hostKeyProblemCodes } from "../shell/hostKeyProblems";
 import { sftpApi } from "./api";
+import { localHostAlias } from "./localHost";
 
 describe("sftpApi resumable download", () => {
   beforeEach(() => {
@@ -28,7 +29,7 @@ describe("sftpApi resumable download", () => {
     const signal = new AbortController().signal;
 
     await expect(sftpApi.thumbnail({ alias: "edge", path: "/a b.png", revision: "r/1" }, signal)).rejects.toMatchObject({ code: "sftp_preview_too_large" });
-    await expect(sftpApi.thumbnail({ alias: "local", path: "/a.png", revision: "r" }, signal)).rejects.toMatchObject({ code: "sftp_preview_too_large" });
+    await expect(sftpApi.thumbnail({ alias: localHostAlias, path: "/a.png", revision: "r" }, signal)).rejects.toMatchObject({ code: "sftp_preview_too_large" });
 
     expect(fetched.mock.calls[0]?.[0]).toBe("/api/v1/sftp/edge/thumbnail?path=%2Fa%20b.png&revision=r%2F1");
     expect(fetched.mock.calls[1]?.[0]).toBe("/api/v1/sftp/local/thumbnail?path=%2Fa.png&revision=r");
@@ -143,6 +144,18 @@ describe("sftpApi resumable download", () => {
     ));
     await expect(sftpApi.previewFile("edge", "/photo.png")).rejects.toMatchObject({ code: "vault_locked" });
     expect(locked).toHaveBeenCalledTimes(1);
+  });
+
+  // /api/v1/sftp/local/… はこのマシンのファイルを返すので、接続先 local のファイルとして読むと、別のマシンの中身を見せる。
+  it("asks the engine for nothing of a connection named after a fixed route", async () => {
+    const fetched = vi.spyOn(globalThis, "fetch");
+
+    await expect(sftpApi.list("media")).rejects.toMatchObject({ code: "sftp_alias_reserved" });
+    await expect(sftpApi.list("local", "/srv")).rejects.toMatchObject({ code: "sftp_alias_reserved" });
+    await expect(sftpApi.previewFile("local", "/etc/hosts")).rejects.toMatchObject({ code: "sftp_alias_reserved" });
+    await expect(sftpApi.readText("local", "/etc/hosts")).rejects.toMatchObject({ code: "sftp_alias_reserved" });
+    await expect(sftpApi.saveText({ alias: "local", remotePath: "/etc/hosts", contents: "", expectedRevision: "r1" })).rejects.toMatchObject({ code: "sftp_alias_reserved" });
+    expect(fetched).not.toHaveBeenCalled();
   });
 
   it("omits the path query when opening the remote user's initial directory", async () => {

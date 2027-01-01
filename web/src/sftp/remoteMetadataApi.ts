@@ -4,6 +4,7 @@ import { sendJSON, postJSON } from "../api/guards";
 import type { components } from "../api/schema";
 import { validateOpenAPISchema } from "../api/validators.generated";
 import type { RemoteEntry } from "./api";
+import { connectionRoute } from "./connectionRoute";
 import { vpnProblemCodes } from "../vpn/vpnRefusals";
 
 export type FilesystemSpace = components["schemas"]["SFTPFilesystemSpace"];
@@ -34,18 +35,18 @@ export function createRemoteMetadataApi(base: string) {
   return {
     async createSymlink(alias: string, request: CreateSymlinkRequest): Promise<RemoteEntry> {
       const token = await metadataConfirmation(base, "sftp.symlink.create", symlinkActionTarget(alias, request));
-      return validateOpenAPISchema<RemoteEntry>("SFTPEntry", await postJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/symlink`, request, { actionToken: token, locallyHandledCodes: metadataProblems }));
+      return validateOpenAPISchema<RemoteEntry>("SFTPEntry", await postJSON<unknown>(`${connectionRoute(base, alias)}/symlink`, request, { actionToken: token, locallyHandledCodes: metadataProblems }));
     },
     async changeSymlink(alias: string, request: ChangeSymlinkRequest): Promise<RemoteEntry> {
       const token = await metadataConfirmation(base, "sftp.symlink", symlinkActionTarget(alias, request));
-      return validateOpenAPISchema<RemoteEntry>("SFTPEntry", await sendJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/symlink`, { method: "PATCH", body: request, actionToken: token, locallyHandledCodes: metadataProblems }));
+      return validateOpenAPISchema<RemoteEntry>("SFTPEntry", await sendJSON<unknown>(`${connectionRoute(base, alias)}/symlink`, { method: "PATCH", body: request, actionToken: token, locallyHandledCodes: metadataProblems }));
     },
     async changeOwnership(alias: string, request: OwnershipRequest): Promise<RemoteEntry> {
       const token = await metadataConfirmation(base, "sftp.ownership", `${alias}:${request.path}:${request.uid}:${request.gid}`);
-      return validateOpenAPISchema<RemoteEntry>("SFTPEntry", await sendJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/ownership`, { method: "PATCH", body: request, actionToken: token, locallyHandledCodes: metadataProblems }));
+      return validateOpenAPISchema<RemoteEntry>("SFTPEntry", await sendJSON<unknown>(`${connectionRoute(base, alias)}/ownership`, { method: "PATCH", body: request, actionToken: token, locallyHandledCodes: metadataProblems }));
     },
     async filesystemSpace(alias: string, path: string): Promise<FilesystemSpace> {
-      const response = await apiClient.read(`${base}/sftp/${encodeURIComponent(alias)}/space?path=${encodeURIComponent(path)}`, { locallyHandledCodes: metadataProblems });
+      const response = await apiClient.read(`${connectionRoute(base, alias)}/space?path=${encodeURIComponent(path)}`, { locallyHandledCodes: metadataProblems });
       return validateOpenAPISchema<FilesystemSpace>("SFTPFilesystemSpace", response);
     },
   };

@@ -85,7 +85,7 @@ After you delete a connection, a group or an SSH Config file, a notice with **Un
 
 Leave **Connection name** empty on a new connection to take it from the host name (`10.0.0.5` becomes `10-0-0-5`, `web.example.com` becomes `web`), with a number added if that name is taken. **Connect through** chooses the jump host and **VPN** the VPN profile. A group whose defaults name one passes it on by default; **None (connect directly)** opts out.
 
-Aliases are unique. Create, duplicate, and rename operations are rejected before writing if the target alias already exists.
+Aliases are unique. Create, duplicate, and rename operations are rejected before writing if the target alias already exists. `local`, `media` and `media-tickets` cannot be connection names: sshc uses them inside SFTP. A connection with one of these names that is written in a configuration file by hand still connects over SSH, but SFTP and the path preview of the terminal cannot open its files. Rename it in Connections.
 
 ## Connections used as jump hosts
 

@@ -25,6 +25,12 @@ const nameRules = {
   },
 } as const satisfies Record<string, NameRule>;
 
+// reservedKeys は、sshc か OpenSSH が使う名前を断る文のうち、グループのもの（nameProblem.reserved）と違うものである。
+const reservedKeys: Partial<Record<keyof typeof nameRules, MessageKey>> = {
+  connection: "nameProblem.reservedConnection",
+  keyFile: "nameProblem.reservedKeyFile",
+};
+
 // nameProblemMessage は、名前を使用できない理由を、画面に出す文で返す（使用できれば ""）。
 export function nameProblemMessage(t: Translate, kind: keyof typeof nameRules, name: string): string {
   const { problemOf, requiredKey, tooLong } = nameRules[kind];
@@ -34,7 +40,7 @@ export function nameProblemMessage(t: Translate, kind: keyof typeof nameRules, n
     case "characters": return t("nameProblem.characters");
     case "bidirectionalControl": return t("nameProblem.bidirectionalControl");
     case "tooLong": return tooLong(t);
-    case "reserved": return t(kind === "keyFile" ? "nameProblem.reservedKeyFile" : "nameProblem.reserved", { name });
+    case "reserved": return t(reservedKeys[kind] ?? "nameProblem.reserved", { name });
     case "publicKeyExtension": return t("nameProblem.publicKeyExtension");
   }
 }

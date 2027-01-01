@@ -153,6 +153,13 @@ func constants() string {
 		fmt.Fprintf(&out, "  %q,\n", name)
 	}
 	out.WriteString("]);\n\n")
+	out.WriteString("// 新しく付ける接続名に使えない名前。SFTP の API が、接続名を入れる段に同じ名前の固定のルートを置いている。\n")
+	out.WriteString("// ルーターは大文字と小文字を区別するので、同じ表記だけが重なる。\n")
+	out.WriteString("export const reservedAliases: ReadonlySet<string> = new Set([\n")
+	for _, alias := range validate.ReservedAliases {
+		fmt.Fprintf(&out, "  %q,\n", alias)
+	}
+	out.WriteString("]);\n\n")
 	out.WriteString("// 値が行の残りそのものであるキーワード（小文字）。値を引数に分けず、引用し直さずに書く。\n")
 	out.WriteString("// 値を読むのはシェルで、引用し直すとシェルが読む文字列が変わる。\n")
 	out.WriteString("export const restOfLineKeywords: ReadonlySet<string> = new Set([\n")

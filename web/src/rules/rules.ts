@@ -12,6 +12,7 @@ import {
   maxSnippetNameBytes,
   maxWorkspaceNameCharacters,
   publicKeyExtension,
+  reservedAliases,
   reservedNames,
   restOfLineKeywords,
 } from "./generated";
@@ -36,8 +37,12 @@ function characterOrLengthProblem(name: string, { pattern, maxBytes }: { pattern
   return byteLength(name) > maxBytes ? "tooLong" : null;
 }
 
+// aliasProblem は、新しく付ける接続名（作成、複製、名前の変更）を見る。前からある接続先の名前には使わない。
+// reservedAliases の名前の接続先は、手で書いた設定にあれば接続できる。
 export function aliasProblem(alias: string): NameProblem | null {
-  return characterOrLengthProblem(alias, { pattern: aliasPattern, maxBytes: maxAliasLength });
+  const problem = characterOrLengthProblem(alias, { pattern: aliasPattern, maxBytes: maxAliasLength });
+  if (problem !== null) return problem;
+  return reservedAliases.has(alias) ? "reserved" : null;
 }
 
 // groupSegmentProblem は、グループの名前の1段（「/」で区切った1つ）を見る。

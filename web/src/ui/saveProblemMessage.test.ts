@@ -31,6 +31,12 @@ describe("saveProblemMessage", () => {
     expect(saveProblemMessage(problem, (key, values) => interpolate(ja[key], values))).toContain("40文字まで");
   });
 
+  it("SFTPのAPIの固定のルートの名前を付けた保存が断られたら、別の名前にするよう表示する", () => {
+    const problem = { code: "invalid_edit", message: "", reason: "alias_reserved" };
+    expect(said(problem)).toContain("Enter a different name.");
+    expect(saveProblemMessage(problem, (key, values) => interpolate(ja[key], values))).toContain("別の名前にしてください。");
+  });
+
   it("asks to reload the screen when the engine gives no reason a person can correct", () => {
     expect(said({ code: "invalid_edit" })).toContain("Reload the screen");
     expect(said({ code: "invalid_request", reason: "added_later" })).toContain("Reload the screen");

@@ -56,6 +56,7 @@ const refusalKeys: Record<string, MessageKey> = {
 // saveRefusalReasons）。
 const reasonKeys: Record<string, MessageKey> = {
   alias_invalid: "refusal.alias_invalid",
+  alias_reserved: "refusal.alias_reserved",
   block_header: "refusal.block_header",
   block_structure: "refusal.block_structure",
   group_name_invalid: "refusal.group_name_invalid",

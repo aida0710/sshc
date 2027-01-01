@@ -377,6 +377,8 @@ export const ja = {
   "sftp.problem.transferState": "転送の状態が変わりました。転送一覧を確認してください。",
   "sftp.problem.transferNotFound": "転送が見つかりませんでした。一覧から削除された可能性があります。",
   "sftp.problem.transferTooLarge": "ファイルが転送できるサイズを超えています。",
+  "sftp.problem.aliasReserved":
+    "この接続先の接続名は、sshcがSFTPの内部で使用する名前と同じため、ファイルを開けません。Connectionsで接続名を変更してください。",
   "sftp.problem.wrongType": "対象がファイルかフォルダかが、想定と異なります。",
   "sftp.problem.unsupportedEntry": "この種類の項目には、この操作を行えません。",
   "sftp.problem.compareLimit": "フォルダが大きすぎるため比較できません。",
@@ -2754,6 +2756,8 @@ export const ja = {
     "この変更は受け付けられませんでした。何も書き込んでいません。画面を再読み込みしてから、もう一度変更してください。",
   "refusal.alias_invalid":
     "接続名には、英数字、ドット、ハイフン、アンダースコアを{count}文字まで使えます。",
+  "refusal.alias_reserved":
+    "その接続名は、sshcがSFTPの内部で使用する名前のため使用できません。別の名前にしてください。",
   "refusal.block_header":
     "ブロックはHost行かMatch行で始めてください。何も書き込んでいません。",
   "refusal.block_structure":
@@ -3757,6 +3761,8 @@ export const ja = {
   "nameProblem.tooLongInBytes": "名前が長すぎます。英数字は{count}文字、日本語は{japaneseCount}文字までです。",
   "nameProblem.reserved":
     "{name}はOpenSSHかsshcが使用する名前のため、グループの名前に使用できません。別の名前にしてください。",
+  "nameProblem.reservedConnection":
+    "{name}はsshcがSFTPの内部で使用する名前のため、接続名に使用できません。別の名前にしてください。",
   "nameProblem.reservedKeyFile":
     "{name}はOpenSSHかsshcが使用する名前のため、鍵のファイル名に使用できません。別の名前にしてください。",
   "nameProblem.publicKeyExtension":

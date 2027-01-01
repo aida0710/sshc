@@ -13,6 +13,10 @@ describe("sftpProblemText", () => {
     expect(sftpProblemText(t, new ApiError("sftp_permission_denied", 403, null))).toBe(en["sftp.problem.permissionDenied"]);
   });
 
+  it("says that a connection named after a fixed route cannot be opened, and where to change the name", () => {
+    expect(sftpProblemText(t, new ApiError("sftp_alias_reserved", 0, null))).toBe(en["sftp.problem.aliasReserved"]);
+  });
+
   it("tells the sshc engine's own refusal apart from the host's", () => {
     expect(sftpProblemText(t, new ApiError("sftp_local_permission_denied", 403, null))).toBe(en["sftp.problem.localPermissionDenied"]);
     expect(sftpProblemText(t, new ApiError("sftp_local_privacy_protection", 403, null))).toBe(en["sftp.problem.localPrivacyProtection"]);

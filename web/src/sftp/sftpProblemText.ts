@@ -6,6 +6,7 @@ import { hostKeyProblemMessages } from "../shell/hostKeyProblems";
 import { describeVPNProblem } from "../vpn/vpnProblemMessage";
 import { vpnRefusalMessages } from "../vpn/vpnRefusals";
 import type { TransferJob } from "./api";
+import { reservedAliasCode } from "./connectionRoute";
 import { maxTransferJobs, TransferSelectionTooLarge } from "./transferSelectionLimit";
 
 // SFTP の失敗の code（engine の internal/httpserver/sftp_problem.go の sftpProblem と転送の
@@ -38,6 +39,7 @@ const sftpProblemMessages: CodeMessages = {
   sftp_preview_too_large: "sftp.previewUnavailable",
   sftp_preview_type: "sftp.previewUnavailable",
   sftp_wrong_type: "sftp.problem.wrongType",
+  [reservedAliasCode]: "sftp.problem.aliasReserved",
   sftp_unsupported_entry: "sftp.problem.unsupportedEntry",
   sftp_compare_limit: "sftp.problem.compareLimit",
   sftp_traversal_limit: "sftp.problem.traversalLimit",

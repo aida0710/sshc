@@ -145,7 +145,7 @@ func (s *Service) requireUnlockedVault() error {
 }
 
 func validateCreateConnectionRequest(request CreateConnectionRequest) error {
-	if err := ValidateAlias(request.Alias); err != nil {
+	if err := ValidateNewAlias(request.Alias); err != nil {
 		return err
 	}
 	if err := validate.Hostname(request.HostName); err != nil {

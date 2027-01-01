@@ -21,6 +21,11 @@ describe("connectionAliasFromHostName", () => {
     expect(connectionAliasFromHostName("::")).toBe("");
   });
 
+  it("suggests nothing when the name in the host name is one a connection cannot be given", () => {
+    expect(connectionAliasFromHostName("media.example.com")).toBe("");
+    expect(connectionAliasFromHostName("local")).toBe("");
+  });
+
   it("stays within the limit of a connection name", () => {
     expect(connectionAliasFromHostName(`${"a".repeat(100)}.example.com`)).toHaveLength(maxAliasLength);
   });
