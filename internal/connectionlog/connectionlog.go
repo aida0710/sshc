@@ -19,6 +19,7 @@ type Level int
 const (
 	// Notice は、接続ログの設定に関係なく出す行である（`[sshc]` で始まる）。
 	// 時間のかかる段階と、ユーザーが何かをする必要がある段階を知らせる。
+	// OpenSSH が `-v` なしで出す行（サーバーの banner など）も、ここに入る。
 	Notice Level = 0
 	// Brief は `-v` に相当する。何が起き、どこへ接続したか。
 	Brief Level = 1

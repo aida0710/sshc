@@ -411,7 +411,7 @@ func (d Dialer) attemptHop(ctx context.Context, request hopConnection, hostKeys 
 		// 三種類の鍵を持つホストが known_hosts にある 1 行とは違う種類を出し、
 		// 正しい鍵が「一致しない鍵」として現れる。
 		HostKeyAlgorithms: hostKeys.algorithms(),
-		BannerCallback:    func(message string) error { trace.banner(message); return nil },
+		BannerCallback:    func(message string) error { trace.banner(target, message); return nil },
 		Timeout:           timeout,
 	}
 	authentication.configure(deadline.ctx, config)
@@ -434,11 +434,10 @@ func (d Dialer) attemptHop(ctx context.Context, request hopConnection, hostKeys 
 	} else {
 		trace.say(connectionlog.Detailed, "サーバーは認証を求めませんでした。")
 		if metadata, ok := connection.(ssh.AlgorithmsConnMetadata); ok {
-			describeNegotiatedAlgorithms(trace, metadata.Algorithms())
+			describeServer(trace, metadata, metadata.Algorithms())
 		}
 	}
 	trace.say(connectionlog.Detailed, "SSHハンドシェイクが完了しました（%s）。", connectionlog.Elapsed(trace.since(started)))
-	trace.say(connectionlog.Full, "サーバーのSSHバージョン：%s", connection.ServerVersion())
 	trace.say(connectionlog.Brief, "%sに接続しました（%d/%d）。", connectionTarget(target), hop, hops)
 	trace.stage(terminal.ConnectionAuthenticated, target, hop, hops)
 	return ssh.NewClient(receivingClientConn{Conn: connection, transport: transport}, channels, requests), nil

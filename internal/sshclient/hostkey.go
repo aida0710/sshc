@@ -186,6 +186,10 @@ func (lookup *hostKeyLookup) callback(prompt Prompter, trace *tracer) ssh.HostKe
 			trace.say(connectionlog.Detailed, "ホスト鍵は、この接続で最初に受け入れた鍵と同じです。")
 		case hostKeyTrusted:
 			trace.say(connectionlog.Detailed, "known_hostsに無いホストを、StrictHostKeyChecking %sに従って受け入れました。", target.Strict)
+			if verdict.rememberedIn != "" {
+				trace.announceAtInfo(target, "%sはknown_hostsに無い接続先なので、ホスト鍵を%sに保存しました（StrictHostKeyChecking %s）：%s",
+					connectionTarget(target), verdict.rememberedIn, target.Strict, describeKey(key))
+			}
 		case hostKeyConfirmed:
 			trace.say(connectionlog.Detailed, "known_hostsに無いホストを、確認のうえ受け入れました。")
 		}

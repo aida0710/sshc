@@ -12,6 +12,7 @@ import (
 
 	"sshc/internal/connectionlog"
 	"sshc/internal/keys"
+	"sshc/internal/knownhosts"
 	"sshc/internal/sshclient"
 	"sshc/internal/terminal"
 )
@@ -148,9 +149,32 @@ func TestTheDetailedLogPointsAtTheKnownHostsLineItComparedWith(t *testing.T) {
 	})
 }
 
-// サーバーの banner は、ユーザーへ向けた案内である。深さ 1 から出し、
-// サーバーが書いた文なので制御文字は落とす。既定の無言では出さない。
-func TestTheBannerIsShownFromBriefUpwardsWithoutControlCharacters(t *testing.T) {
+// サーバーの banner は、ユーザーへ向けた案内なので、OpenSSH と同じく、接続ログを出さない設定でも出す。
+// サーバーが書いた文なので制御文字は落とす。
+func TestTheBannerIsShownEvenWhenTheConnectionLogIsQuietWithoutControlCharacters(t *testing.T) {
+	dialer, target := serverWithABanner(t)
+	seen := readUntil(t, openWithLog(t, dialer, target, connectionlog.Notice), "ready")
+	expectLines(t, seen, "[sshc] サーバーのバナー：", "[sshc]   Welcome to the fixture", "[sshc]   Authorised users only")
+	if strings.Contains(seen, "\x07") {
+		t.Fatalf("the banner carried a control character to the terminal:\n%q", seen)
+	}
+}
+
+// LogLevel ERROR などと書いて banner を隠している接続先では、OpenSSH と同じく出さない。接続ログを出す設定なら出す。
+func TestALogLevelBelowInfoHidesTheBannerUntilTheConnectionLogIsAskedFor(t *testing.T) {
+	dialer, target := serverWithABanner(t)
+	target.LogLevelBelowInfo = true
+
+	if seen := readUntil(t, openWithLog(t, dialer, target, connectionlog.Notice), "ready"); strings.Contains(seen, "Welcome") {
+		t.Fatalf("the banner was shown although LogLevel hides it:\n%s", seen)
+	}
+	seen := readUntil(t, openWithLog(t, dialer, target, connectionlog.Brief), "ready")
+	expectLines(t, seen, "[sshc][debug1] サーバーのバナー：", "[sshc][debug1]   Welcome to the fixture")
+}
+
+// serverWithABanner は、認証の前に案内を送り、シェルが始まると ready と書くサーバーと、そこへの接続を作る。
+func serverWithABanner(t *testing.T) (sshclient.Dialer, sshclient.Target) {
+	t.Helper()
 	path, contents, public := keyPair(t)
 	server := newTestServer(t, serverOptions{
 		AcceptKeys: []ssh.PublicKey{public},
@@ -158,17 +182,59 @@ func TestTheBannerIsShownFromBriefUpwardsWithoutControlCharacters(t *testing.T) 
 		OnShell:    func(channel ssh.Channel) { _, _ = io.WriteString(channel, "ready\r\n") },
 	})
 	dialer := dialerFor(t, server, sshclient.Auth{ReadFile: func(string) ([]byte, error) { return contents, nil }})
+	return dialer, targetWith(server, path)
+}
 
-	process := openWithLog(t, dialer, targetWith(server, path), connectionlog.Brief)
-	seen := readUntil(t, process, "ready")
-	expectLines(t, seen, "サーバーのバナー：", "[sshc][debug1]   Welcome to the fixture", "[sshc][debug1]   Authorised users only")
-	if strings.Contains(seen, "\x07") {
-		t.Fatalf("the banner carried a control character to the terminal:\n%q", seen)
+// 尋ねずに信頼して保存した鍵は、あとで見直せるように、OpenSSH と同じく、接続ログを出さない設定でも知らせる。
+func TestAHostKeySavedWithoutAskingIsAnnouncedEvenWhenTheConnectionLogIsQuiet(t *testing.T) {
+	path, contents, public := keyPair(t)
+	server := newTestServer(t, serverOptions{
+		AcceptKeys: []ssh.PublicKey{public},
+		OnShell:    func(channel ssh.Channel) { _, _ = io.WriteString(channel, "ready\r\n") },
+	})
+	dialer := sshclient.Dialer{
+		Auth: sshclient.Auth{ReadFile: func(string) ([]byte, error) { return contents, nil }},
+		HostKeys: sshclient.HostKeys{
+			Read: func(string) ([]byte, error) { return nil, nil },
+			Add:  func(string, knownhosts.Candidate) error { return nil },
+		},
 	}
+	target := targetWith(server, path)
+	target.Strict = "accept-new"
+	hostKey := server.HostKey.PublicKey().Type() + " " + ssh.FingerprintSHA256(server.HostKey.PublicKey())
 
-	quiet := openWithLog(t, dialer, targetWith(server, path), connectionlog.Notice)
-	if seen := readUntil(t, quiet, "ready"); strings.Contains(seen, "Welcome") {
-		t.Fatalf("the banner was shown although the log was not asked for:\n%s", seen)
+	seen := readUntil(t, openWithLog(t, dialer, target, connectionlog.Notice), "ready")
+	expectLines(t, seen, "[sshc] bastionはknown_hostsに無い接続先なので、ホスト鍵を"+testKnownHosts.User[0]+"に保存しました（StrictHostKeyChecking accept-new）："+hostKey)
+
+	target.LogLevelBelowInfo = true
+	if seen := readUntil(t, openWithLog(t, dialer, target, connectionlog.Notice), "ready"); strings.Contains(seen, "保存しました") {
+		t.Fatalf("the saved host key was announced although LogLevel hides it:\n%s", seen)
+	}
+}
+
+// 鍵が何本もあるとき、どれで通ったかは、試した鍵の一覧だけでは分からない。
+func TestTheDetailedLogSaysWhichKeyTheServerAccepted(t *testing.T) {
+	home := t.TempDir()
+	refusedPath, _ := writeKey(t, home, "id_refused", nil)
+	acceptedPath, accepted := writeKey(t, home, "id_accepted", nil)
+	server := newTestServer(t, serverOptions{
+		AcceptKeys: []ssh.PublicKey{accepted.PublicKey()},
+		OnShell:    func(channel ssh.Channel) { _, _ = io.WriteString(channel, "ready\r\n") },
+	})
+	dialer := dialerFor(t, server, sshclient.Auth{})
+
+	seen := readUntil(t, openWithLog(t, dialer, targetWith(server, refusedPath, acceptedPath), connectionlog.Detailed), "ready")
+	expectLines(t, seen, "サーバーが鍵"+acceptedPath+"を受け付けました："+ssh.FingerprintSHA256(accepted.PublicKey()))
+	if strings.Contains(seen, "サーバーが鍵"+refusedPath+"を受け付けました") {
+		t.Fatalf("the log named a key that the server refused:\n%s", seen)
+	}
+}
+
+func TestTheDetailedLogNamesTheServerVersionOnce(t *testing.T) {
+	dialer, target := serverWithABanner(t)
+	seen := readUntil(t, openWithLog(t, dialer, target, connectionlog.Detailed), "ready")
+	if count := strings.Count(seen, "[sshc][debug2] サーバーのSSHバージョン：SSH-2.0-Go"); count != 1 {
+		t.Fatalf("the server version was written %d times, want once:\n%s", count, seen)
 	}
 }
 
@@ -215,6 +281,7 @@ func TestTheFullLogListsAgentKeysByFingerprint(t *testing.T) {
 	expectLines(t, readUntil(t, process, "ready"),
 		"ssh-agentの鍵：1件（"+socket+"）",
 		"ssh-agentの鍵："+agentKey.PublicKey().Type()+" "+ssh.FingerprintSHA256(agentKey.PublicKey()),
+		"サーバーがssh-agentの鍵を受け付けました："+ssh.FingerprintSHA256(agentKey.PublicKey()),
 		"提示するホスト鍵アルゴリズム：ssh-ed25519",
 		"サーバーのSSHバージョン：SSH-2.0-Go",
 	)
