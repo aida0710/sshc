@@ -391,7 +391,7 @@ describe("ConnectionBasicForm", () => {
 
     await user.click(screen.getByRole("button", { name: "日本語" }));
 
-    expect(await screen.findByLabelText("ポート")).toHaveValue(2222);
+    expect(await screen.findByLabelText("ポート")).toHaveValue("2222");
   });
 
   it("stages a freshly generated key from a fresh inventory and applies it only on Save", async () => {
@@ -457,7 +457,7 @@ describe("ConnectionBasicForm", () => {
     expect(screen.getByLabelText("Host name or IP address")).toHaveValue("");
     expect(screen.getByLabelText("Host name or IP address")).toHaveAttribute("placeholder", "inherited.example");
     expect(screen.getByLabelText("User")).toHaveAttribute("placeholder", "deploy");
-    expect(screen.getByLabelText("Port")).toHaveValue(null);
+    expect(screen.getByLabelText("Port")).toHaveValue("");
     expect(screen.getByLabelText("Port")).toHaveAttribute("placeholder", "22");
     expect(screen.getByTitle("Inherited from config:8.")).toHaveTextContent("inherited");
     expect(screen.getByTitle(/SSH default/)).toHaveTextContent("default");
@@ -472,13 +472,13 @@ describe("ConnectionBasicForm", () => {
     const port = screen.getByLabelText("Port");
 
     await user.type(port, "22");
-    expect(port).toHaveValue(22);
+    expect(port).toHaveValue("22");
     await user.clear(port);
     await user.type(port, "2201");
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 
     await user.click(screen.getByRole("button", { name: "Use inherited/default port" }));
-    expect(port).toHaveValue(null);
+    expect(port).toHaveValue("");
     expect(port).toHaveAttribute("placeholder", "22");
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
@@ -494,6 +494,20 @@ describe("ConnectionBasicForm", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(harness.onSave).toHaveBeenCalledWith(expect.objectContaining({ hostName: { action: "inherit" } }));
+  });
+
+  it("keeps a port with a character that is not a digit as typed, and refuses it instead of removing the written port", async () => {
+    const user = userEvent.setup();
+    const detail = buildDetail([{ line: 2, keyword: "Port", values: ["2222"], category: "basic", editable: true }]);
+    renderForm({ detail });
+    await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
+    const port = screen.getByLabelText("Port");
+
+    await user.type(port, "e");
+
+    expect(port).toHaveValue("2222e");
+    expect(port).toHaveAccessibleDescription("Port must be a whole number from 1 to 65535.");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
   it("emits semantic set and inherit changes in one request", async () => {

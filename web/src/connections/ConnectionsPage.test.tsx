@@ -606,7 +606,7 @@ describe("ConnectionsPage", () => {
 
     await screen.findByRole("heading", { name: "bastion" });
     const port = await screen.findByLabelText("Port");
-    await waitFor(() => expect(port).toHaveValue(22));
+    await waitFor(() => expect(port).toHaveValue("22"));
     await user.clear(port);
     await user.type(port, "2222");
     expect(configApi.host).toHaveBeenCalledTimes(1);
@@ -615,7 +615,7 @@ describe("ConnectionsPage", () => {
     expect(screen.getByRole("region", { name: "home group, 1 connections" })).toBeInTheDocument();
     expect(onNavigateLocation).not.toHaveBeenCalled();
     expect(configApi.host).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText("Port")).toHaveValue(2222);
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
   });
 
   it("recovers from invalid connection URLs, including removed group routes", async () => {
@@ -745,7 +745,7 @@ describe("ConnectionsPage", () => {
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("tab", { name: "Resolved values" }));
     await user.click(screen.getByRole("tab", { name: "Basic" }));
-    expect(screen.getByLabelText("Port")).toHaveValue(2222);
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
   });
 
   it("keeps a single action panel while the page renders again with it open", async () => {
@@ -874,7 +874,7 @@ describe("ConnectionsPage", () => {
     const firstDialog = await screen.findByRole("dialog", { name: "Discard changes" });
     expect(configApi.host).not.toHaveBeenCalledWith("config", "edge");
     expect(screen.getByRole("heading", { name: "bastion" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Port")).toHaveValue(2222);
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
     await user.click(within(firstDialog).getByRole("button", { name: "Keep editing" }));
 
     await user.click(screen.getByRole("button", { name: /^edge/ }));
@@ -906,7 +906,7 @@ describe("ConnectionsPage", () => {
     )).toBeInTheDocument();
     expect(screen.queryByText(/Nothing was changed/)).not.toBeInTheDocument();
     expect(configApi.updateConnection).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText("Port")).toHaveValue(2222);
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
     expect(screen.getByRole("button", { name: "Connect" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Reload saved connection" })).toBeEnabled();
     // 編集が止まっている理由なので、読み直しが通るまで消せない。
@@ -1100,7 +1100,7 @@ describe("ConnectionsPage", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(configApi.overview).toHaveBeenCalledTimes(2));
 
-    expect(screen.getByLabelText("Port")).toHaveValue(2222);
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     await act(async () => finishListReload());
   });
@@ -1386,12 +1386,12 @@ describe("ConnectionsPage", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/changed outside this application/i);
     expect(screen.getByText("Changed on disk since you loaded it")).toBeInTheDocument();
-    expect(screen.getByLabelText("Port")).toHaveValue(2222);
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
 
     await user.click(within(screen.getByRole("alert")).getByRole("button", { name: "Hide this notice" }));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByText("Changed on disk since you loaded it")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Port")).toHaveValue(2222);
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
   });
 
   it("shows why a connection cannot be renamed to an existing alias", async () => {
@@ -1862,7 +1862,7 @@ describe("ConnectionsPage", () => {
       const readsBeforeUndo = vi.mocked(configApi.host).mock.calls.length;
       await user.click(undo);
       expect(await screen.findByRole("button", { name: "edge" })).toBeInTheDocument();
-      expect(screen.getByLabelText("Port")).toHaveValue(2222);
+      expect(screen.getByLabelText("Port")).toHaveValue("2222");
       expect(configApi.host).toHaveBeenCalledTimes(readsBeforeUndo);
 
       await user.click(screen.getByRole("button", { name: "Discard changes" }));
