@@ -51,3 +51,27 @@ func TestPlainTextFromCarriesEscapeStateAcrossTheCursor(t *testing.T) {
 		}
 	}
 }
+
+func TestPlainTextRemovesEscapeSequencesWithIntermediateBytesWhole(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		input string
+		emit  int
+		want  string
+	}{
+		{name: "the color reset of xterm-256color in a prompt", input: "\x1b[1maida@r100\x1b(B\x1b[m:~$ ", want: "aida@r100:~$ "},
+		{name: "line drawing switched on and off", input: "\x1b(0qqq\x1b(B done", want: "qqq done"},
+		{name: "screen alignment", input: "a\x1b#8b", want: "ab"},
+		{name: "UTF-8 selected", input: "a\x1b%Gb", want: "ab"},
+		{name: "several intermediate bytes", input: "a\x1b$(Db", want: "ab"},
+		{name: "a final byte that would start a CSI on its own", input: "a\x1b([b", want: "ab"},
+		{name: "another sequence before the final byte", input: "a\x1b(\x1b[31mb", want: "ab"},
+		{name: "a cursor inside the sequence", input: "before\x1b(Bafter", emit: len("before\x1b("), want: "after"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := terminal.PlainTextFrom([]byte(test.input), test.emit); got != test.want {
+				t.Fatalf("PlainTextFrom(%q, %d) = %q, want %q", test.input, test.emit, got, test.want)
+			}
+		})
+	}
+}

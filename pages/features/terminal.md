@@ -708,7 +708,7 @@ macOSやLinuxでsshcエンジンを常駐起動した場合も、zshやfishの�
 
 `SSHC_SESSION_ID`は、そのシェルのセッションのIDです。シェルの中で動くClaude Codeなどは、[`sshc terminal`](/reference/cli#terminal操作)の`self`で自分のセッションを操作できます。
 
-sshcエンジンを起動したターミナルが設定した変数（`TERM_PROGRAM`、`GHOSTTY_`で始まるもの、Windows Terminalの`WT_SESSION`など）は渡しません。
+sshcエンジンを起動したターミナルが設定した変数（`TERM_PROGRAM`、`GHOSTTY_`で始まるもの、Windows Terminalの`WT_SESSION`など）は渡しません。tmux、screen、Zellijの中でsshcエンジンを起動したときの、そのセッションを表す変数（`TMUX`、`STY`、`ZELLIJ`など）も渡しません。`TMUX_TMPDIR`のようなユーザーの設定は渡します。
 
 ### プログラムに伝える名前
 

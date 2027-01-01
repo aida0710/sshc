@@ -273,11 +273,11 @@ func (s *Session) Announce(message string) { s.trace.announce("%s", message) }
 //
 // ハンドシェイクのあいだは問いの結果になり、シェルが始まったあとはリモートへ流れる。
 // 決して待たない。問いが出ていない間に打たれた文字で WebSocket の
-// 読み手が止まると、その接続全体が固まる。
+// 読み手が止まると、その接続全体が固まる。リモートのシェルが入力を読まず、溜められる量を
+// 超えたときは、何も溜めずにエラーを返す。
 func (s *Session) Write(b []byte) (int, error) { return s.input.Write(b) }
 
-// WriteExact enqueues a complete broadcast frame without the silent overflow
-// semantics used for ordinary keystrokes.
+// WriteExact は、一斉送信の入力の全部を、前の入力が読まれるのを待ってから溜める（InputBuffer.WriteExact）。
 func (s *Session) WriteExact(ctx context.Context, b []byte) error {
 	return s.input.WriteExact(ctx, b)
 }

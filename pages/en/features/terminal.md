@@ -708,7 +708,7 @@ On macOS and Linux, sshc supplies the terminal information needed by line editor
 
 `SSHC_SESSION_ID` is the ID of the shell's own session. Programs running in the shell, such as Claude Code, can control their own session with `self` in [`sshc terminal`](/en/reference/cli#terminal-control).
 
-Local shells do not get the variables the terminal that started the engine set for itself (`TERM_PROGRAM`, the `GHOSTTY_` ones, Windows Terminal's `WT_SESSION` and so on).
+Local shells do not get the variables the terminal that started the engine set for itself (`TERM_PROGRAM`, the `GHOSTTY_` ones, Windows Terminal's `WT_SESSION` and so on). When the engine was started inside tmux, screen or Zellij, local shells do not get the variables that identify that session either (`TMUX`, `STY`, `ZELLIJ` and so on). Your own settings, such as `TMUX_TMPDIR`, are passed.
 
 ### Name told to programs
 
