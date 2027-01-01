@@ -465,6 +465,9 @@ export function KeysScreen({
               selected={openFolder}
               dragging={dragged !== null}
               onSelect={(next) => {
+                // 開いたフォームの行は次のフォルダには無いことがある。開いたままにすると、その画面の操作の失敗が、
+                // 見えないフォームの中に出る。
+                closeAllForms();
                 setFolder(next);
                 setMoveOutcome(null);
               }}

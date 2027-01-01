@@ -836,6 +836,32 @@ describe("KeysScreen", () => {
     expect(screen.getByRole("row", { name: /id_old/ })).toBeInTheDocument();
   });
 
+  it("closes an open form when the trash is opened, so a refused restore is shown there", async () => {
+    const api = buildApi({
+      restore: vi.fn().mockResolvedValue({
+        entryId: "20260805T090000.000-aabbccdd",
+        restored: [],
+        blockers: ["restore_path_occupied:id_old"],
+        transactionId: "",
+      }),
+    });
+    render(<KeysScreen api={api} />);
+
+    const keyRow = await screen.findByRole("row", { name: /id_work/ });
+    const actions = await openKeyActions(keyRow);
+    await userEvent.click(within(actions).getByRole("menuitem", { name: "Change passphrase" }));
+    expect(await screen.findByLabelText("Current passphrase")).toBeInTheDocument();
+
+    await openTrash();
+    const trashRow = await screen.findByRole("row", { name: /id_old/ });
+    await userEvent.click(within(trashRow).getByRole("button", { name: "Restore" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The entry cannot be restored: id_old already exists");
+
+    await userEvent.click(screen.getByRole("button", { name: /^All keys, \d+$/ }));
+    expect(await screen.findByRole("row", { name: /id_work/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Current passphrase")).not.toBeInTheDocument();
+  });
+
   it("says why a trash entry cannot be restored in words instead of its code", async () => {
     const base = buildApi();
     const listed = await base.listTrash();
