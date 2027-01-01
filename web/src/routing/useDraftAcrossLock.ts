@@ -25,12 +25,13 @@ export function useDraftHeldOnLock(name: string, draft: object | null, leftOut: 
   useEffect(() => () => reportUnsavedInput(id, null), [id]);
 }
 
-// useInputLostOnLock は、ロックすると消える、保存していない入力があることを伝える。
-export function useInputLostOnLock(present: boolean): void {
+// useInputLostOnLock は、ロックすると消える、保存していない入力があることを伝える。消えるのがシークレットの値だけなら、
+// leftOut に secrets を渡す。
+export function useInputLostOnLock(present: boolean, leftOut: Exclude<InputLeftOut, "nothing"> = "changes"): void {
   const id = useId();
   useEffect(() => {
     if (!present) return;
-    reportUnsavedInput(id, { draft: null, leftOut: "changes" });
+    reportUnsavedInput(id, { draft: null, leftOut });
     return () => reportUnsavedInput(id, null);
-  }, [id, present]);
+  }, [id, leftOut, present]);
 }

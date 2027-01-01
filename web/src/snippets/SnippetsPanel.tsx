@@ -31,6 +31,7 @@ import { describeSnippetFailure } from "./snippetFailure";
 import { inputsOfVariables } from "./snippetInputs";
 import { variablesFor } from "./snippetVariables";
 import { useSnippetInputCheck } from "./useSnippetInputCheck";
+import { useSnippetInputsLostOnLock } from "./useSnippetInputsLostOnLock";
 import { hasSteps, templateText } from "./snippetKind";
 import { startupAliasesOf, startupAssignmentOf } from "./startupAssignment";
 import { SnippetList, type SnippetLibraryState } from "./SnippetList";
@@ -179,6 +180,7 @@ export function SnippetsPanel({
   });
 
   useDraftHeldOnLock(snippetDraftName, draftChanged ? { opened, draft } satisfies OpenedDraft : null);
+  useSnippetInputsLostOnLock(draftVariables, inputs);
 
   const reload = useCallback(async () => {
     const library = await snippetsApi.library();

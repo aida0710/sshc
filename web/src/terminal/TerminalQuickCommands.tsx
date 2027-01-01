@@ -14,6 +14,7 @@ import { describeSnippetFailure } from "../snippets/snippetFailure";
 import { useDismissibleLayer } from "../ui/useDismissibleLayer";
 import { SnippetVariableInputs } from "../snippets/SnippetVariableInputs";
 import { useSnippetInputCheck } from "../snippets/useSnippetInputCheck";
+import { useSnippetInputsLostOnLock } from "../snippets/useSnippetInputsLostOnLock";
 import { Button, Notice } from "../ui/surface";
 import { codeBlock, control, hintText } from "../ui/form";
 import { QuickCommandSnippetForm } from "./QuickCommandSnippetForm";
@@ -71,6 +72,7 @@ export function TerminalQuickCommands({
     [selectedId, snippets],
   );
   const { inputErrors, stopForInputs } = useSnippetInputCheck({ snippetId: selectedId, variables: selected?.variables ?? [], inputs, containerRef: panel });
+  useSnippetInputsLostOnLock(selected?.variables ?? [], inputs);
 
   // 表示の言語を変えると読み直すので、選んでいたスニペットは残す。
   useEffect(() => {

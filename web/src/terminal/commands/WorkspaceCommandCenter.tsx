@@ -10,6 +10,7 @@ import { ModalShell } from "../../ui/ModalShell";
 import { codeBlock, control, hintText } from "../../ui/form";
 import { SnippetVariableInputs } from "../../snippets/SnippetVariableInputs";
 import { useSnippetInputCheck } from "../../snippets/useSnippetInputCheck";
+import { useSnippetInputsLostOnLock } from "../../snippets/useSnippetInputsLostOnLock";
 import {
   terminalCommandApi,
   type TerminalCommandApi,
@@ -71,6 +72,7 @@ export function WorkspaceCommandCenter({
   );
   const sourcePane = useRef<HTMLDivElement>(null);
   const { inputErrors, stopForInputs } = useSnippetInputCheck({ snippetId, variables: selectedSnippet?.variables ?? [], inputs, containerRef: sourcePane });
+  useSnippetInputsLostOnLock(selectedSnippet?.variables ?? [], inputs);
   const targets = useMemo(
     () =>
       paneTargets.filter(
