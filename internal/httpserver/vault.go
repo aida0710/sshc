@@ -328,6 +328,9 @@ func credentialProblem(c *echo.Context, err error, uses []string) error {
 		errors.Is(err, secret.ErrUnknownKind), errors.Is(err, secret.ErrInvalidTOTP):
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	default:
+		if refusal, ok := boundaryRefusalFor(err); ok {
+			return writeProblemReply(c, refusal)
+		}
 		return unexpectedProblem(c, "vault_failed", err)
 	}
 }

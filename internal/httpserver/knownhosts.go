@@ -82,6 +82,9 @@ func knownHostsProblem(c *echo.Context, err error) error {
 	if knownhosts.IsExternalChange(err) {
 		return problem(c, http.StatusConflict, "external_change")
 	}
+	if refusal, ok := boundaryRefusalFor(err); ok {
+		return writeProblemReply(c, refusal)
+	}
 	return unexpectedProblem(c, "known_hosts_failed", err)
 }
 
