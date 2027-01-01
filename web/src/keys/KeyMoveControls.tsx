@@ -11,6 +11,7 @@ export function ChosenKeysBar({
   count,
   groups,
   target,
+  moving,
   onTargetChange,
   onMove,
   onClear,
@@ -18,6 +19,7 @@ export function ChosenKeysBar({
   count: number;
   groups: string[];
   target: string;
+  moving: boolean;
   onTargetChange: (target: string) => void;
   onMove: (target: MoveTarget) => void;
   onClear: () => void;
@@ -41,6 +43,8 @@ export function ChosenKeysBar({
       </select>
       <Button
         kind="primary"
+        busy={moving}
+        busyLabel={t("busy.moving")}
         onClick={() => onMove(target === "" ? { kind: "ungrouped" } : { kind: "group", name: target })}
       >
         {t("keys.moveChosen")}

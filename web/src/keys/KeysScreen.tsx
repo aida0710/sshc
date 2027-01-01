@@ -39,6 +39,7 @@ import type {
 import { FolderPane } from "./FolderPane";
 import type { InspectorContent } from "../ui/Inspector";
 import { useCurrentTime } from "../ui/useCurrentTime";
+import { usePendingAction } from "../ui/usePendingAction";
 import { KeyInspector } from "./KeyInspector";
 import {
   folderRows,
@@ -158,7 +159,9 @@ export function KeysScreen({
     agentForm,
     storedPassphraseForm,
   });
-  const { pendingTrash, setPendingTrash, cancelTrash, trashMembers, moveToTrash, restore, purge } = useKeyTrash({
+  const bulkMove = usePendingAction<"move">();
+  const moving = bulkMove.running !== null;
+  const { pendingTrash, setPendingTrash, cancelTrash, trashMembers, moveToTrash, restoringEntry, restore, purge } = useKeyTrash({
     api,
     inventory,
     refresh,
@@ -276,6 +279,12 @@ export function KeysScreen({
       setChosen(new Set());
       await refresh();
     }, "keys.relocateFailed");
+  }
+
+  // startMove は、前の移動が終わるまで次を始めない。移動の済んだ鍵は id が変わっているので、続けて押された2回目は
+  // 断られ、その結果が、成功した1回目の結果の代わりに表示される。
+  function startMove(keyIds: ReadonlySet<string>, target: MoveTarget) {
+    void bulkMove.start("move", () => moveKeys(keyIds, target));
   }
 
   function beginDrag(event: DragEvent<HTMLSpanElement>, item: KeyItem) {
@@ -426,8 +435,9 @@ export function KeysScreen({
           count={chosen.size}
           groups={groups}
           target={moveTarget}
+          moving={moving}
           onTargetChange={setMoveTarget}
-          onMove={(target) => void moveKeys(chosen, target)}
+          onMove={(target) => startMove(chosen, target)}
           onClear={() => setChosen(new Set())}
         />
       )}
@@ -466,7 +476,7 @@ export function KeysScreen({
             <FolderPane
               rows={rows}
               selected={openFolder}
-              dragging={dragged !== null}
+              dragging={dragged !== null && !moving}
               onSelect={(next) => {
                 // 開いたフォームの行は次のフォルダには無いことがある。開いたままにすると、その画面の操作の失敗が、
                 // 見えないフォームの中に出る。
@@ -475,12 +485,12 @@ export function KeysScreen({
                 setMoveOutcome(null);
               }}
               onDropInto={(target) => {
-                if (dragged !== null) void moveKeys(dragged, target);
+                if (dragged !== null) startMove(dragged, target);
               }}
             />
             <div className="@container/keytable min-w-0 grow">
               {openFolder.kind === "trash" ? (
-                <KeyTrashTable trash={trash} onRestore={restore} onPurge={purge} />
+                <KeyTrashTable trash={trash} restoringEntry={restoringEntry} onRestore={restore} onPurge={purge} />
               ) : (
                 <KeyTable
                   items={visibleItems}

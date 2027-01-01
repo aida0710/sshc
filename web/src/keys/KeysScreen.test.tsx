@@ -8,7 +8,7 @@ import { vaultStatus } from "../testing/vaultStatus";
 import { ApiError } from "../api/client";
 import type { InspectorContent } from "../ui/Inspector";
 import { KeysScreen } from "./KeysScreen";
-import type { KeyInventoryResponse, KeysApi } from "./api";
+import type { KeyInventoryResponse, KeysApi, RelocateKeyResponse, RestoreTrashResponse } from "./api";
 import type { KeySecretsApi } from "./secretsApi";
 import type { AboutApi } from "../api/about";
 import { WithDeletionUndo } from "../testing/deletionUndo";
@@ -834,6 +834,32 @@ describe("KeysScreen", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The entry cannot be restored: id_old already exists");
     expect(screen.queryByText(/restore_path_occupied/)).not.toBeInTheDocument();
     expect(screen.getByRole("row", { name: /id_old/ })).toBeInTheDocument();
+  });
+
+  it("restores a trash entry once when its button is pressed twice, and lets no other restore start meanwhile", async () => {
+    const user = userEvent.setup();
+    const { entries: [entry], retentionDays } = await buildApi().listTrash();
+    const other = { ...entry!, id: "20260806T090000.000-eeffaabb", files: [{ ...entry!.files[0]!, originalRelativePath: "id_other" }] };
+    const listTrash = vi.fn()
+      .mockResolvedValueOnce({ entries: [entry, other], retentionDays })
+      .mockResolvedValue({ entries: [other], retentionDays });
+    let answer: () => void = () => undefined;
+    const restore = vi.fn(() => new Promise<RestoreTrashResponse>((resolve) => {
+      answer = () => resolve({ entryId: entry!.id, restored: ["id_old"], blockers: [], transactionId: "tx" });
+    }));
+    render(<KeysScreen api={buildApi({ listTrash, restore })} />);
+
+    await openTrash();
+    const restoring = within(await screen.findByRole("row", { name: /id_old/ })).getByRole("button", { name: "Restore" });
+    await user.dblClick(restoring);
+
+    expect(restoring).toHaveAttribute("aria-busy", "true");
+    expect(within(screen.getByRole("row", { name: /id_other/ })).getByRole("button", { name: "Restore" })).toBeDisabled();
+    expect(restore).toHaveBeenCalledTimes(1);
+    answer();
+    await waitFor(() => expect(within(screen.getByRole("row", { name: /id_other/ })).getByRole("button", { name: "Restore" })).toBeEnabled());
+    expect(screen.queryByRole("row", { name: /id_old/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("closes an open form when the trash is opened, so a refused restore is shown there", async () => {
@@ -1817,6 +1843,31 @@ describe("organising keys into folders", () => {
     await user.click(screen.getByRole("button", { name: "Move" }));
 
     expect(relocate).toHaveBeenCalledWith("key-two", { group: "work" });
+    expect(await screen.findByText("Moved 1.")).toBeInTheDocument();
+  });
+
+  it("moves the chosen keys once when the button is pressed twice, and takes no dropped key meanwhile", async () => {
+    const user = userEvent.setup();
+    let answer: () => void = () => undefined;
+    const relocate = vi.fn(() => new Promise<RelocateKeyResponse>((resolve) => {
+      answer = () => resolve({
+        id: "key-moved", relativePath: "keys/work/id_loose", group: "work",
+        files: [], references: [], skipped: [], notes: [], blockers: [], transactionId: "tx",
+      });
+    }));
+    render(<KeysScreen api={buildApi({ inventory: vi.fn().mockResolvedValue(grouped()), relocate })} groups={["work"]} />);
+
+    const row = await screen.findByRole("row", { name: /id_loose/ });
+    await user.click(within(row).getByRole("checkbox", { name: "Choose id_loose" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Move into" }), "work");
+    const move = screen.getByRole("button", { name: "Move" });
+    await user.dblClick(move);
+    fireEvent.dragStart(row, { dataTransfer: { setData: vi.fn(), effectAllowed: "" } });
+    fireEvent.drop(screen.getByRole("button", { name: "work, 1" }));
+
+    expect(move).toHaveAttribute("aria-busy", "true");
+    expect(relocate).toHaveBeenCalledTimes(1);
+    answer();
     expect(await screen.findByText("Moved 1.")).toBeInTheDocument();
   });
 
