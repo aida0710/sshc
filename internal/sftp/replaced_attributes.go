@@ -10,7 +10,8 @@ import (
 // 属性が一時ファイルのものに替わるので、公開する直前の一時ファイルに、元のファイルの属性を付ける。
 
 // inheritLocalPermissions は、手元のファイル replaced の権限を、公開する前の temporary に付ける。もう同じなら何もしない。
-// 権限を持たないファイルシステム（FAT や Android の共有ストレージ）では、どのファイルも同じ権限に見え、変更は断られる。
+// 権限を持たないファイルシステム（FAT や Android の共有ストレージ）では、どのファイルも同じ権限に見え、変更を断られる
+// ことがある。
 func inheritLocalPermissions(root *os.Root, temporary string, replaced fs.FileInfo) error {
 	created, err := root.Lstat(temporary)
 	if err != nil {
@@ -45,7 +46,7 @@ func inheritReplacedAttributes(remote Remote, temporary, target string) error {
 	if err != nil || replaced == nil {
 		return err
 	}
-	// chown は setuid・setgid を落とすことがあるので、権限はそのあとに付ける。
+	// グループを合わせる前に権限を付けると、グループに読ませる権限のファイルを、接続ユーザーのグループが読めてしまう。
 	if err := inheritOwnership(remote, temporary, replaced); err != nil {
 		return err
 	}
