@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { DescribableControlProps } from "../ui/describeControl";
+import { keepLineEndings } from "./lineEndings";
 import { loadMonacoCodeField } from "./loadMonacoEditor";
 import { CodeSuspense } from "../ui/CodeSuspense";
 import { lazyWithPreload } from "../ui/lazyWithPreload";
@@ -78,7 +79,7 @@ function PlainCodeField({ label, value, onChange, onBlur, disabled, placeholder,
       disabled={disabled}
       rows={minLines}
       spellCheck={false}
-      onChange={(event) => onChange(event.target.value)}
+      onChange={(event) => onChange(keepLineEndings(value, event.target.value))}
       onFocus={() => {
         if (typingBeforeLoad !== undefined) typingBeforeLoad.current = true;
       }}

@@ -147,3 +147,19 @@ test("makes a directory and removes it", async ({ page, installation }) => {
   expect(await clickAndAwait(page, "Delete", { path: "/api/v1/config/save" })).toBe(404);
   await expect(pageAlert(page)).toBeVisible();
 });
+
+test("改行コードが混在するファイルは、開いただけでは未保存にならず、足した行のほかを変えずに保存する", async ({ page, installation }) => {
+  const opened = "Host r100\n\tUser aida\r\n\tPort 22\n";
+  await installation.write("conf.d/10-home.conf", opened);
+  await openApplication(page, installation);
+  await openSection(page, "Config");
+
+  await page.getByRole("button", { name: "conf.d/10-home.conf" }).click();
+  const editor = codeField(page, /File text.*conf\.d\/10-home\.conf/);
+  await expect(codeFieldLines(editor)).toContainText("Host r100");
+  await expect(page.getByText("Unsaved changes", { exact: true })).toHaveCount(0);
+
+  await appendCodeFieldText(editor, "# x\n");
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/config/save" })).toBe(200);
+  expect(await installation.read("conf.d/10-home.conf")).toBe(`${opened}# x\n`);
+});
