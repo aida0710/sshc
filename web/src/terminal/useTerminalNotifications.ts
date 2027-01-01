@@ -36,11 +36,12 @@ function unreadAfterRead(unread: UnreadByRunTarget, { runTarget, listed, notifie
 // 受けたかが印で分かる。
 //
 // 選んでいる sshc エンジンを替えても、前のエンジンの通知は取り下げない。そのセッションは一覧から消えるが、閉じては
-// いない。一覧を読み終えるまで（sessionsLoaded）は、前のエンジンの一覧か空なので、何も読み取らない。
+// いない。選んだエンジンの一覧を受け取るまで（listReceived が false）は、何も読み取らない。選んでから断られてばかりの
+// あいだの一覧も空なので、それを読み取ると、未読の印と出ている通知を、閉じたセッションのものとして片付けてしまう。
 export function useTerminalNotifications(
   sessions: TerminalSession[],
-  { sessionsLoaded, activeSessionId, runTarget, others, t, openNotifiedSession }: {
-    sessionsLoaded: boolean;
+  { listReceived, activeSessionId, runTarget, others, t, openNotifiedSession }: {
+    listReceived: boolean;
     activeSessionId: string | null;
     runTarget: string | null;
     others: readonly RunTargetSessions[];
@@ -92,7 +93,7 @@ export function useTerminalNotifications(
   }, [activeSessionId, runTarget, markActiveRead]);
 
   useEffect(() => {
-    if (!sessionsLoaded) return;
+    if (!listReceived) return;
     const versionsBefore = seen.current.get(runTarget);
     const programsBefore = programStates.current.get(runTarget);
     const { seen: versions } = noteNotificationVersions(versionsBefore, sessions);
@@ -115,7 +116,7 @@ export function useTerminalNotifications(
       announceSessionNotification({ notified, notification, openNotifiedSession });
     }
     setUnread((current) => unreadAfterRead(current, { runTarget, listed: versions, notified: notifiedUnseen }));
-  }, [sessions, sessionsLoaded, runTarget, t, openNotifiedSession]);
+  }, [sessions, listReceived, runTarget, t, openNotifiedSession]);
 
   useEffect(() => {
     for (const other of others) {
