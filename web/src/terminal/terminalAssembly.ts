@@ -130,6 +130,8 @@ export type TerminalWiring = {
   // reviewPaste は、確かめてから送る貼り付けを画面に渡す。dropPasteReview は、確かめている貼り付けを取り下げる。
   reviewPaste: (text: string) => void;
   dropPasteReview: () => void;
+  // forgetShell は、シェルが別のものに替わったときに、前のシェルの作業フォルダ・進み具合・貼り付けの確認を忘れさせる。
+  forgetShell: () => void;
   // pasteImages は、文字の無い貼り付けに入っていた画像を画面に渡す。
   pasteImages: (images: readonly Blob[]) => void;
   // zoom は、このターミナルだけのフォントサイズ（size）と、そのときの設定の大きさ（base）を伝える。null は
@@ -340,8 +342,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     // 出力だけでは、確かめている貼り付けを取り下げない。全画面のプログラムはいつも描き直すし、確認を
     // 開いたときのフォーカスの変化でも描き直す。
     onOutput: output.write,
-    // 貼り付けは、もう無いシェルに向けて確かめたものである。
-    onShellReplaced: wiring.dropPasteReview,
+    onShellReplaced: wiring.forgetShell,
     onConversation: wiring.conversation.received,
     onExit: (exit) => {
       view.options.cursorBlink = false;

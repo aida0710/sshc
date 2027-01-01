@@ -515,12 +515,22 @@ export function TerminalView({
   const composerField = composer.fieldRef;
   const { setCursorAtSecretPrompt } = composer;
 
-  useEffect(() => {
-    setOsc52Enabled(initialOsc52Enabled);
+  useEffect(() => setOsc52Enabled(initialOsc52Enabled), [initialOsc52Enabled]);
+
+  // forgetShell は、もう無いシェルが知らせた作業フォルダと進み具合を忘れ、そのシェルへの貼り付けの確認を取り下げる。
+  const forgetShell = useCallback(() => {
     setCurrentDirectory("");
     clearProgramProgress();
     setPendingPaste(null);
-  }, [clearProgramProgress, initialOsc52Enabled, session.id, session.state]);
+  }, [clearProgramProgress]);
+  // 忘れるのは、シェルが終わったときと、終わったシェルをつなぎ直し始めたときである。つながったときには忘れない。
+  // 新しいシェルの最初の作業フォルダは、一覧が「接続済み」と伝えるより先に届くことがあり、そのシェルのものまで消すためである。
+  const exited = session.state === "exited";
+  const reconnecting = session.state === "reconnecting";
+  useEffect(forgetShell, [forgetShell, session.id, exited]);
+  useEffect(() => {
+    if (reconnecting) forgetShell();
+  }, [forgetShell, reconnecting]);
 
   // 終わったと出していたセッションが、ここでの操作なしにつなぎ直された（ほかのブラウザが再接続した）ら、
   // 新しいシェルの出力を受け取り直す。
@@ -589,6 +599,7 @@ export function TerminalView({
         programBackground: setProgramBackground,
         reviewPaste: (text) => setPendingPaste({ sessionId: session.id, raw: text }),
         dropPasteReview: () => setPendingPaste(null),
+        forgetShell,
         pasteImages,
         zoom,
         selectLink: selectLinkAt,
