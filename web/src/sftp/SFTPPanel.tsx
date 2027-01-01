@@ -1,7 +1,6 @@
 import { useEngineApis } from "../shell/engineApis";
-import { useSftpTransferManager } from "./useSftpTransferManager";
 import { sourceFor } from "./sftpSource";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { HostEntry } from "../api/config";
 import type { HostLook } from "../shell/useDeclaredConfig";
 import type { NavigationBlocker } from "../routing/useSectionRoute";
@@ -42,6 +41,7 @@ import { SFTPRemoteDropDialog } from "./SFTPRemoteDropDialog";
 import { SFTPEntryActionDialogs } from "./SFTPEntryActionDialogs";
 import { useSFTPEntryActions } from "./useSFTPEntryActions";
 import { useSFTPSearch } from "./useSFTPSearch";
+import { useRefreshAfterTransfers } from "./useRefreshAfterTransfers";
 import { SFTPSearchControls } from "./SFTPSearchControls";
 import { SFTPCompactSearch, SFTPCompactSelection } from "./SFTPCompactControls";
 import { SFTPFilterField } from "./SFTPFilterField";
@@ -148,7 +148,6 @@ export function SFTPPanel({
   // onChooseHost opens the connection picker from the empty pane, when the picker has no button of its own here.
   onChooseHost?: () => void;
 }) {
-  const sftpTransferManager = useSftpTransferManager();
   const { sftp } = useEngineApis();
   const t = useTranslate();
   const [searchOptionsOpen, setSearchOptionsOpen] = useState(false);
@@ -161,9 +160,6 @@ export function SFTPPanel({
   const headingId = useId();
   const handledTarget = useRef(0);
   const menuTrigger = useRef<HTMLButtonElement>(null);
-  const refreshedDeletes = useRef(new Set<string>());
-  const transferJobs = useSyncExternalStore(sftpTransferManager.subscribe, sftpTransferManager.getSnapshot);
-
 
   const browser = useSFTPBrowser({
     aliases,
@@ -219,6 +215,7 @@ export function SFTPPanel({
       actions.dismissUndo();
     },
   });
+  useRefreshAfterTransfers({ browser, search, dirty });
   const displayedEntries = search.matches(sortEntries(search.listedEntries, sort));
   const thumbnailsHidden = useScreenInterface().hideSFTPThumbnails === true;
   // A pane reads thumbnails only once it shows a listing, so a pane that has not connected opens nothing for them.
@@ -266,7 +263,8 @@ export function SFTPPanel({
   const transfers = useSFTPTransfers({
     browser,
     selectedEntries,
-    busy: browser.busy || actions.acting || metadataActions.acting || permissions.applying || editor.busy,
+    // バックグラウンドの読み直しと重なっても、選び終えたファイルやドロップを捨てない。
+    busy: (browser.busy && !browser.busyInBackground) || actions.acting || metadataActions.acting || permissions.applying || editor.busy,
     counterpart,
     onQueueOpen,
   });
@@ -332,21 +330,6 @@ export function SFTPPanel({
     // The helpers are recreated every render; the effect only needs to run when the pane can act.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [linkedEntry, busy, alias]);
-
-  // A deletion that finished under the rows on screen (or under the search
-  // root) changes them, unless an unsaved edit is holding the pane still.
-  useEffect(() => {
-    if (!connected || dirty || local) return;
-    const completed = transferJobs.filter((job) => job.direction === "remote" && job.operation === "delete" && job.status === "completed" && job.alias === alias &&
-      search.covers(job.remotePath, remoteParentOf) && !refreshedDeletes.current.has(job.id));
-    if (completed.length === 0) return;
-    for (const job of completed) refreshedDeletes.current.add(job.id);
-    void search.refreshCurrent();
-    // useSFTPSearch returns a new object on every render, so `search` itself is
-    // not watched; its search root (search.search) is what decides which rows a
-    // deletion covers. remoteParentOf is a module function.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [transferJobs, alias, path, connected, dirty, search.search, local]);
 
   function showDetails() {
     if (selectedEntries.length === 0 || !can?.details) return;

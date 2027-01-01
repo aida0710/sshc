@@ -1,7 +1,7 @@
 import { useEngineApis } from "../shell/engineApis";
 import { useEffect, useRef, useState } from "react";
 import { type RemoteEntry, type RemoteSearchResult } from "./api";
-import type { SFTPBrowserModel } from "./useSFTPBrowser";
+import type { ReadingOptions, SFTPBrowserModel } from "./useSFTPBrowser";
 import type { SearchMode } from "./contentToolTypes";
 
 type SearchResult = RemoteSearchResult & { root: string; mode: SearchMode };
@@ -52,7 +52,7 @@ export function useSFTPSearch({
     request.current?.controller.abort();
   }
 
-  async function runSearch(searchQuery: SearchQuery = { query: filter, root: search?.root ?? path, mode }) {
+  async function runSearch(searchQuery: SearchQuery = { query: filter, root: search?.root ?? path, mode }, reading: ReadingOptions = {}) {
     const { query, root } = searchQuery;
     const needle = searchQuery.mode === "name" ? query.trim() : query;
     if (!browser.source?.can.search || alias === "" || needle.trim() === "" || root === "") return;
@@ -68,7 +68,7 @@ export function useSFTPSearch({
         if (controller.signal.aborted) return null;
         throw error;
       }
-    });
+    }, reading);
     if (request.current !== started) return;
     setSearching(false);
     request.current = null;
@@ -90,10 +90,10 @@ export function useSFTPSearch({
   // フォルダを読み直しても、結果の行は変わらない。
   // 変更を待ったあとの、古い描画のコールバックからも呼ばれる。そのあいだに始めた検索や終えた検索に合わせるため、描画の時点の
   // search ではなく今の検索を見る。
-  function refreshCurrent(): Promise<unknown> {
+  function refreshCurrent(reading: ReadingOptions = {}): Promise<unknown> {
     const running = request.current?.controller.signal.aborted === false ? request.current : null;
     const current = running ?? latestSearch.current;
-    return current === null ? browser.refresh() : runSearch({ query: current.query, root: current.root, mode: current.mode });
+    return current === null ? browser.refresh(reading) : runSearch({ query: current.query, root: current.root, mode: current.mode }, reading);
   }
 
   // Whether a completed deletion at `target` touches what is on screen.

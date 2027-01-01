@@ -1,12 +1,12 @@
 import { useSftpTransferManager } from "./useSftpTransferManager";
 import { useEngineApis } from "../shell/engineApis";
-import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type DragEvent as ReactDragEvent } from "react";
+import { useRef, useState, type ChangeEvent, type DragEvent as ReactDragEvent } from "react";
 import { ensureRemoteFolder } from "./ensureRemoteFolder";
 import { useTranslate } from "../i18n/context";
 import { sftpProblemText } from "./sftpProblemText";
 import { type RemoteEntry } from "./api";
 import { localHostAlias } from "./localHost";
-import { localJoin, localParentOf, remoteParentOf, sourceFor, type SFTPSource } from "./sftpSource";
+import { localJoin, remoteParentOf, sourceFor, type SFTPSource } from "./sftpSource";
 import { entryKind, movable } from "./entryKind";
 import { maxTransferJobs, requireSelectionWithinLimit, TransferSelectionTooLarge } from "./transferSelectionLimit";
 import { canChooseAndroidFolder, chooseAndroidFolder, loadChosenFolderFiles, type ChosenFolder } from "../android/chosenFolder";
@@ -107,8 +107,6 @@ export function useSFTPTransfers({
   const [openQueueRequest, setOpenQueueRequest] = useState(0);
   const uploadInput = useRef<HTMLInputElement>(null);
   const folderUploadInput = useRef<HTMLInputElement>(null);
-  const transferJobs = useSyncExternalStore(sftpTransferManager.subscribe, sftpTransferManager.getSnapshot);
-  const refreshedJobs = useRef(new Set<string>());
   const local = source?.local === true;
   const counterpartLocal = counterpart !== null && counterpart.alias === localHostAlias;
   const counterpartRemote = counterpart !== null && !counterpartLocal && counterpart.alias !== "";
@@ -124,22 +122,6 @@ export function useSFTPTransfers({
     setOpenQueueRequest((current) => current + 1);
     onQueueOpen?.();
   }
-
-  // A completed job that wrote into the directory on screen changes what the
-  // rows should say. Deletions are the pane's business: their refresh has to
-  // respect a search in progress.
-  useEffect(() => {
-    if (!connected || path === "") return;
-    const arrived = transferJobs.filter((job) => job.status === "completed" && !refreshedJobs.current.has(job.id) && (local
-      ? job.operation === "get" && localParentOf(job.remotePath) === path
-      : (job.direction === "upload" || job.operation === "put") && job.alias === alias && remoteParentOf(job.remotePath) === path));
-    if (arrived.length === 0) return;
-    for (const job of arrived) refreshedJobs.current.add(job.id);
-    void browser.refresh();
-    // `browser` is a fresh object each render; only a change in the jobs or
-    // in the directory on screen should trigger a refresh.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [transferJobs, alias, path, connected, local]);
 
   async function uploadFiles(files: LocalTransferFile[], options: { directories?: string[]; patterns?: readonly string[]; excludedEntries?: number; unusableNames?: readonly string[] } = {}) {
     const droppedDirectories = options.directories ?? [];

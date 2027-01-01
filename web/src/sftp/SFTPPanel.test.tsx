@@ -2015,6 +2015,97 @@ describe("SFTPPanel uploads", () => {
     });
   });
 
+  describe("ほかの操作の途中で、表示中のフォルダへの転送が完了したとき", () => {
+    const project = { name: "project", path: "/remote/project", type: "directory", size: 0, mode: "0755", modifiedAt: "", revision: "project" };
+    const sent = { ...project, name: "sent.txt", path: "/remote/sent.txt", type: "file", revision: "sent" };
+    const found = { ...sent, name: "app.log", path: "/remote/project/app.log", revision: "log" };
+    const searchResult = { path: "/remote", query: "log", truncated: false, entries: [found] };
+    const currentPath = () => screen.getByTestId("sftp-current-path");
+
+    // このマシンから /remote へ sent.txt を送る転送（put）か、/remote/sent.txt を消す転送（delete）を積む。
+    async function queueTransfer(operation: "put" | "delete") {
+      await act(async () => {
+        await sftpTransferManager.addRemoteTransfers([{
+          sourceAlias: "edge", sourcePath: operation === "delete" ? sent.path : "/home/me/sent.txt",
+          targetAlias: "edge", targetPath: sent.path, kind: "file", name: sent.name, totalBytes: 1,
+        }], operation);
+      });
+    }
+
+    beforeEach(async () => {
+      api.list.mockImplementation(async (_alias: string, path: string) => path === "/remote/project"
+        ? { path, entries: [] }
+        : { path: "/remote", entries: [project, sent] });
+      render(<SFTPPanel aliases={["edge"]} showTransfers={false} />);
+      await chooseHost("edge");
+      await screen.findByRole("button", { name: "project" });
+    });
+
+    it.each(["put", "delete"] as const)("別のフォルダの一覧を待っているあいだなら、その移動を取り消さない（%s）", async (operation) => {
+      await queueTransfer(operation);
+      let deliverListing: () => void = () => undefined;
+      api.list.mockClear();
+      api.list.mockImplementationOnce(() => new Promise((resolve) => { deliverListing = () => resolve({ path: "/remote/project", entries: [] }); }));
+      await userEvent.dblClick(screen.getByRole("button", { name: "project" }));
+      await completeTransfers();
+      await act(async () => deliverListing());
+
+      expect(currentPath()).toHaveAttribute("data-path", "/remote/project");
+      expect(api.list).toHaveBeenCalledExactlyOnceWith("edge", "/remote/project");
+    });
+
+    it("移動に失敗すると、その理由を残したまま、元のフォルダの一覧を読み直す", async () => {
+      await queueTransfer("put");
+      let refuseListing: () => void = () => undefined;
+      api.list.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuseListing = () => reject(new ApiError("sftp_permission_denied", 403, null)); }));
+      await userEvent.dblClick(screen.getByRole("button", { name: "project" }));
+      await completeTransfers();
+      api.list.mockClear();
+      await act(async () => refuseListing());
+
+      await waitFor(() => expect(api.list).toHaveBeenCalledExactlyOnceWith("edge", "/remote"));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Create or upload" })).toBeEnabled());
+      expect(screen.getByText("Permission denied. Check the permissions on the host.")).toBeVisible();
+    });
+
+    it("配下を検索しているあいだなら、検索の結果を表示する", async () => {
+      await queueTransfer("put");
+      let deliverResults: () => void = () => undefined;
+      api.search.mockImplementationOnce(() => new Promise((resolve) => { deliverResults = () => resolve(searchResult); }));
+      await userEvent.type(screen.getByRole("searchbox", { name: "Filter entries" }), "log{Enter}");
+      await completeTransfers();
+      await act(async () => deliverResults());
+
+      expect(await screen.findByRole("button", { name: "app.log" })).toBeInTheDocument();
+    });
+
+    it("検索の結果を表示していると、結果と選んだ行を残す", async () => {
+      await queueTransfer("put");
+      api.search.mockResolvedValue(searchResult);
+      await userEvent.type(screen.getByRole("searchbox", { name: "Filter entries" }), "log{Enter}");
+      await userEvent.click(await screen.findByRole("button", { name: "app.log" }));
+      api.list.mockClear();
+      await completeTransfers();
+
+      expect(api.list).not.toHaveBeenCalled();
+      expect(api.search).toHaveBeenCalledOnce();
+      expect(screen.getByRole("row", { name: /app\.log/ })).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("完了したあとの読み直しを待つあいだにファイルをドロップすると、アップロードする", async () => {
+      await queueTransfer("put");
+      api.list.mockClear();
+      api.list.mockImplementationOnce(() => new Promise(() => undefined));
+      await completeTransfers();
+      await waitFor(() => expect(api.list).toHaveBeenCalledOnce());
+      fireEvent.drop(screen.getByLabelText("Upload files or folders to the current remote directory"), {
+        dataTransfer: { files: [new File(["alpha"], "photo.txt")] },
+      });
+
+      await waitFor(() => expect(api.createTransfer).toHaveBeenLastCalledWith(expect.objectContaining({ direction: "upload", remotePath: "/remote/photo.txt" })));
+    });
+  });
+
   describe("エディタを開いているあいだの、一覧の読み直し", () => {
     const notes = { name: "notes.txt", path: "/remote/notes.txt", type: "file" as const, size: 5, mode: "0644", modifiedAt: "", revision: "rev" };
     const old = { ...notes, name: "old.txt", path: "/remote/old.txt", revision: "old" };
