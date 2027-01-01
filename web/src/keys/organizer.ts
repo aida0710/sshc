@@ -118,6 +118,14 @@ export function keyItemGroups(items: KeyItem[]): KeyItemGroup[] {
   });
 }
 
+// filesMovedWithKey は、item をゴミ箱へ移すときに一緒に移るファイルを、item を先頭にして返す。sshcエンジンの
+// Inventory.Group（internal/keys/inventory.go）と同じ規則で、移るのは秘密鍵と対の公開鍵と証明書だけである。
+// 別のフォルダにある同じ秘密鍵の写しは移らない。
+export function filesMovedWithKey(items: KeyItem[], item: KeyItem): KeyItem[] {
+  if (item.kind !== "private_key" || item.fingerprint === "") return [item];
+  return [item, ...items.filter((candidate) => relatedFingerprint(candidate) === item.fingerprint)];
+}
+
 export function includeKeyPairContext(items: KeyItem[], matched: KeyItem[]): KeyItem[] {
   const matchedIds = new Set(matched.map((item) => item.id));
   for (const group of keyItemGroups(items)) {

@@ -3,6 +3,7 @@ import { useTranslate } from "../i18n/context";
 import type { KeyInventoryResponse, KeyItem, KeysApi } from "./api";
 import { describeBlockers } from "../ui/blockerMessage";
 import { trashRefusalMessages } from "./keyRefusals";
+import { filesMovedWithKey } from "./organizer";
 import { KeyOperationRefused, type RunKeyOperation } from "./useKeyOperation";
 import { DeletionUndoRefused, undoableDeletionOf } from "../undo/undoableDeletion";
 import { useTellDeleted } from "../undo/useTellDeleted";
@@ -22,11 +23,7 @@ export function useKeyTrash({ api, inventory, refresh, runKeyOperation, clearFai
   const tellDeleted = useTellDeleted({ quietWhenNotUndoable: true });
   const [pendingTrash, setPendingTrash] = useState<KeyItem | null>(null);
 
-  // 同じフィンガープリントの秘密鍵・公開鍵・証明書は、一緒にごみ箱へ移る。
-  function trashMembers(item: KeyItem): KeyItem[] {
-    if (item.fingerprint === "" || inventory === null) return [item];
-    return inventory.items.filter((candidate) => candidate.fingerprint === item.fingerprint);
-  }
+  const trashMembers = pendingTrash === null ? [] : filesMovedWithKey(inventory?.items ?? [], pendingTrash);
 
   // cancelTrash は、移動できなかった理由も消す。消さないと、確認のダイアログに出していた理由が後ろのページに出る。
   function cancelTrash() {

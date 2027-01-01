@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { KeyItem, RelocateKeyResponse } from "./api";
 import {
+  filesMovedWithKey,
   folderRows,
   includeKeyPairContext,
   itemsInFolder,
@@ -296,6 +297,39 @@ describe("keyItemGroups", () => {
       "private",
       "public",
     ]);
+  });
+});
+
+describe("filesMovedWithKey", () => {
+  const fingerprint = "SHA256:work";
+  const privateKey: KeyItem = { ...item("id_work"), fingerprint };
+  const publicKey: KeyItem = { ...item("id_work.pub"), kind: "public_key", fingerprint };
+  const certificate: KeyItem = {
+    ...item("id_work-cert.pub"),
+    kind: "certificate",
+    certificate: {
+      keyId: "dunlin", principals: ["dunlin"], validBefore: 0, neverExpires: true,
+      signedKeyType: "ssh-ed25519", signedKeyFingerprint: fingerprint,
+    },
+  };
+  const copyInAnotherFolder: KeyItem = { ...item("backup/id_work"), fingerprint };
+  const items = [copyInAnotherFolder, privateKey, certificate, publicKey, item("id_other")];
+
+  function pathsMovedWith(key: KeyItem): string[] {
+    return filesMovedWithKey(items, key).map((moved) => moved.relativePath);
+  }
+
+  it("takes the public key and the certificate, and leaves a copy of the private key behind", () => {
+    expect(pathsMovedWith(privateKey)).toEqual(["id_work", "id_work-cert.pub", "id_work.pub"]);
+  });
+
+  it("takes nothing else with a public key or a certificate", () => {
+    expect(pathsMovedWith(publicKey)).toEqual(["id_work.pub"]);
+    expect(pathsMovedWith(certificate)).toEqual(["id_work-cert.pub"]);
+  });
+
+  it("takes nothing else with a private key whose fingerprint is not known", () => {
+    expect(pathsMovedWith({ ...privateKey, fingerprint: "" })).toEqual(["id_work"]);
   });
 });
 

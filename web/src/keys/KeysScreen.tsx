@@ -494,7 +494,7 @@ export function KeysScreen({
 
       <KeyTrashConfirmation
         item={pendingTrash}
-        members={pendingTrash === null ? [] : trashMembers(pendingTrash)}
+        members={trashMembers}
         error={failure}
         onConfirm={moveToTrash}
         onCancel={cancelTrash}
