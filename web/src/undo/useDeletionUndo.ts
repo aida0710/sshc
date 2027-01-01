@@ -15,8 +15,9 @@ const secondMilliseconds = 1000;
 // unreachedCode は、sshc エンジンの答えが無い失敗（届かなかったなど）に toProblem が付ける code である。
 const unreachedCode = "request_failed";
 
-// notUndoableCodes は、もう一度頼んでも同じ理由で断られる code である。
-const notUndoableCodes: ReadonlySet<string> = new Set(["changed_after_deletion", "undo_unavailable"]);
+// notUndoableCodes は、もう一度頼んでも同じ理由で断られる code である。not_found は、ごみ箱へ移した鍵を、ごみ箱の一覧から
+// 先に復元したか完全に削除したときに返る。
+const notUndoableCodes: ReadonlySet<string> = new Set(["changed_after_deletion", "undo_unavailable", "not_found"]);
 
 // useDeletionUndo は、削除の知らせと、その［取り消す］を持つ。App に1つ置く。
 //

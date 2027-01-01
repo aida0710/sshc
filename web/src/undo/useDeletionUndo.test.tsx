@@ -115,14 +115,18 @@ describe("the notice of a deletion", () => {
     expect(deletionNotice()).toBeNull();
   });
 
-  it("もう取り消せないと断られた削除の知らせは、出し直さない", async () => {
-    const undo = vi.fn().mockRejectedValue(new ApiError("undo_unavailable", 409, { code: "undo_unavailable", message: "refused" }));
+  it.each([
+    ["changed_after_deletion", 409, /^Could not undo: a file the deletion changed has changed since/],
+    ["undo_unavailable", 409, /^This deletion can no longer be undone/],
+    ["not_found", 404, /^The connection or file was not found/],
+  ] as const)("もう取り消せないと断られた削除の知らせは、出し直さない（%s）", async (code, status, said) => {
+    const undo = vi.fn().mockRejectedValue(new ApiError(code, status, { code, message: "refused" }));
     render(<WithDeletionUndo><DeleteButton message="Deleted pelican." deletion={undoable(undo)} /></WithDeletionUndo>);
 
     fireEvent.click(screen.getByRole("button", { name: "delete" }));
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
 
-    expect(await screen.findByText("This deletion can no longer be undone. You can restore it from History.")).toBeInTheDocument();
+    expect(await screen.findByText(said)).toBeInTheDocument();
     expect(deletionNotice()).toBeNull();
   });
 
