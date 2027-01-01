@@ -80,6 +80,9 @@ func snippetProblem(c *echo.Context, err error) error {
 		errors.Is(err, snippets.ErrDuplicateTarget):
 		return problemWith(c, http.StatusBadRequest, snippetRefusal("invalid_snippet", err))
 	default:
+		if refusal, refused := boundaryRefusalFor(err); refused {
+			return writeProblemReply(c, refusal)
+		}
 		return unexpectedProblem(c, "snippet_failed", err)
 	}
 }

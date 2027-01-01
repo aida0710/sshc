@@ -15,6 +15,7 @@ const snippetFailureMessages: CodeMessages = {
   snippet_limit: "snippets.limitReached",
   startup_snippet_limit: "snippets.startupLimitReached",
   invalid_snippet: "snippets.invalid",
+  file_too_large: "refusal.file_too_large",
   snippet_steps_startup_only: "snippets.stepsStartupOnly",
 };
 

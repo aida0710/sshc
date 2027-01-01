@@ -172,6 +172,9 @@ func terminalCommandProblem(c *echo.Context, err error) error {
 		errors.Is(err, terminal.ErrExactInputUnavailable):
 		return problem(c, http.StatusConflict, "terminal_command_target_unavailable")
 	default:
+		if refusal, refused := boundaryRefusalFor(err); refused {
+			return writeProblemReply(c, refusal)
+		}
 		return unexpectedProblem(c, "terminal_command_failed", err)
 	}
 }
@@ -226,6 +229,10 @@ func (h TerminalHandlers) DispatchCommand(c *echo.Context) error {
 		return problem(c, http.StatusBadRequest, "invalid_terminal_command")
 	}
 	plan, err := h.commandPlan(terminalCommandPreviewFromDispatch(request))
+	// スニペットの保存先を使えないのは、確認のあとの変更ではない。もう一度確認しても解消しないので、理由を分ける。
+	if _, unavailable := boundaryRefusalFor(err); unavailable {
+		return terminalCommandProblem(c, err)
+	}
 	if err != nil || subtle.ConstantTimeCompare([]byte(plan.evidence), []byte(request.Evidence)) != 1 {
 		return problem(c, http.StatusConflict, "terminal_command_preview_changed")
 	}

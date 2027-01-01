@@ -18,9 +18,9 @@ import (
 	"sshc/internal/sshclient"
 )
 
-// 上限超過はユーザーの操作で起きる拒否なので、文書の破損や保存の失敗と同じ
-// 500 にせず、上限ごとの code で返す。
-func TestSnippetLimitsAreAnsweredAsConflictsDistinctFromACorruptDocument(t *testing.T) {
+// 上限超過と、中断した変更が残る保存先は、ユーザーの操作で直せる拒否なので、文書の
+// 破損や保存の失敗と同じ 500 にせず、理由ごとの code で返す。
+func TestSnippetRefusalsAUserCanResolveAreDistinctFromACorruptDocument(t *testing.T) {
 	tests := []struct {
 		err        error
 		wantStatus int
@@ -29,6 +29,8 @@ func TestSnippetLimitsAreAnsweredAsConflictsDistinctFromACorruptDocument(t *test
 		{err: snippets.ErrTooManySnippets, wantStatus: http.StatusConflict, wantCode: "snippet_limit"},
 		{err: fmt.Errorf("save: %w", snippets.ErrTooManyStartupBindings), wantStatus: http.StatusConflict, wantCode: "startup_snippet_limit"},
 		{err: snippets.ErrInvalidDocument, wantStatus: http.StatusInternalServerError, wantCode: "snippet_failed"},
+		{err: application.ErrPendingTransaction, wantStatus: http.StatusConflict, wantCode: "workspace_pending_transaction"},
+		{err: application.ErrFileTooLarge, wantStatus: http.StatusUnprocessableEntity, wantCode: "file_too_large"},
 	}
 	for _, test := range tests {
 		t.Run(test.wantCode, func(t *testing.T) {
