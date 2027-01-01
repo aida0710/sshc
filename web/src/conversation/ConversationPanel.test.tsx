@@ -718,40 +718,97 @@ describe("チャットの送信のキー", () => {
   });
 });
 
+// phonePanelOf は、スマホのチャットである。会話を替えて描き直すのに使う。
+const phonePanelOf = (conversation: ConversationHistory) => (
+  <ConversationPanel conversation={conversation} composerField={createRef()} focusComposerField={vi.fn()} loadingEarlier={false} onLoadEarlier={vi.fn()} programStatus={undefined} mainProgramStatus={undefined} mobile enterSends={false} actions={actions()} />
+);
+
+// scrolled は、会話の区画を、中身の高さと位置がこの値のときに、スクロールの知らせが来た状態にする。
+function scrolled({ contentHeight, top }: { contentHeight: number; top: number }) {
+  const scroller = screen.getByRole("log").parentElement!;
+  Object.defineProperties(scroller, {
+    scrollTop: { value: top, configurable: true, writable: true },
+    scrollHeight: { value: contentHeight, configurable: true },
+    clientHeight: { value: 600, configurable: true },
+  });
+  fireEvent.scroll(scroller);
+  return scroller;
+}
+
 describe("会話の終わりの追いかけ", () => {
   const reply = (revision: string) => conversationOf([{ id: "a1", kind: "reply", text: "直しました。" }], { revision });
-  const panelOf = (conversation: ConversationHistory) => (
-    <ConversationPanel conversation={conversation} composerField={createRef()} focusComposerField={vi.fn()} loadingEarlier={false} onLoadEarlier={vi.fn()} programStatus={undefined} mainProgramStatus={undefined} mobile enterSends={false} actions={actions()} />
-  );
-  // scrolled は、会話の区画を、中身の高さと位置がこの値のときに、スクロールの知らせが来た状態にする。
-  function scrolled({ contentHeight, top }: { contentHeight: number; top: number }) {
-    const scroller = screen.getByRole("log").parentElement!;
-    Object.defineProperties(scroller, {
-      scrollTop: { value: top, configurable: true, writable: true },
-      scrollHeight: { value: contentHeight, configurable: true },
-      clientHeight: { value: 600, configurable: true },
-    });
-    fireEvent.scroll(scroller);
-    return scroller;
-  }
 
   it("終わりへ送った知らせが届く前に中身が伸びても、終わりを追い続ける", () => {
-    const { rerender } = render(panelOf(reply("r1")));
+    const { rerender } = render(phonePanelOf(reply("r1")));
     scrolled({ contentHeight: 2000, top: 1400 });
     const scroller = scrolled({ contentHeight: 2300, top: 1400 });
-    rerender(panelOf(reply("r2")));
+    rerender(phonePanelOf(reply("r2")));
     expect(scroller.scrollTop).toBe(2300);
   });
 
   it("ユーザーが上へスクロールしたら追うのをやめ、終わりに戻ったら、また追う", () => {
-    const { rerender } = render(panelOf(reply("r1")));
+    const { rerender } = render(phonePanelOf(reply("r1")));
     scrolled({ contentHeight: 2000, top: 1400 });
     const scroller = scrolled({ contentHeight: 2000, top: 900 });
-    rerender(panelOf(reply("r2")));
+    rerender(phonePanelOf(reply("r2")));
     expect(scroller.scrollTop).toBe(900);
     scrolled({ contentHeight: 2000, top: 1400 });
-    rerender(panelOf(reply("r3")));
+    rerender(phonePanelOf(reply("r3")));
     expect(scroller.scrollTop).toBe(2000);
+  });
+});
+
+describe("さかのぼって読んでいる位置", () => {
+  const rowHeight = 100;
+  const contentHeight = 3000;
+  const said = (from: number, to: number): ConversationEntry[] => Array.from({ length: to - from }, (_, index) => ({ id: `u${from + index}`, kind: "prompt", text: `依頼 ${from + index}` }));
+  const ran = (...ids: string[]): ConversationEntry[] => ids.map((id) => ({ id, kind: "tool", tool: call("Grep", { summary: id }) }));
+  const topOf = (text: string) => screen.getByText(text).closest("[data-conversation-block]")!.getBoundingClientRect().top;
+
+  // readBackTo は、会話を始めから top の位置までさかのぼって読んでいる状態にする。jsdom は並べないので、会話の中の要素が
+  // どれも rowHeight の高さで縦に並んでいることにする。
+  function readBackTo(top: number) {
+    const log = screen.getByRole("log");
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const row = [...log.children].indexOf(this);
+      const place = row < 0 ? { top: 0, height: 0 } : { top: row * rowHeight - log.parentElement!.scrollTop, height: rowHeight };
+      return { ...place, bottom: place.top + place.height, y: place.top, x: 0, left: 0, right: 0, width: 0, toJSON: () => place };
+    });
+    scrolled({ contentHeight, top: contentHeight - 600 });
+    scrolled({ contentHeight, top });
+  }
+
+  it("前の発言の読み込みを待つあいだに終わりへ発言が足されても、読んでいる発言は動かない", () => {
+    const { rerender } = render(phonePanelOf(conversationOf(said(10, 30), { earlier: true, cursor: "4096" })));
+    readBackTo(40);
+    const readAt = topOf("依頼 10");
+    rerender(phonePanelOf(conversationOf(said(10, 33), { earlier: true, cursor: "4096", revision: "r2" })));
+    expect(topOf("依頼 10")).toBe(readAt);
+    rerender(phonePanelOf(conversationOf(said(0, 33), { revision: "r2" })));
+    expect(topOf("依頼 10")).toBe(readAt);
+  });
+
+  it("持ちきれない発言が始めの側から落ちても、読んでいる発言は動かない", () => {
+    const { rerender } = render(phonePanelOf(conversationOf(said(0, 30), { earlier: true })));
+    readBackTo(1100);
+    const readAt = topOf("依頼 12");
+    rerender(phonePanelOf(conversationOf(said(3, 33), { earlier: true, revision: "r2" })));
+    expect(topOf("依頼 12")).toBe(readAt);
+  });
+
+  it("読んでいる道具のまとまりが前の部分の呼び出しとつながっても、その下の発言は動かない", () => {
+    const { rerender } = render(phonePanelOf(conversationOf([...ran("t3", "t4"), ...said(10, 30)], { earlier: true, cursor: "4096" })));
+    readBackTo(120);
+    const readAt = topOf("依頼 10");
+    rerender(phonePanelOf(conversationOf([...said(0, 5), ...ran("t1", "t2", "t3", "t4"), ...said(10, 30)])));
+    expect(topOf("依頼 10")).toBe(readAt);
+  });
+
+  it("終わりを見ているあいだは、前の発言が足されても、終わりを見せ続ける", () => {
+    const { rerender } = render(phonePanelOf(conversationOf(said(10, 30), { earlier: true })));
+    const scroller = scrolled({ contentHeight, top: contentHeight - 600 });
+    rerender(phonePanelOf(conversationOf(said(0, 33), { revision: "r2" })));
+    expect(scroller.scrollTop).toBe(contentHeight);
   });
 });
 

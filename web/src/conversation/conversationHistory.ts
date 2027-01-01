@@ -15,7 +15,8 @@ export type ConversationHistory = {
 };
 
 // maximumHeldEntries は、画面が持つ項目の数の上限である。長い作業では項目が増え続け、項目は結果の文字も
-// 持つので、ブラウザのメモリを抑える。超えた分は始めの側から落とす。
+// 持つので、ブラウザのメモリを抑える。超えた分は始めの側から落とす。エンジンが1度に答えた終わりの部分は、これより多くても
+// 全部持つ。
 const maximumHeldEntries = 1500;
 
 // withNewestPart は、持っている会話 held に、記録の終わりの部分 newest をつなぐ。newest の最初の項目が held にあれば、
@@ -31,7 +32,9 @@ export function withNewestPart(held: ConversationHistory | null, newest: Convers
   if (held === null || overlap < 0) {
     return { entries: newest.entries, earlier: newest.earlier, cursor: newest.cursor, revision: newest.revision, queued: newest.queued };
   }
-  return bounded({ ...held, entries: [...held.entries.slice(0, overlap), ...newest.entries], revision: newest.revision, queued: newest.queued });
+  // newest だけで上限を超えることがある。newest の始めを落とすと、次の終わりの部分とつながらなくなり、受け取るたびに始めの
+  // 側が足されたり落ちたりする。
+  return bounded({ ...held, entries: [...held.entries.slice(0, overlap), ...newest.entries], revision: newest.revision, queued: newest.queued }, newest.entries.length);
 }
 
 // overlapAt は、終わりの部分 newest の最初の項目が、持っている会話 held の何番目にあるかを返す。無ければ -1。
@@ -54,10 +57,12 @@ export function withPartBefore(newest: Conversation, before: Conversation): Conv
 // withEarlierPart は、持っている会話 held の前に、それより前の部分 earlier をつなぐ。
 export function withEarlierPart(held: ConversationHistory, earlier: Conversation): ConversationHistory {
   const known = new Set(held.entries.map((entry) => entry.id));
-  return bounded({ ...held, entries: [...earlier.entries.filter((entry) => !known.has(entry.id)), ...held.entries], earlier: earlier.earlier, cursor: earlier.cursor });
+  return bounded({ ...held, entries: [...earlier.entries.filter((entry) => !known.has(entry.id)), ...held.entries], earlier: earlier.earlier, cursor: earlier.cursor }, held.entries.length);
 }
 
-function bounded(history: ConversationHistory): ConversationHistory {
-  if (history.entries.length <= maximumHeldEntries) return history;
-  return { ...history, entries: history.entries.slice(-maximumHeldEntries), earlier: true, cursor: undefined };
+// bounded は、上限を超えた分を始めの側から落とす。終わりの側の keptEntries 件は、上限より多くても落とさない。
+function bounded(history: ConversationHistory, keptEntries: number): ConversationHistory {
+  const limit = Math.max(maximumHeldEntries, keptEntries);
+  if (history.entries.length <= limit) return history;
+  return { ...history, entries: history.entries.slice(-limit), earlier: true, cursor: undefined };
 }
