@@ -143,6 +143,10 @@ func (m *TransferManager) copyServerFile(run *remoteRun, job TransferJob) (opera
 		if err := target.remote.Chmod(target.part, before.Mode().Perm()); err != nil {
 			return err
 		}
+	} else if job.Overwrite {
+		if err := target.inheritReplacedAttributes(); err != nil {
+			return err
+		}
 	}
 	if err := target.publish(job.Overwrite, before.ModTime()); err != nil {
 		return err

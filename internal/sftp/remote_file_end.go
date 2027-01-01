@@ -167,6 +167,25 @@ func (end *serverFileEnd) revision() (string, error) {
 	return metadataRevision(info) + ":" + digest, nil
 }
 
+// inheritReplacedAttributes は、公開すると置き換わるファイルの属性を part に付ける。
+func (end *serverFileEnd) inheritReplacedAttributes() error {
+	if end.root == nil {
+		replaced, err := replacedRemoteFile(end.remote, end.name)
+		if err != nil {
+			return err
+		}
+		return inheritReplacedAttributes(end.remote, end.part, replaced)
+	}
+	replaced, err := end.stat(end.name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return labelLocalAccessRefusal(inheritLocalPermissions(end.root, end.part, replaced))
+}
+
 func (end *serverFileEnd) publish(overwrite bool, modified time.Time) error {
 	if end.root != nil {
 		if err := end.root.Chtimes(end.part, modified, modified); err != nil {

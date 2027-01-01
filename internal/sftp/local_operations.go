@@ -368,12 +368,7 @@ func (c *localCopy) put(ctx context.Context, source, target string, info fs.File
 	if err != nil || metadataRevision(info) != metadataRevision(after) {
 		return ErrConflict
 	}
-	if c.overwrite {
-		err = c.remote.Replace(temporary, target)
-	} else {
-		err = c.remote.Rename(temporary, target)
-	}
-	if err != nil {
+	if err := c.publishRemote(temporary, target); err != nil {
 		return err
 	}
 	published = true
@@ -382,6 +377,21 @@ func (c *localCopy) put(ctx context.Context, source, target string, info fs.File
 	// temporary must keep the time of its last write, or a delete or move
 	// of the folder would take it for an abandoned one (isAbandonedTemporary).
 	return c.remote.Chtimes(target, info.ModTime())
+}
+
+// publishRemote は、書き終えた一時ファイルを target の名前にする。上書きでは、置き換えるファイルの属性を引き継ぐ。
+func (c *localCopy) publishRemote(temporary, target string) error {
+	if !c.overwrite {
+		return c.remote.Rename(temporary, target)
+	}
+	replaced, err := replacedRemoteFile(c.remote, target)
+	if err != nil {
+		return err
+	}
+	if err := inheritReplacedAttributes(c.remote, temporary, replaced); err != nil {
+		return err
+	}
+	return c.remote.Replace(temporary, target)
 }
 
 func (c *localCopy) get(ctx context.Context, source, target string, info fs.FileInfo) error {
@@ -488,6 +498,10 @@ func (c *localCopy) get(ctx context.Context, source, target string, info fs.File
 		}
 		if !current.Mode().IsRegular() {
 			return differentKindError(target)
+		}
+		// 既存のファイルの権限を残す。0600 は、新しく作るファイルの権限である。
+		if err := inheritLocalPermissions(c.root, temporary, current); err != nil {
+			return err
 		}
 	}
 	if !c.overwrite {
