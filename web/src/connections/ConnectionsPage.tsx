@@ -64,6 +64,7 @@ import { useConnectionListActions } from "./useConnectionListActions";
 import { ConnectionListDialogs } from "./ConnectionListDialogs";
 import { manageConnectionHandlers } from "./manageConnectionHandlers";
 import { droppedMessage } from "./movedMessage";
+import { groupAfterDrop } from "./dragdrop";
 import { SelectionBar } from "./SelectionBar";
 import { GroupEditor } from "./GroupEditor";
 import { ConnectionGroupFacets } from "./ConnectionGroupFacets";
@@ -281,6 +282,8 @@ export function ConnectionsPage({
       void management.dropOnTree(payload, target).then((saved) => {
         if (!saved) return;
         if (payload.kind === "connections") clearChecked();
+        // 絞り込みを移った先へ追わせないと、一覧が空になり、もう無い名前のグループの編集欄が出る。
+        if (payload.kind === "group") listActions.followGroupRename(payload.name, groupAfterDrop(payload.name, target));
         // 落とした行は絞り込みの外へ出て見えなくなることがあるので、動いたことを知らせる。
         showToast(droppedMessage(t, { payload, target }), { tone: "success" });
       });

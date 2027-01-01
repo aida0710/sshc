@@ -1,10 +1,10 @@
 import type { ConfigApi, EditRequest, HostDetail, Overview, SaveResult } from "../api/config";
-import { groupBaseName, isGroupOrDescendant } from "../rules/groupPath";
+import { isGroupOrDescendant } from "../rules/groupPath";
 import { toProblem } from "../api/guards";
 import type { NavigateLocationOptions } from "../routing/useSectionRoute";
 import type { HostSelection } from "./ConnectionTree";
 import { groupAfterRename, movedHostIdentity } from "./connectionMoves";
-import type { DraggedConnection, DragPayload } from "./dragdrop";
+import { groupAfterDrop, type DraggedConnection, type DragPayload } from "./dragdrop";
 import type { SaveFeedback } from "./pageState";
 import type { SaveAttempt } from "./useConnectionSave";
 import { duplicateAliasOf } from "./duplicateAlias";
@@ -145,11 +145,6 @@ export function createConnectionManagement({
     if (selectedDestinationGroup !== null) followSelectionInto(nextOverview, selectedDestinationGroup);
   }
 
-  async function renameGroupByDrop(name: string, target: string) {
-    const base = groupBaseName(name);
-    await renameGroupFollowingSelection(name, target === "" ? base : `${target}/${base}`);
-  }
-
   // renameGroup と deleteGroup は、グループの「…」から呼ぶ。保存できたか（deleteGroup は削除の結果）を返し、
   // 呼び手は保存できたときだけ絞り込みなどを新しい名前へ追わせる。
   async function renameGroup(from: string, to: string): Promise<boolean> {
@@ -276,7 +271,7 @@ export function createConnectionManagement({
     if (payload.kind === "connections") return moveConnections(payload.items, target);
     try {
       if (payload.kind === "group") {
-        await renameGroupByDrop(payload.name, target);
+        await renameGroupFollowingSelection(payload.name, groupAfterDrop(payload.name, target));
         return true;
       }
       const file = await configApi.file(payload.path);

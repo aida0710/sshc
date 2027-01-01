@@ -2070,6 +2070,38 @@ describe("dropping in the tree", () => {
     metadata: { schemaVersion: 10, presets: [{ id: "default" }], groups: [{ name: "home" }, { name: "work" }, { name: "home/eu" }] },
   };
 
+  // homeInsideWork は、home を work の中へ移したあとの一覧である。
+  const homeInsideWork = {
+    ...grouped,
+    hosts: [{
+      ...grouped.hosts[0],
+      identity: { path: "connections/work/home/nas.conf", alias: "nas" },
+      file: {
+        path: "connections/work/home/nas.conf",
+        absolute: "/home/tester/.ssh/connections/work/home/nas.conf",
+      },
+      group: "work/home",
+    }],
+    metadata: {
+      schemaVersion: 10, presets: [{ id: "default" }],
+      groups: [{ name: "work" }, { name: "work/home" }, { name: "work/home/eu" }],
+    },
+    groups: [
+      {
+        name: "work", directory: "connections/work", keyDirectory: "keys/work",
+        memberCount: 0, directoryPresent: true,
+      },
+      {
+        name: "work/home", parent: "work", directory: "connections/work/home", keyDirectory: "keys/work/home",
+        memberCount: 1, directoryPresent: true,
+      },
+      {
+        name: "work/home/eu", parent: "work/home", directory: "connections/work/home/eu", keyDirectory: "keys/work/home/eu",
+        memberCount: 0, directoryPresent: true,
+      },
+    ],
+  };
+
   function drag(source: HTMLElement, target: HTMLElement, payload: DragPayload) {
     fireEvent.dragStart(source, { dataTransfer: transfer(payload) });
     fireEvent.dragOver(target, { dataTransfer: transfer(payload) });
@@ -2171,39 +2203,9 @@ describe("dropping in the tree", () => {
   it("replaces the selected connection URL when its group is dragged", async () => {
     const user = userEvent.setup();
     const onNavigateLocation = vi.fn();
-    const renamed = {
-      ...grouped,
-      hosts: [{
-        ...grouped.hosts[0],
-        identity: { path: "connections/work/home/nas.conf", alias: "nas" },
-        file: {
-          path: "connections/work/home/nas.conf",
-          absolute: "/home/tester/.ssh/connections/work/home/nas.conf",
-        },
-        group: "work/home",
-      }],
-      metadata: {
-        schemaVersion: 10, presets: [{ id: "default" }],
-        groups: [{ name: "work" }, { name: "work/home" }, { name: "work/home/eu" }],
-      },
-      groups: [
-        {
-          name: "work", directory: "connections/work", keyDirectory: "keys/work",
-          memberCount: 0, directoryPresent: true,
-        },
-        {
-          name: "work/home", parent: "work", directory: "connections/work/home", keyDirectory: "keys/work/home",
-          memberCount: 1, directoryPresent: true,
-        },
-        {
-          name: "work/home/eu", parent: "work/home", directory: "connections/work/home/eu", keyDirectory: "keys/work/home/eu",
-          memberCount: 0, directoryPresent: true,
-        },
-      ],
-    };
     vi.mocked(configApi.overview)
       .mockResolvedValueOnce(grouped)
-      .mockResolvedValue(renamed as never);
+      .mockResolvedValue(homeInsideWork as never);
     vi.mocked(configApi.renameGroup).mockResolvedValue({
       transactionId: "tx", written: [], preview: { operation: "config.group_rename", diffs: [] },
     });
@@ -2225,6 +2227,24 @@ describe("dropping in the tree", () => {
       "/connections/servers?path=connections%2Fwork%2Fhome%2Fnas.conf&host=nas&panel=basic",
       { replace: true },
     ));
+  });
+
+  it("keeps the list narrowed to a dragged group under its new name, instead of leaving it empty", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.overview)
+      .mockResolvedValueOnce(grouped)
+      .mockResolvedValue(homeInsideWork as never);
+    vi.mocked(configApi.renameGroup).mockResolvedValue({
+      transactionId: "tx", written: [], preview: { operation: "config.group_rename", diffs: [] },
+    });
+    render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+    const groups = within(await screen.findByRole("navigation", { name: "Groups" }));
+    await user.click(groups.getByRole("button", { name: "home" }));
+
+    drag(groups.getByRole("button", { name: "home" }), groups.getByRole("button", { name: "work" }), { kind: "group", name: "home" });
+
+    await waitFor(() => expect(groups.getByRole("button", { name: "work/home" })).toHaveAttribute("aria-pressed", "true"));
+    expect(screen.getByRole("button", { name: "nas" })).toBeInTheDocument();
   });
 
   it("takes a nested group back to the top level", async () => {
