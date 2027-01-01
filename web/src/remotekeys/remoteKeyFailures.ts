@@ -20,6 +20,8 @@ const connectionFailureMessages: CodeMessages = {
   host_key_unknown: "rk.hostKeyUnknown",
   host_key_changed: "rk.hostKeyChanged",
   host_key_revoked: "terminal.hostKeyRevoked",
+  known_hosts_symlink: "terminal.knownHostsSymlink",
+  known_hosts_outside_workspace: "terminal.knownHostsOutsideWorkspace",
   identity_unavailable: "terminal.identityUnavailable",
   key_passphrase_required: "terminal.keyPassphraseRequired",
   authentication_unavailable: "terminal.authenticationUnavailable",
