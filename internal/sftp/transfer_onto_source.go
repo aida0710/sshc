@@ -164,7 +164,7 @@ func lstatIfExists(remote Remote, remotePath string) (fs.FileInfo, error) {
 //
 // 解決できないことを理由には断らない。REALPATH は SFTP v3 の必須の要求で、失敗するのは
 // 途中のフォルダが無いか、たどる権限が無いときである。そのときは copy・move も同じ場所で
-// 失敗し、汎用の失敗（sftp_failed）になる。断ると、自分自身か配下への転送という誤った
+// 失敗し、その理由（sftp_not_found か sftp_permission_denied）を伝える。断ると、自分自身か配下への転送という誤った
 // 理由を見せる。文字列の比較で見逃したシンボリックリンクがあっても、フォルダの copy は
 // 木の上限（maxTransferTreeEntries）で止まる。
 func comparablePaths(ends remoteTransferEnds) (comparedSourcePath, comparedTargetPath string) {

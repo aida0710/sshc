@@ -1302,6 +1302,7 @@ export const en = {
   "terminal.reconnectStopped": "The SSH connection was lost and automatic reconnecting was stopped.",
   "terminal.notReconnecting": "This session is not waiting to reconnect.",
   "terminal.openFailed": "The terminal could not be opened.",
+  "terminal.input": "Terminal input",
   "terminal.keyBar": "On-screen keys",
   "terminal.composer": "Text to send",
   "terminal.composerField": "Text to send to the terminal",
@@ -1331,8 +1332,8 @@ export const en = {
   "sftp.manager.exclusionsLabel": "Exclusion patterns",
   "sftp.manager.exclusionsLabelNote": "One per line",
   "sftp.manager.exclusionsHint": "Matching files and folders inside a folder are not transferred. Single files, moves and deletions are unaffected.",
-  "sftp.manager.exclusionsSyntax": "Names match at any depth; a pattern containing / starts at the chosen folder. * and ? are supported. Up to 64 patterns.",
-  "sftp.manager.exclusionsInvalid": "Check the patterns. Each line can contain up to 512 bytes; only * and ? wildcard syntax is supported.",
+  "sftp.manager.exclusionsSyntax": "Names match at any depth; a pattern containing / starts at the chosen folder. * and ? are supported. Up to {count} patterns.",
+  "sftp.manager.exclusionsInvalid": "Check the patterns. Each line can contain up to {bytes} bytes; only * and ? wildcard syntax is supported.",
   "sftp.manager.exclusionsApplied": "Matching entries are omitted from this transfer.",
   "sftp.manager.exclusionsSkipped": "Omitting {count} matching entries, including their folder contents.",
   "sftp.manager.unusableNames": "Not uploaded ({count}), because the name has characters that cannot be used, such as a line break or \\: {names}",
@@ -1716,12 +1717,12 @@ export const en = {
   "terminal.selectionBackgroundLabel": "Selection background colour",
   "terminal.selectionBackground.picker": "Selection background colour",
   "terminal.selectionBackground.code": "Selection background colour code",
-  "terminal.selectionBackgroundLowContrast": "This colour is hard to tell from the colour scheme's text, so selected text will be hard to read.",
+  "terminal.selectionBackgroundLowContrast": "This colour is hard to tell from the text, so selected text will be hard to read.",
   "terminal.selectionForegroundLabel": "Selection text colour",
   "terminal.selectionForeground.unchanged": "Unchanged",
   "terminal.selectionForeground.picker": "Selection text colour",
   "terminal.selectionForeground.code": "Selection text colour code",
-  "terminal.selectionForegroundLowContrast": "This colour is hard to tell from the colour scheme's selection background, so selected text will be hard to read.",
+  "terminal.selectionForegroundLowContrast": "This colour is hard to tell from the selection background, so selected text will be hard to read.",
   "terminal.wordSeparatorsLabel": "Word separators",
   "terminal.wordSeparatorsHint": "Where a double click stops selecting a word. Blank separates at spaces, brackets and quotes.",
   "terminal.scrollSensitivityLabel": "Wheel scroll speed",
@@ -2720,7 +2721,7 @@ export const en = {
   "refusal.invalid_edit":
     "The change was not accepted. Nothing was written. Reload the screen and make the change again.",
   "refusal.alias_invalid":
-    "A connection name takes up to 64 letters, digits, dots, hyphens and underscores.",
+    "A connection name takes up to {count} letters, digits, dots, hyphens and underscores.",
   "refusal.block_header":
     "Start the block with a Host or Match line. Nothing was written.",
   "refusal.block_structure":
@@ -2854,6 +2855,8 @@ export const en = {
   "sync.exclusions.invalid": "The exclusion rules are not valid.",
   "sync.exclusions.loadFailed": "Could not load the synchronization files.",
   "sync.exclusions.saveFailed": "Could not save the exclusion rules.",
+  "sync.exclusions.changedSinceRead":
+    "The exclusion rules changed after they were shown, so nothing was saved. Use Discard changes to show the latest rules, then make your change again.",
   "sync.setup.check": "Check connection",
   "sync.setup.empty": "Connected. This path has no sync data.",
   "sync.setup.existing": "Existing sync data was found.",
@@ -2993,6 +2996,7 @@ export const en = {
     "The object store could not authenticate the request. Nothing was saved. Check the access key and secret.",
   "sync.bucketAccessDenied":
     "The object store denied access. Nothing was saved. Check the credentials, bucket, region, and key permissions.",
+  "sync.bucketNotFound": "The bucket was not found. Check the bucket name and endpoint.",
   "sync.bucketRateLimited":
     "The object store is limiting requests. Wait a moment and try again.",
   "sync.bucketUnavailable":
@@ -3031,6 +3035,18 @@ export const en = {
     "A file in ~/.ssh has a name other machines cannot use as the same name (a Windows reserved name, a name containing a character Windows does not allow in file names such as : or ?, a name ending in a period or space, or a name that differs from another only in letter case), so nothing was sent. Rename it or exclude it in Files to sync.",
   "sync.localPathUnportableAt":
     "~/.ssh/{path} has a name other machines cannot use as the same name (a Windows reserved name, a name containing a character Windows does not allow in file names such as : or ?, a name ending in a period or space, or a name that differs from another only in letter case), so nothing was sent. Rename it or exclude it in Files to sync.",
+  "sync.localFileTooLarge":
+    "A file in ~/.ssh is larger than 1 MiB, so sync could not run. If sending fails, exclude it in Files to sync. If receiving fails, move it out of ~/.ssh.",
+  "sync.localFileTooLargeAt":
+    "~/.ssh/{path} is larger than 1 MiB, so sync could not run. If sending fails, exclude it in Files to sync. If receiving fails, move it out of ~/.ssh.",
+  "sync.localPathUnreadable":
+    "A file or folder in ~/.ssh cannot be read with its current permissions, so sync could not run. Change its permissions or move it out of ~/.ssh.",
+  "sync.localPathUnreadableAt":
+    "~/.ssh/{path} cannot be read with its current permissions, so sync could not run. Change its permissions or move it out of ~/.ssh.",
+  "sync.localPathBlocked":
+    "Something other than a regular file, such as a symbolic link or a folder, is in the place of a file to sync in ~/.ssh, so sync could not run. Move it out of ~/.ssh.",
+  "sync.localPathBlockedAt":
+    "Something other than a regular file, such as a symbolic link or a folder, is at ~/.ssh/{path} or on the way to it, so sync could not run. Move it out of ~/.ssh.",
   "sync.endpointPath":
     "The endpoint is the account address only — no bucket name and no path. Put the bucket name in the field below.",
   "sync.endpointNotHTTPS":
@@ -3088,6 +3104,7 @@ export const en = {
   "sync.autoNow.push": "Send now",
   "sync.autoNowFailed": "The sync check could not be run.",
   "sync.transferHeading": "Send",
+  "sync.pushDraftFailed": "The changes to send could not be checked.",
   "sync.transferHint.both": "Push {shownMachine}'s settings with a commit message.",
   "sync.transferHint.push":
     "Push {shownMachine}'s settings. Remote content is not applied to {shownMachine}.",
@@ -3179,7 +3196,7 @@ export const en = {
   "sync.previewStale": "The remote snapshot changed after this preview. Close it and check again before applying.",
   "sync.remoteDeleted": "The live remote snapshot was deleted before apply. Use Refresh bucket status to see what is there now.",
   "sync.keyRecoveryRequired":
-    "Synchronization key replacement was interrupted. Enter the same new synchronization key again to recover.",
+    "Synchronization key replacement was interrupted. Use Replace the key in Manage sync settings again to recover. If you chose the key yourself, enter the same key.",
   "sync.keyRecoveryTargetChange":
     "Finish the interrupted key replacement before changing the bucket or path.",
   "sync.keyHistoryLossConfirm":
@@ -3428,6 +3445,8 @@ export const en = {
   "explorer.summary": "Loaded files {files} · Editable {editable} · Diagnostics {diagnostics}",
   "explorer.allFiles": "All files",
   "explorer.hierarchy": "Include hierarchy",
+  "explorer.unincludedFiles": "Files not included: {count}",
+  "explorer.unincludedFilesNotRead": "No Include that sshc can follow reads these files.",
   "explorer.externalFile":
     "This file is outside ~/.ssh. It is read and shown, never written.",
   "explorer.insideCondition": "inside {condition}",
@@ -3705,6 +3724,8 @@ export const en = {
   "nameProblem.empty": "Enter a name.",
   "nameProblem.characters":
     "Use letters, numbers, dot, dash, or underscore; start with a letter or number.",
+  "nameProblem.bidirectionalControl":
+    "The name has invisible characters that change its display order (bidirectional control characters). Enter the name again.",
   "nameProblem.tooLong": "A name is up to {count} characters.",
   "nameProblem.tooLongInBytes": "The name is too long. A name is up to {count} characters, or {japaneseCount} in Japanese.",
   "nameProblem.reserved":
@@ -3791,6 +3812,8 @@ export const en = {
     "{path} is staged for this connection. Choose Save to apply it.",
   "conn.basicCustomKey":
     "This connection uses the custom IdentityFile path {path}. Edit it with Edit as text in the … menu.",
+  "conn.basicKeyFileMissing":
+    "The file {path} was not found. A key moved to the trash can be restored from Trash in SSH Keys. To use another key, change IdentityFile with Edit as text in the … menu.",
   "conn.basicComplexKey":
     "This connection has multiple direct IdentityFile values. Resolve them in Advanced.",
   "conn.basicRouteConfirmHeading": "Use saved credentials with the changed settings?",
@@ -3943,6 +3966,7 @@ export const en = {
   "host.unbalancedQuote":
     "A value has a quote that is not closed. Close it, or put a backslash before a quote you want to keep as a character.",
   "host.needsKeyword": "A directive needs a keyword.",
+  "host.needsValue": "Enter a value for {keyword}.",
   "host.dangerousField":
     "{keyword} can run a command when OpenSSH evaluates this host. It is stored as written and never executed here.",
   "host.keep": "Keep",
@@ -3987,10 +4011,10 @@ export const en = {
     "The key list could not be read again. The list shown may be out of date.",
   "keys.createFailed": "The key could not be created.",
   "keys.fileNameMissing": "Enter a file name.",
-  "keys.fileNameInvalid": "This name cannot be used. Start with a letter or a digit and use up to 64 letters, digits, “.”, “_” and “-”.",
+  "keys.fileNameInvalid": "This name cannot be used. Start with a letter or a digit and use up to {count} letters, digits, “.”, “_” and “-”.",
   "keys.fileNameTaken": "A file with this name already exists. Enter another name.",
-  "keys.commentInvalid": "Enter up to 127 characters.",
-  "keys.hardwareCommentInvalid": "Enter up to 127 letters, digits and “@._+=:,/-”, without spaces.",
+  "keys.commentInvalid": "Enter up to {count} characters.",
+  "keys.hardwareCommentInvalid": "Enter up to {count} letters, digits and “@._+=:,/-”, without spaces.",
   "keys.passphraseMissing": "Enter a passphrase, or turn on “Create without a passphrase”.",
   "keys.changedElsewhere":
     "A key or configuration file changed in another window, the CLI or sync after this screen loaded it. Nothing was written. Reload the screen and try again.",
@@ -4033,6 +4057,7 @@ export const en = {
   "keys.stateInUse": "in use",
   "keys.stateAttention": "needs attention",
   "keys.usedByNothing": "No connection references this key",
+  "keys.referrerOutsideBlocks": "Outside any Host or Match block",
   "keys.inspectorLabel": "Key details",
   "keys.colActions": "Actions",
   "keys.permissionRisk": "Permissions too open",
@@ -4064,14 +4089,16 @@ export const en = {
   "keys.addToAgent": "Add to ssh-agent",
   "keys.removeFromAgent": "Remove from ssh-agent",
   "keys.agentRemoveFailed":
-    "The key could not be removed from ssh-agent. It may already have been removed, or the required public key may be missing.",
+    "The key could not be removed from ssh-agent. It may already have been removed.",
+  "keys.agentRemovePublicKeyMissing":
+    "The key could not be removed from ssh-agent because its public key (.pub) is not in ~/.ssh.",
   "keys.agentRemoveUnavailable":
     "The key could not be removed because sshc cannot reach ssh-agent. Check that ssh-agent is running.",
   "keys.trashConfirmHeading": "Move {path} to the trash",
   "keys.trashExplain": "These files move together, because they are one key:",
   "keys.trashReferences":
-    "{count} Host block(s) still reference this key. After the move, their IdentityFile lines will reference a missing file. ssh reports the error and then tries other authentication methods.",
-  "keys.trashNoReferences": "No Host block references this key.",
+    "{count} configuration line(s) still reference this key. After the move, they will reference a missing file. ssh reports the error and then tries other authentication methods.",
+  "keys.trashNoReferences": "No configuration line references this key.",
   "keys.trashIsRecoverable":
     "Nothing is deleted. The files move into the trash, which the Trash entry of the group list opens to restore them.",
   "keys.trashConfirm": "Move it to the trash",
@@ -4083,8 +4110,7 @@ export const en = {
   "keys.unreadableHeading": "Files this scan could not classify",
   "keys.unreadableNote":
     "These are inside ~/.ssh and are missing from the table above. Nothing was changed about them.",
-  "keys.unresolvedHeading":
-    "Configuration entries pointing at a key that is not there",
+  "keys.unresolvedHeading": "Key settings sshc did not check",
   "keys.agentHeading": "ssh-agent",
   "keys.agentEmpty": "ssh-agent is reachable, but no keys are registered.",
   "keys.agentIdentitiesCaption": "Keys registered with ssh-agent",
@@ -4171,6 +4197,14 @@ export const en = {
   "keys.reference": "{directive} {value} — {path}:{line}",
   "keys.referenceWithReason": "{directive} {value} — {path}:{line} ({reason})",
   "keys.unreadableEntry": "{path} — {reason}",
+  "keys.unreadableReason.depthExceeded": "nested too deep in folders",
+  "keys.unreadableReason.fileTooLarge": "the file is too large",
+  "keys.unreadableReason.readFailed": "could not be read",
+  "keys.unreadableReason.tooManyFiles": "not checked, because there are too many files",
+  "keys.unresolvedReason.outsideSSHDirectory": "not checked, because it is outside ~/.ssh",
+  "keys.unresolvedReason.relativePath": "a relative path, so its location is unknown",
+  "keys.unresolvedReason.unknown": "its location is unknown",
+  "keys.unresolvedReason.unsupportedToken": "uses a token that sshc does not support, so its location is unknown",
 
   "keys.colChoose": "Choose",
   "keys.chooseKey": "Choose {path}",
@@ -4183,7 +4217,7 @@ export const en = {
   "keys.clearChosen": "Clear the selection",
   "keys.moveMoved": "Moved {count}.",
   "keys.moveBlocked": "{path} cannot be moved: {reason}",
-  "keys.moveFailed": "{path} could not be moved.",
+  "keys.moveFailed": "{path}: {reason}",
   "keys.folders": "Folders",
   "keys.foldersLabel": "Key folders",
   "keys.folderRow": "{name}, {count}",
@@ -4287,6 +4321,7 @@ export const en = {
   "conversation.previousQuestion": "Back to the previous question",
   "conversation.reviewAnswers": "Send these answers?",
   "conversation.sendAnswers": "Send answers",
+  "conversation.answerNotSent": "The answer could not be sent. Answer in the terminal.",
   "conversation.answersStuck": "Not every answer could be sent. Finish answering in the terminal.",
   "conversation.attachImage": "Attach an image",
   "conversation.attachedImages": "Attached images",

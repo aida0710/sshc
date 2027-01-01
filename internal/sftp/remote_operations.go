@@ -401,6 +401,11 @@ func (c *remoteCopy) copyFile(ctx context.Context, sourcePath, targetPath string
 			resultErr = errors.Join(resultErr, unpublished.remove(ctx))
 		}
 	}()
+	if needsHidingUntilPublished(before.Mode()) {
+		if err := hideUnfinishedFile(temporaryFile{remote: c.target, path: temporary}); err != nil {
+			return err
+		}
+	}
 	written, err := copyContext(ctx, &progressWriter{Writer: c.service.transferWriter(ctx, output), report: c.report}, &limitedTransferReader{ctx: ctx, source: input, limiter: c.service.transferLimiter}, before.Size())
 	if err != nil {
 		return err
@@ -412,6 +417,11 @@ func (c *remoteCopy) copyFile(ctx context.Context, sourcePath, targetPath string
 		return err
 	}
 	output = closedWriter{}
+	if c.overwrite {
+		if err := inheritReplacedOwnership(c.target, temporary, targetPath); err != nil {
+			return err
+		}
+	}
 	if err := c.target.Chmod(temporary, before.Mode().Perm()); err != nil {
 		return err
 	}

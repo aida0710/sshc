@@ -3,10 +3,13 @@ import { Icon } from "../ui/icons";
 import type { KeyBarLayout, KeyBarRow, KeySlot } from "./keyBarLayout";
 import { KeyFace, spokenKeyName } from "./KeyFace";
 import { keyBarKeyGap, keyBarKeyWidth } from "./keyBarStyles";
+import { keyColumnStyle, type KeyGrid } from "./keyColumns";
 
 const keyShape = `h-11 ${keyBarKeyWidth} truncate rounded-inset font-mono text-2xs ${keyBarKeyGap}`;
 // The row wraps instead of scrolling as on the bar: to arrange the keys, all of them must be in sight and 44px wide.
 const keyGrid = "grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-y-1";
+// keyGrid の列の下限（2.75rem）と、keyShape の字の大きさ（text-2xs）である。
+const previewGrid: KeyGrid = { minimumColumnWidth: 44, fontSize: 11 };
 
 // KeyBarPreview shows a layout in the key bar's order, with the keys behind 「…」 under it. A tap selects a key (a second
 // tap lets go of it) for the buttons beside it to move. The keys sit on the canvas, as the terminal's key bar does: a
@@ -24,6 +27,7 @@ export function KeyBarPreview({ layout, selected, onSelect, disabled }: {
       <button key={`${name}-${index}`} type="button" data-touch-compact disabled={disabled} aria-pressed={isSelected}
         aria-label={spokenKeyName(t, key)}
         onClick={() => onSelect(isSelected ? null : { row: name, index })}
+        style={keyColumnStyle(key, previewGrid)}
         className={`${keyShape} ${isSelected ? "bg-select-fill text-ink ring-2 ring-inset ring-accent" : "bg-card text-ink"}`}>
         <KeyFace barKey={key} iconClassName="size-4" />
       </button>

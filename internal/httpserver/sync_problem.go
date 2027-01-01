@@ -26,13 +26,20 @@ func syncProblem(c *echo.Context, err error) error {
 	if syncFailureStatus(failure.Kind) == http.StatusInternalServerError {
 		logUnexpectedFailure(c, failure.Code, err)
 	}
-	// 送る対象のファイル名が原因なら、ユーザーが名前を変えるか除外できるように、
-	// どのファイルかを ~/.ssh からの相対パスで添える。
-	var unportable *remotesync.UnportablePathError
-	if errors.As(err, &unportable) {
-		return problemWith(c, syncFailureStatus(failure.Kind), problemPayload{Code: failure.Code, Path: unportable.Path})
+	if path, named := localFileAtFault(err); named {
+		return problemWith(c, syncFailureStatus(failure.Kind), problemPayload{Code: failure.Code, Path: path})
 	}
 	return syncFailureProblem(c, failure)
+}
+
+// localFileAtFault は、このマシンのファイルが原因の失敗なら、ユーザーが直すか除外できるように、
+// どのファイルかを ~/.ssh からの相対パスで返す。
+func localFileAtFault(err error) (string, bool) {
+	var local *remotesync.LocalFileError
+	if errors.As(err, &local) {
+		return local.Path, true
+	}
+	return "", false
 }
 
 // autoSyncFailureProblem は、自動同期の一巡が残した code をそのまま問題応答にする。

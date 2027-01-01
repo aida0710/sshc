@@ -450,6 +450,8 @@ func keyProblem(c *echo.Context, err error) error {
 		return problem(c, http.StatusForbidden, "wrong_passphrase")
 	case errors.Is(err, keys.ErrNotPrivateKey):
 		return problem(c, http.StatusUnprocessableEntity, "not_a_private_key")
+	case errors.Is(err, keys.ErrNoPublicKey):
+		return problem(c, http.StatusUnprocessableEntity, "public_key_missing")
 	case errors.Is(err, platform.ErrAgentUnavailable):
 		return problem(c, http.StatusBadGateway, "agent_unavailable")
 	case errors.Is(err, platform.ErrAgentRejected):

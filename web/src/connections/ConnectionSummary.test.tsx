@@ -56,6 +56,7 @@ const state: ConnectionSavedState = {
       notes: [],
     }],
   },
+  identityFileMissing: false,
   vault: {
     status: "ready",
     value: vaultStatus({ aliases: ["bastion"], dedicatedKeyPassphrases: ["id_work"] }),

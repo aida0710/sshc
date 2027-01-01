@@ -8,6 +8,7 @@ import (
 	"net"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -295,6 +296,62 @@ func TestStreamForwardsStandardInputToTheCommand(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the command never received the input")
+	}
+}
+
+// inputBeyondTheWindow は、SSH のチャンネルが、読まれないまま受け取れる量（2 MiB）を超える標準入力である。コマンドが
+// 読まずに終われば、必ず送り残しが出る。
+func inputBeyondTheWindow() []byte { return bytes.Repeat([]byte("x"), 4<<20) }
+
+// head や grep -q は、標準入力を読み切らずに終わる。成功したコマンドを、接続の失敗（255）にしない。
+func TestStreamReturnsTheExitStatusOfACommandThatStopsReadingItsInput(t *testing.T) {
+	_, dialer, target := streamSetup(t, serverOptions{
+		OnShell: func(channel ssh.Channel) { _, _ = io.WriteString(channel, "first\n") },
+	})
+	var out bytes.Buffer
+
+	code, err := dialer.Stream(context.Background(), target, "head -n 1", sshclient.Streams{
+		In: bytes.NewReader(inputBeyondTheWindow()), Out: &out, Err: io.Discard,
+	})
+
+	if code != 0 || err != nil {
+		t.Errorf("Stream = %d, %v, want the remote exit status 0", code, err)
+	}
+	if out.String() != "first\n" {
+		t.Errorf("stdout = %q", out.String())
+	}
+}
+
+// コマンドは、途中までの入力で成功したように終わる。渡せなかったことを言わないと、欠けた結果を正しいものとして使う。
+func TestStreamReportsThatItsInputCouldNotBeRead(t *testing.T) {
+	_, dialer, target := streamSetup(t, serverOptions{
+		OnShell: func(channel ssh.Channel) { _, _ = io.Copy(io.Discard, channel) },
+	})
+	unreadable := errors.New("the input could not be read")
+
+	code, err := dialer.Stream(context.Background(), target, "cat", sshclient.Streams{
+		In: iotest.ErrReader(unreadable), Out: io.Discard, Err: io.Discard,
+	})
+
+	if code != sshclient.RemoteFailureExit || !errors.Is(err, unreadable) {
+		t.Errorf("Stream = %d, %v, want %d and the reason", code, err, sshclient.RemoteFailureExit)
+	}
+}
+
+// コマンドを始める返事の前に接続が切れたときも、ライブラリは io.EOF を返す。始まっていないコマンドを、成功にしない。
+func TestStreamReportsAConnectionLostBeforeTheCommandStarts(t *testing.T) {
+	var conn net.Conn
+	server, dialer, target := streamSetup(t, serverOptions{
+		BeforeEnvReply: func() { _ = conn.Close() },
+	})
+	conn = server.Dial()
+	dialer.Dial = func(context.Context, string, string) (net.Conn, error) { return conn, nil }
+	target.SetEnv = []sshclient.EnvVar{{Name: "FIXTURE", Value: "1"}}
+
+	code, err := dialer.Stream(context.Background(), target, "true", sshclient.Streams{Out: io.Discard, Err: io.Discard})
+
+	if code != sshclient.RemoteFailureExit || err == nil {
+		t.Errorf("Stream = %d, %v, want %d and the reason", code, err, sshclient.RemoteFailureExit)
 	}
 }
 

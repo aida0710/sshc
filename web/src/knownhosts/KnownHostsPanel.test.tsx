@@ -78,6 +78,11 @@ async function openAddForm(api: KnownHostsApi) {
   await userEvent.click(within(row).getByRole("button", { name: "Add" }));
 }
 
+// addForm は、候補の鍵を追加する欄を返す。見出しは、説明と一緒に欄の最初の子の中にある。
+function addForm(): HTMLElement {
+  return screen.getByRole("heading", { name: "Add an unverified host key" }).parentElement!.parentElement!;
+}
+
 const fingerprintField = /Fingerprint verified through another channel/;
 const acknowledgement = /accept the risk/;
 
@@ -351,6 +356,32 @@ describe("KnownHostsPanel", () => {
     expect(alert).toHaveTextContent(candidateFingerprint);
   });
 
+  it("shows the mismatch inside the form that was sent, until the fingerprint is changed", async () => {
+    await openAddForm(buildApi());
+
+    await userEvent.type(screen.getByLabelText(fingerprintField), "SHA256:notTheKeyThatWasScanned");
+    await userEvent.click(screen.getByRole("button", { name: "Add to known_hosts" }));
+    expect(addForm()).toContainElement(await screen.findByRole("alert"));
+
+    await userEvent.type(screen.getByLabelText(fingerprintField), "x");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the form and what was entered when the key could not be added, so it can be tried again", async () => {
+    const api = buildApi({ addKnownHost: vi.fn().mockRejectedValue(new ApiError("workspace_busy", 409, null)) });
+    await openAddForm(api);
+
+    await userEvent.click(screen.getByLabelText(acknowledgement));
+    await userEvent.click(screen.getByRole("button", { name: "Add to known_hosts" }));
+
+    expect(addForm()).toContainElement(await screen.findByRole("alert"));
+    expect(screen.getByLabelText(acknowledgement)).toBeChecked();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add to known_hosts" })).toBeEnabled());
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("sends the typed fingerprint rather than an acknowledgement when the key was proven", async () => {
     const api = buildApi();
     await openAddForm(api);
@@ -591,6 +622,19 @@ describe("KnownHostsPanel", () => {
     expect(alert).toHaveTextContent("~/.ssh/known_hosts is a symbolic link");
     expect(alert).not.toHaveTextContent("known_hosts_symlink");
   });
+
+  it("says once that known_hosts is a symbolic link when it can be neither listed nor added to", async () => {
+    const symlinked = new ApiError("known_hosts_symlink", 403, null);
+    await openAddForm(buildApi({
+      knownHosts: vi.fn().mockRejectedValue(symlinked),
+      addKnownHost: vi.fn().mockRejectedValue(symlinked),
+    }));
+
+    await userEvent.click(screen.getByLabelText(acknowledgement));
+    await userEvent.click(screen.getByRole("button", { name: "Add to known_hosts" }));
+
+    await waitFor(() => expect(addForm()).toContainElement(screen.getByRole("alert")));
+  });
 });
 
 describe("what can be scanned", () => {
@@ -614,6 +658,19 @@ describe("what can be scanned", () => {
     await scanFor(api, typed);
 
     expect(api.scanKnownHosts).toHaveBeenCalledWith(host, port);
+  });
+
+  it.each([
+    { place: "above the listing", entries: [entry] },
+    { place: "while nothing is trusted yet", entries: [] },
+  ])("scans the typed host on Enter in the field $place", async ({ entries }) => {
+    const api = buildApi({ knownHosts: vi.fn().mockResolvedValue({ path: "~/.ssh/known_hosts", entries }) });
+    render(<ToastProvider><KnownHostsPanel api={api} /></ToastProvider>);
+
+    await userEvent.type(await screen.findByLabelText("Host to scan"), "r100:2222{Enter}");
+
+    expect(api.scanKnownHosts).toHaveBeenCalledWith("r100", 2222);
+    expect(await screen.findByRole("row", { name: /new\.example\.com/ })).toBeVisible();
   });
 
   it.each([

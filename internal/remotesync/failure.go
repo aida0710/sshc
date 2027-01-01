@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"syscall"
 )
 
 // FailureKind は、失敗を HTTP status や画面の扱いへ写すための大分類である。
@@ -92,6 +93,7 @@ var failureRules = []failureRule{
 	{is(ErrUnsafePath, ErrUnsafeMode, ErrManifestMismatch, ErrNotASnapshot), Failure{"snapshot_rejected", FailureConflict}},
 	{is(ErrAuthenticationFailed), Failure{"bucket_authentication_failed", FailureGateway}},
 	{is(ErrAccessDenied), Failure{"bucket_access_denied", FailureGateway}},
+	{is(ErrBucketNotFound), Failure{"bucket_not_found", FailureGateway}},
 	{is(ErrRateLimited), Failure{"bucket_rate_limited", FailureRateLimited}},
 	{is(ErrServiceUnavailable), Failure{"bucket_unavailable", FailureUnavailable}},
 	{is(ErrRefused, ErrInsecureEndpoint), Failure{"bucket_refused", FailureGateway}},
@@ -104,6 +106,9 @@ var failureRules = []failureRule{
 	// ErrPendingTransaction は ErrWorkspaceBusy を包む。待っても解消しないので、先に分ける。
 	{is(ErrPendingTransaction), Failure{"sync_pending_transaction", FailureConflict}},
 	{is(ErrLocalPathUnportable), Failure{"sync_local_path_unportable", FailureConflict}},
+	{is(ErrLocalFileTooLarge), Failure{"sync_local_file_too_large", FailureConflict}},
+	{is(ErrLocalPathUnreadable), Failure{"sync_local_path_unreadable", FailureConflict}},
+	{is(ErrLocalPathBlocked), Failure{"sync_local_path_blocked", FailureConflict}},
 	{is(ErrWorkspaceBusy), Failure{"sync_workspace_busy", FailureConflict}},
 }
 
@@ -146,5 +151,11 @@ func isTLSError(err error) bool {
 
 func isNetworkError(err error) bool {
 	var network net.Error
-	return errors.As(err, &network)
+	if !errors.As(err, &network) {
+		return false
+	}
+	// ファイルの読み書きが返す裸の errno も net.Error を満たす。通信の失敗は、errno より先に
+	// *net.OpError か *url.Error が見つかる。
+	_, bareErrno := network.(syscall.Errno)
+	return !bareErrno
 }

@@ -29,12 +29,12 @@ func openSFTPSaveRoot(destination string) (*sftpSaveRoot, error) {
 	if info, err := os.Lstat(destination); err != nil || !info.IsDir() {
 		directory = filepath.Dir(destination)
 		if err := os.MkdirAll(directory, sftpSavedFolderMode); err != nil {
-			return nil, err
+			return nil, localFileFailure(directory, err)
 		}
 	}
 	root, err := os.OpenRoot(directory)
 	if err != nil {
-		return nil, err
+		return nil, localFileFailure(directory, err)
 	}
 	return &sftpSaveRoot{root: root, directory: directory}, nil
 }
@@ -49,61 +49,78 @@ func (s *sftpSaveRoot) relative(absolute string) (string, error) {
 func (s *sftpSaveRoot) makeDirectory(absolute string) error {
 	name, err := s.relative(absolute)
 	if err != nil {
-		return err
+		return localFileFailure(absolute, err)
 	}
-	return s.root.MkdirAll(name, sftpSavedFolderMode)
+	return localFileFailure(absolute, s.root.MkdirAll(name, sftpSavedFolderMode))
 }
 
 func (s *sftpSaveRoot) exists(absolute string) (bool, error) {
 	name, err := s.relative(absolute)
 	if err != nil {
-		return false, err
+		return false, localFileFailure(absolute, err)
 	}
 	_, err = s.root.Lstat(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
-	return err == nil, err
+	return err == nil, localFileFailure(absolute, err)
 }
 
 // sftpTemporaryFile は、受け取っている途中の内容を書く、保存先と同じフォルダの一時ファイルである。
 type sftpTemporaryFile struct {
-	saveRoot  *sftpSaveRoot
-	file      *os.File
-	name      string
-	published bool
+	saveRoot *sftpSaveRoot
+	file     *os.File
+	name     string
+	// destination は保存先のパスである。失敗は、ユーザーが知らない一時ファイルではなく、これで述べる。
+	destination string
+	published   bool
 }
 
 // createTemporary は、destination と同じフォルダに一時ファイルを作る。フォルダが無ければ作る。
 func (s *sftpSaveRoot) createTemporary(destination string) (*sftpTemporaryFile, error) {
 	name, err := s.relative(destination)
 	if err != nil {
-		return nil, err
+		return nil, localFileFailure(destination, err)
 	}
 	directory := filepath.Dir(name)
 	if err := s.root.MkdirAll(directory, sftpSavedFolderMode); err != nil {
-		return nil, err
+		return nil, localFileFailure(destination, err)
 	}
 	temporary := filepath.Join(directory, ".sshc-sftp-"+rand.Text())
 	file, err := s.root.OpenFile(temporary, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
-		return nil, err
+		return nil, localFileFailure(destination, err)
 	}
-	return &sftpTemporaryFile{saveRoot: s, file: file, name: temporary}, nil
+	return &sftpTemporaryFile{saveRoot: s, file: file, name: temporary, destination: destination}, nil
+}
+
+// Write は、受け取った内容を書く。失敗を包むのは、受け取りながら書く io.Copy の失敗が、
+// エンジンからの受け取りと手元への書き込みのどちらかを分けるためである。
+func (t *sftpTemporaryFile) Write(contents []byte) (int, error) {
+	written, err := t.file.Write(contents)
+	return written, localFileFailure(t.destination, err)
+}
+
+// finish は、書いた内容をディスクに届けてから閉じる。
+func (t *sftpTemporaryFile) finish() error {
+	if err := t.file.Sync(); err != nil {
+		return localFileFailure(t.destination, err)
+	}
+	return localFileFailure(t.destination, t.file.Close())
 }
 
 func (t *sftpTemporaryFile) setModified(modified time.Time) error {
-	return t.saveRoot.root.Chtimes(t.name, modified, modified)
+	return localFileFailure(t.destination, t.saveRoot.root.Chtimes(t.name, modified, modified))
 }
 
-// publish は、書き終えて閉じた一時ファイルを destination の名前にする。
-func (t *sftpTemporaryFile) publish(destination string) error {
-	name, err := t.saveRoot.relative(destination)
+// publish は、書き終えて閉じた一時ファイルを、保存先の名前にする。
+func (t *sftpTemporaryFile) publish() error {
+	name, err := t.saveRoot.relative(t.destination)
 	if err != nil {
-		return err
+		return localFileFailure(t.destination, err)
 	}
 	if err := t.saveRoot.root.Rename(t.name, name); err != nil {
-		return err
+		return localFileFailure(t.destination, err)
 	}
 	t.published = true
 	return nil

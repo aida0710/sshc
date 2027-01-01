@@ -36,10 +36,12 @@ import { PageBoard } from "../ui/PageBoard";
 import { PageHeader } from "../ui/page";
 import { saveBarSlotClass, SaveBarSlotContext, useSaveBarSlot } from "../ui/saveBarSlot";
 import { workspaceColumnsLayout, workspaceDetailPane, workspaceHeaderLayout } from "../ui/workspaceLayout";
+import { continueAfterDiscard } from "../routing/continueAfterDiscard";
 import { useHeldDraft } from "../routing/useDraftAcrossLock";
 import { useUnsavedDraftGuard } from "../routing/useUnsavedDraftGuard";
 import type {
   BrowserLocation,
+  LeaveRequest,
   NavigationBlocker,
   NavigateLocationOptions,
 } from "../routing/useSectionRoute";
@@ -98,7 +100,7 @@ type DiscardIntent =
   // グループの絞り込みや編集欄の切り替えなど、確かめたあとに続ける操作。
   | { kind: "proceed"; proceed: () => void }
   | { kind: "select"; host: HostEntry }
-  | { kind: "navigate"; location: BrowserLocation };
+  | { kind: "leave"; request: LeaveRequest };
 
 // ConnectionsPage は、接続の一覧と選んだ接続のエディタを並べ、未保存の下書きを捨てる前に確かめる。
 // URLと選択の同期、保存済みの内容の読み込み、保存、管理の操作は、それぞれのhookが持つ。
@@ -435,7 +437,7 @@ export function ConnectionsPage({
       openHost(intent.host);
       return;
     }
-    onNavigateLocation?.(`${intent.location.pathname}${intent.location.search}`);
+    continueAfterDiscard(intent.request, onNavigateLocation);
   }
 
   // 下書きは持ち越すので、画面を離れる前の確認は出さない。
@@ -478,7 +480,7 @@ export function ConnectionsPage({
         return true;
       }
     }
-    setDiscardIntent({ kind: "navigate", location: next });
+    setDiscardIntent({ kind: "leave", request: next });
     return false;
   }, [creating, groupEditorName, selection]);
   // 接続の編集と作成は、欄が自分で下書きを残す。グループの編集は残さない。

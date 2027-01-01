@@ -80,7 +80,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 3. Vaultを作成し、接続を1件追加してターミナルを開く。WebSocketがCSPの`connect-src 'self'`を満たし、リモートセッションに接続できることを確認する。
 4. ローカルシェルを開く。`/system/bin/sh`が起動し、`ls`でアプリ専用フォルダが表示されることを確認する。これは`creack/pty`がAndroidの`/dev/ptmx`で動作することの確認であり、失敗してもリモートセッションには影響しない。
 5. ホーム画面に移動して30秒待ち、アプリに戻った後もセッションが維持されていることを確認する。別アプリへの切り替え時にセッションが終了することも確認対象とする。
-6. 画面を回転し、`configChanges`によってActivityが再作成されず、セッションとWebViewの状態が維持されることを確認する。
+6. 画面を回転し、続けてBluetoothなどの外付けキーボードを接続・切断して、`configChanges`によってActivityが再作成されず、セッションとWebViewの状態が維持されることを確認する。
 7. Keys画面に`ecdsa-sk` / `ed25519-sk`が表示されず、「ssh-agentに追加」が無効であることを確認する。Androidで利用できない機能をUIに表示しないことの確認である。
 8. UIのどこにもCLIの利用を案内する文言が表示されないことを確認する。Androidにはコマンドを入力できるターミナルがないためである。
 9. Android 13以降で初回起動、強制停止後の起動、taskから除去してすぐ再起動を試し、毎回Web UIへ到達することを確認する。Service再生成などで同一processの起動要求が重複しても、古いengineを置き換えて通常画面へ収束し、二重起動エラー画面を表示しないことをlogcatでも確認する。private storageを開けない場合はstorage errorになることも確認する。

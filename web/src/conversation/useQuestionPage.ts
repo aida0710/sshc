@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyBarKey } from "../keybar/keySequences";
+import { claudeCodeChosenOption } from "./claudeCodeChosenOption";
 import { claudeCodeQuestionPage, type ClaudeCodeQuestionPage } from "./claudeCodeQuestionPage";
+import { moveChosenOption } from "./moveChosenOption";
 import type { TerminalScreen } from "./terminalScreen";
 
 // pageRedrawLimitMs は、キーを送ってから、Claude Code が問いのページを描き直すまで待つ上限である。描き直しは数十ミリ秒で
@@ -53,7 +55,8 @@ export function useQuestionPage({ screen, asking, sendInput, sendKey }: {
     return screen.watchRedraws(readAgain);
   }, [asking, screen]);
 
-  async function press(send: () => void) {
+  // press は、画面がカードと同じページのままなら、send でキーを送る。ready は、その前に画面をキーの届く形にし、できたかを返す。
+  async function press(send: () => void, ready: () => Promise<boolean> = () => Promise.resolve(true)) {
     if (sending.current || page === null) return;
     const before = readPage(screen);
     if (!samePage(before, page)) {
@@ -62,17 +65,27 @@ export function useQuestionPage({ screen, asking, sendInput, sendKey }: {
     }
     sending.current = true;
     setWaiting(true);
-    const changed = screen.redrawn(pageRedrawLimitMs, () => !samePage(readPage(screen), before));
-    send();
-    await changed;
+    if (await ready()) {
+      const changed = screen.redrawn(pageRedrawLimitMs, () => !samePage(readPage(screen), before));
+      send();
+      await changed;
+    }
     sending.current = false;
     setWaiting(false);
+  }
+
+  // leaveOwnAnswer は、❯ が自分で書く欄にあれば、index 番目（0 から）の選択肢へ移す。その欄にあるあいだは、番号のキーが文字と
+  // して入る（2.1.358 で確認）。
+  async function leaveOwnAnswer(index: number): Promise<boolean> {
+    const ownAnswerNumber = page?.kind === "question" ? page.options.length + 1 : undefined;
+    if (claudeCodeChosenOption(screen.shownText())?.number !== ownAnswerNumber) return true;
+    return moveChosenOption({ screen, sendKey }, index + 1);
   }
 
   return {
     page,
     waiting,
-    choose: (index) => void press(() => sendInput(String(index + 1))),
+    choose: (index) => void press(() => sendInput(String(index + 1)), () => leaveOwnAnswer(index)),
     next: () => void press(() => sendKey({ key: "ArrowRight" })),
     back: () => void press(() => sendKey({ key: "ArrowLeft" })),
     submit: () => void press(() => sendInput("1")),

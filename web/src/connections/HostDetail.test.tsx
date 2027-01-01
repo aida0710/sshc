@@ -44,6 +44,7 @@ function savedState(): ConnectionSavedState {
   return {
     detail,
     keys: { status: "ready", value: [] },
+    identityFileMissing: false,
     vault: { status: "ready", value: vaultStatus() },
     credentials: { status: "ready", value: [] },
     eligibility: { status: "ready", value: { alias: "bastion", storable: true, blockers: [], warnings: [] } },

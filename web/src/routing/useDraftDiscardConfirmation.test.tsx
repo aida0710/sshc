@@ -79,6 +79,36 @@ it("keeps the draft and stays when editing is continued", async () => {
   expect(navigation.registered()).toBe(true);
 });
 
+it("下書きを破棄すると、行き先へ移る代わりに、問い合わせに添えた続きを行う", async () => {
+  const user = userEvent.setup();
+  const { navigation, onNavigateLocation } = renderDraftScreen();
+  const switchRunTarget = vi.fn();
+  await user.type(screen.getByLabelText("Draft"), "Host lab");
+
+  expect(navigation.askToLeave(switchRunTarget)).toBe(false);
+  expect(switchRunTarget).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Discard" }));
+
+  expect(switchRunTarget).toHaveBeenCalledOnce();
+  expect(onNavigateLocation).not.toHaveBeenCalled();
+  expect(navigation.registered()).toBe(false);
+});
+
+it("編集を続けたあとで、ほかの移動のために下書きを破棄しても、前の問い合わせの続きは行わない", async () => {
+  const user = userEvent.setup();
+  const { navigation, onNavigateLocation } = renderDraftScreen();
+  const switchRunTarget = vi.fn();
+  await user.type(screen.getByLabelText("Draft"), "Host lab");
+
+  navigation.askToLeave(switchRunTarget);
+  await user.click(screen.getByRole("button", { name: "Keep editing" }));
+  navigation.tryNavigate("/terminal");
+  await user.click(screen.getByRole("button", { name: "Discard" }));
+
+  expect(onNavigateLocation).toHaveBeenCalledWith("/terminal");
+  expect(switchRunTarget).not.toHaveBeenCalled();
+});
+
 it("lets a navigation through without asking when the screen keeps the draft there", async () => {
   const user = userEvent.setup();
   const staysOnConfig = (next: BrowserLocation) => next.pathname === "/config";

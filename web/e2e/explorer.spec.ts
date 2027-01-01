@@ -22,6 +22,29 @@ test("shows the Include hierarchy and edits an included file", async ({ page, in
   expect(after).toContain("Host nas");
 });
 
+test("どこからもIncludeされていないファイルを作ると、画面を離れて戻っても一覧から開いて編集できる", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openSection(page, "Config");
+  await expect(page.getByRole("button", { name: "conf.d/10-home.conf" })).toBeVisible();
+  await expect(page.getByText(/^Files not included/)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Create file", exact: true }).click();
+  await page.getByLabel("New file path").fill("drafts/30-lab.conf");
+  expect(await clickAndAwait(page, "Create", { path: "/api/v1/config/save" })).toBe(200);
+  await expect(codeField(page, /File text.*drafts\/30-lab\.conf/)).toBeVisible();
+
+  await openSection(page, "Connections");
+  await openSection(page, "Config");
+  await expect(codeField(page, /File text — config\./)).toBeVisible();
+  const unincludedFiles = page.locator("details").filter({ hasText: "Files not included: 1" });
+  await unincludedFiles.getByRole("button", { name: "drafts/30-lab.conf" }).click();
+
+  const editor = codeField(page, /File text.*drafts\/30-lab\.conf/);
+  await appendCodeFieldText(editor, "Host dunlin\n\tHostName 192.0.2.6\n");
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/config/save" })).toBe(200);
+  expect(await installation.read("drafts/30-lab.conf")).toContain("Host dunlin");
+});
+
 test("keeps long conditional Include paths inside the hierarchy pane", async ({
   page,
   installation,

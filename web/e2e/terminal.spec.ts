@@ -1279,6 +1279,48 @@ test("a terminal background colour that is hard to tell from the chosen colour s
   await expect(notice).toBeVisible();
 });
 
+test("a terminal background colour of one's own starts from the background on screen, the theme's or the chosen colour scheme's", async ({ page, installation }) => {
+  await installation.write("sshc/metadata.json", standardPresetMetadata({ appearance: { theme: "light" } }));
+  await openApplication(page, installation);
+  const settings = await openLoadedTerminalSettings(page, "Display");
+  const source = settings.getByRole("group", { name: "Background colour", exact: true });
+  const code = settings.getByRole("textbox", { name: "Terminal background colour code" });
+
+  // 組み立てた CSS では、白は短い書き方に縮んでいる。
+  await source.getByRole("button", { name: "Custom" }).click();
+  await expect(code).toHaveValue("#ffffff");
+  await source.getByRole("button", { name: "Colour scheme" }).click();
+
+  await chooseColourScheme(settings, "Solarized Light");
+  await source.getByRole("button", { name: "Custom" }).click();
+  await expect(code).toHaveValue("#fdf6e3");
+  await source.getByRole("button", { name: "Colour scheme" }).click();
+
+  // ライトのテーマのあいだの配色を別に選ぶと、画面に出るのはそちらである。
+  await settings.getByRole("combobox", { name: "Colour scheme with a light theme" }).selectOption({ label: "GitHub Light" });
+  await source.getByRole("button", { name: "Custom" }).click();
+  await expect(code).toHaveValue("#ffffff");
+});
+
+test("a selected text colour that is hard to tell from the colour scheme's selection is pointed out in the settings", async ({ page, installation }) => {
+  await seedTerminalSettings(installation);
+  await openApplication(page, installation);
+  const settings = await openLoadedTerminalSettings(page, "Display");
+  await chooseColourScheme(settings, "Solarized Light");
+  // 選択範囲の背景色の始めの色は、配色の透かしのある色を地に重ねた、画面に見えている色である。
+  const backgroundSource = settings.getByRole("group", { name: "Selection background colour", exact: true });
+  await backgroundSource.getByRole("button", { name: "Custom" }).click();
+  const shownSelection = await settings.getByRole("textbox", { name: "Selection background colour code" }).inputValue();
+  // 自分で決めた背景色が残っていると、配色の色ではなくその色と比べる。
+  await backgroundSource.getByRole("button", { name: "Colour scheme" }).click();
+
+  const notice = settings.getByText("This colour is hard to tell from the selection background, so selected text will be hard to read.");
+  await settings.getByRole("group", { name: "Selection text colour", exact: true }).getByRole("button", { name: "Custom" }).click();
+  await expect(notice).toHaveCount(0);
+  await settings.getByRole("textbox", { name: "Selection text colour code" }).fill(shownSelection);
+  await expect(notice).toBeVisible();
+});
+
 test("loads the font it ships and hands it to the terminal", async ({ page, installation }) => {
   await seedTerminalSettings(installation);
   await openApplication(page, installation);

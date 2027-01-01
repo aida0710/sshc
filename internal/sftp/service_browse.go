@@ -91,7 +91,8 @@ func sortListing(entries []Entry) {
 
 // Search は、あるディレクトリ配下から名前に query を含む項目を集める。
 //
-// symlink は辿らない。辿れば輪に入りうるし、同じ実体を別の名前で二度返す。
+// symlink の中は探さない。辿れば輪に入りうるし、同じ実体を別の名前で二度返す。見つかった symlink 自身は、
+// ListDirectory と同じく、リンク先の種別まで返す。返さないと、画面は切れたリンクとして扱い、開くことも編集もできない。
 func (s Service) Search(ctx context.Context, options SearchOptions) (SearchResult, error) {
 	alias, remotePath, query := options.Alias, options.Path, options.Query
 	needle := strings.ToLower(strings.TrimSpace(query))
@@ -141,6 +142,8 @@ func (s Service) Search(ctx context.Context, options SearchOptions) (SearchResul
 	} else if err != nil {
 		return SearchResult{}, err
 	}
+	// 走査の途中で1件ずつ読むと往復が直列になるので、集め終えてから並べて読む。
+	describeLinks(remote, result.Entries)
 	return result, nil
 }
 

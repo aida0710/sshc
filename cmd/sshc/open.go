@@ -23,6 +23,8 @@ func runOpen(ctx context.Context, environment commandEnvironment, open bool) int
 type uiURLRequest struct {
 	call   handoffCall
 	client *http.Client
+	// waiting は、答えに時間がかかる要求で、待つ前に標準エラー出力へ出す文である。空なら出さない。
+	waiting string
 	// explain は、engine が断った理由を、表示する文にする。
 	explain func(engineProblem) string
 }
@@ -34,6 +36,9 @@ func openUIURL(ctx context.Context, environment commandEnvironment, request uiUR
 	found, err := ensureBackgroundEngine(ctx, environment, startBackgroundEngine)
 	if err != nil {
 		return reportEngineUnreachable(ctx, err, stderr)
+	}
+	if request.waiting != "" {
+		fmt.Fprintf(stderr, "sshc: %s\n", request.waiting)
 	}
 	var answer struct {
 		URL string `json:"url"`

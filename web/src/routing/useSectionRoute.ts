@@ -18,7 +18,11 @@ export type NavigateLocationOptions = {
   stepBack?: boolean;
 };
 
-export type NavigationBlocker = (next: BrowserLocation) => boolean;
+// LeaveRequest は、今の画面を離れてよいかの問い合わせである。afterDiscard は、下書きを破棄すると決めたときに、その場所へ
+// 移る代わりに続けること（リモートセッションの切り替えなど）。画面は continueAfterDiscard で続ける。
+export type LeaveRequest = BrowserLocation & { afterDiscard?: () => void };
+
+export type NavigationBlocker = (next: LeaveRequest) => boolean;
 
 // LocationPresenter は、出す場所を切り替える。新しい場所を知らせる change を呼び、それを包むこともある（Android の
 // 戻るジェスチャーのあとのフェード）。replaced は、切り替えが今の履歴の項目を置き換えたかどうか（ページが自分の
@@ -65,9 +69,9 @@ export function useSectionRoute({ present = presentAtOnce }: { present?: Locatio
   location: BrowserLocation;
   navigate: (section: Section) => boolean;
   navigateLocation: (url: string, options?: NavigateLocationOptions) => boolean;
-  // mayLeaveFor asks the section shown whether it can be left for `section`, without going there. It is false while
-  // the section holds an unsaved draft; the section then asks whether to discard it, and goes to `section` if so.
-  mayLeaveFor: (section: Section) => boolean;
+  // mayLeaveFor は、出している画面を section へ離れてよいかを、移らずに尋ねる。画面に保存していない下書きがあれば
+  // false を返し、画面は破棄してよいかを確かめる。破棄すると決めたら、section へは移らず、afterDiscard を行う。
+  mayLeaveFor: (section: Section, afterDiscard: () => void) => boolean;
   setNavigationBlocker: (blocker: NavigationBlocker | null) => void;
   // hasEntryBefore tells whether the page's history has an entry of sshc before this one; on the first entry,
   // going back would leave sshc (or, in the Android app, do nothing).
@@ -181,8 +185,8 @@ export function useSectionRoute({ present = presentAtOnce }: { present?: Locatio
     return true;
   }, [publish]);
 
-  const mayLeaveFor = useCallback((section: Section) => {
-    return blockerRef.current === null || blockerRef.current({ pathname: sectionPath(section), search: "" });
+  const mayLeaveFor = useCallback((section: Section, afterDiscard: () => void) => {
+    return blockerRef.current === null || blockerRef.current({ pathname: sectionPath(section), search: "", afterDiscard });
   }, []);
 
   const navigateLocation = useCallback((url: string, options: NavigateLocationOptions = {}) => {

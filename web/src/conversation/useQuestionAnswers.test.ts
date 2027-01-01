@@ -30,6 +30,8 @@ function screenStandIn() {
         await Promise.resolve();
       });
     },
+    // show は、描き直しを待っていないあいだに、画面を text に替える。
+    show: (text: string) => { shown = text; },
     // closeQuestion は、問いを閉じ、Claude Code の入力欄だけの画面にする。
     closeQuestion: () => { shown = "────\n❯ \n────"; },
   };
@@ -95,6 +97,17 @@ describe("useQuestionAnswers", () => {
     expect(terminal.sent).toEqual([]);
     expect(onStuck).toHaveBeenCalledOnce();
     expect(answers().draftOf("t1")).toMatchObject({ chosen: [[1]], state: "choosing" });
+  });
+
+  it("ターミナルで次の問いへ進めてあれば、キーを1つも送らず、選んだ答えを残して知らせる", async () => {
+    const terminal = screenStandIn();
+    const { answers, onStuck } = renderAnswers(terminal);
+    terminal.show(["─".repeat(60), " Ask  範囲 ✔   検査   Submit", " どの検査を流しますか？", " ❯ 1. [ ] 単体", "   2. [ ] e2e", "   3. [ ] lint", "   4. [ ] Type something else", "      Next", " esc to cancel"].join("\n"));
+    act(() => answers().choose("t1", [[1], [0]]));
+    await act(async () => { await answers().send("t1", [scope, checks]); });
+    expect(terminal.sent).toEqual([]);
+    expect(onStuck).toHaveBeenCalledOnce();
+    expect(answers().draftOf("t1")).toMatchObject({ chosen: [[1], [0]], state: "choosing" });
   });
 
   it("次の呼び出しの問いには、前の答えを持ち越さない", () => {

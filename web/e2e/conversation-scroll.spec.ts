@@ -80,6 +80,40 @@ for (const { name, first, showTheEnd } of waysToShowTheEnd) {
   });
 }
 
+test("the message being read stays in place when earlier messages load after a reply arrived below", async ({ page, installation }) => {
+  const earlierConversation = Array.from({ length: 12 }, (_, index) => reply(`e${index}`, `以前の返事 ${index + 1}`));
+  let newest: object[] = longConversation;
+  let revision = 1;
+  let sendEarlier = () => {};
+  const earlierSent = new Promise<void>((resolve) => { sendEarlier = resolve; });
+  await page.route("**/api/v1/terminal/sessions/*/conversation*", async (route) => {
+    if (new URL(route.request().url()).searchParams.has("before")) {
+      await earlierSent;
+      await route.fulfill({ json: { revision: "earlier", unchanged: false, entries: earlierConversation, queued: [], earlier: false } });
+      return;
+    }
+    await route.fulfill({ json: { revision: `r${revision}`, unchanged: false, entries: newest, queued: [], earlier: true, cursor: "4096" } });
+  });
+  await openApplication(page, installation);
+  await openShellAsClaudeCode(page, "state=idle");
+  await showChatAlone(page);
+  await expect.poll(() => leftToScroll(page)).toBe(0);
+  // いちばん上までさかのぼると、前の発言を読み込み始める。
+  await conversationLog(page).hover({ position: { x: 40, y: 40 }, force: true });
+  await page.mouse.wheel(0, -10_000);
+  await expect.poll(() => conversationLog(page).evaluate((log) => log.parentElement!.scrollTop)).toBe(0);
+  const read = conversationLog(page).getByText("依頼 1", { exact: true });
+  const readAt = (await read.boundingBox())!.y;
+
+  newest = [...longConversation, reply("a99", "e2e も通りました。")];
+  revision += 1;
+  await expect(toTheEnd(page)).toHaveAccessibleName("Go to the latest (new reply)");
+  sendEarlier();
+  await expect(conversationLog(page).getByText("以前の返事 1", { exact: true })).toBeAttached();
+  // 描く位置の端数の分は、ずれと数えない。
+  expect(Math.abs((await read.boundingBox())!.y - readAt)).toBeLessThan(1);
+});
+
 // 隠れているあいだ、チャットは高さ 0 のまま残る。高さ 0 の区画を、終わりが見えているとは数えない。
 test("a chat being read back keeps its place and its button after another section was shown", async ({ page, installation }) => {
   await serveConversation(page, longConversation);

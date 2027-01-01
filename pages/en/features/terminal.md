@@ -89,6 +89,8 @@ Even at **None**, sshc shows these two, as OpenSSH does. For a host with `LogLev
 - The server banner, the text a server sends before you sign in
 - That a host key missing from known_hosts was saved without asking, for a host whose `StrictHostKeyChecking` is `accept-new` or `no`
 
+Messages a server sends during keyboard-interactive sign-in without a question, such as why it refused you (a locked account, for example), appear at every setting, whatever `LogLevel` says.
+
 Up to **Keys, hops and timings (-vv)**, the log appears only while connecting and when the session ends. **Everything (-vvv)** also logs each keepalive in the middle of a session, as OpenSSH's `-vvv` does. Those lines interrupt the command you are typing and garble full-screen programs such as htop and vim. To avoid this, choose **Keys, hops and timings (-vv)** or lower and reconnect.
 
 When sshc disconnects because keepalives went unanswered, **Keys, hops and timings (-vv)** and above list each unanswered keepalive after the disconnect.
@@ -97,7 +99,7 @@ Passwords, passphrases, TOTP codes, setup keys and environment variable values a
 
 ### Disconnects and reconnects
 
-sshc checks every 30 seconds that the host still answers, and treats three checks in a row without an answer as a disconnect. `ServerAliveInterval` and `ServerAliveCountMax` in `~/.ssh/config` change the interval and the count. `ServerAliveInterval 0` turns the check off for that host.
+sshc checks every 30 seconds that the host still answers, and treats three checks in a row without an answer as a disconnect. A late answer does not cause a disconnect while other data is still arriving. `ServerAliveInterval` and `ServerAliveCountMax` in `~/.ssh/config` change the interval and the count. `ServerAliveInterval 0` turns the check off for that host.
 
 A dropped SSH session retries automatically with a growing delay. While it reconnects, the terminal shows its last screen dimmed with a "Reconnecting" notice at the bottom.
 
@@ -162,7 +164,7 @@ Close a session from the × on its row in the sidebar, the **Close session** sho
 - The time to undo is 30 seconds by default. Choose off or 10 seconds to 5 minutes under **Settings → Sessions → Time to undo**, the same setting as for [undoing a deletion](/en/connections/manage#undo-a-deletion). Until then the sshc engine keeps the processes running, and stops them once the time has passed. When the sshc engine stops, it stops them without waiting.
 - The notice stays for the time to undo. After it is dismissed with ×, within the time to undo, **Reopen closed session** in command search and its shortcut bring the session back.
 - With the time to undo off, closed sessions stop at once and no notice is shown.
-- A session cannot come back while the session limit is reached.
+- A session cannot come back while the session limit is reached. The notice stays for the time to undo, so close another session and press **Undo** again.
 - **Close all** under **Open connections** shows the sessions it closed in one notice, whose **Undo** brings them all back. Port forwards and SSH agent forwarding keep running until the time to undo has passed. To stop them at once, turn the time to undo off.
 - `sshc terminal close` stops a session at once, without an undo.
 
@@ -285,7 +287,7 @@ prod-*
 - Quick Commands and snippets
 - Pre-send review for pastes containing line breaks or control characters
 - OSC 52 clipboard, Kitty keyboard protocol and JIS keyboards (every OSC sequence sshc takes is listed in [Supported escape sequences](/en/reference/escape-sequences))
-- Per-connection UTF-8, Shift_JIS, EUC-JP and ISO-2022-JP
+- Per-connection UTF-8, Shift_JIS, EUC-JP and ISO-2022-JP (a typed character that the encoding lacks is sent as `〓`)
 
 ### Text size
 
@@ -708,7 +710,7 @@ On macOS and Linux, sshc supplies the terminal information needed by line editor
 
 `SSHC_SESSION_ID` is the ID of the shell's own session. Programs running in the shell, such as Claude Code, can control their own session with `self` in [`sshc terminal`](/en/reference/cli#terminal-control).
 
-Local shells do not get the variables the terminal that started the engine set for itself (`TERM_PROGRAM`, the `GHOSTTY_` ones, Windows Terminal's `WT_SESSION` and so on).
+Local shells do not get the variables the terminal that started the engine set for itself (`TERM_PROGRAM`, the `GHOSTTY_` ones, Windows Terminal's `WT_SESSION` and so on). When the engine was started inside tmux, screen or Zellij, local shells do not get the variables that identify that session either (`TMUX`, `STY`, `ZELLIJ` and so on). Your own settings, such as `TMUX_TMPDIR`, are passed.
 
 ### Name told to programs
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient, ApiError } from "./client";
-import { configApi, type CreateConnectionRequest, type UpdateConnectionRequest } from "./config";
+import { configApi, createConfigApi, type CreateConnectionRequest, type UpdateConnectionRequest } from "./config";
 import { sentJson } from "../testing/requests";
 
 const overviewPayload = {
@@ -51,6 +51,18 @@ describe("configApi", () => {
 
     expect(fetcher.mock.calls[0]?.[0]).toBe("/api/v1/config/save?newFile=true");
     expect(sentJson(fetcher.mock.calls[0]?.[1] as RequestInit)).toEqual({ kind: "file_raw", path: "conf.d/30-lab.conf", base: "", raw: "# created by sshc\n" });
+  });
+
+  it("リモートセッションを選んでいるときは、Includeされていないファイルをその接続先から読む", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ paths: ["drafts/30-lab.conf"] }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    ));
+    vi.stubGlobal("fetch", fetcher);
+
+    await expect(createConfigApi("/api/v1/engines/pelican").unincludedFiles()).resolves.toEqual(["drafts/30-lab.conf"]);
+
+    expect(fetcher.mock.calls[0]?.[0]).toBe("/api/v1/engines/pelican/config/unincluded-files");
   });
 
   it("rejects an overview whose shape does not match the contract", async () => {

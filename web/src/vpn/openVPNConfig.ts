@@ -67,7 +67,7 @@ const inlineDirectives = new Map<string, boolean>(Object.entries({
 }));
 
 // allowedDirectives は、クライアントの設定に書けると確かめた指示である。ここに無い指示は
-// 断る（Go の allowedOpenVPNDirectives）。
+// 断る（Go の allowedOpenVPNDirectives と windowsOnlyOpenVPNDirectives）。
 const allowedDirectives = new Set([
   "client", "tls-client", "pull", "dev", "dev-type", "topology", "proto", "proto-force", "remote", "remote-random",
   "remote-random-hostname", "resolv-retry", "nobind", "bind", "local", "port", "lport", "rport", "float",

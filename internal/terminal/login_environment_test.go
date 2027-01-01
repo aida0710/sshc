@@ -82,6 +82,30 @@ func TestLoginEnvironmentReplacesWhatTheLaunchingTerminalSet(t *testing.T) {
 	}
 }
 
+// sshcエンジンを tmux の中で起動すると、sshc のターミナルで開いたシェルも tmux の中にいると思い込み、tmux を
+// 起動できない。ユーザーが自分で置いた tmux や Zellij の設定は、シェルに渡し続ける。
+func TestLoginEnvironmentDropsTheMultiplexerSessionTheEngineWasStartedIn(t *testing.T) {
+	kept := LoginEnvironment([]string{
+		"HOME=/Users/someone",
+		"TMUX=/tmp/tmux-1000/default,1234,0",
+		"TMUX_PANE=%3",
+		"STY=1234.pts-0.pelican",
+		"ZELLIJ=0",
+		"ZELLIJ_SESSION_NAME=quiet-lake",
+		"ZELLIJ_PANE_ID=2",
+		"TMUX_TMPDIR=/Users/someone/tmux",
+		"ZELLIJ_CONFIG_DIR=/Users/someone/zellij",
+	}, "v0.58.0", "")
+
+	want := []string{
+		"HOME=/Users/someone", "TMUX_TMPDIR=/Users/someone/tmux", "ZELLIJ_CONFIG_DIR=/Users/someone/zellij",
+		"TERM=xterm-256color", "COLORTERM=truecolor", "TERM_PROGRAM=sshc", "TERM_PROGRAM_VERSION=0.58.0",
+	}
+	if !slices.Equal(kept, want) {
+		t.Errorf("kept = %q, want %q", kept, want)
+	}
+}
+
 func TestLoginEnvironmentTellsProgramsTheTerminalNameTheUserChose(t *testing.T) {
 	launching := []string{"HOME=/Users/someone", "TERM_PROGRAM=Apple_Terminal", "KITTY_WINDOW_ID=3"}
 	for identity, named := range map[string][]string{

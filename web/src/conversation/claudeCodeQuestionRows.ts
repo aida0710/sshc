@@ -20,16 +20,16 @@ const questionGutter = /^\s*│ ?/u;
 export type QuestionOptionRows = { rows: string[]; column: number; checked: boolean | null };
 
 // QuestionRows は、画面に出ている問い（AskUserQuestion）を、行のまま分けたものである。tabs は、いくつもの問いの見出しで、
-// 問いが1つなら null。options には、Claude Code がどの問いにも足す、自分で書く欄（"Type something else"）も入る。
-export type QuestionRows = { tabs: string[] | null; question: string[]; options: QuestionOptionRows[]; multiSelect: boolean };
+// 問いが1つなら null。options には、Claude Code がどの問いにも足す、自分で書く欄（"Type something else"）も入る。omitsOptions は、
+// 低い画面に収まらない選択肢が省かれていて、options に無いことである。
+export type QuestionRows = { tabs: string[] | null; question: string[]; options: QuestionOptionRows[]; omitsOptions: boolean; multiSelect: boolean };
 
-// claudeCodeQuestionRows は、ターミナルの画面（1画面ぶんの文字）から問いを読む。問いが無いか、選択肢が画面に収まらずに
-// 省かれていれば null。
+// claudeCodeQuestionRows は、ターミナルの画面（1画面ぶんの文字）から問いを読む。問いが無ければ null。
 export function claudeCodeQuestionRows(screenText: string): QuestionRows | null {
   const rows = screenText.split("\n").map((row) => row.trimEnd());
   const headingAt = rows.map((row, index) => questionHeading.test(row.trim()) && ruleRow.test((rows[index - 1] ?? "").trim())).lastIndexOf(true);
   const heading = questionHeading.exec((rows[headingAt] ?? "").trim())?.groups;
-  if (heading === undefined || rows.slice(headingAt).some((row) => omittedOptions.test(row.trim()))) return null;
+  if (heading === undefined) return null;
   let bodyAt = headingAt + 1;
   let tabs: string[] | null = null;
   if (heading.single!.trim() === "") {
@@ -42,7 +42,8 @@ export function claudeCodeQuestionRows(screenText: string): QuestionRows | null 
     tabs = titles.split(/ {2,}/u).slice(0, -1);
   }
   const { question, options } = splitBody(rows.slice(bodyAt));
-  return options.length === 0 ? null : { tabs, question, options, multiSelect: options[0]!.checked !== null };
+  if (options.length === 0) return null;
+  return { tabs, question, options, omitsOptions: rows.slice(headingAt).some((row) => omittedOptions.test(row.trim())), multiSelect: options[0]!.checked !== null };
 }
 
 function splitBody(rows: readonly string[]): { question: string[]; options: QuestionOptionRows[] } {

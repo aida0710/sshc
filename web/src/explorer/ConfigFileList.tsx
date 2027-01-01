@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import type { FileNode } from "../api/config";
 import { useTranslate, type Translate } from "../i18n/context";
 import { Icon } from "../ui/icons";
+import { ConfigFileRow } from "./ConfigFileRow";
 import { configTreeRows } from "./configTree";
 
 // 一段深くなるごとの字下げと、Include の行をファイル名の頭にそろえる字下げ（試作の Include階層と同じ）。
@@ -18,14 +19,6 @@ function fileNotes(t: Translate, node: FileNode): string {
   ].filter(Boolean).join(" · ");
 }
 
-// ConfigFileList は、Include をたどって読み込まれる設定ファイルを、読み込んだ Include の下に字下げして並べる。
-// ~/.ssh の外のファイルは開けないので、パスと理由だけを出す。
-// The tree already shows which folder a file is in, so a row names only the file; its path is the button's name
-// and tooltip. In a narrow column the whole path was cut off before the file's name.
-function fileName(path: string): string {
-  return path.slice(path.lastIndexOf("/") + 1);
-}
-
 // breakablePath lets an Include pattern wrap after a slash rather than in the middle of a folder's name.
 function breakablePath(pattern: string): ReactNode {
   const parts = pattern.split("/");
@@ -34,6 +27,8 @@ function breakablePath(pattern: string): ReactNode {
   ));
 }
 
+// ConfigFileList は、Include をたどって読み込まれる設定ファイルを、読み込んだ Include の下に字下げして並べる。
+// ~/.ssh の外のファイルは開けないので、パスと理由だけを出す。
 export function ConfigFileList({
   files,
   openPath,
@@ -67,10 +62,10 @@ export function ConfigFileList({
           );
         }
         const { node } = row;
-        const indent = { marginLeft: row.depth * depthIndentPx };
+        const indentPx = row.depth * depthIndentPx;
         if (node.file.path === undefined) {
           return (
-            <li key={node.file.absolute} style={indent} className="flex items-start gap-2 px-2.5 py-2">
+            <li key={node.file.absolute} style={{ marginLeft: indentPx }} className="flex items-start gap-2 px-2.5 py-2">
               <Icon name="config" className="size-4 shrink-0 text-ink-faint" />
               <p className="min-w-0 text-xs">
                 <span className="block [overflow-wrap:anywhere] font-mono text-ink-muted">{node.file.absolute}</span>
@@ -80,29 +75,15 @@ export function ConfigFileList({
           );
         }
         const path = node.file.path;
-        const current = path === openPath;
-        const notes = fileNotes(t, node);
         return (
-          <li
+          <ConfigFileRow
             key={node.file.absolute}
-            style={indent}
-            className={`rounded-lg ${current ? "bg-select-fill" : "transition-colors hover:bg-hover"}`}
-          >
-            <button
-              type="button"
-              aria-current={current ? "true" : "false"}
-              aria-label={path}
-              title={path}
-              onClick={() => onOpen(path)}
-              className="flex min-h-10 w-full min-w-0 items-center gap-2 px-2.5 py-2 text-left md:min-h-0"
-            >
-              <span data-config-node-icon aria-hidden="true" className={`shrink-0 ${current ? "text-ink" : "text-ink-muted"}`}>
-                <Icon name="config" className="size-4" />
-              </span>
-              <span title={path} className={`min-w-0 truncate font-mono text-ui text-ink ${current ? "font-semibold" : ""}`}>{fileName(path)}</span>
-            </button>
-            {notes === "" ? null : <p className="-mt-1 pb-2 pl-[34px] pr-2.5 text-xs text-ink-faint">{notes}</p>}
-          </li>
+            path={path}
+            current={path === openPath}
+            note={fileNotes(t, node)}
+            indentPx={indentPx}
+            onOpen={onOpen}
+          />
         );
       })}
     </ul>

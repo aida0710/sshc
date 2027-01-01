@@ -5,12 +5,15 @@ import { control, hintText } from "../ui/form";
 import { PageSection } from "../ui/page";
 import { Button } from "../ui/surface";
 import { usePendingAction } from "../ui/usePendingAction";
+import { SyncErrorNotice } from "./SyncErrorNotice";
+import type { PushDraftFailure } from "./useSyncRemoteState";
 
 // SyncTransferCard は送信の側。エンジンが数えたローカルの変更に付けるコミットメッセージと、送信するボタンを出す。
-export function SyncTransferCard({ status, busy, pushDraft, pushMessage, failure, onMessageChange, onPush }: {
+export function SyncTransferCard({ status, busy, pushDraft, pushDraftFailure, pushMessage, failure, onMessageChange, onPush }: {
   status: SyncStatus;
   busy: boolean;
   pushDraft: SyncPushDraft | null;
+  pushDraftFailure: PushDraftFailure | null;
   pushMessage: string;
   // 送信できなかった理由の知らせ。
   failure: ReactNode;
@@ -24,6 +27,10 @@ export function SyncTransferCard({ status, busy, pushDraft, pushMessage, failure
     pushDraft === null
       ? null
       : pushDraft.added + pushDraft.modified + pushDraft.removed;
+  // 送信の失敗を出しているあいだは、たいてい同じ理由なので、下書きを読めない理由を重ねない。
+  const notice = failure ?? (pushDraftFailure === null
+    ? null
+    : <SyncErrorNotice message={pushDraftFailure.message} code={pushDraftFailure.code} />);
   return (
     <PageSection
       heading={t("sync.transferHeading")}
@@ -72,7 +79,7 @@ export function SyncTransferCard({ status, busy, pushDraft, pushMessage, failure
           {t("sync.push")}
         </Button>
       </div>
-      {failure === null ? null : <div className="mt-3">{failure}</div>}
+      {notice === null ? null : <div className="mt-3">{notice}</div>}
     </PageSection>
   );
 }

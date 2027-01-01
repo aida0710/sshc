@@ -42,6 +42,11 @@ export type SettingsPart<T> = {
   body: (base: T, next: T) => unknown;
 };
 
+// UnsavedChange は、書けず、設定の読み直しもできなかった変更の扱い。revert は画面の設定を変更の前に戻す。エンジンに
+// 届いていない値を保存済みの設定として扱い、設定の画面が未保存の変更は無いと判断するのを防ぐためである。keep は、次に
+// 設定を読めるまで画面に残す。
+export type UnsavedChange = "revert" | "keep";
+
 // SettingsDocumentStore は、1つの sshc エンジンの設定である。読むのも書くのも、そのエンジンへ送る。
 export type SettingsDocumentStore = {
   snapshot(): SettingsState;
@@ -50,8 +55,9 @@ export type SettingsDocumentStore = {
   refresh(): Promise<void>;
   // endRefresh は、答えを待っている refresh を終わらせる。読めなかったことにはせず、次の refresh はすぐ読み始める。
   endRefresh(): void;
-  // changePart は、部分の写しから次の値を作り、前の変更のあとに書く。変わらなければ何も送らない。
-  changePart<T>(part: SettingsPart<T>, change: (current: T) => T): Promise<void>;
+  // changePart は、部分の写しから次の値を作り、前の変更のあとに書く。変わらなければ何も送らない。unsaved を渡さなければ
+  // revert。
+  changePart<T>(part: SettingsPart<T>, change: (current: T) => T, unsaved?: UnsavedChange): Promise<void>;
   // removeMachine は、使わなくなったマシンを一覧から外す。
   removeMachine(id: string): Promise<void>;
   // setInterfaceState は、画面の並びを1つ残す（空の値は消す）。画面にはすぐ出し、エンジンはほかの値と一緒に少し
@@ -80,6 +86,9 @@ export function createSettingsDocumentStore(base: string): SettingsDocumentStore
   // unsettledWrites は、画面に先に出したが、エンジンがまだ書き終えていない変更の数。その間に読んだ設定は、その変更の
   // 前のものかもしれないので出さない。書き終えたら revision を進め、書いている間に始めた読み取りも捨てる。
   let unsettledWrites = 0;
+  // acceptedRefreshes は、refresh が読んで受け入れた設定の数。書けなかった変更を戻すときに、待つあいだに新しい設定を
+  // 読めていたかを見分ける。
+  let acceptedRefreshes = 0;
 
   function publish(next: SettingsState) {
     state = next;
@@ -97,7 +106,9 @@ export function createSettingsDocumentStore(base: string): SettingsDocumentStore
       if (signal.aborted) return;
       // An unchanged document is not published again, so the screens keep the objects they hold and draw nothing
       // anew every few seconds.
-      if (startedRevision === revision && unsettledWrites === 0 && !sameJSON(document, state.document)) publish({ ...state, document, loadFailed: false });
+      if (startedRevision !== revision || unsettledWrites > 0) return;
+      acceptedRefreshes += 1;
+      if (!sameJSON(document, state.document)) publish({ ...state, document, loadFailed: false });
     } catch {
       if (!signal.aborted && state.document === null) publish({ ...state, document: null, loadFailed: true });
     }
@@ -120,9 +131,26 @@ export function createSettingsDocumentStore(base: string): SettingsDocumentStore
     }
   }
 
+  // rereadAfterFailedWrite は、変更を書けなかったあとに設定を読み直して出す。読み直せなければ unsaved に従い、revert なら
+  // 変更を重ねる前の設定（unchanged）に戻す。答えは、読み直せたか。
+  async function rereadAfterFailedWrite(unchanged: SettingsDocument, unsaved: UnsavedChange): Promise<boolean> {
+    revision += 1;
+    const refreshesBefore = acceptedRefreshes;
+    const reread = await readDocument().catch(() => null);
+    if (reread !== null) {
+      publish({ ...state, document: reread });
+      return true;
+    }
+    if (acceptedRefreshes !== refreshesBefore) return true;
+    if (unsaved === "keep") return false;
+    // setInterfaceState は前の書き込みを待たずに画面の並びを変えるので、並びは今のものを残す。
+    if (state.document !== null) publish({ ...state, document: { ...unchanged, state: state.document.state } });
+    return false;
+  }
+
   // writeWithRetry shows the change at once, sends it, and when the engine says the base moved (another machine
   // or tab changed the same settings), reads the settings again and redoes the change once on top of them.
-  async function writeWithRetry(change: (document: SettingsDocument) => { next: SettingsDocument; send: () => Promise<unknown> } | null) {
+  async function writeWithRetry(change: (document: SettingsDocument) => { next: SettingsDocument; send: () => Promise<unknown> } | null, unsaved: UnsavedChange) {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       if (state.document === null) await refreshing.start();
       const document = state.document;
@@ -135,10 +163,8 @@ export function createSettingsDocumentStore(base: string): SettingsDocumentStore
         await settle(planned.send);
         return;
       } catch (error) {
-        revision += 1;
-        const document = await readDocument().catch(() => null);
-        publish({ ...state, document: document ?? state.document });
-        if (failureCode(error) !== settingsChangedCode || attempt > 0) throw error;
+        const reread = await rereadAfterFailedWrite(document, unsaved);
+        if (!reread || failureCode(error) !== settingsChangedCode || attempt > 0) throw error;
       }
     }
   }
@@ -151,14 +177,14 @@ export function createSettingsDocumentStore(base: string): SettingsDocumentStore
     },
     refresh: refreshing.start,
     endRefresh: refreshing.end,
-    changePart(part, change) {
+    changePart(part, change, unsaved = "revert") {
       return enqueue(() => writeWithRetry((document) => {
         const current = part.read(document);
         if (current === undefined) return null;
         const next = change(structuredClone(current));
         if (sameJSON(current, next)) return null;
         return { next: part.place(document, next), send: () => putJSON(`${base}${part.path}`, part.body(current, next), [settingsChangedCode]) };
-      }));
+      }, unsaved));
     },
     removeMachine(id) {
       return enqueue(async () => {

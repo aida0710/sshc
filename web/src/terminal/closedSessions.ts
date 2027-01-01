@@ -25,12 +25,22 @@ export function noticeUndoUntil(notice: ClosedSessionsNotice): number {
 }
 
 // keepStillClosed は、知らせから、もう閉じていない（戻した、時間が過ぎた、ほかの画面が戻した）セッションを外す。
-// 1つも残らない知らせは消す。何も変わらなければ同じ配列を返す。
 export function keepStillClosed(notices: readonly ClosedSessionsNotice[], closed: readonly ClosedSession[]): readonly ClosedSessionsNotice[] {
+  return filterNoticeSessions(notices, (session) => closed.some((still) => still.id === session.id));
+}
+
+// withoutSessions は、知らせから ids のセッションを外す。残った知らせの並びと、戻せなくなる時刻は変えない。
+export function withoutSessions(notices: readonly ClosedSessionsNotice[], ids: ReadonlySet<string>): readonly ClosedSessionsNotice[] {
+  return filterNoticeSessions(notices, (session) => !ids.has(session.id));
+}
+
+// filterNoticeSessions は、知らせのセッションのうち keeps が true を返すものだけを残す。1つも残らない知らせは消す。
+// 何も変わらなければ同じ配列を返す。
+function filterNoticeSessions(notices: readonly ClosedSessionsNotice[], keeps: (session: ClosedSession) => boolean): readonly ClosedSessionsNotice[] {
   let changed = false;
   const kept: ClosedSessionsNotice[] = [];
   for (const notice of notices) {
-    const sessions = notice.sessions.filter((session) => closed.some((still) => still.id === session.id));
+    const sessions = notice.sessions.filter(keeps);
     if (sessions.length !== notice.sessions.length) changed = true;
     if (sessions.length > 0) kept.push(sessions.length === notice.sessions.length ? notice : { ...notice, sessions });
   }

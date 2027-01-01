@@ -4,6 +4,7 @@ import { newVelocityTracker, type VelocityTracker } from "../ui/pointerVelocity"
 import { runSpring, type SpringRun } from "../ui/spring";
 import { strokeCarriesOn } from "../ui/strokeCarriesOn";
 import { swipeDirection } from "../ui/swipeDirection";
+import { visibleModalDialogs } from "../ui/visibleModalDialogs";
 
 // Letting go past this share of the panel's width keeps it where the finger took it.
 const settleShare = 0.35;
@@ -66,7 +67,7 @@ function ownsTheTouch(target: EventTarget | null): boolean {
 
 // A dialog over the page takes every touch; swiping behind it must not move the navigation.
 function dialogOpen(panel: HTMLElement): boolean {
-  return Array.from(document.querySelectorAll("[aria-modal='true']")).some((dialog) => !panel.contains(dialog));
+  return visibleModalDialogs().some((dialog) => !panel.contains(dialog));
 }
 
 // 指がパネルを動かしているあいだと、ばねが残りを動かしているあいだは、位置を inline の transform に書く。止まったら
