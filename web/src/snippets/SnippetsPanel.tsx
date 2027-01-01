@@ -329,11 +329,16 @@ export function SnippetsPanel({
   async function run() {
     if (preview === null) return;
     const stillOpened = openedGeneration.observe();
-    await perform("run", () => snippetsApi.start(preview, targets, sentInputs), {
-      apply: (started) => {
-        if (!stillOpened()) return;
-        setJob(started);
+    await perform("run", async () => {
+      try {
+        return await snippetsApi.start(preview, targets, sentInputs);
+      } finally {
+        // 確認は1回の実行にしか使えないので、断られたときも消して、もう一度確認するところから始める。
         forgetPreview();
+      }
+    }, {
+      apply: (started) => {
+        if (stillOpened()) setJob(started);
       },
     });
   }

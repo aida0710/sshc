@@ -179,6 +179,10 @@ func (h SnippetHandlers) Start(c *echo.Context) error {
 	if err != nil {
 		return snippetProblem(c, err)
 	}
+	// 確認のあとに変わったことは、トークンの検査より先に答える。トークンの検査も同じ変更を断るが、何が変わったかを言えない。
+	if !preview.Matches(request.Evidence) {
+		return snippetProblem(c, snippets.ErrPreviewChanged)
+	}
 	if allowed, response := h.Actions.consumeEvidence(c, session.ActionSnippetExecute, preview.ActionTarget(), preview.ActionEvidence); !allowed {
 		return response
 	}

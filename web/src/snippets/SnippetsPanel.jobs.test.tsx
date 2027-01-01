@@ -143,6 +143,23 @@ it("失敗の応答が届く前に別のスニペットを開くと、前のス�
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
+it.each([
+  { code: "snippet_preview_changed", status: 409, shown: "The snippet or its targets changed after the preview. Preview it again." },
+  { code: "action_token_invalid", status: 403, shown: "The snippet or its targets changed after the preview. Preview it again." },
+  { code: "action_token_expired", status: 403, shown: "The review has expired. Review the command again." },
+])("確認が使えなくなって実行を断られると（$code）、理由を出し、使えない確認を消す", async ({ code, status, shown }) => {
+  vi.mocked(snippetsApi.start).mockRejectedValue(new ApiError(code, status, null));
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["web-1"]} />);
+  await user.click(await screen.findByRole("button", { name: /Alpha/ }));
+  await user.click(screen.getByRole("checkbox", { name: "web-1" }));
+  await user.click(screen.getByRole("button", { name: "Preview execution" }));
+  await user.click(await screen.findByRole("button", { name: "Run on these hosts" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(shown);
+  expect(screen.queryByRole("button", { name: "Run on these hosts" })).not.toBeInTheDocument();
+});
+
 it("says in words that the run had finished when a cancel is refused, instead of dropping the refusal", async () => {
   vi.mocked(snippetsApi.job).mockImplementation(() => new Promise<Job>(() => undefined));
   vi.mocked(snippetsApi.cancel).mockRejectedValue(new ApiError("snippet_job_finished", 409, null));

@@ -8,6 +8,8 @@ import { describeSnippetRefusal } from "./snippetRefusal";
 const snippetFailureMessages: CodeMessages = {
   snippet_not_found: "snippets.notFound",
   snippet_preview_changed: "snippets.previewChanged",
+  action_token_invalid: "snippets.previewChanged",
+  action_token_expired: "terminal.command.reviewExpired",
   snippet_jobs_full: "snippets.jobsFull",
   snippet_job_finished: "snippets.jobFinished",
   snippet_limit: "snippets.limitReached",

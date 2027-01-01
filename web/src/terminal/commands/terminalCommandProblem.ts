@@ -17,6 +17,7 @@ const terminalCommandMessages: CodeMessages = {
   terminal_command_target_changed: "terminal.command.targetChanged",
   terminal_command_delivery_failed: "terminal.command.deliveryFailed",
   action_token_expired: "terminal.command.reviewExpired",
+  action_token_invalid: "terminal.command.previewChanged",
 };
 
 export function terminalCommandProblemText(t: Translate, code: string): string {

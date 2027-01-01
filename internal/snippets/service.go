@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -490,13 +489,6 @@ func planEvidence(source planSource, planned []plannedTarget, actual bool) (stri
 	}
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:]), nil
-}
-
-func evidenceMatches(want, got string) bool {
-	if len(want) != sha256.Size*2 || len(got) != sha256.Size*2 {
-		return false
-	}
-	return subtle.ConstantTimeCompare([]byte(want), []byte(got)) == 1
 }
 
 func secretValues(variables []Variable, inputs map[string]string) []string {

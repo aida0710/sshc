@@ -1,6 +1,8 @@
 package httpserver
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -10,6 +12,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"sshc/internal/api"
+	"sshc/internal/session"
 	"sshc/internal/snippets"
 )
 
@@ -59,5 +62,68 @@ func TestARefusedSnippetAnswersWithTheReasonAndItsPlace(t *testing.T) {
 	if answered.Code != "invalid_snippet" || answered.Reason == nil || *answered.Reason != "variable_missing" ||
 		answered.Field == nil || *answered.Field != "inputs.lines" || answered.Detail == nil || *answered.Detail != "r100" {
 		t.Fatalf("answered %s", recorder.Body.String())
+	}
+}
+
+// snippetServer は、スニペットの API だけを持つエンジンである。
+type snippetServer struct {
+	engine      *echo.Echo
+	credentials session.Credentials
+	service     *snippets.Service
+}
+
+func newSnippetServer(t *testing.T, resolve snippets.ResolveFunc) snippetServer {
+	t.Helper()
+	manager, bootstrap, err := session.NewManager(bytes.NewReader(bytes.Repeat([]byte{0x4d}, 8192)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	credentials, _, err := manager.BootstrapForSession(bootstrap, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := snippets.NewService(snippets.Options{Repository: &commandRepository{}, Resolve: resolve})
+	engine := echo.New()
+	engine.Use((Security{
+		ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost,
+		Sessions: manager, WatchLock: neverLocked,
+	}).Middleware)
+	registerSnippetRoutes(engine, SnippetHandlers{
+		Service: service, Actions: ActionHandlers{Sessions: manager}, BaseContext: t.Context(),
+	})
+	return snippetServer{engine: engine, credentials: credentials, service: service}
+}
+
+func TestASnippetChangedAfterItsPreviewIsRefusedAsChanged(t *testing.T) {
+	server := newSnippetServer(t, func(alias string) (snippets.Resolution, error) {
+		return snippets.Resolution{
+			Target: snippets.Target{Alias: alias, HostName: alias + ".example", User: "deploy", Port: "22"},
+			Run: func(context.Context, string) (snippets.CommandOutput, error) {
+				t.Error("変わったスニペットを実行した")
+				return snippets.CommandOutput{}, nil
+			},
+		}, nil
+	})
+	created, err := server.service.Create(snippets.Draft{Name: "Uptime", Command: "uptime"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := snippets.PreviewRequest{SnippetID: created.ID, Aliases: []string{"r100"}, Inputs: map[string]string{}}
+	previewed := sendKeyRequest(t, server.engine, server.credentials, http.MethodPost, "/api/v1/snippets/preview", mustMarshal(t, request), "")
+	if previewed.Code != http.StatusOK {
+		t.Fatalf("preview = %d: %s", previewed.Code, previewed.Body.String())
+	}
+	var preview snippetPreviewResponse
+	if err := json.Unmarshal(previewed.Body.Bytes(), &preview); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.service.Update(created.ID, snippets.Draft{Name: "Uptime", Command: "uptime -p"}); err != nil {
+		t.Fatal(err)
+	}
+
+	execute := snippets.ExecuteRequest{PreviewRequest: request, Evidence: preview.Evidence, Concurrency: 1}
+	refused := sendKeyRequest(t, server.engine, server.credentials, http.MethodPost, "/api/v1/snippets/jobs", mustMarshal(t, execute), preview.ActionToken)
+	if refused.Code != http.StatusConflict || problemCode(t, refused.Body.Bytes()) != "snippet_preview_changed" {
+		t.Fatalf("run = %d: %s", refused.Code, refused.Body.String())
 	}
 }
