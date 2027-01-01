@@ -141,6 +141,8 @@ type serverOptions struct {
 	AnswerExec func(command string) (stdout string, status uint32, answered bool)
 	// OnAgentChannel は、借りた agent へリモート側から話しかける。
 	OnAgentChannel func(conn net.Conn)
+	// ReopenAgentChannel は、受け取るたびに、借りた agent のチャンネルをもう1本開かせる。nil なら1本だけ開く。
+	ReopenAgentChannel <-chan struct{}
 	// OnGlobalRequest may handle forwarding requests for an end-to-end fixture.
 	OnGlobalRequest func(ssh.Conn, *ssh.Request) bool
 	// Banner は、認証の前にサーバーが送る文言である。
@@ -539,7 +541,7 @@ func (s *testServer) session(connection ssh.Conn, channel ssh.Channel, requests 
 			// agent のチャンネルはサーバーが開く。借りた側から
 			// 話しかけるものなので、向きはこちらからである。
 			if s.options.OnAgentChannel != nil {
-				go s.openAgent(connection)
+				go s.openAgentChannels(connection)
 			}
 		case "shell":
 			s.mutex.Lock()
@@ -590,6 +592,17 @@ func (s *testServer) SFTPOpened() int {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	return s.sftpOpened
+}
+
+// openAgentChannels は、借りた agent のチャンネルを1本開き、そのあと ReopenAgentChannel から受け取るたびに開く。
+func (s *testServer) openAgentChannels(connection ssh.Conn) {
+	s.openAgent(connection)
+	if s.options.ReopenAgentChannel == nil {
+		return
+	}
+	for range s.options.ReopenAgentChannel {
+		s.openAgent(connection)
+	}
 }
 
 // openAgent は、借りた agent へリモート側から接続する。
