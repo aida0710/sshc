@@ -1308,6 +1308,38 @@ func TestReplacingWithAGeneratedKeyAgainFinishesTheInterruptedReplacement(t *tes
 	}
 }
 
+// 置き換える前にリモートを読めなければ、キーの保存の失敗ではなく、オブジェクトストレージの失敗として返し、
+// 保存済みのキーを変えない。画面は、この code で原因と対処を表示する。
+func TestReplacingASyncKeyReportsWhyTheBucketCannotBeRead(t *testing.T) {
+	tests := []struct {
+		code         string
+		bucketStatus int
+		status       int
+	}{
+		{code: "bucket_access_denied", bucketStatus: http.StatusForbidden, status: http.StatusBadGateway},
+		{code: "bucket_unavailable", bucketStatus: http.StatusServiceUnavailable, status: http.StatusServiceUnavailable},
+	}
+	for _, test := range tests {
+		t.Run(test.code, func(t *testing.T) {
+			installation := newMeasuredSyncInstallation(t, &measuredSyncBucket{}, map[string]string{"config": "Host pelican\n"})
+			if _, err := installation.service.PushUsing(context.Background(), keyOf(measuredSyncKey), "Initial snapshot"); err != nil {
+				t.Fatal(err)
+			}
+			installation.client.HTTP = inProcessBucket(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(test.bucketStatus)
+			}))
+
+			recorder := sendSync(t, installation.engine, http.MethodPut, "/api/v1/sync/key", `{"confirmHistoryLoss":true}`)
+			if recorder.Code != test.status || !strings.Contains(recorder.Body.String(), `"code":"`+test.code+`"`) {
+				t.Fatalf("replacement = %d %s, want %d %s", recorder.Code, recorder.Body.String(), test.status, test.code)
+			}
+			if settings, err := installation.secrets.SyncSettings(); err != nil || settings.Key != measuredSyncKey {
+				t.Fatalf("the saved key changed although the replacement failed (%v)", err)
+			}
+		})
+	}
+}
+
 // 設定は保持される前に試される。
 //
 // 応答しない bucket は、ユーザーが打ち間違えた bucket である。その
