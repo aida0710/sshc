@@ -131,7 +131,7 @@ func (m *TransferManager) startSequentialUpload(
 		return ResumableUpload{}, err
 	}
 	if expected != AbsentRevision {
-		if err := hideUnfinishedFile(remote, part); err != nil {
+		if err := hideUnfinishedFile(temporaryFile{remote: remote, path: part}); err != nil {
 			return ResumableUpload{}, err
 		}
 	}

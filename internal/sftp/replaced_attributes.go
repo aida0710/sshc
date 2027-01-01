@@ -41,16 +41,16 @@ func replacedRemoteFile(remote Remote, target string) (fs.FileInfo, error) {
 
 // inheritReplacedAttributes は、target にある通常のファイルの所有者・グループと権限を、公開する前の temporary に付ける。
 // target に無ければ何もせず、新しいファイルとしてサーバーの既定のままにする。
-func inheritReplacedAttributes(remote Remote, temporary, target string) error {
-	replaced, err := replacedRemoteFile(remote, target)
+func inheritReplacedAttributes(temporary temporaryFile, target string) error {
+	replaced, err := replacedRemoteFile(temporary.remote, target)
 	if err != nil || replaced == nil {
 		return err
 	}
 	// グループを合わせる前に権限を付けると、グループに読ませる権限のファイルを、接続ユーザーのグループが読めてしまう。
-	if err := inheritOwnership(remote, temporary, replaced); err != nil {
+	if err := inheritOwnership(temporary.remote, temporary.path, replaced); err != nil {
 		return err
 	}
-	return remote.Chmod(temporary, replaced.Mode().Perm())
+	return temporary.setPermissions(replaced.Mode().Perm())
 }
 
 // inheritReplacedOwnership は、target にある通常のファイルの所有者とグループだけを temporary に付ける。権限を転送元に

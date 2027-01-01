@@ -402,7 +402,7 @@ func (c *remoteCopy) copyFile(ctx context.Context, sourcePath, targetPath string
 		}
 	}()
 	if needsHidingUntilPublished(before.Mode()) {
-		if err := hideUnfinishedFile(c.target, temporary); err != nil {
+		if err := hideUnfinishedFile(temporaryFile{remote: c.target, path: temporary}); err != nil {
 			return err
 		}
 	}

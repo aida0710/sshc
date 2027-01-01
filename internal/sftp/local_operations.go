@@ -355,15 +355,24 @@ func (c *localCopy) put(ctx context.Context, source, target string, info fs.File
 			resultErr = errors.Join(resultErr, unpublished.remove(ctx))
 		}
 	}()
+	unfinished := temporaryFile{remote: c.remote, path: temporary, writer: output}
 	if hidden {
-		if err := hideUnfinishedFile(c.remote, temporary); err != nil {
+		if err := hideUnfinishedFile(unfinished); err != nil {
 			return errors.Join(err, output.Close())
 		}
 	}
 	written, copyErr := copyContext(ctx, &progressWriter{Writer: c.service.transferWriter(ctx, output), report: c.report}, input, info.Size())
+	var inheritErr error
+	if copyErr == nil && c.overwrite {
+		// 権限は開いているハンドルで付けるので（temporaryFile.setPermissions）、閉じる前に引き継ぐ。
+		inheritErr = inheritReplacedAttributes(unfinished, target)
+	}
 	closeErr := output.Close()
 	if copyErr != nil {
 		return copyErr
+	}
+	if inheritErr != nil {
+		return inheritErr
 	}
 	if closeErr != nil {
 		return closeErr
@@ -386,13 +395,10 @@ func (c *localCopy) put(ctx context.Context, source, target string, info fs.File
 	return c.remote.Chtimes(target, info.ModTime())
 }
 
-// publishRemote は、書き終えた一時ファイルを target の名前にする。上書きでは、置き換えるファイルの属性を引き継ぐ。
+// publishRemote は、書き終えた一時ファイルを target の名前にする。
 func (c *localCopy) publishRemote(temporary, target string) error {
 	if !c.overwrite {
 		return c.remote.Rename(temporary, target)
-	}
-	if err := inheritReplacedAttributes(c.remote, temporary, target); err != nil {
-		return err
 	}
 	return c.remote.Replace(temporary, target)
 }

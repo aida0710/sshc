@@ -66,7 +66,7 @@ func (m *TransferManager) completeUploadPart(ctx context.Context, completion Upl
 		return Transfer{}, err
 	}
 	if expectedRevision != AbsentRevision {
-		if err := inheritReplacedAttributes(remote, part, cleaned); err != nil {
+		if err := inheritReplacedAttributes(temporaryFile{remote: remote, path: part}, cleaned); err != nil {
 			return Transfer{}, err
 		}
 	}

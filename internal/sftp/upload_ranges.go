@@ -123,7 +123,7 @@ func (m *TransferManager) startParallelUpload(
 		reset = true
 	}
 	if expected != AbsentRevision {
-		if err := hideUnfinishedFile(remote, part); err != nil {
+		if err := hideUnfinishedFile(temporaryFile{remote: remote, path: part}); err != nil {
 			return ResumableUpload{}, err
 		}
 	}

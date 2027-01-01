@@ -141,7 +141,7 @@ func (s Service) replace(
 		}
 	}()
 
-	if err := hideUnfinishedFile(remote, temporary); err != nil {
+	if err := hideUnfinishedFile(temporaryFile{remote: remote, path: temporary}); err != nil {
 		return 0, err
 	}
 	written, err = copyContext(ctx, file, source, maxBytes)
@@ -153,7 +153,7 @@ func (s Service) replace(
 	if closeErr != nil {
 		return written, closeErr
 	}
-	if err := inheritReplacedAttributes(remote, temporary, target); err != nil {
+	if err := inheritReplacedAttributes(temporaryFile{remote: remote, path: temporary}, target); err != nil {
 		return written, err
 	}
 	if verify != nil {
