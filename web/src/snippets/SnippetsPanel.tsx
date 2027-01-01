@@ -154,10 +154,10 @@ export function SnippetsPanel({
   const draftVariables = variablesFor(templateText(draft), draft.variables);
   const detailPane = useRef<HTMLDivElement>(null);
   const { inputErrors, stopForInputs } = useSnippetInputCheck({ snippetId: selected ?? "", variables: draftVariables, inputs, containerRef: detailPane });
-  // savedVariables は、確認と割り当てに使う保存済みのスニペットの変数のうち、編集欄に値の欄があるものである。
-  const savedVariables = (current?.variables ?? []).filter((saved) => draftVariables.some((shown) => shown.name === saved.name));
+  // savedVariables は、確認と割り当てに使う保存済みのスニペットの変数である。
+  const savedVariables = current?.variables ?? [];
   // sentInputs は、エンジンへ送る変数の値である。コマンドから消して保存した変数の値は、知らない変数として断られるので除く。
-  const sentInputs = inputsOfVariables([...(current?.variables ?? []), ...draftVariables], inputs);
+  const sentInputs = inputsOfVariables([...savedVariables, ...draftVariables], inputs);
   const draftChanged = JSON.stringify(draft) !== JSON.stringify(draftOf(current));
   function discardDraft() {
     setDraft(draftOf(current));

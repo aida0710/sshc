@@ -35,8 +35,12 @@ export function useSnippetInputCheck({ snippetId, variables, inputs, containerRe
   }, [containerRef, refused]);
 
   // stopForInputs は、used の値に足りないか誤っているものがあれば、欄に理由を出して true を返す。呼び手は操作をやめる。
+  // used は保存済みの変数で、画面の欄と型が違うことがある。欄に理由を出せない誤りでは止めず、エンジンに断らせる。止めると、
+  // 何も起きないように見える。
   function stopForInputs(used: readonly SnippetVariable[]): boolean {
-    if (used.every((variable) => snippetInputProblem(variable, inputs[variable.name] ?? "") === null)) return false;
+    const isRefused = (variable: SnippetVariable) => snippetInputProblem(variable, inputs[variable.name] ?? "") !== null;
+    const refusedFields = new Set(variables.filter(isRefused).map((variable) => variable.name));
+    if (!used.some((variable) => refusedFields.has(variable.name) && isRefused(variable))) return false;
     setRefused(({ times }) => ({ snippetId, times: times + 1 }));
     return true;
   }

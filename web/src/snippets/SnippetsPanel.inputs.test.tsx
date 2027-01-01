@@ -118,3 +118,49 @@ it("エンジンが変数の値を断ると、変数の名前と理由を出す"
 
   expect(await screen.findByText(/The saved snippet has no variable lines\./)).toBeVisible();
 });
+
+const notInteger = new ApiError("invalid_snippet", 400, {
+  code: "invalid_snippet", message: "request rejected", reason: "variable_not_integer", field: "inputs.lines",
+});
+
+it("整数の変数の型を変えて保存する前に確認すると、保存済みの型に合わない理由をボタンの下に出す", async () => {
+  vi.mocked(snippetsApi.preview).mockRejectedValue(notInteger);
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["r100"]} />);
+  await user.click(await screen.findByRole("button", { name: /Tail/ }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "lines · Variable type" }), "string");
+  await user.type(screen.getByRole("textbox", { name: "lines · Value" }), "abc");
+  await user.click(screen.getByRole("checkbox", { name: "r100" }));
+  await user.click(screen.getByRole("button", { name: "Preview execution" }));
+
+  expect(snippetsApi.preview).toHaveBeenCalledWith("tail", ["r100"], { lines: "abc" });
+  expect(await screen.findByText("Enter a whole number for lines.")).toBeVisible();
+});
+
+it("整数の変数の型を変えて保存する前に自動実行に割り当てると、保存済みの型に合わない理由をボタンの下に出す", async () => {
+  vi.mocked(snippetsApi.setStartup).mockRejectedValue(notInteger);
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["r100"]} />);
+  await user.click(await screen.findByRole("button", { name: /Tail/ }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "lines · Variable type" }), "boolean");
+  await user.selectOptions(screen.getByRole("combobox", { name: "lines · Value" }), "true");
+  await user.click(screen.getByRole("button", { name: "Set startup snippet" }));
+
+  expect(snippetsApi.setStartup).toHaveBeenCalledWith("r100", "tail", { lines: "true" });
+  expect(await screen.findByText("Enter a whole number for lines.")).toBeVisible();
+});
+
+it("型を変えて保存する前でも、値の無い変数があると、確認せずに、その変数の欄に理由を出す", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue(restart);
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["r100"]} />);
+  await user.click(await screen.findByRole("button", { name: /Restart/ }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "unit · Variable type" }), "integer");
+  await user.click(screen.getByRole("checkbox", { name: "r100" }));
+  await user.click(screen.getByRole("button", { name: "Preview execution" }));
+
+  expect(snippetsApi.preview).not.toHaveBeenCalled();
+  const unit = screen.getByRole("spinbutton", { name: "unit · Value" });
+  expect(unit).toHaveFocus();
+  expect(unit).toHaveAccessibleDescription("Enter a value for unit.");
+});
