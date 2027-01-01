@@ -3409,7 +3409,8 @@ export const en = {
   "rk.remoteRuns":
     "The remote host runs this command with the key provided on standard input:",
   "rk.remoteCommandLabel": "Remote command",
-  "rk.connectingRuns": "Connecting to this host runs a command",
+  "rk.connectingRuns":
+    "Connecting to this host runs a command on {shownMachine}",
   "rk.acknowledgeRuns":
     "I have read this command and accept that connecting runs it",
   "rk.manualHeading":
