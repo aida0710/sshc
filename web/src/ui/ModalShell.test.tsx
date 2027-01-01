@@ -2,7 +2,11 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { FloatNotice } from "./FloatNotice";
+import { FloatNoticeAction } from "./FloatNoticeAction";
+import { FloatNoticeLayer } from "./FloatNoticeLayer";
 import { ModalShell } from "./ModalShell";
+import { ToastProvider } from "./ToastProvider";
 
 // screenLaidOutAsPhone answers every media query the way a phone answers mobileViewportQuery.
 function screenLaidOutAsPhone() {
@@ -190,6 +194,24 @@ describe("外を押すと閉じる ModalShell", () => {
     expect(dismiss).not.toHaveBeenCalled();
     fireEvent.click(backdrop);
     expect(dismiss).toHaveBeenCalledExactlyOnceWith("outside");
+  });
+
+  it("知らせのボタンを押すと、ダイアログを開いたまま、ボタンの操作をする", async () => {
+    const dismiss = vi.fn();
+    const undo = vi.fn();
+    render(<ToastProvider>
+      <FloatNoticeLayer>
+        <FloatNotice visibleMs={null} onDismiss={vi.fn()} actions={<FloatNoticeAction onClick={undo}>Undo</FloatNoticeAction>}>Closed pelican</FloatNotice>
+      </FloatNoticeLayer>
+      <ModalShell labelledBy="search-heading" onDismiss={dismiss} closeOnOutside>
+        <h2 id="search-heading">Search</h2>
+        <button type="button">Open</button>
+      </ModalShell>
+    </ToastProvider>);
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(undo).toHaveBeenCalledOnce();
+    expect(dismiss).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Open" })).toHaveFocus();
   });
 
   it("中で押し始めて外で離しても閉じない", () => {

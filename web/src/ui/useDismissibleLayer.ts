@@ -40,6 +40,16 @@ export function insideKeyboardOwner(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(`[${keyboardOwnerAttribute}]`) !== null;
 }
 
+const noticeStackAttribute = "data-notice-stack";
+
+// アプリの知らせを積む場所（ToastProvider）に付ける。知らせはダイアログより手前に出て、ダイアログを開いたままでも
+// ［取り消す］や×を押せる。この中を押しても、ダイアログの外側を押したことにはしない。
+export const noticeStackProps = { [noticeStackAttribute]: "" } as const;
+
+function insideNoticeStack(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(`[${noticeStackAttribute}]`) !== null;
+}
+
 function topLayer(): Layer | undefined {
   return layers[layers.length - 1];
 }
@@ -90,8 +100,8 @@ function handlePressOutside(event: PointerEvent) {
   pressedOutside = null;
   const layer = topLayer();
   if (layer === undefined || !layer.closeOnOutside || !layer.dismissible() || !isOutside(layer, event.target)) return;
-  if (layer.outsideDismissal === "click") pressedOutside = layer;
-  else layer.dismiss("outside");
+  if (layer.outsideDismissal === "press") layer.dismiss("outside");
+  else if (!insideNoticeStack(event.target)) pressedOutside = layer;
 }
 
 function handleClickOutside(event: MouseEvent) {
