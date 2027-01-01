@@ -84,7 +84,8 @@ func (s *Service) planFileEdit(graph *config.Graph, request EditRequest) (planne
 		if err != nil {
 			return planned{}, err
 		}
-		renamed, _ := renameGroupJumpDefaults(RenameHostIdentity(stored, renameFrom, renameTo), request.Alias, request.NewAlias)
+		renamed := RenameHostIdentity(stored, renameFrom, renameTo)
+		renamed = renameGroupJumpDefaults(renamed, request.Alias, request.NewAlias)
 		change, err := s.metadata.Change(renamed, precondition)
 		if err != nil {
 			return planned{}, err

@@ -6,19 +6,20 @@ import (
 	"sshc/internal/config"
 )
 
-// グループの既定値の正本は metadata.json で、groups.sshc.conf は保存のたびにそこから作り直す。接続先の名前や鍵の
+// グループの既定値は metadata.json に保存し、groups.sshc.conf は保存のたびにそこから作り直す。接続先の名前や鍵の
 // パスを変えるときは、既定値に書かれた踏み台の名前と鍵のパスも、同じトランザクションで metadata.json に書く。
 // groups.sshc.conf の行だけを書き換えると、次に作り直したときに古い値へ戻る。
 
-// renameGroupJumpDefaults は、グループの既定の踏み台のうち、接続先 from を指すホップを to に書き換えた metadata と、
-// 書き換えたかを返す。
-func renameGroupJumpDefaults(metadata Metadata, from, to string) (Metadata, bool) {
-	return rewriteGroupDefaults(metadata, func(keyword, value string) (string, bool) {
+// renameGroupJumpDefaults は、グループの既定の踏み台のうち、接続先 from を指すホップを to に書き換えた metadata を
+// 返す。
+func renameGroupJumpDefaults(metadata Metadata, from, to string) Metadata {
+	renamed, _ := rewriteGroupDefaults(metadata, func(keyword, value string) (string, bool) {
 		if !config.EqualKeyword(keyword, "ProxyJump") {
 			return "", false
 		}
 		return renamedHops(value, from, to)
 	})
+	return renamed
 }
 
 // relocateGroupKeyDefaults は、グループの既定の鍵と証明書のうち、files で動くものを指すパスを新しいパスに
