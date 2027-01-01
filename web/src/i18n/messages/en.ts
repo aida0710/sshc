@@ -3406,7 +3406,7 @@ export const en = {
   "explorer.allFiles": "All files",
   "explorer.hierarchy": "Include hierarchy",
   "explorer.unincludedFiles": "Files not included: {count}",
-  "explorer.unincludedFilesNotRead": "OpenSSH does not read these files.",
+  "explorer.unincludedFilesNotRead": "No Include that sshc can follow reads these files.",
   "explorer.externalFile":
     "This file is outside ~/.ssh. It is read and shown, never written.",
   "explorer.insideCondition": "inside {condition}",

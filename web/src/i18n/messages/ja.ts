@@ -3392,7 +3392,7 @@ export const ja = {
   "explorer.allFiles": "ファイル一覧",
   "explorer.hierarchy": "Include階層",
   "explorer.unincludedFiles": "Includeされていないファイル {count}件",
-  "explorer.unincludedFilesNotRead": "OpenSSHはこれらのファイルを読み込みません。",
+  "explorer.unincludedFilesNotRead": "sshcが確認できる範囲では、どのIncludeからも読み込まれていません。",
   "explorer.externalFile":
     "このファイルは~/.sshの外にあります。読み取って表示するだけで、書き込みは行いません。",
   "explorer.insideCondition": "{condition}ブロック内",

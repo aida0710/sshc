@@ -112,6 +112,29 @@ func Test別の場所を指すリンクはIncludeされていないファイル�
 	assertUnincludedFiles(t, service)
 }
 
+func TestIncludeがシンボリックリンクを通して読むファイルはIncludeされていないファイルに入らない(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows でリンクを作るには、特別な権限が要る")
+	}
+	service, root := newFileOpsService(t)
+	writeUnder(t, root, map[string]string{
+		"config":               "Include linked/*.conf\n" + readWorkspace(t, root, "config"),
+		"profiles/mirage.conf": "Host mirage\n",
+		"profiles/dunlin.conf": "Host dunlin\n",
+		"shared/pelican.conf":  "Host pelican\n",
+	})
+	for name, target := range map[string]string{
+		"conf.d/20-mirage.conf": filepath.Join("..", "profiles", "mirage.conf"),
+		"linked":                "shared",
+	} {
+		if err := os.Symlink(target, filepath.Join(root, filepath.FromSlash(name))); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	assertUnincludedFiles(t, service, "profiles/dunlin.conf")
+}
+
 // readRecordingFileSystem は、中身を読んだファイルのパスを残す。
 type readRecordingFileSystem struct {
 	storage.FileSystem

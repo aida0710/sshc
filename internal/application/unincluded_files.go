@@ -13,9 +13,12 @@ import (
 // ~/.ssh を読む深さ（keys の maxScanDepth）と同じで、いちばん深いグループのフォルダも入る。
 const maxUnincludedFileFolderDepth = 8
 
-// UnincludedFiles は、設定ファイルとして開いて編集できるのに、~/.ssh/config からのどの Include も読まないファイルの、
-// ~/.ssh からの相対パスを並べて返す。Overview の Files は Include をたどったファイルだけなので、画面はこれが無いと、
-// 作っただけのファイルや、改名で Include から外れたファイルを開き直せない。
+// UnincludedFiles は、設定ファイルとして開いて編集できるのに、~/.ssh/config から sshc がたどった Include の連鎖に
+// 入っていないファイルの、~/.ssh からの相対パスを並べて返す。Overview の Files は Include をたどったファイルだけなので、
+// 画面はこれが無いと、作っただけのファイルや、改名で Include から外れたファイルを開き直せない。
+//
+// OpenSSH が読まないとは言い切れない。%h のように sshc が展開できない Include は、読むファイルが決まらず、シンボリックリンクの
+// 設定ファイルは sshc が中身を読まないので、その中の Include もたどれない。それだけが読むファイルは、ここに入る。
 //
 // 名前が .conf で終わるファイルだけを返す。作成ではほかの名前も使えるが、ほかの名前が設定か鍵かは中身を読まないと
 // 分からず、この一覧のために鍵やメモの中身を読むことになる。
@@ -26,7 +29,7 @@ func (s *Service) UnincludedFiles() ([]string, error) {
 	}
 	root := s.workspace.Root()
 	paths := []string{}
-	for _, absolute := range s.unincludedConfPaths(includedFiles(graph), root, maxUnincludedFileFolderDepth) {
+	for _, absolute := range s.unincludedConfPaths(s.includedFiles(graph), root, maxUnincludedFileFolderDepth) {
 		// .conf の名前で置いた鍵と、読めないファイルは、選んでも開けない。
 		if _, exists, err := s.readConfigurationFile(absolute); err != nil || !exists {
 			continue
@@ -43,10 +46,17 @@ func (s *Service) UnincludedFiles() ([]string, error) {
 
 // includedFiles は、graph の Include の連鎖に入っているファイルの集まりである。Windows では Include に書いた大文字と
 // 小文字が実際の名前と違うことがあるので、パスではなく nativepath.Identity で引く。
-func includedFiles(graph *config.Graph) map[string]bool {
+//
+// シンボリックリンクを通る Include では、リンク先のファイルも入れる。graph にはリンクを通ったパスだけが入るので、
+// フォルダを降りて見つけた実体のパスでは引けず、OpenSSH が読むファイルを読まれないものとして扱ってしまう。
+func (s *Service) includedFiles(graph *config.Graph) map[string]bool {
 	included := make(map[string]bool, len(graph.Order))
 	for _, path := range graph.Order {
 		included[nativepath.Identity(path)] = true
+		// まだ無い ~/.ssh/config や、先の無いリンクには、足すファイルが無い。
+		if target, err := s.workspace.FileSystem().EvalSymlinks(path); err == nil {
+			included[nativepath.Identity(target)] = true
+		}
 	}
 	return included
 }

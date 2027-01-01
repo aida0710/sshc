@@ -24,7 +24,7 @@ The editor shows loaded files and their Include relationships. A changed file is
 
 **Create file** in the heading creates a new configuration file inside `~/.ssh`. A path such as `conf.d/30-lab.conf` also creates the directories that do not exist yet. To have OpenSSH read it, reference it from an `Include` in `~/.ssh/config`.
 
-Files that no `Include` reads are listed under **Files not included** in the file list, and open for editing like any other configuration file. Only files whose names end in `.conf` are listed.
+Files that no `Include` reads are listed under **Files not included** in the file list, and open for editing like any other configuration file. Only files whose names end in `.conf` are listed. When sshc cannot follow an `Include`, such as one with `%h` in its path, a file that OpenSSH does read can appear here too. Check your `Include` lines before you rename or delete it.
 
 The "…" menu in the heading of an open file offers:
 

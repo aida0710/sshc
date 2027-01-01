@@ -230,7 +230,7 @@ func (s *Service) presentGroupDirectories() ([]string, error) {
 func (s *Service) unreachedConnectionFiles(graph *config.Graph) []Notice {
 	root := s.workspace.Root()
 	var notices []Notice
-	for _, path := range s.unincludedConfPaths(includedFiles(graph), filepath.Join(root, ConnectionsDirectory), MaxGroupSegments) {
+	for _, path := range s.unincludedConfPaths(s.includedFiles(graph), filepath.Join(root, ConnectionsDirectory), MaxGroupSegments) {
 		notices = appendNotice(notices, Notice{
 			Code: NoticeGroupFileUnreached,
 			Path: NewFileRef(root, path).Path,
