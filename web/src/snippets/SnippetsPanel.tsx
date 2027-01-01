@@ -27,6 +27,7 @@ import { usePolling } from "../ui/usePolling";
 import { useRequestGeneration } from "../ui/useRequestGeneration";
 import { useToast } from "../ui/useToast";
 import { describeSnippetFailure } from "./snippetFailure";
+import { inputsOfVariables } from "./snippetInputs";
 import { variablesFor } from "./snippetVariables";
 import { useSnippetInputCheck } from "./useSnippetInputCheck";
 import { hasSteps, templateText } from "./snippetKind";
@@ -144,6 +145,8 @@ export function SnippetsPanel({
   const { inputErrors, stopForInputs } = useSnippetInputCheck({ snippetId: selected ?? "", variables: draftVariables, inputs, containerRef: detailPane });
   // savedVariables は、確認と割り当てに使う保存済みのスニペットの変数のうち、編集欄に値の欄があるものである。
   const savedVariables = (current?.variables ?? []).filter((saved) => draftVariables.some((shown) => shown.name === saved.name));
+  // sentInputs は、エンジンへ送る変数の値である。コマンドから消して保存した変数の値は、知らない変数として断られるので除く。
+  const sentInputs = inputsOfVariables([...(current?.variables ?? []), ...draftVariables], inputs);
   const draftChanged = JSON.stringify(draft) !== JSON.stringify(draftOf(current));
   function discardDraft() {
     setDraft(draftOf(current));
@@ -284,6 +287,7 @@ export function SnippetsPanel({
   async function save() {
     await perform("save", async () => {
       const staysHere = watchStaying();
+      const stillOpened = openedGeneration.observe();
       const value = { ...draft, name: draft.name.trim(), variables: draftVariables };
       const saved =
         selected === null
@@ -292,8 +296,18 @@ export function SnippetsPanel({
       await reload();
       showToast(t("draft.saved"), { tone: "success" });
       if (!staysHere()) return;
-      openSnippet(saved);
-      // 新しいスニペットは、いまの項目を保存したものに替える。下書きは保存したので、破棄を確かめない。
+      if (!stillOpened()) {
+        // 待つあいだに離れて戻ったときは、保存する前の内容を開いているので、開き直す。
+        if (selected !== null) openSnippet(saved);
+        return;
+      }
+      // 開いているものは替わらないので、変数の値、ジョブ、選んだ接続先は残す。待つあいだに入力した変更も残す。
+      setDraft((latest) => (latest === draft ? draftOf(saved) : latest));
+      // 保存で更新日時が変わると、保存する前の確認では実行できない。
+      forgetPreview();
+      if (selected !== null) return;
+      setOpened({ kind: "saved", id: saved.id });
+      // 新しいスニペットは、いまの項目を保存したものに替える。開いているものは同じなので、破棄を確かめない。
       onNavigationBlockerChange?.(null);
       onNavigateLocation(snippetLocation({ kind: "saved", id: saved.id }), { replace: true });
     });
@@ -305,7 +319,7 @@ export function SnippetsPanel({
     if (stopForInputs(savedVariables)) return;
     setJob(null);
     const isCurrent = previewGeneration.begin();
-    await perform("preview", () => snippetsApi.preview(selected, targets, inputs), {
+    await perform("preview", () => snippetsApi.preview(selected, targets, sentInputs), {
       apply: (shown) => {
         if (isCurrent()) setPreview(shown);
       },
@@ -315,7 +329,7 @@ export function SnippetsPanel({
   async function run() {
     if (preview === null) return;
     const stillOpened = openedGeneration.observe();
-    await perform("run", () => snippetsApi.start(preview, targets, inputs), {
+    await perform("run", () => snippetsApi.start(preview, targets, sentInputs), {
       apply: (started) => {
         if (!stillOpened()) return;
         setJob(started);
@@ -372,7 +386,7 @@ export function SnippetsPanel({
       await snippetsApi.setStartup(
         startupAlias,
         snippetId,
-        snippetId === "" ? {} : inputs,
+        snippetId === "" ? {} : sentInputs,
       );
       await reload();
     });

@@ -4,11 +4,13 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { ToastProvider } from "../ui/ToastProvider";
 import { withRoute } from "../testing/withRoute";
 import { SnippetsPanel as SnippetsPanelPage } from "./SnippetsPanel";
-import { snippetsApi, type Preview, type Snippet } from "./api";
+import { snippetsApi, type Job, type Preview, type Snippet } from "./api";
 
 const SnippetsPanel = withRoute(SnippetsPanelPage);
 
-vi.mock("./api", () => ({ snippetsApi: { library: vi.fn(), create: vi.fn(), preview: vi.fn() } }));
+vi.mock("./api", () => ({
+  snippetsApi: { library: vi.fn(), create: vi.fn(), update: vi.fn(), preview: vi.fn(), start: vi.fn(), job: vi.fn() },
+}));
 
 const savedAt = { createdAt: "2026-10-01T00:00:00Z", updatedAt: "2026-10-01T00:00:00Z" };
 const checkDisk: Snippet = { id: "one", name: "Check disk", description: "", command: "df -h", variables: [], ...savedAt };
@@ -18,7 +20,10 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/snippets");
   vi.mocked(snippetsApi.library).mockReset();
   vi.mocked(snippetsApi.create).mockReset();
+  vi.mocked(snippetsApi.update).mockReset();
   vi.mocked(snippetsApi.preview).mockReset();
+  vi.mocked(snippetsApi.start).mockReset();
+  vi.mocked(snippetsApi.job).mockReset().mockImplementation(() => new Promise<Job>(() => undefined));
 });
 
 it("says the library is loading instead of showing an empty list", async () => {
@@ -172,4 +177,112 @@ it("leaves the person where they went while a new snippet was being saved", asyn
   expect(await screen.findByText("Saved your changes.")).toBeInTheDocument();
   expect(window.location.search).toBe("?snippet=one");
   expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue(checkDisk.name);
+});
+
+const tailLog: Snippet = {
+  id: "tail", name: "Tail", description: "", command: "tail {{path}}",
+  variables: [{ name: "path", type: "string", required: true }], ...savedAt,
+};
+
+// holdUpdate は、保存の応答を止めておく。返す関数で応答する。応答したあとの一覧は、保存したものに替わる。
+function holdUpdate(saved: Snippet): () => void {
+  let answer: () => void = () => undefined;
+  vi.mocked(snippetsApi.update).mockImplementation(() => new Promise<Snippet>((resolve) => {
+    answer = () => {
+      vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [saved], startup: [] });
+      resolve(saved);
+    };
+  }));
+  return () => answer();
+}
+
+it("保存しても、入力した変数の値、実行中のジョブ、自動実行に選んだ接続先を残す", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [tailLog], startup: [] });
+  vi.mocked(snippetsApi.preview).mockResolvedValue({ targets: [] } as unknown as Preview);
+  vi.mocked(snippetsApi.start).mockResolvedValue({
+    id: "job", status: "running", startedAt: savedAt.createdAt,
+    results: [{ targetId: "r100", alias: "r100", status: "running", stdout: "first output" }],
+  });
+  const answer = holdUpdate({ ...tailLog, description: "App log" });
+  const user = userEvent.setup();
+  render(<ToastProvider><SnippetsPanel aliases={["r100", "pelican"]} /></ToastProvider>);
+  await user.click(await screen.findByRole("button", { name: /Tail/ }));
+  await user.type(screen.getByRole("textbox", { name: "path · Value" }), "app.log");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Host for the startup snippet" }), "pelican");
+  await user.click(screen.getByRole("checkbox", { name: "r100" }));
+  await user.click(screen.getByRole("button", { name: "Preview execution" }));
+  await user.click(await screen.findByRole("button", { name: "Run on these hosts" }));
+  expect(await screen.findByText("first output")).toBeInTheDocument();
+
+  await user.type(screen.getByRole("textbox", { name: "Description" }), "App log");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await act(async () => answer());
+
+  expect(await screen.findByText("Saved your changes.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "path · Value" })).toHaveValue("app.log");
+  expect(screen.getByText("first output")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+  expect(screen.getByRole("combobox", { name: "Host for the startup snippet" })).toHaveValue("pelican");
+});
+
+it("保存の応答を待つあいだに入力した変更は、保存のあとも未保存の変更として残す", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [checkDisk], startup: [] });
+  const answer = holdUpdate({ ...checkDisk, description: "Root" });
+  const user = userEvent.setup();
+  render(<ToastProvider><SnippetsPanel aliases={["r100"]} /></ToastProvider>);
+  await user.click(await screen.findByRole("button", { name: /Check disk/ }));
+  const description = screen.getByRole("textbox", { name: "Description" });
+  await user.type(description, "Root");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  await user.type(description, " volume");
+  await act(async () => answer());
+
+  expect(await screen.findByText("Saved your changes.")).toBeInTheDocument();
+  expect(description).toHaveValue("Root volume");
+  expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+});
+
+it("新しいスニペットの保存を待つあいだに入力した変更は残り、ほかを開く前に破棄を確かめる", async () => {
+  let answer: () => void = () => undefined;
+  vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [checkDisk], startup: [] });
+  vi.mocked(snippetsApi.create).mockImplementation(() => new Promise<Snippet>((resolve) => {
+    answer = () => {
+      vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [checkDisk, restartWeb], startup: [] });
+      resolve(restartWeb);
+    };
+  }));
+  const user = userEvent.setup();
+  render(<ToastProvider><SnippetsPanel aliases={["r100"]} /></ToastProvider>);
+  await user.click(await screen.findByRole("button", { name: "Add snippet" }));
+  await user.type(screen.getByRole("textbox", { name: "Name" }), restartWeb.name);
+  await user.type(screen.getByRole("textbox", { name: "Command" }), restartWeb.command);
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  await user.type(screen.getByRole("textbox", { name: "Description" }), "After a deploy");
+  await act(async () => answer());
+
+  expect(await screen.findByText("Saved your changes.")).toBeInTheDocument();
+  expect(window.location.search).toBe("?snippet=two");
+  expect(screen.getByRole("textbox", { name: "Description" })).toHaveValue("After a deploy");
+  await user.click(screen.getByRole("button", { name: /Check disk/ }));
+  expect(screen.getByRole("dialog", { name: "Discard unsaved changes?" })).toBeVisible();
+});
+
+it("コマンドから消して保存した変数の値は、確認に送らない", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [tailLog], startup: [] });
+  vi.mocked(snippetsApi.preview).mockResolvedValue({ targets: [] } as unknown as Preview);
+  const answer = holdUpdate({ ...tailLog, command: "uptime", variables: [] });
+  const user = userEvent.setup();
+  render(<ToastProvider><SnippetsPanel aliases={["r100"]} /></ToastProvider>);
+  await user.click(await screen.findByRole("button", { name: /Tail/ }));
+  await user.type(screen.getByRole("textbox", { name: "path · Value" }), "app.log");
+  fireEvent.change(screen.getByRole("textbox", { name: "Command" }), { target: { value: "uptime" } });
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await act(async () => answer());
+
+  await user.click(screen.getByRole("checkbox", { name: "r100" }));
+  await user.click(screen.getByRole("button", { name: "Preview execution" }));
+  expect(snippetsApi.preview).toHaveBeenCalledWith("tail", ["r100"], {});
 });
