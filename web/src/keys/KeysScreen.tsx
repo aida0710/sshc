@@ -157,7 +157,7 @@ export function KeysScreen({
     agentForm,
     storedPassphraseForm,
   });
-  const { pendingTrash, setPendingTrash, trashMembers, moveToTrash, restore, purge } = useKeyTrash({
+  const { pendingTrash, setPendingTrash, cancelTrash, trashMembers, moveToTrash, restore, purge } = useKeyTrash({
     api,
     inventory,
     refresh,
@@ -401,8 +401,8 @@ export function KeysScreen({
           {keyAttention === 0 ? null : <SummaryStat label={t("keys.metricAttention")} value={keyAttention} attention />}
         </SummaryStats>
       )}
-      {/* 行の下に開いたフォームの失敗は、そのフォームの中に出す。 */}
-      {failure !== "" && formItem === null && <KeyOperationFailure failure={failure} />}
+      {/* 行の下に開いたフォームの失敗はそのフォームの中に、ゴミ箱へ移動できなかった理由は確認のダイアログの中に出す。 */}
+      {failure !== "" && formItem === null && pendingTrash === null && <KeyOperationFailure failure={failure} />}
 
       {creating ? (
         <KeyGenerationSection
@@ -495,7 +495,7 @@ export function KeysScreen({
         members={pendingTrash === null ? [] : trashMembers(pendingTrash)}
         error={failure}
         onConfirm={moveToTrash}
-        onCancel={() => setPendingTrash(null)}
+        onCancel={cancelTrash}
       />
 
       <KeyInventoryProblems inventory={inventory} />

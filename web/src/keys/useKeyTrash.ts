@@ -28,6 +28,12 @@ export function useKeyTrash({ api, inventory, refresh, runKeyOperation, clearFai
     return inventory.items.filter((candidate) => candidate.fingerprint === item.fingerprint);
   }
 
+  // cancelTrash は、移動できなかった理由も消す。消さないと、確認のダイアログに出していた理由が後ろのページに出る。
+  function cancelTrash() {
+    clearFailure();
+    setPendingTrash(null);
+  }
+
   async function moveToTrash(keyId: string) {
     const path = pendingTrash?.relativePath ?? keyId;
     await runKeyOperation(async () => {
@@ -73,5 +79,5 @@ export function useKeyTrash({ api, inventory, refresh, runKeyOperation, clearFai
     return true;
   }
 
-  return { pendingTrash, setPendingTrash, trashMembers, moveToTrash, restore, purge };
+  return { pendingTrash, setPendingTrash, cancelTrash, trashMembers, moveToTrash, restore, purge };
 }

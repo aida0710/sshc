@@ -1336,7 +1336,7 @@ describe("KeysScreen", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/conf\.d\/broken\.conf.*7/);
   });
 
-  it("says why a key could not be moved to the trash", async () => {
+  it("says why a key could not be moved to the trash in the confirmation alone, and takes that down when it is cancelled", async () => {
     render(<KeysScreen api={buildApi({ trash: vi.fn().mockRejectedValue(new ApiError("name_conflict", 409, null)) })} />);
     const actions = await openKeyActions(await screen.findByRole("row", { name: /id_work\b/ }));
     await userEvent.click(within(actions).getByRole("menuitem", { name: "Move to trash" }));
@@ -1344,6 +1344,11 @@ describe("KeysScreen", () => {
     await userEvent.click(within(confirmation).getByRole("button", { name: /trash/i }));
 
     expect(await within(confirmation).findByText(/files that move together have the same name/)).toBeInTheDocument();
+    expect(screen.getAllByText(/files that move together have the same name/)).toHaveLength(1);
+
+    await userEvent.click(within(confirmation).getByRole("button", { name: "Keep it" }));
+
+    expect(screen.queryByText(/files that move together have the same name/)).not.toBeInTheDocument();
   });
 
   it("offers no relocation for half of a key pair", async () => {
