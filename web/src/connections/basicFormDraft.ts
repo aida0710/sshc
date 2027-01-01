@@ -262,16 +262,17 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
     ? []
     : namedKeyPassphrase.uses.filter((subject) => subject !== selectedPrivateKey.relativePath);
 
-  const hostError = hostName.inherit
+  // 誤りを見るのは、今回書く値だけにする。sshc エンジンも要求に入れた欄だけを確かめる。触っていない値（「%h」を含む
+  // HostName や、2回書いてある項目など）まで見ると、この欄では直せない値のために、ほかの欄も保存できなくなる。
+  const hostError = hostNameChange?.action !== "set"
     ? ""
-    : hostName.value === ""
+    : hostNameChange.value === ""
       ? t("conn.createHostRequired")
-      : isValidHostName(hostName.value)
+      : isValidHostName(hostNameChange.value)
         ? ""
         : t("conn.createHostInvalid");
-  const userError = user.value !== "" && /[\s\p{Cc}]/u.test(user.value) ? t("conn.createUserInvalid") : "";
-  const parsedPort = Number(port.value);
-  const portError = port.inherit || (/^\d+$/.test(port.value) && parsedPort >= 1 && parsedPort <= 65535)
+  const userError = userChange?.action === "set" && /[\s\p{Cc}]/u.test(userChange.value) ? t("conn.createUserInvalid") : "";
+  const portError = portChange?.action !== "set" || (/^\d+$/.test(port.value) && portChange.value >= 1 && portChange.value <= 65535)
     ? ""
     : t("conn.createPortInvalid");
 

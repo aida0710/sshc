@@ -886,6 +886,53 @@ describe("ConnectionBasicForm", () => {
     expect(screen.getByText(/custom IdentityFile path/i)).toBeInTheDocument();
   });
 
+  it.each<{ written: string; fields: HostDetail["form"]["fields"] }>([
+    {
+      written: "a host name with %h and a user with a space",
+      fields: [
+        { line: 2, keyword: "HostName", values: ["%h.example"], category: "basic", editable: true },
+        { line: 3, keyword: "User", values: ["build bot"], category: "basic", editable: true },
+      ],
+    },
+    {
+      written: "a host name written twice",
+      fields: [
+        { line: 2, keyword: "HostName", values: ["one.example"], category: "basic", editable: true },
+        { line: 3, keyword: "HostName", values: ["two.example"], category: "basic", editable: true, duplicate: true },
+      ],
+    },
+  ])("saves another field of a connection with $written, and finds no fault with what was not touched", async ({ fields }) => {
+    const user = userEvent.setup();
+    const detail = buildDetail(fields);
+    const harness = renderForm({ detail });
+    await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
+    expect(screen.queryByText(/Enter a DNS name/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/User cannot contain/)).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Port"), "2222");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(harness.onSave).toHaveBeenCalledWith({
+      identity: detail.form.entry.identity,
+      base: detail.file.contents,
+      port: { action: "set", value: 2222 },
+      password: { kind: "unchanged" },
+      keyPassphrase: { kind: "unchanged" },
+      totp: { kind: "unchanged" },
+    });
+  });
+
+  it("refuses a host name typed over one with %h when it cannot be one", async () => {
+    const user = userEvent.setup();
+    renderForm({ detail: buildDetail([{ line: 2, keyword: "HostName", values: ["%h.example"], category: "basic", editable: true }]) });
+    await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
+
+    await user.type(screen.getByLabelText("Host name or IP address"), " backup");
+
+    expect(screen.getByText(/Enter a DNS name/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
   it("clears a rejected password but preserves the connection draft", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn().mockRejectedValue(new Error("conflict"));
