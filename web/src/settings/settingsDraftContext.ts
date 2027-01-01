@@ -4,9 +4,11 @@ import { withInterface, type InterfaceChange } from "./presetInterface";
 
 // 設定の画面の下書き。どのページも、変更をここに置き、［保存］でまとめて適用する（ユーザーが選んだ形、2026-11-25）。
 
-// DraftPart は、設定とは別の宛先に保存する下書き（ショートカットとキーバーの並び）。
+// DraftPart は、設定とは別の宛先に保存する下書き（ショートカット、キーバーの並び、ユーザーが作った配色）。
 export type DraftPart = {
   dirty: boolean;
+  // heldOnLock は、ロックのあいだ、この下書きを持つ部品が自分で残すか（useDraftHeldOnLock）。
+  heldOnLock?: boolean;
   // saveBeforeSettings は、設定が id で指すもの（ユーザーが作った配色）を、設定より先に保存する。あとに保存すると、
   // 設定だけが保存できたときに、設定が無いものを指したまま残る。
   saveBeforeSettings?: () => Promise<void>;
@@ -81,16 +83,17 @@ export function useDraftPart(part: DraftPart): void {
   const { setPart } = useSettingsDraft();
   const latest = useRef(part);
   latest.current = part;
-  const { dirty } = part;
+  const { dirty, heldOnLock = false } = part;
   useEffect(() => {
     setPart(id, {
       dirty,
+      heldOnLock,
       saveBeforeSettings: async () => { await latest.current.saveBeforeSettings?.(); },
       save: () => latest.current.save(),
       discard: () => latest.current.discard(),
     });
     return () => setPart(id, null);
-  }, [dirty, id, setPart]);
+  }, [dirty, heldOnLock, id, setPart]);
 }
 
 // useDescribeFailure は、保存できなかった理由のうち、自分の項目のものを文にする関数を伝える。

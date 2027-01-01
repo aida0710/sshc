@@ -50,10 +50,11 @@ export function SettingsDraftProvider({ library, pagePath, onNavigationBlockerCh
   const document = useMemo(() => stored === null ? null : withEdits(stored, edits), [stored, edits]);
   const inputInvalid = problems.size > 0;
   const problemOutOfSight = [...problems.values()].find((candidate) => candidate.outOfSight)?.text ?? "";
-  // ショートカットなどの宛先の下書きと、まだ設定にならない入力は、それを出している欄が持つので、ロックすると残らない。
-  const changesInFields = inputInvalid || [...parts.values()].some((part) => part.dirty);
-  const dirty = changed.length > 0 || changesInFields;
-  useDraftHeldOnLock(draftName, dirty ? edits : null, changesInFields ? "changes" : "nothing");
+  // ショートカットなどの宛先の下書きと、まだ設定にならない入力は、それを出している欄が持つので、欄が自分で残すもの
+  // （heldOnLock）のほかは、ロックすると残らない。
+  const lostOnLock = inputInvalid || [...parts.values()].some((part) => part.dirty && part.heldOnLock !== true);
+  const dirty = changed.length > 0 || inputInvalid || [...parts.values()].some((part) => part.dirty);
+  useDraftHeldOnLock(draftName, dirty ? edits : null, lostOnLock ? "changes" : "nothing");
 
   const discard = useCallback(() => {
     setEdits(noEdits);
