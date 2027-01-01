@@ -46,6 +46,10 @@ const locallyExplainedSyncFailures = [
   "sync_ignore_invalid",
 ] as const;
 
+// 画面は、次に送る変更を読めない理由を、診断コードと一緒に送信のボタンの下へ出し続ける。定期の読み直しのたびに、閉じた共通の
+// 知らせを出し直さない。
+const pushDraftExplainedFailures = [...unattendedRequest.locallyHandledCodes, "sync_internal_failed"] as const;
+
 const SYNC_FORCE_PUSH_ACTION_KIND = "sync.force_push";
 const SYNC_FORCE_PUSH_TARGET = "remote-workspace";
 
@@ -175,7 +179,9 @@ export function createSyncApi(base: string, reads?: ReadScope): SyncApi {
       );
     },
     async syncPushDraft() {
-      return validateSyncPushDraft(await apiClient.read(`${base}/sync/push`, { ...readOptions(reads), ...unattendedRequest }));
+      return validateSyncPushDraft(
+        await apiClient.read(`${base}/sync/push`, { ...readOptions(reads), locallyHandledCodes: pushDraftExplainedFailures }),
+      );
     },
     async pushSnapshot(message) {
       return validatePushResponse(

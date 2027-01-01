@@ -1464,6 +1464,55 @@ describe("SyncPanel", () => {
     expect(screen.getByRole("alert")).not.toHaveTextContent(/snapshot/i);
   });
 
+  describe("when a local file keeps the next push from being read", () => {
+    const refused = new ApiError("sync_local_file_too_large", 409, {
+      code: "sync_local_file_too_large",
+      message: "request rejected",
+      path: "backups/connections.tar",
+    });
+    const readable = {
+      message: "Update config",
+      added: 0,
+      modified: 1,
+      removed: 0,
+      paths: { added: [], modified: ["config"], removed: [] },
+    };
+
+    it("names the file by the push button, and lets it push once the file is excluded", async () => {
+      const syncPushDraft = vi.fn().mockRejectedValueOnce(refused).mockResolvedValue(readable);
+      render(<SyncPanel api={buildApi(configured, nothingToDo, { syncPushDraft })} />);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("~/.ssh/backups/connections.tar is larger than 1 MiB");
+      const push = screen.getByRole("button", { name: "Push the client's settings" });
+      expect(push).toBeDisabled();
+
+      await userEvent.click(screen.getByText("Files to sync"));
+      await userEvent.click(await screen.findByRole("checkbox", { name: "config" }));
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(push).toBeEnabled());
+      expect(screen.queryByText(/is larger than 1 MiB/)).toBeNull();
+    });
+
+    it("keeps the same notice while the polling fails for the same reason", async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      try {
+        const syncPushDraft = vi.fn().mockRejectedValue(refused);
+        render(<SyncPanel api={buildApi(configured, nothingToDo, { syncPushDraft })} />);
+        const notice = await screen.findByRole("alert");
+
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(30_000);
+        });
+
+        expect(syncPushDraft).toHaveBeenCalledTimes(2);
+        expect(screen.getByRole("alert")).toBe(notice);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   describe("別のマシンが先に送信していて止まったときの、次に押すボタンの案内", () => {
     function remoteMovedApi(status: SyncStatus, operation: "pushSnapshot" | "pullSnapshot") {
       return buildApi(status, nothingToDo, { [operation]: vi.fn().mockRejectedValue(new ApiError("sync_remote_moved", 409, null)) });

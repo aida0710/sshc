@@ -34,7 +34,6 @@ import { SyncTransferCard } from "./SyncTransferCard";
 import { SyncUnlockCard } from "./SyncUnlockCard";
 import { syncAutoRemoteMovedKeys, syncRemoteDivergedKeys, syncRemoteMovedKeys } from "./syncMessageKeys";
 import { remoteHeadStoppedSync } from "./syncOverviewActions";
-import { syncPathRefusals, syncRefusals } from "./syncRefusals";
 
 // Setting the shared key needs the vault open; everything else is sync.
 export type SyncPanelApi = SyncApi & Pick<VaultApi, "unlockVault">;
@@ -90,6 +89,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
     selectedHistoryKey,
     bucketHistoryExpanded,
     pushDraft,
+    pushDraftFailure,
     pushMessage,
     refreshBucket,
     refreshHistory,
@@ -105,7 +105,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
   const [historyDiff, setHistoryDiff] = useState<SyncHistoryDiff | null>(null);
   const [forcePushOpen, setForcePushOpen] = useState(false);
   const [directionOpen, setDirectionOpen] = useState(false);
-  const operation = useSyncOperation(t, syncRefusals, syncPathRefusals);
+  const operation = useSyncOperation(t);
   const {
     resultView,
     currentFailure,
@@ -483,6 +483,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
           status={status}
           busy={busy}
           pushDraft={pushDraft}
+          pushDraftFailure={pushDraftFailure}
           pushMessage={pushMessage}
           failure={failureAt("transfer")}
           onMessageChange={editPushMessage}

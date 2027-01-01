@@ -3078,6 +3078,7 @@ export const ja = {
   "sync.autoNow.push": "今すぐ送信",
   "sync.autoNowFailed": "同期の確認を実行できませんでした。",
   "sync.transferHeading": "送信",
+  "sync.pushDraftFailed": "送信する変更を確認できませんでした。",
   "sync.transferHint.both": "コミットメッセージを付けて、{shownMachine}の内容を送信します。",
   "sync.transferHint.push":
     "{shownMachine}の内容を送信します。リモートの内容は{shownMachine}へ適用しません。",

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { apiClient } from "./client";
+import { apiClient, whenRequestFailed } from "./client";
 import { syncApi } from "./sync";
 import { sentJson } from "../testing/requests";
 
@@ -18,6 +18,7 @@ beforeEach(() => {
 
 afterEach(() => {
   apiClient.clear();
+  whenRequestFailed(null);
   vi.unstubAllGlobals();
 });
 
@@ -375,4 +376,14 @@ describe("syncApi.setSyncKey", () => {
       confirmHistoryLoss: true,
     });
   });
+});
+
+it("leaves the reason the next push cannot be read to the sync screen, which keeps showing it", async () => {
+  const reported = vi.fn();
+  whenRequestFailed(reported);
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ code: "sync_internal_failed", message: "request rejected" }, 500)));
+
+  await expect(syncApi.syncPushDraft()).rejects.toMatchObject({ code: "sync_internal_failed" });
+
+  expect(reported).not.toHaveBeenCalled();
 });

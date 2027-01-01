@@ -3088,6 +3088,7 @@ export const en = {
   "sync.autoNow.push": "Send now",
   "sync.autoNowFailed": "The sync check could not be run.",
   "sync.transferHeading": "Send",
+  "sync.pushDraftFailed": "The changes to send could not be checked.",
   "sync.transferHint.both": "Push {shownMachine}'s settings with a commit message.",
   "sync.transferHint.push":
     "Push {shownMachine}'s settings. Remote content is not applied to {shownMachine}.",
