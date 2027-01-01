@@ -64,6 +64,8 @@ type fakeBucket struct {
 	bucketMissing bool
 	// vanishesBeforeGet は、HEADと一覧には出るのに、GETするまでに消えるオブジェクトのキー。
 	vanishesBeforeGet string
+	// losesResponseUnder は、次のPUTを保存したあとで応答だけを1回失う、キーの接頭辞。
+	losesResponseUnder string
 }
 
 type storedObject struct {
@@ -124,6 +126,14 @@ func (b *fakeBucket) failAfterNextConditionalPut() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.failAfterConditional = true
+}
+
+// loseNextPutResponse は、keyPrefix の下の次のPUTを保存し、応答だけを1回失う。SDKが同じ条件で
+// 送り直すと、自分の書き込みのせいで断られる。
+func (b *fakeBucket) loseNextPutResponse(keyPrefix string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.losesResponseUnder = keyPrefix
 }
 
 func (b *fakeBucket) restoreConditionalResponses() {
@@ -291,6 +301,11 @@ func (b *fakeBucket) handler() http.HandlerFunc {
 				etag = `"` + storage.Digest(body) + `"`
 			}
 			b.objects[key] = storedObject{body: body, etag: etag}
+			if b.losesResponseUnder != "" && strings.HasPrefix(key, b.losesResponseUnder) {
+				b.losesResponseUnder = ""
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
 			if b.failAfterConditional && (ifMatch != "" || ifNone != "") {
 				b.failAfterConditional = false
 				// Keep every automatic SDK retry ambiguous as well. The test

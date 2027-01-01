@@ -120,7 +120,9 @@ func (s *Service) replaceKey(ctx context.Context, oldKey, newKey string, confirm
 	if err := s.writeKeyRecovery(recovery); err != nil {
 		return err
 	}
-	newETag, err := binding.client.Put(ctx, objectKey, resealed, object.ETag, "")
+	newETag, err := putConditionally(ctx, binding.client, conditionalPut{
+		objectKey: objectKey, body: resealed, ifMatch: object.ETag,
+	})
 	if err != nil {
 		if errors.Is(err, objectstore.ErrPreconditionFailed) {
 			if cleanupErr := s.removeKeyRecovery(); cleanupErr != nil {
@@ -138,7 +140,9 @@ func (s *Service) replaceKey(ctx context.Context, oldKey, newKey string, confirm
 	rollback := func(cause error) error {
 		rollbackCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), keyRollbackTimeout)
 		defer cancel()
-		rollbackETag, rollbackErr := binding.client.Put(rollbackCtx, objectKey, object.Body, newETag, "")
+		rollbackETag, rollbackErr := putConditionally(rollbackCtx, binding.client, conditionalPut{
+			objectKey: objectKey, body: object.Body, ifMatch: newETag,
+		})
 		if rollbackErr != nil {
 			if errors.Is(rollbackErr, objectstore.ErrPreconditionFailed) {
 				rollbackErr = ErrRemoteMoved
