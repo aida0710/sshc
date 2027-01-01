@@ -376,6 +376,30 @@ func TestUpdateConnectionEndpointCommitsAndReturnsOnlySafeData(t *testing.T) {
 	}
 }
 
+// 接続先のあるファイルの全文を送るので、鍵の要求の上限（64 KiB）を超えるファイルの接続先も保存できる。
+func TestUpdateConnectionEndpointSavesAConnectionInALargeFile(t *testing.T) {
+	harness := newConnectionHTTPHarness(t, true)
+	const note = "# a note kept by hand\n"
+	contents := connectionHTTPConfig + strings.Repeat(note, maxKeyRequestBody/len(note)+1)
+	if err := os.WriteFile(filepath.Join(harness.root, "config"), []byte(contents), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	body := connectionUpdateBody(map[string]any{"kind": "unchanged"})
+	body["base"] = contents
+
+	response := harness.call(t, http.MethodPatch, "/api/v1/connections", body, true, true)
+	if response.Code != http.StatusOK {
+		t.Fatalf("update = %d, body %s", response.Code, response.Body.String())
+	}
+	updated, err := os.ReadFile(filepath.Join(harness.root, "config"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(updated), "\tUser deploy\n") {
+		t.Fatal("the saved file does not hold the new user")
+	}
+}
+
 func TestUpdateConnectionEndpointRequiresSessionAndCSRF(t *testing.T) {
 	harness := newConnectionHTTPHarness(t, true)
 	body := connectionUpdateBody(map[string]any{"kind": "unchanged"})

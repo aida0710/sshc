@@ -84,7 +84,8 @@ func (h ConnectionHandlers) Create(c *echo.Context) error {
 
 func (h ConnectionHandlers) Update(c *echo.Context) error {
 	var wire api.UpdateConnectionRequest
-	if err := decodeJSONWithin(c, maxKeyRequestBody, &wire); err != nil {
+	// base は接続先のあるファイルの全文なので、鍵の要求の上限（maxKeyRequestBody）では足りない。
+	if err := decodeJSON(c, &wire); err != nil {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
 	defer clear(wire.Password)
