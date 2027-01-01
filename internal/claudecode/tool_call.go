@@ -40,19 +40,25 @@ func describeToolCall(name string, rawInput json.RawMessage) ToolCall {
 		call.Plan = bounded(strings.TrimSpace(stringInput(input, "plan")), maximumTextBytes)
 	}
 	call.FileChange = describeFileChange(name, input)
-	switch {
-	case strings.HasPrefix(name, mcpToolPrefix):
+	if strings.HasPrefix(name, mcpToolPrefix) {
 		// MCP の道具は、入力のどの項目が何をするのかを知らないので、入力をすべて見せる。
 		call.Detail = bounded(indentedJSON(rawInput), maximumToolTextBytes)
+		return call
+	}
+	modifiers := modifierLines(input, summarized)
+	remaining := maximumToolTextBytes - len(modifiers)
+	switch {
 	case call.Summary != strings.TrimSpace(summarized):
 		// Summary の1行に収まらない値（いくつもの行のコマンド、長い場所）は、全体を見せる。書く場所がこの形の
-		// ときは、書く中身や差分より、どこに書くのかを先に見せる。
-		call.Detail = bounded(summarized, maximumToolTextBytes)
+		// ときは、書く中身や差分より、どこに書くのかを先に見せる。画面は、Detail が Summary の行で始まるかで、この形を
+		// 見分けるので（web/src/conversation/toolCallTarget.ts）、modifiers は後ろに置く。
+		call.Detail = joinParagraphs(bounded(summarized, remaining), modifiers)
 	case hasInput(input, "old_string") && hasInput(input, "new_string"):
-		call.Detail = bounded(replacementDiff(stringInput(input, "old_string"), stringInput(input, "new_string")), maximumToolTextBytes)
+		diff := replacementDiff(stringInput(input, "old_string"), stringInput(input, "new_string"))
+		call.Detail = modifierDiffLines(modifiers) + bounded(diff, remaining)
 		call.DetailKind = DetailDiff
 	default:
-		call.Detail = bounded(firstStringInput(input, contentInputs), maximumToolTextBytes)
+		call.Detail = joinParagraphs(modifiers, bounded(firstStringInput(input, contentInputs), remaining))
 	}
 	return call
 }
