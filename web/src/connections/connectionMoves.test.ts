@@ -32,7 +32,7 @@ describe("identityAfterBlockEdit", () => {
 
   it("is null when the block took a name that was there already or names no connection", () => {
     expect(identityAfterBlockEdit({ before, after: listing({ path: "config", alias: "db" }, { path: "config", alias: "db" }), edited })).toBeNull();
-    expect(identityAfterBlockEdit({ before, after: listing({ path: "", alias: "" }, { path: "config", alias: "db" }), edited })).toBeNull();
+    expect(identityAfterBlockEdit({ before, after: listing({ path: "config", alias: "" }, { path: "config", alias: "db" }), edited })).toBeNull();
   });
 
   it("is null when several connections appeared, rather than a guess", () => {
