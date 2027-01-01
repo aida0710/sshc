@@ -46,7 +46,7 @@ func (settings keepAliveSettings) replyLimit() time.Duration {
 	return settings.interval * time.Duration(keepAliveCount(settings.count))
 }
 
-// keepAliveLoop closes the transport after the configured number of missed replies.
+// keepAliveLoop は、keepalive を間隔ごとに送り、続けて設定の回数だけ相手から何も届かなければ、接続を閉じる。
 func keepAliveLoop(client *ssh.Client, settings keepAliveSettings) func() {
 	if settings.interval <= 0 {
 		return nil
@@ -57,24 +57,35 @@ func keepAliveLoop(client *ssh.Client, settings keepAliveSettings) func() {
 		defer ticker.Stop()
 		// unanswered は、続けて応答が無かった回の行である。応答が戻れば、切断の理由ではなくなるので捨てる。
 		var unanswered []string
+		// awaited は、応答を待っている keepalive である。応答が届くまで次を送らない。x/crypto/ssh は前の応答を待つあいだ
+		// 次を送らずに溜めるので、応答せずにデータだけを送り続ける相手では、待つ goroutine が間隔ごとに増えてしまう。
+		var awaited *keepAliveRequest
+		var sentAt time.Time
 		for {
 			select {
 			case <-settings.done:
 				return
 			case <-ticker.C:
 			}
-			started := settings.trace.now()
-			settings.trace.say(connectionlog.Full, "keepaliveを送信します。")
-			err := keepAliveReply(client, settings.interval, settings.done)
+			if awaited == nil {
+				sentAt = settings.trace.now()
+				settings.trace.say(connectionlog.Full, "keepaliveを送信します。")
+				awaited = sendKeepAlive(client)
+			}
+			ended, err := awaited.awaitPeer(settings.interval, settings.done)
+			waited := connectionlog.Elapsed(settings.trace.since(sentAt))
+			if ended {
+				awaited = nil
+			}
 			if err == nil {
-				settings.trace.say(connectionlog.Full, "keepaliveの応答を受信しました（%s）。", connectionlog.Elapsed(settings.trace.since(started)))
+				settings.describeLivingPeer(ended, waited)
 				unanswered = nil
 				continue
 			}
 			if errors.Is(err, context.Canceled) {
 				return
 			}
-			line := fmt.Sprintf("keepaliveの応答がありません（連続%d/%d回、%s）：%v", len(unanswered)+1, count, connectionlog.Elapsed(settings.trace.since(started)), err)
+			line := fmt.Sprintf("keepaliveの応答がありません（連続%d/%d回、%s）：%v", len(unanswered)+1, count, waited, err)
 			unanswered = append(unanswered, line)
 			if settings.closingTrace == nil {
 				settings.trace.say(connectionlog.Detailed, "%s", line)
@@ -94,6 +105,16 @@ func keepAliveLoop(client *ssh.Client, settings keepAliveSettings) func() {
 	}
 }
 
+// describeLivingPeer は、相手が生きていると分かった理由を接続ログに書く。answered は、keepalive の応答が届いたかで
+// ある。届いていなければ、ほかのデータが届いている。
+func (settings keepAliveSettings) describeLivingPeer(answered bool, waited time.Duration) {
+	if answered {
+		settings.trace.say(connectionlog.Full, "keepaliveの応答を受信しました（%s）。", waited)
+		return
+	}
+	settings.trace.say(connectionlog.Full, "keepaliveの応答を待っています（%s）。ほかのデータを受信しているため、接続を続けます。", waited)
+}
+
 // OpenSSH's default when ServerAliveCountMax is unset.
 const defaultKeepAliveCount = 3
 
@@ -104,22 +125,49 @@ func keepAliveCount(configured int) int {
 	return configured
 }
 
-// A negative SSH reply still proves the peer is alive. Only transport errors or
-// a missed deadline count as failure; a late reply must not block its goroutine.
-func keepAliveReply(client *ssh.Client, limit time.Duration, done <-chan struct{}) error {
-	answered := make(chan error, 1)
+// keepAliveRequest は、送った1回の keepalive である。
+type keepAliveRequest struct {
+	client *ssh.Client
+	// result は、応答が届くか輸送が終わると、その結果を1回だけ受け取れる。
+	result <-chan error
+}
+
+// sendKeepAlive は、keepalive を1回送り、応答を待たずに返す。断る応答も、相手が生きている印なので失敗にしない。
+func sendKeepAlive(client *ssh.Client) *keepAliveRequest {
+	// 待つのをやめたあとに届いた応答で、送った goroutine を止めないよう、1つ溜められるようにする。
+	result := make(chan error, 1)
 	go func() {
 		_, _, err := client.SendRequest("keepalive@openssh.com", true, nil)
-		answered <- err
+		result <- err
 	}()
+	return &keepAliveRequest{client: client, result: result}
+}
+
+// awaitPeer は、limit のうちに相手から何かが届くかを待つ。この keepalive の応答でなくても、届けば相手は生きている。
+// 大きいファイルの転送や長い出力のあいだは、応答が先に積まれたデータの後ろに並んで遅れる。OpenSSH の ssh も、何かを
+// 受け取るたびに、応答の無い回数を 0 に戻す。
+//
+// 何も届かなければ context.DeadlineExceeded を、done が先に閉じれば context.Canceled を返す。ended は、この keepalive の
+// 結果が出たかである。false なら応答をまだ待っていて、もう一度呼べる。
+func (request *keepAliveRequest) awaitPeer(limit time.Duration, done <-chan struct{}) (ended bool, err error) {
+	before := receivedBytes(request.client)
 	timer := time.NewTimer(limit)
 	defer timer.Stop()
 	select {
-	case err := <-answered:
-		return err
+	case err := <-request.result:
+		return true, err
 	case <-timer.C:
-		return context.DeadlineExceeded
+		if receivedBytes(request.client) != before {
+			return false, nil
+		}
+		return false, context.DeadlineExceeded
 	case <-done:
-		return context.Canceled
+		return false, context.Canceled
 	}
+}
+
+// checkPeer は、keepalive を1回送り、limit のうちに相手から何かが届くかを確かめる。返すエラーは awaitPeer と同じである。
+func checkPeer(client *ssh.Client, limit time.Duration, done <-chan struct{}) error {
+	_, err := sendKeepAlive(client).awaitPeer(limit, done)
+	return err
 }

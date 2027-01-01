@@ -19,8 +19,8 @@ async function backgroundImageURL(base: string, name: string): Promise<string> {
 }
 
 // BackgroundLibrary は、背景の画像を持つエンジンである。画像は、それを選んだ設定のエンジンのライブラリにある。
-// thisMachine は画面が読むプリセット（このマシンのもの）が選んだ画像、shownEngine は選んでいるリモートセッションの
-// エンジンの設定（接続ごとの見た目、Settings のページが編集しているプリセット）が選んだ画像である。
+// thisMachine はプリセット（画面が読むのも、Settings の Terminal のページが編集するのも、このマシンのもの）が選んだ
+// 画像、shownEngine は選んでいるリモートセッションのエンジンが持つ、接続ごとの見た目が選んだ画像である。
 export type BackgroundLibrary = "thisMachine" | "shownEngine";
 
 // useBackgroundImage は、library の背景の画像 name を描ける URL にする。

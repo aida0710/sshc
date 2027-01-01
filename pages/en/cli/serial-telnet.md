@@ -20,6 +20,8 @@ Telnet is plaintext and does not authenticate the server. Limit it to a trusted 
 
 Serial and Telnet support `utf-8`, `shift_jis`, `euc-jp`, and `iso-2022-jp`. SSH encoding is saved per connection.
 
+When you type a character that the encoding lacks, such as an emoji, sshc sends `〓` in its place. If the encoding has the same character under another code point, as for `〜` and `−`, sshc sends that one. Non-interactive automation does not replace characters; it fails with `write_failed`.
+
 ## Non-interactive automation
 
 ```sh

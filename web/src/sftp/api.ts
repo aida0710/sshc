@@ -104,6 +104,11 @@ const transferProblems = [
   "sftp_unsupported_entry",
 ];
 
+// runningTransferProblems は、転送の中身を送り受けする要求と、転送の状態をエンジンに伝える要求に渡す。通信が切れた
+// ことも、共通の知らせには出さない。再接続しているか、失敗したかは、転送の一覧に出る。一覧から行った操作が届かなかった
+// ことも、一覧に出す（useTransferControl）。
+const runningTransferProblems = [...transferProblems, ...unattendedRequest.locallyHandledCodes];
+
 export type StreamDownloadOptions = {
   signal?: AbortSignal;
   onChunk: (chunk: Uint8Array, total: number | null) => void | Promise<void>;
@@ -183,10 +188,10 @@ export function createSftpApi(base: string) {
       });
     },
     async updateTransfer(id: string, action: TransferJobAction, options: { transferredBytes?: number; totalBytes?: number; problem?: string; resetProgress?: boolean } = {}): Promise<TransferJob> {
-      return transferJob(await postJSON<unknown>(`${base}/sftp/transfers/${encodeURIComponent(id)}/actions`, { action, ...options }, { locallyHandledCodes: transferProblems }));
+      return transferJob(await postJSON<unknown>(`${base}/sftp/transfers/${encodeURIComponent(id)}/actions`, { action, ...options }, { locallyHandledCodes: runningTransferProblems }));
     },
     async checkpointDownload(id: string, offset: number, revision: string): Promise<TransferJob> {
-      return transferJob(await postJSON<unknown>(`${base}/sftp/transfers/${encodeURIComponent(id)}/download-checkpoint`, { offset, revision }, { locallyHandledCodes: transferProblems }));
+      return transferJob(await postJSON<unknown>(`${base}/sftp/transfers/${encodeURIComponent(id)}/download-checkpoint`, { offset, revision }, { locallyHandledCodes: runningTransferProblems }));
     },
     async list(alias: string, remotePath = "", { attempt, signal }: SFTPListOptions = {}): Promise<{ path: string; entries: RemoteEntry[] }> {
       const listing = remotePath === ""
@@ -289,7 +294,7 @@ export function createSftpApi(base: string) {
       return entry(await patchJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/entry`, { from, to }));
     },
     async startUpload({ alias, id, remotePath, size, sourceFingerprint, signal }: UploadStart): Promise<ResumableUpload> {
-      return resumableUpload(await sendJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/uploads/${encodeURIComponent(id)}`, { method: "POST", body: { path: remotePath, size, sourceFingerprint }, locallyHandledCodes: transferProblems, ...(signal === undefined ? {} : { signal }) }));
+      return resumableUpload(await sendJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/uploads/${encodeURIComponent(id)}`, { method: "POST", body: { path: remotePath, size, sourceFingerprint }, locallyHandledCodes: runningTransferProblems, ...(signal === undefined ? {} : { signal }) }));
     },
     async appendUpload({ alias, id, remotePath, offset, total, chunk, range, signal }: UploadChunk): Promise<ResumableUpload> {
       const rangeQuery = range ? `&range=true&length=${chunk.size}` : "";
@@ -299,15 +304,15 @@ export function createSftpApi(base: string) {
         headers: { "Content-Type": "application/octet-stream" },
         body: chunk,
         ...(signal === undefined ? {} : { signal }),
-      }, { locallyHandledCodes: transferProblems }));
+      }, { locallyHandledCodes: runningTransferProblems }));
     },
     async completeUpload({ alias, id, remotePath, size, expectedRevision, sourceFingerprint, signal }: UploadCompletion): Promise<void> {
-      await sendJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/uploads/${encodeURIComponent(id)}/complete`, { method: "POST", body: { path: remotePath, size, expectedRevision, sourceFingerprint }, locallyHandledCodes: transferProblems, ...(signal === undefined ? {} : { signal }) });
+      await sendJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/uploads/${encodeURIComponent(id)}/complete`, { method: "POST", body: { path: remotePath, size, expectedRevision, sourceFingerprint }, locallyHandledCodes: runningTransferProblems, ...(signal === undefined ? {} : { signal }) });
     },
     async cancelUpload({ alias, id, remotePath }: UploadTarget): Promise<void> {
       await apiClient.mutate<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/uploads/${encodeURIComponent(id)}?path=${encodeURIComponent(remotePath)}`, {
         method: "DELETE",
-      }, { locallyHandledCodes: transferProblems });
+      }, { locallyHandledCodes: runningTransferProblems });
     },
     // streamDownload を呼ぶ前に、ここから接続を1本取る。
     downloadConnections,
@@ -316,7 +321,7 @@ export function createSftpApi(base: string) {
     async streamDownload({ alias, jobId, remotePath, directory }: DownloadStream, options: StreamDownloadOptions): Promise<{ bytes: number; total: number | null }> {
       const endpoint = `${pathFor(alias, directory ? "archive" : "download", remotePath)}&jobId=${encodeURIComponent(jobId)}${directory ? "" : "&relay=true"}`;
       const response = await apiClient.readResponse(endpoint, {
-        locallyHandledCodes: transferProblems, ...(options.signal === undefined ? {} : { signal: options.signal }),
+        locallyHandledCodes: runningTransferProblems, ...(options.signal === undefined ? {} : { signal: options.signal }),
       });
       const length = response.headers.get("Content-Length");
       const total = length !== null && Number.isFinite(Number(length)) && Number(length) >= 0 ? Number(length) : null;

@@ -111,6 +111,13 @@ describe("useTerminalConversation", () => {
     expect(chat.notices).toHaveLength(1);
   });
 
+  it("質問がターミナルの画面に無いときに選択肢を押すと、回答を送信できなかったと知らせ、ターミナルで回答してもらう", async () => {
+    const chat = renderConversation("", "", { programStatus: { state: "blocked", kind: "question", app: "claude-code", version: 1, changedAt: "2026-12-08T09:00:00Z" } });
+    await act(async () => chat.actions().chooseOption(0, "Red"));
+    expect(chat.notices).toEqual(["The answer could not be sent. Answer in the terminal."]);
+    expect(chat.sent).toEqual([]);
+  });
+
   it("返事の前に止めて、送った文が Claude Code の入力欄に戻ると、チャットの入力欄へ移し、直して送れる", async () => {
     const chat = renderConversation("", "テストを足して", { returnedOnStop: "テストを足して" });
     await act(async () => chat.actions().submit());

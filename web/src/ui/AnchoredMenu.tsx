@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { menuSurface } from "./menuStyle";
 import { useAnchoredMenu, type MenuAnchor } from "./useAnchoredMenu";
 import { useDismissibleLayer } from "./useDismissibleLayer";
+import { hiddenFrameStyle, useHiddenWithSection } from "./useHiddenWithSection";
 import { useMenuKeyboard } from "./useMenuKeyboard";
 
 // MenuWidth はメニューの幅。ふつうは regular。スイッチや選ぶ印が名前の右に並ぶメニュー（ターミナルの「…」）は wide。
@@ -35,6 +36,7 @@ export function AnchoredMenu({ label, width, placement, onClose, children }: {
   const anchor: MenuAnchor = anchorRef === undefined
     ? { point: placement.point }
     : { element: anchorRef, align: placement.align ?? "end" };
+  useHiddenWithSection(menuRef, true);
   useDismissibleLayer({
     open: true,
     containerRefs: anchorRef === undefined ? [menuRef] : [menuRef, anchorRef],
@@ -45,7 +47,7 @@ export function AnchoredMenu({ label, width, placement, onClose, children }: {
   useAnchoredMenu({ open: true, anchor, menuRef });
 
   return createPortal(
-    <div ref={menuRef} role="menu" aria-label={label}
+    <div ref={menuRef} role="menu" aria-label={label} style={hiddenFrameStyle}
       className={`fixed z-50 overflow-y-auto ${menuWidths[width]} ${menuSurface}`}>
       {children}
     </div>,

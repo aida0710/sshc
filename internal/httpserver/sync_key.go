@@ -77,6 +77,7 @@ func syncKeyProblem(c *echo.Context, err error) error {
 //
 // 本文が空なら作る。既定が生成であることに理由がある、この値はマシンをまたいで
 // 共有されるので、どこかに書き留められる。書き留めるなら、覚えられる必要はない。
+// 前の置き換えが途中で止まっていれば、作らずに、そのときのキーで復旧を終える。
 //
 // 応答は、採った鍵そのものである。平文でこれが出る唯一の場所であり、画面はこれを
 // 一度だけ見せる。
@@ -97,7 +98,7 @@ func (h SyncHandlers) SetKey(c *echo.Context) error {
 		syncKey = strings.TrimSpace(*request.Key)
 	}
 	if syncKey == "" {
-		generated, err := remotesync.NewKey()
+		generated, err := h.Service.NewReplacementKey()
 		if err != nil {
 			return unexpectedProblem(c, "key_generation_failed", err)
 		}
@@ -128,13 +129,15 @@ func (h SyncHandlers) SetKey(c *echo.Context) error {
 		if vaultUnavailable(err) {
 			return problem(c, http.StatusConflict, "vault_locked")
 		}
-		if errors.Is(err, remotesync.ErrRemoteMoved) || errors.Is(err, remotesync.ErrWrongPassphrase) ||
-			errors.Is(err, remotesync.ErrUnsupportedEnvelopeVersion) || errors.Is(err, remotesync.ErrUnsupportedVersion) ||
-			errors.Is(err, remotesync.ErrNotASnapshot) || errors.Is(err, remotesync.ErrRecoveryRequired) ||
-			errors.Is(err, remotesync.ErrHistoryKeyLossConfirmation) {
-			return syncProblem(c, err)
+		// バケットへ届かないなど、分類できる失敗は、ほかの同期の操作と同じ code で原因を返す。
+		if remotesync.Classify(err).Kind == remotesync.FailureInternal {
+			return unexpectedProblem(c, "vault_failed", err)
 		}
-		return unexpectedProblem(c, "vault_failed", err)
+		return syncProblem(c, err)
+	}
+	// 前のキーで復号できなかった失敗の表示を、新しいキーにしたあとに残さない。
+	if h.Auto != nil {
+		h.Auto.ResetRemoteCache()
 	}
 	return c.JSON(http.StatusOK, api.SyncKeyResponse{Key: syncKey})
 }

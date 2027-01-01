@@ -73,6 +73,11 @@ export function GroupEditor({ group, memberCount, actions, folders, savedAliases
       setDraftError(t("groups.unbalancedQuote"));
       return;
     }
+    // 値の無い行をグループの設定ファイルに書くと、OpenSSH は設定全体を読まずに止まる。
+    if (values.length === 0) {
+      setDraftError(t("host.needsValue", { keyword }));
+      return;
+    }
     setDraftError("");
     setDraft({ ...draft, other: [...draft.other, { keyword, values }] });
     setNewKeyword("");

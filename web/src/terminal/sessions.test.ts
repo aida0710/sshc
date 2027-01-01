@@ -926,19 +926,19 @@ describe("closing a session that can be brought back", () => {
     const { result } = renderHook(() => useTerminalSessions(client, translate));
     await waitFor(() => expect(result.current.closed).toHaveLength(1));
 
-    let brought = false;
-    await act(async () => { brought = await result.current.undoClose("a"); });
+    let undone: unknown;
+    await act(async () => { undone = await result.current.undoClose("a"); });
 
-    expect(brought).toBe(true);
+    expect(undone).toBe("restored");
     expect(undoCloseTerminalSession).toHaveBeenCalledWith("a");
     expect(result.current.sessions).toEqual([session]);
     expect(result.current.closed).toEqual([]);
   });
 
   it.each([
-    ["terminal_close_not_undoable", 404, "terminal.undoCloseExpired"],
-    ["terminal_session_limit", 409, "terminal.undoCloseLimit"],
-  ] as const)("says why the undo was refused (%s)", async (code, status, said) => {
+    { code: "terminal_close_not_undoable", status: 404, said: "terminal.undoCloseExpired", outcome: "expired" },
+    { code: "terminal_session_limit", status: 409, said: "terminal.undoCloseLimit", outcome: "failed" },
+  ])("says why the undo was refused and whether it can be asked again ($code)", async ({ code, status, said, outcome }) => {
     const client = api({
       terminalSessions: vi.fn().mockResolvedValue({ sessions: [], maxSessions: 50, closed: [{ id: "a", title: "pelican", undoSeconds: 1 }] }),
       undoCloseTerminalSession: vi.fn().mockRejectedValue(new ApiError(code, status, { code, message: "refused" })),
@@ -946,11 +946,27 @@ describe("closing a session that can be brought back", () => {
     const { result } = renderHook(() => useTerminalSessions(client, translate));
     await waitFor(() => expect(result.current.closed).toHaveLength(1));
 
-    let brought = true;
-    await act(async () => { brought = await result.current.undoClose("a"); });
+    let undone: unknown;
+    await act(async () => { undone = await result.current.undoClose("a"); });
 
-    expect(brought).toBe(false);
+    expect(undone).toBe(outcome);
     expect(result.current.problem).toBe(said);
+  });
+
+  it("エンジンに届かなかった取り消しは、もう一度頼める失敗になる", async () => {
+    const client = api({
+      terminalSessions: vi.fn().mockResolvedValue({ sessions: [], maxSessions: 50, closed: [{ id: "a", title: "pelican", undoSeconds: 12 }] }),
+      undoCloseTerminalSession: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    });
+    const { result } = renderHook(() => useTerminalSessions(client, translate));
+    await waitFor(() => expect(result.current.closed).toHaveLength(1));
+
+    let undone: unknown;
+    await act(async () => { undone = await result.current.undoClose("a"); });
+
+    expect(undone).toBe("failed");
+    expect(result.current.problem).toBe("terminal.undoCloseFailed");
+    expect(result.current.closed).toHaveLength(1);
   });
 });
 

@@ -24,10 +24,26 @@ function tab(stored = "") {
     { read: async () => ({ sessions: [], maxSessions: 50 }) },
   );
   const api = enginesAPI(["r100", "mirage"]);
-  // mayChange は、画面に保存していない下書きがあるときに false を返す（App の mayLeaveFor）。
-  const mayChange = vi.fn(() => true);
-  const open = () => renderHook(() => useRunTargets({ translate: (key) => key, enabled: true, localVersion: "v0", mayChange, api }));
-  return { server, api, mayChange, open };
+  const open = (mayChange: (afterDiscard: () => void) => boolean = () => true) =>
+    renderHook(() => useRunTargets({ translate: (key) => key, enabled: true, localVersion: "v0", api, mayChange }));
+  return { server, api, open };
+}
+
+// screenWithDrafts は、保存していない下書きが count 個ある画面の代わりである。破棄してよいかは、1つずつ確かめる。
+function screenWithDrafts(count: number) {
+  let drafts = count;
+  let continuation: () => void = () => undefined;
+  return {
+    mayChange: (afterDiscard: () => void) => {
+      if (drafts === 0) return true;
+      continuation = afterDiscard;
+      return false;
+    },
+    discardOne: () => {
+      drafts -= 1;
+      continuation();
+    },
+  };
 }
 
 // chooseInAnotherTab は、ほかのタブがマシンを選び、このタブが次の読み直しでそれを知るところを真似る。
@@ -145,12 +161,55 @@ it("出しているリモートセッションをほかのタブが外したあ�
   expect(result.current.engines).toEqual(["r100"]);
 });
 
+it("保存していない下書きがあれば替えず、破棄すると、選んだリモートセッションに替えて続きを行う", async () => {
+  const screen = screenWithDrafts(1);
+  const { result } = tab().open(screen.mayChange);
+  await waitFor(() => expect(result.current.listed).toBe(true));
+  const whenSelected = vi.fn();
+
+  act(() => { expect(result.current.select("r100", whenSelected)).toBe(false); });
+  expect(result.current.selected).toBeNull();
+  expect(whenSelected).not.toHaveBeenCalled();
+
+  act(() => screen.discardOne());
+  expect(result.current.selected).toBe("r100");
+  expect(whenSelected).toHaveBeenCalledOnce();
+});
+
+it("下書きが2つあれば、両方を破棄してから替わる", async () => {
+  const screen = screenWithDrafts(2);
+  const { result } = tab("r100").open(screen.mayChange);
+  await waitFor(() => expect(result.current.listed).toBe(true));
+  act(() => { result.current.select(null); });
+
+  act(() => screen.discardOne());
+  expect(result.current.selected).toBe("r100");
+
+  act(() => screen.discardOne());
+  expect(result.current.selected).toBeNull();
+});
+
+it("下書きがあるときに足したリモートセッションは、破棄したあとで選ぶ", async () => {
+  const screen = screenWithDrafts(1);
+  const { result } = tab().open(screen.mayChange);
+  await waitFor(() => expect(result.current.listed).toBe(true));
+  const whenSelected = vi.fn();
+
+  await act(async () => { expect(await result.current.add("pelican", whenSelected)).toBe(true); });
+  expect(result.current.engines).toContain("pelican");
+  expect(result.current.selected).toBeNull();
+
+  act(() => screen.discardOne());
+  expect(result.current.selected).toBe("pelican");
+  expect(whenSelected).toHaveBeenCalledOnce();
+});
+
 describe("保存していない下書きがあるとき", () => {
   it("出しているリモートセッションを外そうとすると、先に尋ね、外さずに残す", async () => {
-    const { api, mayChange, open } = tab("r100");
-    const { result } = open();
+    const mayChange = vi.fn(() => false);
+    const { api, open } = tab("r100");
+    const { result } = open(mayChange);
     await waitFor(() => expect(result.current.listed).toBe(true));
-    mayChange.mockReturnValue(false);
 
     await act(async () => { await result.current.remove("r100"); });
 
@@ -160,11 +219,25 @@ describe("保存していない下書きがあるとき", () => {
     expect(result.current.engines).toEqual(["r100", "mirage"]);
   });
 
-  it("出していないリモートセッションは、尋ねずに外す", async () => {
-    const { mayChange, open } = tab("r100");
-    const { result } = open();
+  it("出しているリモートセッションを外すのを止めたあと、下書きを破棄すると、外して localhost に戻る", async () => {
+    const screen = screenWithDrafts(1);
+    const { api, open } = tab("r100");
+    const { result } = open(screen.mayChange);
     await waitFor(() => expect(result.current.listed).toBe(true));
-    mayChange.mockReturnValue(false);
+    await act(async () => { await result.current.remove("r100"); });
+    expect(api.remove).not.toHaveBeenCalled();
+
+    await act(async () => screen.discardOne());
+
+    expect(api.remove).toHaveBeenCalledExactlyOnceWith("r100");
+    expect(result.current.selected).toBeNull();
+    expect(result.current.engines).toEqual(["mirage"]);
+  });
+
+  it("出していないリモートセッションは、尋ねずに外す", async () => {
+    const mayChange = vi.fn(() => false);
+    const { result } = tab("r100").open(mayChange);
+    await waitFor(() => expect(result.current.listed).toBe(true));
 
     await act(async () => { await result.current.remove("mirage"); });
 
@@ -174,8 +247,8 @@ describe("保存していない下書きがあるとき", () => {
   });
 
   it("外す答えを待つあいだに下書きができても、外したものをこのタブの選択に残さない", async () => {
-    const { mayChange, open } = tab("r100");
-    const { result } = open();
+    const mayChange = vi.fn(() => true);
+    const { result } = tab("r100").open(mayChange);
     await waitFor(() => expect(result.current.listed).toBe(true));
 
     await act(async () => {

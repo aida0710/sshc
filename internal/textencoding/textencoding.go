@@ -72,11 +72,39 @@ func DecodeReader(source io.Reader, name Name) (io.Reader, error) {
 	if selected == nil {
 		return source, nil
 	}
-	return transform.NewReader(source, selected.NewDecoder()), nil
+	return newDecodingReader(source, decoder(selected)), nil
 }
 
-// EncodeReader exposes local UTF-8 as bytes in the remote encoding.
+// EncodeReader は、手元の UTF-8 を接続先の文字コードにして返す。文字コードに無い文字では
+// エラーを返して終わる。人が見ていない処理で、違う文字になったコマンドを送らないためである。
 func EncodeReader(source io.Reader, name Name) (io.Reader, error) {
+	return readThrough(source, name, strictEncoder)
+}
+
+// EncodeInteractiveReader は、人がターミナルに入力する UTF-8 を、接続先の文字コードにする。
+// 文字コードに無い文字は送れる文字に置き換え、続きの入力が届くようにする。
+func EncodeInteractiveReader(source io.Reader, name Name) (io.Reader, error) {
+	return readThrough(source, name, interactiveEncoder)
+}
+
+// DecodeWriter accepts remote bytes and writes UTF-8.
+func DecodeWriter(destination io.Writer, name Name) (io.Writer, error) {
+	return writeThrough(destination, name, decoder)
+}
+
+// chooseTransformer は、文字コードから、片方の向きの変換を作る。
+type chooseTransformer func(encoding.Encoding) transform.Transformer
+
+func decoder(selected encoding.Encoding) transform.Transformer { return selected.NewDecoder() }
+
+func strictEncoder(selected encoding.Encoding) transform.Transformer { return selected.NewEncoder() }
+
+func interactiveEncoder(selected encoding.Encoding) transform.Transformer {
+	return substitutingEncoder{selected.NewEncoder()}
+}
+
+// readThrough は、source から読むバイトを変換する。UTF-8 は変換が要らないので source を返す。
+func readThrough(source io.Reader, name Name, choose chooseTransformer) (io.Reader, error) {
 	selected, err := codec(name)
 	if err != nil {
 		return nil, err
@@ -84,11 +112,11 @@ func EncodeReader(source io.Reader, name Name) (io.Reader, error) {
 	if selected == nil {
 		return source, nil
 	}
-	return transform.NewReader(source, selected.NewEncoder()), nil
+	return transform.NewReader(source, choose(selected)), nil
 }
 
-// DecodeWriter accepts remote bytes and writes UTF-8.
-func DecodeWriter(destination io.Writer, name Name) (io.Writer, error) {
+// writeThrough は、destination へ書くバイトを変換する。UTF-8 は変換が要らないので destination を返す。
+func writeThrough(destination io.Writer, name Name, choose chooseTransformer) (io.Writer, error) {
 	selected, err := codec(name)
 	if err != nil {
 		return nil, err
@@ -96,25 +124,25 @@ func DecodeWriter(destination io.Writer, name Name) (io.Writer, error) {
 	if selected == nil {
 		return destination, nil
 	}
-	return transform.NewWriter(destination, selected.NewDecoder()), nil
-}
-
-// EncodeWriter accepts local UTF-8 and writes bytes in the remote encoding.
-func EncodeWriter(destination io.Writer, name Name) (io.Writer, error) {
-	selected, err := codec(name)
-	if err != nil {
-		return nil, err
-	}
-	if selected == nil {
-		return destination, nil
-	}
-	return transform.NewWriter(destination, selected.NewEncoder()), nil
+	return transform.NewWriter(destination, choose(selected)), nil
 }
 
 // Wrap places conversion around an already protocol-clean byte stream. Telnet
 // callers must wrap Conn, not the raw socket, so IAC negotiation is never fed
 // to a Japanese text decoder.
+//
+// 書き込む文字が文字コードに無いときは、EncodeReader と同じ理由でエラーを返す。
 func Wrap(stream io.ReadWriteCloser, name Name) (io.ReadWriteCloser, error) {
+	return wrap(stream, name, strictEncoder)
+}
+
+// WrapInteractive は Wrap と同じ変換をするが、書き込む文字が文字コードに無いときは、断らずに
+// 送れる文字へ置き換える。人が入力する接続に使う。
+func WrapInteractive(stream io.ReadWriteCloser, name Name) (io.ReadWriteCloser, error) {
+	return wrap(stream, name, interactiveEncoder)
+}
+
+func wrap(stream io.ReadWriteCloser, name Name, encoder chooseTransformer) (io.ReadWriteCloser, error) {
 	canonical, err := Parse(string(name))
 	if err != nil {
 		return nil, err
@@ -126,11 +154,33 @@ func Wrap(stream io.ReadWriteCloser, name Name) (io.ReadWriteCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	writer, err := EncodeWriter(stream, canonical)
+	writer, err := writeThrough(stream, canonical, encoder)
 	if err != nil {
 		return nil, err
 	}
-	return &convertedStream{raw: stream, reader: reader, writer: writer}, nil
+	converted := &convertedStream{raw: stream, reader: reader, writer: writer}
+	if limited, ok := stream.(readTimeoutSetter); ok {
+		return &readTimeoutStream{convertedStream: converted, limited: limited}, nil
+	}
+	return converted, nil
+}
+
+// readTimeoutSetter は、次の Read を待つ長さを決められるストリーム。0 で期限を外す。
+// 期限が切れた Read は (0, nil) を返す。
+type readTimeoutSetter interface {
+	SetReadTimeout(time.Duration) error
+}
+
+// readTimeoutStream は、変換前のストリームが SetReadTimeout を持つときの convertedStream である。
+// streamrun は SetReadTimeout の有無で、出力が止んだかを確かめられる相手かを決める。持たない相手で
+// 何もしない SetReadTimeout を見せると、確かめられると取り違えるので、型を分ける。
+type readTimeoutStream struct {
+	*convertedStream
+	limited readTimeoutSetter
+}
+
+func (stream *readTimeoutStream) SetReadTimeout(timeout time.Duration) error {
+	return stream.limited.SetReadTimeout(timeout)
 }
 
 type convertedStream struct {
@@ -151,6 +201,19 @@ func (stream *convertedStream) Write(buffer []byte) (int, error) {
 	stream.writeMutex.Lock()
 	defer stream.writeMutex.Unlock()
 	return stream.writer.Write(buffer)
+}
+
+// Flush は、変換前のストリームが溜めている送信の残りを送らせる。telnet.Conn は末尾の
+// CR を次の Write か Flush まで溜めるので、これが無いと Enter が次のキーまで届かない。
+// 変換の側に残る書きかけの文字は、続きの Write を待つのでここでは送らない。
+func (stream *convertedStream) Flush() error {
+	stream.writeMutex.Lock()
+	defer stream.writeMutex.Unlock()
+	flusher, ok := stream.raw.(interface{ Flush() error })
+	if !ok {
+		return nil
+	}
+	return flusher.Flush()
 }
 
 func (stream *convertedStream) Close() error {

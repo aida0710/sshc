@@ -33,6 +33,8 @@ var (
 	ErrAuthenticationFailed = objectstore.ErrAuthenticationFailed
 	// ErrAccessDenied は、object storeが同期先へのアクセスを許可しなかったことを報告する。
 	ErrAccessDenied = objectstore.ErrAccessDenied
+	// ErrBucketNotFound は、object storeに同期先のバケットが無いことを報告する。
+	ErrBucketNotFound = objectstore.ErrBucketNotFound
 	// ErrRateLimited は、object storeが要求頻度を制限したことを報告する。
 	ErrRateLimited = objectstore.ErrRateLimited
 	// ErrServiceUnavailable は、object store自身が5xxで処理不能を報告したことを示す。
@@ -58,6 +60,15 @@ var (
 func IsLocalChange(err error) bool {
 	var conflict *storage.ConflictError
 	return errors.As(err, &conflict)
+}
+
+// explainMissingObject は、err がオブジェクトの無いことを表していれば reason を返す。無いことの
+// 意味は読む場所で違い、objectstore の言葉のままでは、画面が何をすればよいかを伝えられない。
+func explainMissingObject(err, reason error) error {
+	if errors.Is(err, objectstore.ErrNotFound) {
+		return reason
+	}
+	return err
 }
 
 // NewClient は、この設定で通信する相手を組む。

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"sshc/internal/randomid"
+	"sshc/internal/validate"
 )
 
 // Spec は、開こうとしているセッションひとつ分の要求である。
@@ -651,11 +652,16 @@ func (r *Registry) Reconnect(ctx context.Context, id string) (*Session, error) {
 	return session, nil
 }
 
-// Rename はセッションの表示名を変える。
+// Rename は、ユーザーが入力した名前を、セッションの表示名にする。双方向制御文字のある名前は断る。
+// Session.Rename は、保存した名前でセッションを開き直すときにも使うので、そちらでは断らない。断ると、前に付けた
+// 名前が、開き直したときに消える。
 func (r *Registry) Rename(id, title string) error {
 	session, ok := r.Lookup(id)
 	if !ok {
 		return ErrNotFound
+	}
+	if validate.HasBidirectionalControl(title) {
+		return ErrInvalidTitle
 	}
 	return session.Rename(title)
 }

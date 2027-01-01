@@ -20,6 +20,25 @@ const backgroundProcessTestEnvironment = "SSHC_TEST_BACKGROUND_PROCESS"
 const backgroundProcessTestTimeout = 10 * time.Second
 
 func TestDetachedEngineInheritsEnvironmentAndWritesBothStreamsToTheLog(t *testing.T) {
+	log := runDetachedTestEngine(t)
+	for _, expected := range []string{"stdout: inherited", "stderr: inherited", "default logger: inherited", "app logger: inherited", "engine started in the background"} {
+		if !strings.Contains(log, expected) {
+			t.Fatalf("log lacks %q: %s", expected, log)
+		}
+	}
+}
+
+func TestDetachedEngineLeavesTheFolderItWasStartedIn(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if log := runDetachedTestEngine(t); !strings.Contains(log, "runs in the home folder: true") {
+		t.Fatalf("the engine stayed in the folder it was started in: %s", log)
+	}
+}
+
+// runDetachedTestEngine は、TestDetachedEngineChild を切り離した子プロセスで最後まで動かし、
+// ログを返す。
+func runDetachedTestEngine(t *testing.T) string {
+	t.Helper()
 	stateDir := t.TempDir()
 	executable, err := os.Executable()
 	if err != nil {
@@ -46,11 +65,7 @@ func TestDetachedEngineInheritsEnvironmentAndWritesBothStreamsToTheLog(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, expected := range []string{"stdout: inherited", "stderr: inherited", "default logger: inherited", "app logger: inherited", "engine started in the background"} {
-		if !strings.Contains(tail, expected) {
-			t.Fatalf("log lacks %q: %s", expected, tail)
-		}
-	}
+	return tail
 }
 
 func TestDetachedEngineChild(t *testing.T) {
@@ -73,6 +88,15 @@ func TestDetachedEngineChild(t *testing.T) {
 			fmt.Fprintln(os.Stderr, "stderr:", value)
 			slog.Info("default logger: inherited")
 			dependencies.Logger.Info("app logger: inherited")
+			workingFolder, err := os.Stat(".")
+			if err != nil {
+				return err
+			}
+			home, err := os.Stat(stateDir)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintln(os.Stdout, "runs in the home folder:", os.SameFile(workingFolder, home))
 			return nil
 		},
 	})

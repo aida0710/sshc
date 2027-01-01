@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -159,10 +160,31 @@ func TestKnownHostsListingNamesTheConnectionsOfHashedEntries(t *testing.T) {
 	}
 }
 
+// 画面は、ハッシュ化したエントリをホストの代わりに接続先の alias で出す。その alias で絞り込んでも、エントリは残る。
+func TestKnownHostsListingFindsAHashedEntryByItsConnection(t *testing.T) {
+	contents := knownHostHashedBastion + " " + knownHostKeyType + " " + knownHostKey + "\n" +
+		"[db.example.com]:2222 " + knownHostKeyType + " " + knownHostKey + "\n"
+	engine, credentials, _, _ := newKnownHostsServerWith(t, contents, func() ([]knownhosts.ConnectionName, error) {
+		return []knownhosts.ConnectionName{{Alias: "pelican", Field: "bastion.example.com"}}, nil
+	})
+
+	response := sendKeyRequest(t, engine, credentials, http.MethodGet, "/api/v1/known-hosts?query=pelican", nil, "")
+	if response.Code != http.StatusOK {
+		t.Fatalf("list = %d: %s", response.Code, response.Body.String())
+	}
+	var payload api.KnownHostsResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Entries) != 1 || !payload.Entries[0].Hashed {
+		t.Errorf("entries = %#v, want only the hashed entry of pelican", payload.Entries)
+	}
+}
+
 func TestKnownHostsDeleteNeedsAConfirmationAndIsJournalled(t *testing.T) {
 	engine, credentials, _, service := newKnownHostsServer(t)
 
-	listing, err := service.Listing("bastion")
+	listing, err := service.Listing("bastion", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +237,7 @@ func TestKnownHostsDeleteNeedsAConfirmationAndIsJournalled(t *testing.T) {
 func TestKnownHostsDeleteRejectsAStaleTargetWithAConflict(t *testing.T) {
 	engine, credentials, _, service := newKnownHostsServer(t)
 
-	listing, err := service.Listing("bastion")
+	listing, err := service.Listing("bastion", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,6 +267,50 @@ func TestKnownHostsDeleteRejectsAStaleTargetWithAConflict(t *testing.T) {
 	}
 	if string(unchanged) != edited {
 		t.Fatal("a conflicting delete overwrote the file")
+	}
+}
+
+// 一覧を表示したあとに、ほかのプログラムがファイルを短くすると、確認した行そのものが無くなる。
+// 呼び出し側がこの拒否に備えられるよう、返す状態コードが openapi.yaml にあることも確かめる。
+func TestKnownHostsDeleteAnswersNotFoundWhenTheLineIsGone(t *testing.T) {
+	engine, credentials, _, service := newKnownHostsServer(t)
+
+	listing, err := service.Listing("db.example.com", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := api.KnownHostTarget{
+		Line:   listing.Lines[0].Number,
+		Digest: storage.Digest([]byte(listing.Lines[0].Raw)),
+	}
+
+	shortened := strings.TrimSuffix(knownHostsFixture, listing.Lines[0].Raw+"\n")
+	if shortened == knownHostsFixture {
+		t.Fatal("the fixture no longer ends with the db.example.com entry")
+	}
+	if err := os.WriteFile(service.Path(), []byte(shortened), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	token := diagnosticsToken(t, engine, credentials, session.ActionKnownHostsDelete, service.Path())
+	response := sendKeyRequest(t, engine, credentials, http.MethodPost, "/api/v1/known-hosts/delete",
+		mustMarshal(t, api.KnownHostsDeleteRequest{Entries: []api.KnownHostTarget{target}}), token)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("missing line = %d, want 404: %s", response.Code, response.Body.String())
+	}
+	if code := problemCode(t, response.Body.Bytes()); code != "not_found" {
+		t.Fatalf("problem code = %q, want not_found", code)
+	}
+	if !declaredResponses(t)["POST /api/v1/known-hosts/delete"][strconv.Itoa(response.Code)].carriesProblem() {
+		t.Errorf("openapi.yaml does not declare the %d problem of deleteKnownHosts", response.Code)
+	}
+
+	unchanged, err := os.ReadFile(service.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(unchanged) != shortened {
+		t.Fatal("a refused delete changed the file")
 	}
 }
 

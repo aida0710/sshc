@@ -9,7 +9,14 @@ function session(id: string): TerminalSession {
 
 type Props = { runTarget: string | null; sessions: TerminalSession[]; sessionsLoaded: boolean; sessionsRefused?: boolean };
 
-function renderShow(initialProps: Props, selectRunTarget: (runTarget: string | null) => boolean = () => true) {
+type SelectRunTarget = (runTarget: string | null, whenSelected: () => void) => boolean;
+
+const selectAtOnce: SelectRunTarget = (_runTarget, whenSelected) => {
+  whenSelected();
+  return true;
+};
+
+function renderShow(initialProps: Props, selectRunTarget: SelectRunTarget = selectAtOnce) {
   const showSession = vi.fn();
   const select = vi.fn(selectRunTarget);
   const hook = renderHook((props: Props) => useShowSessionOnRunTarget({ ...props, showSession, selectRunTarget: select }), { initialProps });
@@ -34,7 +41,7 @@ describe("useShowSessionOnRunTarget", () => {
     act(() => {
       result.current.show({ runTarget: "pelican", sessionId: "mirage" });
     });
-    expect(select).toHaveBeenCalledWith("pelican");
+    expect(select).toHaveBeenCalledWith("pelican", expect.any(Function));
 
     rerender({ runTarget: "pelican", sessions: [], sessionsLoaded: false });
     expect(showSession).not.toHaveBeenCalled();
@@ -63,6 +70,24 @@ describe("useShowSessionOnRunTarget", () => {
     rerender({ runTarget: "pelican", sessions: [session("mirage")], sessionsLoaded: true });
 
     expect(showSession).not.toHaveBeenCalled();
+  });
+
+  it("下書きの破棄を確かめてからエンジンが替わったときも、選んだセッションを開く", () => {
+    let discardDraft: () => void = () => undefined;
+    const { result, rerender, showSession } = renderShow({ runTarget: null, sessions: [], sessionsLoaded: true }, (_runTarget, whenSelected) => {
+      discardDraft = whenSelected;
+      return false;
+    });
+
+    act(() => {
+      expect(result.current.show({ runTarget: "pelican", sessionId: "mirage" })).toBe(false);
+    });
+    expect(result.current.jumping).toBeNull();
+
+    act(() => discardDraft());
+    rerender({ runTarget: "pelican", sessions: [session("mirage")], sessionsLoaded: true });
+
+    expect(showSession).toHaveBeenCalledWith("mirage");
   });
 
   it("開いたか、閉じていたか、一覧を断られて確かめられなかったかを知らせる", () => {

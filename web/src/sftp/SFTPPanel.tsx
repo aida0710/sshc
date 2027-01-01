@@ -1,7 +1,4 @@
-import { useEngineApis } from "../shell/engineApis";
-import { useSftpTransferManager } from "./useSftpTransferManager";
-import { sourceFor } from "./sftpSource";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { HostEntry } from "../api/config";
 import type { HostLook } from "../shell/useDeclaredConfig";
 import type { NavigationBlocker } from "../routing/useSectionRoute";
@@ -42,6 +39,7 @@ import { SFTPRemoteDropDialog } from "./SFTPRemoteDropDialog";
 import { SFTPEntryActionDialogs } from "./SFTPEntryActionDialogs";
 import { useSFTPEntryActions } from "./useSFTPEntryActions";
 import { useSFTPSearch } from "./useSFTPSearch";
+import { useRefreshAfterTransfers } from "./useRefreshAfterTransfers";
 import { SFTPSearchControls } from "./SFTPSearchControls";
 import { SFTPCompactSearch, SFTPCompactSelection } from "./SFTPCompactControls";
 import { SFTPFilterField } from "./SFTPFilterField";
@@ -148,8 +146,6 @@ export function SFTPPanel({
   // onChooseHost opens the connection picker from the empty pane, when the picker has no button of its own here.
   onChooseHost?: () => void;
 }) {
-  const sftpTransferManager = useSftpTransferManager();
-  const { sftp } = useEngineApis();
   const t = useTranslate();
   const [searchOptionsOpen, setSearchOptionsOpen] = useState(false);
   const [details, setDetails] = useState<RemoteEntry[] | null>(null);
@@ -161,18 +157,20 @@ export function SFTPPanel({
   const headingId = useId();
   const handledTarget = useRef(0);
   const menuTrigger = useRef<HTMLButtonElement>(null);
-  const refreshedDeletes = useRef(new Set<string>());
-  const transferJobs = useSyncExternalStore(sftpTransferManager.subscribe, sftpTransferManager.getSnapshot);
 
+  // keepSelectionIn は、読み直した行に残っている項目だけを、選んだままにする。
+  function keepSelectionIn(rows: RemoteEntry[]) {
+    list.setSelectedPaths((current) => new Set(rows.filter((entry) => current.has(entry.path)).map((entry) => entry.path)));
+  }
 
   const browser = useSFTPBrowser({
     aliases,
     initialLocation,
     onLocationChange,
     onLoaded: (listing, { refresh, changed }) => {
-      list.setSelectedPaths((current) => new Set(listing.entries.filter((entry) => current.has(entry.path)).map((entry) => entry.path)));
+      keepSelectionIn(listing.entries);
       setMenu(null);
-      search.setSearch(null);
+      search.leaveResults();
       if (changed) actions.dismissUndo();
       if (!refresh) editor.close();
     },
@@ -201,9 +199,15 @@ export function SFTPPanel({
   }, [holdsConnection, onConnectionChange]);
   const editor = useSFTPTextEditor({
     onProblem: setProblem,
-    // The saved revision is what the listing must show next.
-    onSaved: async (targetAlias, saved) => {
-      await browser.load(sourceFor(targetAlias, sftp)?.parentOf(saved.entry.path) ?? remoteParentOf(saved.entry.path), { alias: targetAlias, refresh: true });
+    // 行には、保存したあとのrevisionを持たせる。
+    onSaved: async () => {
+      if (search.search === null) {
+        await browser.refresh();
+        return;
+      }
+      // 検索のやり直しは待たない。エディタは onSaved が終わるまで保存中のままなので、ファイルの中身を読む内容の検索を待つと、
+      // 続きを書けない。
+      void search.refreshCurrent({ background: true });
     },
     onNavigationBlockerChange,
     onDirtyChange,
@@ -212,13 +216,18 @@ export function SFTPPanel({
   const dirty = editor.dirty;
   const search = useSFTPSearch({
     browser,
-    onResults: () => {
+    onResults: (results, { refresh }) => {
+      setMenu(null);
+      if (refresh) {
+        keepSelectionIn(results);
+        return;
+      }
       list.clearSelection();
       list.setFocusedKey(null);
-      setMenu(null);
       actions.dismissUndo();
     },
   });
+  const { refreshAfterFoldersMade } = useRefreshAfterTransfers({ browser, search, dirty });
   const displayedEntries = search.matches(sortEntries(search.listedEntries, sort));
   const thumbnailsHidden = useScreenInterface().hideSFTPThumbnails === true;
   // A pane reads thumbnails only once it shows a listing, so a pane that has not connected opens nothing for them.
@@ -257,18 +266,22 @@ export function SFTPPanel({
   const actions = useSFTPEntryActions({
     browser,
     list,
-    refreshAfterChange: search.refreshAfterChange,
+    refreshAfterChange: search.refreshCurrent,
     onQueueOpen: () => transfers.openQueue(),
     onInteract: () => setMenu(null),
   });
-  const metadataActions = useSFTPMetadataActions(browser, search.refreshAfterChange);
-  const permissions = useSFTPPermissions({ browser, refreshAfterChange: search.refreshAfterChange, offerUndo: actions.offerUndo, onInteract: () => setMenu(null) });
+  const metadataActions = useSFTPMetadataActions(browser, search.refreshCurrent);
+  const permissions = useSFTPPermissions({ browser, refreshAfterChange: search.refreshCurrent, offerUndo: actions.offerUndo, onInteract: () => setMenu(null) });
+  // readingAsAsked は、ユーザーの操作で始めた読み取り（移動、更新、検索）を待っているか。
+  const readingAsAsked = browser.busy && !browser.busyInBackground;
   const transfers = useSFTPTransfers({
     browser,
     selectedEntries,
-    busy: browser.busy || actions.acting || metadataActions.acting || permissions.applying || editor.busy,
+    // バックグラウンドの読み直しと重なっても、選び終えたファイルやドロップを捨てない。
+    busy: readingAsAsked || actions.acting || metadataActions.acting || permissions.applying || editor.busy,
     counterpart,
     onQueueOpen,
+    onFoldersMade: refreshAfterFoldersMade,
   });
   const busy = browser.busy || actions.acting || metadataActions.acting || permissions.applying || editor.busy || transfers.queuing;
   // A terminal link's file, once its directory is listed, waiting for a render in which the pane shows that host and is idle.
@@ -332,21 +345,6 @@ export function SFTPPanel({
     // The helpers are recreated every render; the effect only needs to run when the pane can act.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [linkedEntry, busy, alias]);
-
-  // A deletion that finished under the rows on screen (or under the search
-  // root) changes them, unless an unsaved edit is holding the pane still.
-  useEffect(() => {
-    if (!connected || dirty || local) return;
-    const completed = transferJobs.filter((job) => job.direction === "remote" && job.operation === "delete" && job.status === "completed" && job.alias === alias &&
-      search.covers(job.remotePath, remoteParentOf) && !refreshedDeletes.current.has(job.id));
-    if (completed.length === 0) return;
-    for (const job of completed) refreshedDeletes.current.add(job.id);
-    void search.refreshAfterChange(path, alias);
-    // useSFTPSearch returns a new object on every render, so `search` itself is
-    // not watched; its search root (search.search) is what decides which rows a
-    // deletion covers. remoteParentOf is a module function.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [transferJobs, alias, path, connected, dirty, search.search, local]);
 
   function showDetails() {
     if (selectedEntries.length === 0 || !can?.details) return;
@@ -449,7 +447,7 @@ export function SFTPPanel({
     if (mobileInteraction) return folderOperations();
     return [
       ...folderOperations(),
-      { key: "refresh", label: t("sftp.refreshDirectory"), disabled: busy || dirty || !connected, run: () => { setMenu(null); search.refreshCurrent(); } },
+      { key: "refresh", label: t("sftp.refreshDirectory"), disabled: busy || dirty || !connected, run: () => { setMenu(null); void search.refreshCurrent(); } },
       { key: "forward", label: t("sftp.forward"), disabled: busy || dirty || !browser.canForward, run: () => { setMenu(null); void browser.forward(); } },
       { key: "home", label: t("sftp.homeDirectory"), disabled: busy || dirty || !connected, run: () => { void load(""); } },
       { key: "root", label: t("sftp.rootDirectory"), disabled: busy || dirty || !connected || browser.atRoot, run: () => { setMenu(null); void browser.goRoot(); } },
@@ -506,7 +504,7 @@ export function SFTPPanel({
           hosts={hosts}
           vpnProfile={hostVPN?.get(browser.alias) ?? ""}
           onHostChange={browser.selectHost}
-          onRefresh={() => { if (!busy && !dirty && connected) search.refreshCurrent(); }}
+          onRefresh={() => { if (!busy && !dirty && connected) void search.refreshCurrent(); }}
           busy={busy}
           locked={dirty}
           mobile={mobileInteraction}
@@ -654,7 +652,7 @@ export function SFTPPanel({
             ) : null}
           </div>
           {mobileInteraction && connected && search.search?.mode !== "content" ? (
-            <SFTPPhoneListHeader sort={sort} columns={sortColumns} onSort={changeSort} entryView={entryView} onEntryViewChange={onEntryViewChange} onRefresh={search.refreshCurrent} refreshDisabled={busy || dirty} />
+            <SFTPPhoneListHeader sort={sort} columns={sortColumns} onSort={changeSort} entryView={entryView} onEntryViewChange={onEntryViewChange} onRefresh={() => void search.refreshCurrent()} refreshDisabled={busy || dirty} />
           ) : null}
           {waitingFor === null ? null : <SFTPWaitingOverlay label={waitingFor.label} detail={waitingFor.detail} />}
           <div data-testid="sftp-file-list" className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain" inert={connected && busy} onKeyDown={list.handleListKeys}>
@@ -683,6 +681,8 @@ export function SFTPPanel({
                   <div className="flex flex-wrap justify-center gap-2">
                     {hostKeyReview.open === undefined ? null : <Button onClick={hostKeyReview.open}>{t("hostKeyChange.review")}</Button>}
                     <Button onClick={() => void browser.retry()}>{t("sftp.retry")}</Button>
+                    {/* つながるまで、パスの欄やメニューは使えない。前回のフォルダが無くなったタブが、ここで行き止まりにならないようにする。 */}
+                    {browser.folderFailed ? <Button onClick={() => void browser.goHome()}>{t("sftp.homeDirectory")}</Button> : null}
                   </div>
                 )}
                 question={hostKeyReview.reviewed === null ? undefined : (
@@ -757,7 +757,7 @@ export function SFTPPanel({
         />
       )}
 
-      <SFTPTextEditor editor={editor} busy={browser.busy || actions.acting || transfers.queuing} />
+      <SFTPTextEditor editor={editor} busy={readingAsAsked || actions.acting || transfers.queuing} />
 
       {details === null ? null : (
         <SFTPDetailsDialog

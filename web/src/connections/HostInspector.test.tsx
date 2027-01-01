@@ -1,6 +1,10 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { refreshPresetLibraries } from "../settings/presetLibrary";
+import type { TerminalAppearance } from "../terminal/appearance";
+import { samplePalette } from "../testing/samplePalette";
+import { fakeSettingsServer } from "../testing/settingsServer";
 import { HostInspector } from "./HostInspector";
 import type { HostDetail } from "../api/config";
 
@@ -43,6 +47,8 @@ function build(): HostDetail {
 function saveButton() {
   return screen.queryByRole("button", { name: "Save" });
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("HostInspector", () => {
   it("changes the OS override and can return to automatic detection", async () => {
@@ -324,6 +330,26 @@ describe("HostInspector", () => {
     await user.click(saveButton()!);
 
     expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ appearance: { backgroundColor: "#102030" } }));
+  });
+
+  const harbour = samplePalette("harbour", "Harbour");
+  it.each<{ shown: string; onConnection: TerminalAppearance; onPreset: TerminalAppearance; start: string }>([
+    { shown: "接続が選んだ配色の背景色", onConnection: { palette: harbour.id }, onPreset: {}, start: harbour.colors.background },
+    { shown: "プリセットが選んだ配色の背景色", onConnection: {}, onPreset: { palette: harbour.id }, start: harbour.colors.background },
+    { shown: "プリセットが決めた背景色", onConnection: {}, onPreset: { palette: harbour.id, backgroundColor: "#204060" }, start: "#204060" },
+    { shown: "接続が配色を選んでいても、プリセットが決めた背景色", onConnection: { palette: harbour.id }, onPreset: { backgroundColor: "#204060" }, start: "#204060" },
+  ])("ターミナルの背景色を自分で決めると、$shownから始まる", async ({ onConnection, onPreset, start }) => {
+    fakeSettingsServer({ presets: [{ id: "default", terminal: { appearance: onPreset } }] }, {
+      read: async () => ({ schemaVersion: 10, presets: [{ id: "default" }], terminalPalettes: [harbour] }),
+    });
+    await refreshPresetLibraries();
+    const detail = build();
+    detail.metadata = { ...detail.metadata, appearance: onConnection };
+    render(<HostInspector detail={detail} onSave={vi.fn()} />);
+
+    await userEvent.click(within(screen.getByRole("group", { name: "Terminal background colour" })).getByRole("button", { name: "Custom" }));
+
+    expect(screen.getByLabelText("Terminal background colour", { selector: "input" })).toHaveValue(start);
   });
 
   it("returns a connection's terminal background colour to the preset's", async () => {

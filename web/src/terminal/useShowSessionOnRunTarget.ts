@@ -7,8 +7,8 @@ export type SessionOnRunTarget = { runTarget: string | null; sessionId: string }
 // もう無かった（閉じられていた）、unlisted はエンジンが一覧を断った（Vault のロックなど）ので確かめられなかった。
 export type SessionShowOutcome = "shown" | "gone" | "unlisted";
 
-// ShowSessionOnRunTarget は、セッションを開く。エンジンを替えずに終えたとき（保存していない下書きを残すと
-// 決めた）は false を返し、onOutcome は呼ばない。
+// ShowSessionOnRunTarget は、セッションを開く。保存していない下書きがあってエンジンを替えられないときは false を
+// 返す。そのあと画面で下書きを破棄すると決めたら、そのとき開いて onOutcome を呼ぶ。残すと決めたら呼ばない。
 export type ShowSessionOnRunTarget = (target: SessionOnRunTarget, onOutcome?: (outcome: SessionShowOutcome) => void) => boolean;
 
 type PendingShow = SessionOnRunTarget & {
@@ -34,8 +34,9 @@ export function useShowSessionOnRunTarget({ runTarget, sessions, sessionsLoaded,
   // sessionsRefused は、エンジンが一覧を断ったか。断ったときの一覧は空なので、セッションが閉じたとは言えない。
   sessionsRefused?: boolean;
   showSession: (id: string) => void;
-  // selectRunTarget は、画面が使うエンジンを替える。保存していない下書きを残すと決めて替えなかったときは false。
-  selectRunTarget: (runTarget: string | null) => boolean;
+  // selectRunTarget は、画面が使うエンジンを替えて whenSelected を行う。保存していない下書きがあって替えられないときは
+  // false を返し、下書きを破棄すると決めたときに、替えて whenSelected を行う（RunTargetsState の select）。
+  selectRunTarget: (runTarget: string | null, whenSelected: () => void) => boolean;
 }): { show: ShowSessionOnRunTarget; jumping: SessionOnRunTarget | null } {
   const [pending, setPending] = useState<PendingShow | null>(null);
 
@@ -71,9 +72,7 @@ export function useShowSessionOnRunTarget({ runTarget, sessions, sessionsLoaded,
       onOutcome?.("shown");
       return true;
     }
-    if (!selectRunTarget(target.runTarget)) return false;
-    setPending({ ...target, from: runTarget, switched: false, onOutcome });
-    return true;
+    return selectRunTarget(target.runTarget, () => setPending({ ...target, from: runTarget, switched: false, onOutcome }));
   }, [runTarget, selectRunTarget, sessionsLoaded, showSession]);
 
   const jumping = useMemo(

@@ -25,7 +25,18 @@ type LoadOptions = {
   // Whether the directory joins the back/forward history. Off for refreshes
   // and for the history moves themselves.
   record?: boolean;
+} & ReadingOptions;
+
+export type ReadingOptions = {
+  // background は、ユーザーの移動や検索でなく、完了した転送や保存の結果を行に出すために読むか。ユーザーの操作が失敗した
+  // 理由を消さず、そのあいだもアップロードと保存を受け付ける（busyInBackground）。
+  background?: boolean;
 };
+
+// folderProblemCodes は、接続はできたが、指定したフォルダを開けなかったと分かる失敗の code。
+const folderProblemCodes = new Set([
+  "invalid_request", "sftp_not_found", "sftp_permission_denied", "sftp_local_permission_denied", "sftp_local_privacy_protection", "sftp_wrong_type",
+]);
 
 // What every pane does with a source: which host and directory it shows, the
 // rows it read, whether it is reading, back/forward history, and the one
@@ -57,8 +68,12 @@ export function useSFTPBrowser({
   const [home, setHome] = useState<string | undefined>(undefined);
   const [connected, setConnected] = useState(false);
   const [entries, setEntries] = useState<RemoteEntry[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState<"asked" | "background" | null>(null);
   const [problem, setProblem] = useState("");
+  // backgroundProblem は、バックグラウンドの読み取りが失敗した理由。次のバックグラウンドの読み取りは、これだけを消す。
+  const backgroundProblem = useRef("");
+  // folderFailed は、最後に失敗した読み取りが、ホームでないフォルダを開けなかったためか。ホームなら開けるかもしれない。
+  const [folderFailed, setFolderFailed] = useState(false);
   // connection is what the engine reported while this pane connected: the stage
   // while it waits, and the log it keeps showing when the connection failed.
   const [connection, setConnection] = useState<SFTPConnectionAttempt | null>(null);
@@ -68,7 +83,10 @@ export function useSFTPBrowser({
   // connecting is the listing that opens the SSH connection, while it waits. It may wait on a host key question,
   // which only this pane can answer.
   const connecting = useRef<{ watch: ConnectionAttemptWatch; abort: AbortController } | null>(null);
+  // requestedPath は、［再試行］で読むパス。
   const requestedPath = useRef("");
+  // leaving は、今見せているのとは別のフォルダか接続先の一覧を待っているか。
+  const leaving = useRef(false);
   const openedInitialLocation = useRef(false);
   const reportLocation = useRef(onLocationChange);
   reportLocation.current = onLocationChange;
@@ -91,12 +109,20 @@ export function useSFTPBrowser({
 
   function beginRequest() {
     abandonConnecting();
+    leaving.current = false;
     return loadGeneration.begin();
   }
 
   function retireRequests() {
     abandonConnecting();
+    leaving.current = false;
     loadGeneration.retire();
+  }
+
+  // shows は、ペインが今その接続先のそのフォルダを見せていて、ほかへ移る途中でもないか。変更を待ったあとで、ユーザーが
+  // 移っていないかを確かめるのに使う。要求の番号（generation）では見分けられない。同じフォルダの読み直しでも進むため。
+  function shows(place: SFTPLocation): boolean {
+    return latest.current.alias === place.alias && latest.current.path === place.path && !leaving.current;
   }
 
   // Taking the pane down (closing its tab, opening another section) ends a listing still connecting. StrictMode in
@@ -107,20 +133,32 @@ export function useSFTPBrowser({
     openedInitialLocation.current = false;
   }, []);
 
+  function startReading(pending: string, { background = false }: ReadingOptions) {
+    setReading(background ? "background" : "asked");
+    setPendingPath(pending);
+    const replaceable = backgroundProblem.current;
+    setProblem((current) => background && current !== replaceable ? current : "");
+  }
+
+  function reportReadingProblem(message: string, { background = false }: ReadingOptions) {
+    backgroundProblem.current = background ? message : "";
+    setProblem(message);
+  }
+
   async function load(nextPath: string = latest.current.path, options: LoadOptions = {}): Promise<RemoteEntry[] | null> {
     const targetAlias = options.alias ?? latest.current.alias;
     const target = sourceFor(targetAlias, sftp);
     const isCurrent = beginRequest();
     if (target === null) {
-      setBusy(false);
+      setReading(null);
       return null;
     }
     const refresh = options.refresh === true;
     const record = options.record ?? !refresh;
-    requestedPath.current = nextPath;
-    setBusy(true);
-    setPendingPath(nextPath);
-    setProblem("");
+    leaving.current = nextPath !== latest.current.path || targetAlias !== latest.current.alias;
+    // ユーザーの移動が失敗したあとにバックグラウンドで読み直しても、［再試行］は失敗した移動をやり直す。
+    if (options.background !== true) requestedPath.current = nextPath;
+    startReading(nextPath, options);
     // A listing for a host this pane is not connected to opens the SSH
     // connection, which the engine reports while it lasts.
     const opensConnection = !target.local && (!latest.current.connected || targetAlias !== latest.current.alias);
@@ -140,6 +178,8 @@ export function useSFTPBrowser({
       connecting.current = null;
       setConnection(null);
       const changed = listing.path !== latest.current.path || targetAlias !== latest.current.alias;
+      // 次の描画を待たずに、shows が移った先を答えるようにする。
+      latest.current = { ...latest.current, path: listing.path, connected: true };
       setPath(listing.path);
       setHome(listing.home);
       setConnected(true);
@@ -159,20 +199,23 @@ export function useSFTPBrowser({
       await connection?.watch.stop({ readFinal: !connection.abort.signal.aborted });
       if (!isCurrent()) return null;
       connecting.current = null;
+      requestedPath.current = nextPath;
       const code = failureCode(error);
+      setFolderFailed(nextPath !== "" && folderProblemCodes.has(code));
       if (code === "invalid_request") {
         // A listing's only free input is the path typed into the pane, so the
         // engine refusing the request means it cannot open that path.
-        setProblem(t("sftp.pathCannotOpen"));
+        reportReadingProblem(t("sftp.pathCannotOpen"), options);
       } else if (!target.local && code === "sftp_failed") {
-        setProblem(t("sftp.connectionFailed"));
+        reportReadingProblem(t("sftp.connectionFailed"), options);
       } else {
-        setProblem(sftpProblemText(t, error, target.local ? "sftp.problem.failed" : "sftp.connectionFailed"));
+        reportReadingProblem(sftpProblemText(t, error, target.local ? "sftp.problem.failed" : "sftp.connectionFailed"), options);
       }
       return null;
     } finally {
       if (isCurrent()) {
-        setBusy(false);
+        leaving.current = false;
+        setReading(null);
         setPendingPath(null);
       }
     }
@@ -181,22 +224,20 @@ export function useSFTPBrowser({
   // Runs some other request against the source (a search, say) under the same
   // busy state, loading overlay and staleness rule as a listing. Resolves to
   // null when it failed or when the user moved on before it answered.
-  async function track<T>(pending: string, work: () => Promise<T>): Promise<T | null> {
+  async function track<T>(pending: string, work: () => Promise<T>, options: ReadingOptions = {}): Promise<T | null> {
     const isCurrent = beginRequest();
-    setBusy(true);
-    setPendingPath(pending);
-    setProblem("");
+    startReading(pending, options);
     try {
       const result = await work();
       return isCurrent() ? result : null;
     } catch (error) {
       if (isCurrent()) {
-        setProblem(sftpProblemText(t, error));
+        reportReadingProblem(sftpProblemText(t, error), options);
       }
       return null;
     } finally {
       if (isCurrent()) {
-        setBusy(false);
+        setReading(null);
         setPendingPath(null);
       }
     }
@@ -218,7 +259,7 @@ export function useSFTPBrowser({
     setNavigation({ paths: [], index: -1 });
     setProblem("");
     setConnection(null);
-    setBusy(false);
+    setReading(null);
     setPendingPath(null);
     onReset?.();
     latest.current = { alias: nextAlias, path: "", connected: false };
@@ -284,9 +325,11 @@ export function useSFTPBrowser({
     home,
     connected,
     entries,
-    busy,
+    busy: reading !== null,
+    busyInBackground: reading === "background",
     problem,
     setProblem,
+    folderFailed,
     connection,
     pendingPath,
     listingFailed,
@@ -295,16 +338,14 @@ export function useSFTPBrowser({
     canForward,
     load,
     track,
-    // Callers that write to the source observe this before the write and
-    // check it after, so that a host switched mid-flight cannot receive the
-    // result.
-    generation: loadGeneration,
+    // 接続先の項目を変える操作は、応答のあとにこれを確かめる。待つあいだに切り替えた接続先に、結果を出さないため。
+    shows,
     selectHost,
     resetForHost,
     answerHostKey,
     connect: () => load(latest.current.path),
     retry: () => load(requestedPath.current),
-    refresh: () => load(latest.current.path, { refresh: true }),
+    refresh: (options: ReadingOptions = {}) => load(latest.current.path, { ...options, refresh: true }),
     back: () => navigateHistory(-1),
     forward: () => navigateHistory(1),
     goHome: () => load(""),

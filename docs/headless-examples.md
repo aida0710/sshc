@@ -32,6 +32,8 @@ sshc sync auto on
 
 `push`と`pull`は、転送量の要約に続けて、動かしたファイルを1行ずつ`added`／`modified`／`removed`の区分付きで表示します。通常の`pull`がconflictまたはremovalで止まった場合は、適用しなかったpreviewを同じ形でstderrへ表示します。
 
+`sync now`は、conflict、removal、リモートの変更か削除で何も同期せずに止まったとき、終了コード1で終了します。`--json`の`kind`は`sync_blocked_conflicts`、`sync_blocked_removals`、`sync_blocked_remote_moved`、`sync_blocked_remote_deleted`のどれかで、再試行しても同じ所で止まります。同期を設定していないときの`kind`は`sync_not_configured`です。
+
 mutationの送信後に通信が切れたり、成功応答を最後まで読めなかったりした場合、CLIは`outcome_unknown`を返します。このfailureは再試行不可です。同じ操作を直ちに繰り返さず、`sshc sync`とobject storageの状態を確認してから復旧してください。
 
 自動処理で結果を読む場合は、対応する操作へ`--json`を付けます。stdoutには一つのJSON objectだけが出ます。`setup`はシークレットの入力を伴うためJSON modeを持ちません。

@@ -7,14 +7,19 @@ import { chmodRefusalCodes, type ChmodOptions, type ChmodSelection } from "./chm
 import { remoteParentOf } from "./sftpSource";
 import { sftpProblemText } from "./sftpProblemText";
 import { symbolicModeToOctal } from "./transfers";
-import type { SFTPBrowserModel } from "./useSFTPBrowser";
+import type { SFTPBrowserModel, SFTPLocation } from "./useSFTPBrowser";
 import type { ConfirmedPermissions, PermissionsIntent } from "./permissionsIntent";
+
+// placeOf は、確認を開いたときにペインが見せていた場所。
+function placeOf(intent: PermissionsIntent): SFTPLocation {
+  return { alias: intent.alias, path: intent.directory };
+}
 
 // The host, selection and options are captured before planning. Navigating or
 // cancelling during a read cannot move its response into another confirmation.
 export function useSFTPPermissions({ browser, refreshAfterChange, offerUndo, onInteract }: {
   browser: SFTPBrowserModel;
-  refreshAfterChange: (directory: string, alias: string) => Promise<unknown>;
+  refreshAfterChange: () => Promise<unknown>;
   offerUndo: (label: string, run: () => Promise<void>) => void;
   onInteract: () => void;
 }) {
@@ -77,20 +82,20 @@ export function useSFTPPermissions({ browser, refreshAfterChange, offerUndo, onI
     const mode = entry.type === "directory" ? options.directoryMode : options.fileMode;
     if (previous === mode) return;
     offerUndo(t("sftp.permissionsChanged", { mode }), async () => {
-      const isCurrent = browser.generation.observe();
       const previousIntent = opened.current;
       const listing = await sftpApi.list(selected.alias, remoteParentOf(entry.path));
-      if (!isCurrent() || opened.current !== previousIntent || running.current) return;
+      if (!browser.shows(placeOf(selected)) || opened.current !== previousIntent || running.current) return;
       const current = listing.entries.find((candidate) => candidate.path === entry.path);
       if (current === undefined) throw new ApiError("sftp_conflict", 409, null);
-      open({ ...selected, entries: [current], recursive: false, initialMode: previous, isCurrent });
+      open({ ...selected, entries: [current], recursive: false, initialMode: previous });
     });
   }
 
   async function refreshAfterApply(selected: PermissionsIntent, options: ChmodOptions, complete: boolean) {
     try {
-      await refreshAfterChange(selected.directory, selected.alias);
-      if (complete) offerPermissionUndo(selected, options);
+      await refreshAfterChange();
+      // 読み直しを待つあいだにペインが移っていたら、移った先に元の場所の［取り消す］を出さない。
+      if (complete && browser.shows(placeOf(selected))) offerPermissionUndo(selected, options);
     } catch (error) {
       browser.setProblem(sftpProblemText(t, error));
     }
@@ -112,7 +117,7 @@ export function useSFTPPermissions({ browser, refreshAfterChange, offerUndo, onI
         setIntent(null);
         setConfirmation(null);
       }
-      if (selected.isCurrent()) {
+      if (browser.shows(placeOf(selected))) {
         await refreshAfterApply(selected, confirmation.selection.options, result.complete);
       }
     } catch (error) {
@@ -131,7 +136,7 @@ export function useSFTPPermissions({ browser, refreshAfterChange, offerUndo, onI
     ask(entries: RemoteEntry[], recursive = false) {
       if (running.current || !browser.source?.can.chmod || entries.length === 0 || entries.some((entry) => entry.type !== "file" && entry.type !== "directory")) return;
       open({ entries: entries.map((entry) => ({ ...entry })), alias: browser.alias, directory: browser.path,
-        recursive, isCurrent: browser.generation.observe() });
+        recursive });
     },
   };
 }

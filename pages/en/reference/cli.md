@@ -62,6 +62,7 @@ sshc update
 - The relay port is remembered per alias and reused, because the settings a browser saves are kept per port.
 - The relay lasts until the client's engine stops. After that, or after the engine on the host restarts, run `sshc open <alias>` again.
 - The SSH connection does not prompt. Accept a new host's key with `sshc ssh <alias>` first, and save any passphrase or password the host needs in Connections.
+- It waits until the connection is made, including the time a VPN route takes to start or to be approved on a phone. Press Ctrl+C to stop waiting.
 - The SSH server on the host must allow TCP forwarding to its `127.0.0.1` (`AllowTcpForwarding yes` or `local` in `sshd_config`). If it does not, the command says so before printing a URL.
 - sshc must already be installed on the host. It is looked up on `PATH` and in `~/.local/bin`, `/home/linuxbrew/.linuxbrew/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. The host must run macOS or Linux.
 - Both machines listen on `127.0.0.1` only. On Linux, connections from another OS user on the client are not relayed.
@@ -296,6 +297,7 @@ Split options on `get` or `put` override the saved defaults for that invocation.
 - A link whose target is missing, or an entry that is neither a file nor a directory, is reported on standard error as `skip` and counted in the result's `skipped` without stopping the rest.
 - A directory sent with `--recursive` creates the remote directories it needs; a single-file `put` stops with `remote_directory_missing` when the destination directory does not exist.
 - A newly created file gets the server's default permissions (its umask); a replaced file keeps its own.
+- When a transfer fails, the reason and the file it stopped at are printed on standard error. A file that the client machine cannot read or write (no free space, no permission) is reported with the `kind` `local_file_failed`. Run the command again when a file changed during the transfer (`local_file_changed`, `remote_file_changed`) or arrived incomplete (`download_incomplete`).
 
 Recursive downloads default to a safety budget of 64 levels below the selected root, 10,000 files and directories in total, and 1,024 MiB of file data. If a limit is reached, sshc stops before transferring anything. For an intentionally larger tree, raise the per-run limit with `--max-depth` (up to 256), `--max-entries` (up to 1,000,000), or `--max-total-size` (MiB, up to 8 TiB). These options apply only to `get --recursive`.
 

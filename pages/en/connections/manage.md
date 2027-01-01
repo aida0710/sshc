@@ -19,7 +19,7 @@ The search keeps the connections where any of these contains what you typed, in 
 - HostName, User, or the `user@host:port` shown
 - the path of the file that defines it, or its Host patterns
 
-Command search (`Ctrl/Cmd+K`) searches hosts, remote files, Snippets, and settings across the app. A host result menu opens its details directly. Type `user@host[:port]` to connect without saving, or to save it as a connection and connect.
+Command search (`Ctrl/Cmd+K`) searches hosts, remote files, Snippets, and settings across the app. It finds hosts by the same fields as the search box above, except tags. A host result menu opens its details directly. Type `user@host[:port]` to connect without saving, or to save it as a connection and connect.
 
 ## Home
 

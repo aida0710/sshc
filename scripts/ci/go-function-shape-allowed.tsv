@@ -18,8 +18,6 @@ cmd/sshc/confirmation.go	confirmAction	params	4
 cmd/sshc/engine.go	runEngine	params	5
 cmd/sshc/engine.go	runEngineApp	params	5
 cmd/sshc/engine.go	runEngineWithDependencies	params	6
-cmd/sshc/engine_api.go	engineAPI.doAPI	params	4
-cmd/sshc/engine_api.go	engineAPI.doAPIWithAction	params	5
 cmd/sshc/engine_api.go	engineAPI.doRaw	params	4
 cmd/sshc/engine_api.go	engineAPI.sendJSON	params	4
 cmd/sshc/engine_api.go	engineAPI.sendJSONWithAction	params	5
@@ -267,7 +265,7 @@ internal/sftp/remote_jobs_test.go	waitForJob	params	4
 internal/sftp/service_download.go	Service.copyDownloadRange	params	6
 internal/sftp/service_download.go	Service.copyDownloadSequential	params	5
 internal/sftp/service_download.go	Service.prepareArchive	params	4
-internal/sftp/service_mutate.go	Service.replace	params	6
+internal/sftp/service_mutate.go	Service.replace	params	5
 internal/sftp/service_text.go	Service.SaveText	params	4
 internal/sftp/spool.go	reserveDownloadSpool	params	5
 internal/sftp/thumbnail_image.go	shrunkAndUpright	depth	4

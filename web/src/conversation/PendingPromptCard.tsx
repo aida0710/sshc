@@ -76,8 +76,8 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permis
   questionPage: QuestionPageControl;
   choosingPermissionOption: boolean;
   onChoosePermissionOption: (index: number) => void;
-  // onChoose は、1つの問いから1つ選ぶ形のとき、index 番目（0 から）の選択肢で答える。
-  onChoose: (index: number) => void;
+  // onChoose は、1つの問いから1つ選ぶ形のとき、index 番目（0 から）の選択肢 label で答える。
+  onChoose: (index: number, label: string) => void;
   // answersDraft は、いくつもの問い・いくつも選べる問いに、いま選んである答えである。onChooseAnswers は選び直し、
   // onSendAnswers はまとめて送る。
   answersDraft: QuestionAnswersDraft;
@@ -115,7 +115,7 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permis
         <PromptHeading>{question.text}</PromptHeading>
         <div className="mt-2.5 flex flex-col gap-2">
           {question.options.map((option, index) => (
-            <PromptOptionButton key={index} number={index + 1} label={option} description={question.optionDescriptions?.[index]} onClick={() => onChoose(index)} />
+            <PromptOptionButton key={index} number={index + 1} label={option} description={question.optionDescriptions?.[index]} onClick={() => onChoose(index, option)} />
           ))}
         </div>
         {answerInTerminal}

@@ -295,7 +295,24 @@ describe("RunTargetSwitcher", () => {
     await user.click(screen.getByRole("button", { name: /^Choose the remote session engine/ }));
     const list = screen.getByRole("list", { name: "Engines" });
     await user.click(within(list).getByRole("button", { name: /^r100/ }));
-    expect(state.select).toHaveBeenCalledWith("r100");
+    expect(state.select).toHaveBeenCalledWith("r100", expect.any(Function));
+  });
+
+  it("下書きの破棄を確かめているあいだは画面を移らず、エンジンが替わったらターミナルの領域を見せる", async () => {
+    const user = userEvent.setup();
+    let discardDraft: () => void = () => undefined;
+    const select = vi.fn((_alias: string | null, whenSelected?: () => void) => {
+      if (whenSelected !== undefined) discardDraft = whenSelected;
+      return false;
+    });
+    const onShowTerminal = vi.fn();
+    render(<RunTargetSwitcher targets={targets({ select })} link={linkState()} aliases={["r100"]} hosts={[]} onShowTerminal={onShowTerminal} onOpenConnectionSettings={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /^Choose the remote session engine/ }));
+    await user.click(within(screen.getByRole("list", { name: "Engines" })).getByRole("button", { name: /^r100/ }));
+    expect(onShowTerminal).not.toHaveBeenCalled();
+
+    act(() => discardDraft());
+    expect(onShowTerminal).toHaveBeenCalledOnce();
   });
 
   const notRunning = { message: "The sshc engine is not running on r100.", alias: "r100", code: "remote_engine_not_running", action: "add" } as const;

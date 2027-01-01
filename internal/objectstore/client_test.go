@@ -113,6 +113,22 @@ func TestAFailedConditionIsItsOwnError(t *testing.T) {
 	}
 }
 
+func TestAMissingBucketIsNotAMissingObject(t *testing.T) {
+	client, _ := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	})
+	if _, _, err := client.ListNewest(context.Background(), "snapshots/", 1); !errors.Is(err, objectstore.ErrBucketNotFound) {
+		t.Errorf("ListNewest = %v, want ErrBucketNotFound", err)
+	}
+	if _, err := client.Put(context.Background(), "k", []byte("b"), "", "*"); !errors.Is(err, objectstore.ErrBucketNotFound) {
+		t.Errorf("Put of a new object = %v, want ErrBucketNotFound", err)
+	}
+	// 置き換える相手が消えていただけの 404 は、最後に読んだあとの変化である。
+	if _, err := client.Put(context.Background(), "k", []byte("b"), `"old"`, ""); !errors.Is(err, objectstore.ErrPreconditionFailed) {
+		t.Errorf("Put over a deleted object = %v, want ErrPreconditionFailed", err)
+	}
+}
+
 func TestGetMapsNotFoundAndReturnsTheETag(t *testing.T) {
 	missing, _ := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNotFound)

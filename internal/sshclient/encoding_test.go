@@ -33,3 +33,19 @@ func TestEncodeStreamsKeepsLocalBoundaryUTF8(t *testing.T) {
 		t.Fatalf("local output = %q", got)
 	}
 }
+
+func TestTerminalInputContinuesAfterACharacterTheEncodingLacks(t *testing.T) {
+	streams, err := encodeTerminalStreams(Streams{In: bytes.NewBufferString("a〜b🎉c")}, textencoding.ShiftJIS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wireInput, err := io.ReadAll(streams.In)
+	if err != nil {
+		t.Fatalf("the input ended early: %v", err)
+	}
+	// 波ダッシュは全角チルダ（81 60）、絵文字は「〓」（81 AC）になる。
+	wantWire := []byte{'a', 0x81, 0x60, 'b', 0x81, 0xac, 'c'}
+	if !bytes.Equal(wireInput, wantWire) {
+		t.Fatalf("wire input = %x, want %x", wireInput, wantWire)
+	}
+}

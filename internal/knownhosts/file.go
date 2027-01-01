@@ -173,8 +173,9 @@ func hashedMatch(field, host string) bool {
 }
 
 // Search は、ホスト・鍵種別・フィンガープリント・コメントのいずれかに query を
-// 含むエントリを返す。query が空ならすべてのエントリを返す。
-func Search(file *File, query string) []Line {
+// 含むエントリを返す。ハッシュ化されたエントリは、names のうち鍵を持つ接続先の
+// alias でも探す。query が空ならすべてのエントリを返す。
+func Search(file *File, query string, names []ConnectionName) []Line {
 	wanted := strings.ToLower(strings.TrimSpace(query))
 	var found []Line
 	for _, line := range file.Entries() {
@@ -182,11 +183,19 @@ func Search(file *File, query string) []Line {
 			found = append(found, line)
 			continue
 		}
-		haystack := strings.ToLower(strings.Join(line.Entry.Hosts, ",") + " " +
-			line.Entry.KeyType + " " + line.Entry.Fingerprint + " " + line.Entry.Comment)
-		if strings.Contains(haystack, wanted) {
+		if strings.Contains(strings.ToLower(line.Entry.searchableText(names)), wanted) {
 			found = append(found, line)
 		}
 	}
 	return found
+}
+
+// searchableText は、Search が query を探す文字列である。ハッシュ化されたエントリの
+// ホストは読み取れず、画面はその代わりに接続先の alias を出すので、alias も含める。
+func (e *Entry) searchableText(names []ConnectionName) string {
+	texts := []string{strings.Join(e.Hosts, ","), e.KeyType, e.Fingerprint, e.Comment}
+	if e.Hashed {
+		texts = append(texts, e.AliasesAmong(names)...)
+	}
+	return strings.Join(texts, " ")
 }

@@ -1306,6 +1306,7 @@ export const ja = {
   "terminal.reconnectStopped": "SSHの接続が切断され、自動再接続を停止しました。",
   "terminal.notReconnecting": "このセッションは再接続待ちではありません。",
   "terminal.openFailed": "ターミナルを開けませんでした。",
+  "terminal.input": "ターミナルへの入力",
   "terminal.keyBar": "画面上のキー",
   "terminal.composer": "送信テキストの入力欄",
   "terminal.composerField": "送信するテキスト",
@@ -1335,8 +1336,8 @@ export const ja = {
   "sftp.manager.exclusionsLabel": "除外パターン",
   "sftp.manager.exclusionsLabelNote": "1行に1件",
   "sftp.manager.exclusionsHint": "フォルダの中の該当するファイルとフォルダを転送しません。単一ファイル・移動・削除には適用しません。",
-  "sftp.manager.exclusionsSyntax": "名前はどの階層でも一致し、/を含む指定は選んだフォルダからの相対パスです。*と?が使えます。64件まで。",
-  "sftp.manager.exclusionsInvalid": "指定を確認してください。1行512バイト以内で、*と?以外の特殊記法は使用できません。",
+  "sftp.manager.exclusionsSyntax": "名前はどの階層でも一致し、/を含む指定は選んだフォルダからの相対パスです。*と?が使えます。{count}件まで。",
+  "sftp.manager.exclusionsInvalid": "指定を確認してください。1行{bytes}バイト以内で、*と?以外の特殊記法は使用できません。",
   "sftp.manager.exclusionsApplied": "該当項目は転送から除外されています。",
   "sftp.manager.exclusionsSkipped": "除外指定により{count}項目を転送しません（フォルダ内の項目も含みます）。",
   "sftp.manager.unusableNames": "名前に使用できない文字（改行、「\\」など）があるため、{count}件をアップロードしませんでした：{names}",
@@ -1717,12 +1718,12 @@ export const ja = {
   "terminal.selectionBackgroundLabel": "選択範囲の背景色",
   "terminal.selectionBackground.picker": "選択範囲の背景色",
   "terminal.selectionBackground.code": "選択範囲の背景色のコード",
-  "terminal.selectionBackgroundLowContrast": "この色は配色の文字の色と見分けにくく、選択した文字が読みにくくなります。",
+  "terminal.selectionBackgroundLowContrast": "この色は文字の色と見分けにくく、選択した文字が読みにくくなります。",
   "terminal.selectionForegroundLabel": "選択範囲の文字色",
   "terminal.selectionForeground.unchanged": "元の色のまま",
   "terminal.selectionForeground.picker": "選択範囲の文字色",
   "terminal.selectionForeground.code": "選択範囲の文字色のコード",
-  "terminal.selectionForegroundLowContrast": "この色は配色の選択範囲の背景色と見分けにくく、選択した文字が読みにくくなります。",
+  "terminal.selectionForegroundLowContrast": "この色は選択範囲の背景色と見分けにくく、選択した文字が読みにくくなります。",
   "terminal.wordSeparatorsLabel": "単語の区切り文字",
   "terminal.wordSeparatorsHint": "ダブルクリックで単語を選択するときの区切りです。空欄なら、空白・括弧・引用符で区切ります。",
   "terminal.scrollSensitivityLabel": "ホイールのスクロール速度",
@@ -2714,7 +2715,7 @@ export const ja = {
   "refusal.invalid_edit":
     "この変更は受け付けられませんでした。何も書き込んでいません。画面を再読み込みしてから、もう一度変更してください。",
   "refusal.alias_invalid":
-    "接続名には、英数字、ドット、ハイフン、アンダースコアを64文字まで使えます。",
+    "接続名には、英数字、ドット、ハイフン、アンダースコアを{count}文字まで使えます。",
   "refusal.block_header":
     "ブロックはHost行かMatch行で始めてください。何も書き込んでいません。",
   "refusal.block_structure":
@@ -2848,6 +2849,8 @@ export const ja = {
   "sync.exclusions.invalid": "除外ルールの書式が正しくありません。",
   "sync.exclusions.loadFailed": "同期対象を読み込めませんでした。",
   "sync.exclusions.saveFailed": "除外設定を保存できませんでした。",
+  "sync.exclusions.changedSinceRead":
+    "表示したあとに除外ルールが変更されたため、保存していません。［変更を破棄］で最新のルールを表示してから、もう一度変更してください。",
   "sync.setup.check": "接続を確認",
   "sync.setup.empty": "接続できました。このパスには同期データがありません。",
   "sync.setup.existing": "既存の同期データが見つかりました。",
@@ -2985,6 +2988,7 @@ export const ja = {
     "オブジェクトストレージでの認証に失敗しました。何も保存していません。アクセスキーとシークレットアクセスキーを確認してください。",
   "sync.bucketAccessDenied":
     "オブジェクトストレージへのアクセスが拒否されました。何も保存していません。認証情報、バケット、リージョン、キーの権限を確認してください。",
+  "sync.bucketNotFound": "バケットが見つかりません。バケット名とエンドポイントを確認してください。",
   "sync.bucketRateLimited":
     "オブジェクトストレージへのリクエスト数が制限されています。しばらく待ってから再実行してください。",
   "sync.bucketUnavailable":
@@ -3022,6 +3026,18 @@ export const ja = {
     "~/.sshに、ほかのマシンで同じ名前として扱えないファイルがあるため送信できません（Windowsの予約名、「:」や「?」などWindowsのファイル名に使用できない文字を含む名前、末尾がピリオドか空白の名前、大文字と小文字だけが違う名前など）。名前を変更するか、「同期するファイル」で除外してください。",
   "sync.localPathUnportableAt":
     "~/.ssh/{path}は、ほかのマシンで同じ名前として扱えないため送信できません（Windowsの予約名、「:」や「?」などWindowsのファイル名に使用できない文字を含む名前、末尾がピリオドか空白の名前、大文字と小文字だけが違う名前など）。名前を変更するか、「同期するファイル」で除外してください。",
+  "sync.localFileTooLarge":
+    "~/.sshに、1 MiBを超えるファイルがあるため同期できません。送信できないときは「同期するファイル」で除外し、受信できないときは~/.sshの外に移動してください。",
+  "sync.localFileTooLargeAt":
+    "~/.ssh/{path}は、1 MiBを超えているため同期できません。送信できないときは「同期するファイル」で除外し、受信できないときは~/.sshの外に移動してください。",
+  "sync.localPathUnreadable":
+    "~/.sshに、読み取り権限のないファイルかフォルダがあるため同期できません。権限を変更するか、~/.sshの外に移動してください。",
+  "sync.localPathUnreadableAt":
+    "~/.ssh/{path}の読み取り権限がないため同期できません。権限を変更するか、~/.sshの外に移動してください。",
+  "sync.localPathBlocked":
+    "~/.sshの同期するファイルの場所に、シンボリックリンクやフォルダなど、通常のファイルではないものがあるため同期できません。~/.sshの外に移動してください。",
+  "sync.localPathBlockedAt":
+    "~/.ssh/{path}（途中のフォルダを含む）に、シンボリックリンクやフォルダなど、通常のファイルではないものがあるため同期できません。~/.sshの外に移動してください。",
   "sync.endpointPath":
     "エンドポイントにはアカウントのURLだけを指定し、バケット名やパスは含めないでください。バケット名は下の欄に入力してください。",
   "sync.endpointNotHTTPS":
@@ -3074,6 +3090,7 @@ export const ja = {
   "sync.autoNow.push": "今すぐ送信",
   "sync.autoNowFailed": "同期の確認を実行できませんでした。",
   "sync.transferHeading": "送信",
+  "sync.pushDraftFailed": "送信する変更を確認できませんでした。",
   "sync.transferHint.both": "コミットメッセージを付けて、{shownMachine}の内容を送信します。",
   "sync.transferHint.push":
     "{shownMachine}の内容を送信します。リモートの内容は{shownMachine}へ適用しません。",
@@ -3160,7 +3177,7 @@ export const ja = {
   "sync.previewStale": "確認したあとにリモートのスナップショットが変更されました。閉じて、もう一度確認してから適用してください。",
   "sync.remoteDeleted": "適用前に現在のリモートスナップショットが削除されました。［バケットの状態を更新］で現在の状態を確認してください。",
   "sync.keyRecoveryRequired":
-    "暗号化キーの置き換えが中断されました。同じ新しい暗号化キーをもう一度入力して復旧してください。",
+    "暗号化キーの置き換えが中断されました。［同期設定を管理］で［キーを置き換える］をもう一度押して復旧してください。任意のキーを設定していた場合は、同じキーを入力してください。",
   "sync.keyRecoveryTargetChange":
     "中断された暗号化キーの置き換えを完了してから、バケットまたはパスを変更してください。",
   "sync.keyHistoryLossConfirm":
@@ -3391,6 +3408,8 @@ export const ja = {
   "explorer.summary": "読み込んだファイル{files}件・編集可能{editable}件・診断{diagnostics}件",
   "explorer.allFiles": "ファイル一覧",
   "explorer.hierarchy": "Include階層",
+  "explorer.unincludedFiles": "Includeされていないファイル {count}件",
+  "explorer.unincludedFilesNotRead": "sshcが確認できる範囲では、どのIncludeからも読み込まれていません。",
   "explorer.externalFile":
     "このファイルは~/.sshの外にあります。読み取って表示するだけで、書き込みは行いません。",
   "explorer.insideCondition": "{condition}ブロック内",
@@ -3670,6 +3689,8 @@ export const ja = {
   "nameProblem.empty": "名前を入力してください。",
   "nameProblem.characters":
     "英数字、ピリオド、ハイフン、アンダースコアを使い、先頭は英数字にしてください。",
+  "nameProblem.bidirectionalControl":
+    "表示の順序を変える不可視文字（双方向制御文字）が含まれています。名前を入力し直してください。",
   "nameProblem.tooLong": "名前は{count}文字までです。",
   "nameProblem.tooLongInBytes": "名前が長すぎます。英数字は{count}文字、日本語は{japaneseCount}文字までです。",
   "nameProblem.reserved":
@@ -3754,6 +3775,8 @@ export const ja = {
     "{path}をこの接続先の下書きに追加しました。［保存］で反映します。",
   "conn.basicCustomKey":
     "この接続先は独自のIdentityFileパス{path}を使っています。「…」の［テキストで編集］で編集してください。",
+  "conn.basicKeyFileMissing":
+    "{path}のファイルが見つかりません。ゴミ箱へ移動した鍵は、SSH Keysのゴミ箱から復元できます。別の鍵を使用するには、「…」の［テキストで編集］でIdentityFileを変更してください。",
   "conn.basicComplexKey":
     "この接続先にはIdentityFileが複数あります。［転送・その他］タブで1つにしてください。",
   "conn.basicRouteConfirmHeading": "保存済みの認証情報を変更後の設定で使いますか？",
@@ -3909,6 +3932,7 @@ export const ja = {
   "host.unbalancedQuote":
     "値の引用符が閉じていません。引用符を閉じるか、文字として残す引用符の前に\\を付けてください。",
   "host.needsKeyword": "ディレクティブにはキーワードが必要です。",
+  "host.needsValue": "{keyword}の値を入力してください。",
   "host.dangerousField":
     "{keyword}は、OpenSSHがこの接続先を評価するときにコマンドを実行する可能性があります。記述どおり保存され、ここで実行されることはありません。",
   "host.keep": "戻す",
@@ -3953,10 +3977,10 @@ export const ja = {
     "鍵の一覧を再読み込みできませんでした。表示中の一覧は最新でない可能性があります。",
   "keys.createFailed": "鍵を作成できませんでした。",
   "keys.fileNameMissing": "ファイル名を入力してください。",
-  "keys.fileNameInvalid": "この名前は使用できません。半角英数字で始まる64文字以内の名前を、半角英数字と「.」「_」「-」で入力してください。",
+  "keys.fileNameInvalid": "この名前は使用できません。半角英数字で始まる{count}文字以内の名前を、半角英数字と「.」「_」「-」で入力してください。",
   "keys.fileNameTaken": "同じ名前のファイルがあります。別の名前を入力してください。",
-  "keys.commentInvalid": "127文字以内で入力してください。",
-  "keys.hardwareCommentInvalid": "127文字以内の半角英数字と「@._+=:,/-」で入力してください。空白は使用できません。",
+  "keys.commentInvalid": "{count}文字以内で入力してください。",
+  "keys.hardwareCommentInvalid": "{count}文字以内の半角英数字と「@._+=:,/-」で入力してください。空白は使用できません。",
   "keys.passphraseMissing": "パスフレーズを入力するか、［パスフレーズなしで作成する］をオンにしてください。",
   "keys.changedElsewhere":
     "この画面を開いた後に、ほかの画面、CLI、同期のいずれかで、鍵か設定のファイルが変更されました。何も書き込んでいません。画面を再読み込みしてから、もう一度操作してください。",
@@ -4001,6 +4025,7 @@ export const ja = {
   "keys.stateInUse": "使用中",
   "keys.stateAttention": "確認が必要",
   "keys.usedByNothing": "この鍵を参照する接続はありません",
+  "keys.referrerOutsideBlocks": "HostとMatchのブロックの外",
   "keys.inspectorLabel": "鍵の詳細",
   "keys.colActions": "操作",
   "keys.permissionRisk": "ファイル権限が緩すぎます",
@@ -4032,14 +4057,16 @@ export const ja = {
   "keys.addToAgent": "ssh-agentに追加",
   "keys.removeFromAgent": "ssh-agentから削除",
   "keys.agentRemoveFailed":
-    "ssh-agentから鍵を削除できませんでした。鍵がすでに削除されているか、削除に必要な公開鍵が存在しない可能性があります。",
+    "ssh-agentから鍵を削除できませんでした。鍵がすでに削除されている可能性があります。",
+  "keys.agentRemovePublicKeyMissing":
+    "この鍵の公開鍵（.pub）が~/.sshに無いため、ssh-agentから削除できませんでした。",
   "keys.agentRemoveUnavailable":
     "ssh-agentに接続できないため、鍵を削除できませんでした。ssh-agentが起動しているか確認してください。",
   "keys.trashConfirmHeading": "{path}をゴミ箱へ移動",
   "keys.trashExplain": "同じ鍵に属するため、次のファイルをまとめて移動します：",
   "keys.trashReferences":
-    "{count}件のHostブロックがこの鍵を参照しています。移動後、そのIdentityFile行は存在しないファイルを参照します。sshはエラーを表示した後、他の認証方法を試します。",
-  "keys.trashNoReferences": "この鍵を参照するHostブロックはありません。",
+    "設定の{count}行がこの鍵を参照しています。移動後、これらの行は存在しないファイルを参照します。sshはエラーを表示した後、他の認証方法を試します。",
+  "keys.trashNoReferences": "この鍵を参照する設定はありません。",
   "keys.trashIsRecoverable":
     "ファイルは削除されず、ゴミ箱へ移動します。グループの一覧の「ゴミ箱」から復元できます。",
   "keys.trashConfirm": "ゴミ箱へ移動する",
@@ -4051,7 +4078,7 @@ export const ja = {
   "keys.unreadableHeading": "内容を確認できなかったファイル",
   "keys.unreadableNote":
     "これらは~/.sshの中にあり、上の表には含まれていません。これらに対して何も変更していません。",
-  "keys.unresolvedHeading": "存在しない鍵を参照している設定エントリ",
+  "keys.unresolvedHeading": "場所を確認していない鍵の設定",
   "keys.agentHeading": "ssh-agent",
   "keys.agentEmpty": "ssh-agentに接続できましたが、鍵は登録されていません。",
   "keys.agentIdentitiesCaption": "ssh-agentに登録されている鍵",
@@ -4139,6 +4166,14 @@ export const ja = {
   "keys.reference": "{directive} {value} — {path}:{line}",
   "keys.referenceWithReason": "{directive} {value} — {path}:{line}（{reason}）",
   "keys.unreadableEntry": "{path} — {reason}",
+  "keys.unreadableReason.depthExceeded": "フォルダの階層が深すぎます",
+  "keys.unreadableReason.fileTooLarge": "ファイルが大きすぎます",
+  "keys.unreadableReason.readFailed": "読み込めませんでした",
+  "keys.unreadableReason.tooManyFiles": "ファイルの数が上限を超えたため、確認していません",
+  "keys.unresolvedReason.outsideSSHDirectory": "~/.sshの外にあるため、確認していません",
+  "keys.unresolvedReason.relativePath": "相対パスのため、場所を特定できません",
+  "keys.unresolvedReason.unknown": "場所を特定できません",
+  "keys.unresolvedReason.unsupportedToken": "sshcが対応していないトークンがあるため、場所を特定できません",
 
   "keys.colChoose": "選択",
   "keys.chooseKey": "{path}を選択",
@@ -4151,7 +4186,7 @@ export const ja = {
   "keys.clearChosen": "選択を解除",
   "keys.moveMoved": "{count}件を移動しました。",
   "keys.moveBlocked": "{path}は次の理由で移動できません：{reason}",
-  "keys.moveFailed": "{path}を移動できませんでした。",
+  "keys.moveFailed": "{path}：{reason}",
   "keys.folders": "グループ",
   "keys.foldersLabel": "鍵のグループ",
   "keys.folderRow": "{name}、{count}件",
@@ -4256,6 +4291,7 @@ export const ja = {
   "conversation.previousQuestion": "前の質問に戻る",
   "conversation.reviewAnswers": "この回答を送信しますか？",
   "conversation.sendAnswers": "回答を送信",
+  "conversation.answerNotSent": "回答を送信できませんでした。ターミナルで回答してください。",
   "conversation.answersStuck": "回答を最後まで送信できませんでした。残りはターミナルで回答してください。",
   "conversation.attachImage": "画像を添付",
   "conversation.attachedImages": "添付した画像",

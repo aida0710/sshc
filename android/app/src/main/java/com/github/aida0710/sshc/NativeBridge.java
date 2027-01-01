@@ -38,6 +38,11 @@ final class NativeBridge {
         String screenCorners();
     }
 
+    /** ユーザーが選んだ保存先。開くと前の内容が消えるので、書き込む内容が届くまで開かない。 */
+    interface SaveDestination {
+        OutputStream open() throws IOException;
+    }
+
     /** 振動の種類が無いときの hapticFeedbackConstant の値。 */
     static final int NO_HAPTIC_FEEDBACK = -1;
 
@@ -47,6 +52,8 @@ final class NativeBridge {
 
     private final Host host;
     private String saveRequestId;
+    private SaveDestination saveDestination;
+    // 最初の書き込みで saveDestination を開くまで null。
     private OutputStream saveOutput;
 
     NativeBridge(Host host) {
@@ -64,31 +71,43 @@ final class NativeBridge {
     /** 選択済みdestinationへ1 chunkを書き込む。 */
     @JavascriptInterface
     public synchronized String writeSaveChunk(String requestId, String encoded) {
-        if (!requestId.equals(saveRequestId) || saveOutput == null) return "save_not_ready";
+        if (!requestId.equals(saveRequestId)) return "save_not_ready";
+        byte[] chunk;
         try {
-            saveOutput.write(Base64.getDecoder().decode(encoded));
-            return "";
+            chunk = Base64.getDecoder().decode(encoded);
         } catch (IllegalArgumentException error) {
             return "invalid_chunk";
-        } catch (IOException error) {
+        }
+        try {
+            openedSaveOutput().write(chunk);
+            return "";
+        } catch (IOException | RuntimeException error) {
             closeSave();
             return "save_write_failed";
         }
     }
 
-    /** 保存を完了し、document providerへflushする。 */
+    /** 保存を完了し、document providerへflushする。空の内容ならchunkは届かないので、ここで保存先を開いて空にする。 */
     @JavascriptInterface
     public synchronized String finishSave(String requestId) {
-        if (!requestId.equals(saveRequestId) || saveOutput == null) return "save_not_ready";
+        if (!requestId.equals(saveRequestId)) return "save_not_ready";
         try {
-            saveOutput.close();
+            openedSaveOutput().close();
+            // 閉じ終えたものを、closeSave にもう一度閉じさせない。
             saveOutput = null;
-            saveRequestId = null;
+            closeSave();
             return "";
-        } catch (IOException error) {
+        } catch (IOException | RuntimeException error) {
             closeSave();
             return "save_finish_failed";
         }
+    }
+
+    /** ContentResolver は、保存先を開けないとき null を返すことも、RuntimeException を投げることもある。 */
+    private OutputStream openedSaveOutput() throws IOException {
+        if (saveOutput == null) saveOutput = saveDestination.open();
+        if (saveOutput == null) throw new IOException("the save destination could not be opened");
+        return saveOutput;
     }
 
     @JavascriptInterface
@@ -194,7 +213,7 @@ final class NativeBridge {
         if (constant != NO_HAPTIC_FEEDBACK) host.performHapticFeedback(constant);
     }
 
-    /** 戻るを Web 画面が受けるかどうかを知らせる。Home の一番上で何も開いていないとき false。 */
+    /** 戻るを Web 画面が受けるかどうかを知らせる。Home の一番上やロック画面で何も開いていないとき false。 */
     @JavascriptInterface
     public void setBackTakenByPage(boolean taken) {
         host.setBackTakenByPage(taken);
@@ -221,11 +240,14 @@ final class NativeBridge {
         return NO_HAPTIC_FEEDBACK;
     }
 
-    synchronized boolean openSave(String requestId, OutputStream output) {
-        if (!validRequestId(requestId) || output == null || saveOutput != null) return false;
+    /**
+     * requestId の保存先を受け取る。ページは保存を1件ずつ行うので、残っている前の保存は、ページが
+     * 読み込み直されるなどして続きの来ないもの。閉じて置き換える。
+     */
+    synchronized void acceptSaveDestination(String requestId, SaveDestination destination) {
+        closeSave();
         saveRequestId = requestId;
-        saveOutput = output;
-        return true;
+        saveDestination = destination;
     }
 
     synchronized void close() {
@@ -240,6 +262,7 @@ final class NativeBridge {
             }
         }
         saveOutput = null;
+        saveDestination = null;
         saveRequestId = null;
     }
 

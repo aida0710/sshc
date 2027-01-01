@@ -1,6 +1,6 @@
-// The palette's search. An item is found when every word typed is in its name, details or keywords; the items
-// found keep their kinds in order (commands, connections, sessions, files, …), and within a kind the ones whose
-// name is closer to what was typed come first: "web" finds web-01 before orchid-web-01.
+// コマンド検索の、探し方と並べ方。打った語がすべて名前・詳細・検索の語にある項目を、種類の順（コマンド、接続先、
+// セッション、ファイル、…）に並べ、同じ種類の中では名前が近いものを先にする（「web」なら、orchid-web-01 より web-01 が
+// 先）。fallbackSearch が無ければ見つからない項目は、種類によらず、ほかの結果の後ろに並べる。
 
 export type SearchableItem = {
   kind: string;
@@ -9,15 +9,24 @@ export type SearchableItem = {
   label: string;
   detail: string;
   search: string;
+  // fallbackSearch は、行に出していない値（接続先のアドレスなど）で探すための語。ここだけで見つけた項目を先に並べると、
+  // 名前が打ったとおりのほかの項目を押しのけて、Enter で実行される。
+  fallbackSearch?: string;
 };
 
 function words(query: string): string[] {
   return query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
 }
 
-function found(item: SearchableItem, tokens: string[]): boolean {
-  const haystack = `${item.label} ${item.detail} ${item.search}`.toLocaleLowerCase();
+function found({ label, detail, search }: SearchableItem, tokens: string[]): boolean {
+  const haystack = `${label} ${detail} ${search}`.toLocaleLowerCase();
   return tokens.every((token) => haystack.includes(token));
+}
+
+// 語ごとに、名前とアドレスのどちらにあってもよい（「pelican 2222」）ので、fallbackSearch は search に足して比べる。
+function foundOnlyByFallback(item: SearchableItem, tokens: string[]): boolean {
+  if (item.fallbackSearch === undefined || found(item, tokens)) return false;
+  return found({ ...item, search: `${item.search} ${item.fallbackSearch}` }, tokens);
 }
 
 // closeness is 0 when the name is what was typed, 1 when it starts with it, 2 when one of its words (split at
@@ -36,10 +45,12 @@ export function searchPalette<T extends SearchableItem>(items: readonly T[], que
   const typed = tokens.join(" ");
   const kindOrder = new Map<string, number>();
   for (const item of items) if (!kindOrder.has(item.kind)) kindOrder.set(item.kind, kindOrder.size);
-  return items
-    .map((item, index) => ({ item, index }))
-    .filter(({ item }) => found(item, tokens))
-    .map((entry) => ({ ...entry, closeness: closeness(entry.item, typed) }))
+  const byKindAndCloseness = (matches: readonly T[]): T[] => matches
+    .map((item, index) => ({ item, index, closeness: closeness(item, typed) }))
     .sort((a, b) => kindOrder.get(a.item.kind)! - kindOrder.get(b.item.kind)! || a.closeness - b.closeness || a.index - b.index)
     .map(({ item }) => item);
+  return [
+    ...byKindAndCloseness(items.filter((item) => found(item, tokens))),
+    ...byKindAndCloseness(items.filter((item) => foundOnlyByFallback(item, tokens))),
+  ];
 }

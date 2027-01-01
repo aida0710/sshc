@@ -18,15 +18,15 @@ export function normalizeHostQuery(raw: string): string {
   return raw.trim().toLocaleLowerCase();
 }
 
-export function hostMatchesQuery(fields: HostSearchFields, normalizedQuery: string): boolean {
-  if (normalizedQuery === "") return true;
-  const { hostName = "", user = "", port = "" } = fields;
+// hostSearchTexts は、接続先を探すときに、打った文字と比べる文字列である。
+export function hostSearchTexts(fields: HostSearchFields): string[] {
+  const { alias, group = "", hostName = "", user = "", port = "", path = "", patterns = [], tags = [] } = fields;
   // ポートは、画面に出すアドレス（user@host:port）の一部としてだけ探す。ポートだけを探す値に足すと、どの行にも表示して
   // いない既定の 22 で、すべての接続先が見つかる。
   const address = connectionAddress({ hostName, user, port });
-  const candidates = [
-    fields.alias, fields.group, hostName, user, address, fields.path,
-    ...(fields.patterns ?? []), ...(fields.tags ?? []),
-  ];
-  return candidates.some((candidate) => candidate !== undefined && candidate.toLocaleLowerCase().includes(normalizedQuery));
+  return [alias, group, hostName, user, address, path, ...patterns, ...tags];
+}
+
+export function hostMatchesQuery(fields: HostSearchFields, normalizedQuery: string): boolean {
+  return hostSearchTexts(fields).some((text) => text.toLocaleLowerCase().includes(normalizedQuery));
 }

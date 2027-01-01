@@ -175,7 +175,7 @@ func (s Service) SaveText(
 		return nil
 	}
 	if _, err := s.replace(
-		ctx, remote, file.stored, strings.NewReader(contents), current.Entry.Mode.Perm(), 0, verify,
+		ctx, remote, file.stored, strings.NewReader(contents), 0, verify,
 	); err != nil {
 		return TextFile{}, err
 	}

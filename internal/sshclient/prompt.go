@@ -258,12 +258,13 @@ func writeMaskedPromptFeedback(output io.Writer, answer []byte, displayedRunes *
 	return nil
 }
 
-// InputBuffer は、ハンドシェイクのあいだに打たれたバイト列を溜める。
+// InputBuffer は、ターミナルから届いたバイト列を、認証の問いかリモートのシェルが読むまで溜める。
 //
 // io.Pipe ではない。あれは書き込みが読み取りを待つ。問いが出ていない間に
 // 打たれた文字で WebSocket の読み手が止まり、その接続全体が固まる。ここは
-// 書き込みが決して待たず、上限を超えたぶんは捨てる。溜めるのはユーザーが打った
-// 数十バイトであって、際限なく増えるものではない。
+// 書き込みが決して待たない。その代わり、溜める量に上限を置く。シェルが使えるようになる前は
+// 打鍵だけを想定した小さい上限（MaxBufferedInput）、そのあとは貼り付けも入る上限
+// （maxShellInputBacklog）である。
 type InputBuffer struct {
 	mutex  sync.Mutex
 	ready  *sync.Cond
@@ -279,8 +280,17 @@ type InputBuffer struct {
 	confirmation string
 }
 
-// MaxBufferedInput は、問いが出ていない間に溜める量の上限である。
+// MaxBufferedInput は、シェルが使えるようになる前に溜める量の上限である。WriteExact が1回に書ける長さと、
+// 書く前に空くのを待つ量も、これで決まる。
 const MaxBufferedInput = 4 << 10
+
+// maxShellInputBacklog は、使えるようになったシェルがまだ読んでいない入力を溜める量の上限である。大きな貼り付けは
+// 続けて届くので、遅い接続では貼り付けのほぼ全体が溜まる。人が貼り付ける文に足り、応答しない接続先のために
+// メモリを使い続けない量にする。
+const maxShellInputBacklog = 16 << 20
+
+// errShellInputBacklogFull は、リモートのシェルが入力を読まないまま、溜める量が上限に達したことを表す。
+var errShellInputBacklogFull = errors.New("the remote shell is not reading its input and the input buffer is full")
 
 func NewInputBuffer() *InputBuffer {
 	buffer := &InputBuffer{}
@@ -288,32 +298,63 @@ func NewInputBuffer() *InputBuffer {
 	return buffer
 }
 
-// Write は決して待たない。上限を超えたぶんは捨てる。
+// Write は決して待たない。シェルが使えるようになったあとは、p の全部を溜めるか、上限を超えるなら何も溜めずに
+// エラーを返す。貼り付けの途中だけが届くと、切れた行がコマンドとして動きうる。使えるようになる前は、
+// 上限を超えたぶんを捨てる。
 func (b *InputBuffer) Write(p []byte) (int, error) {
 	b.mutex.Lock()
 	defer b.mutex.Unlock()
 	if b.closed {
 		return 0, io.ErrClosedPipe
 	}
-	if b.gated && !b.usable && b.prompts == 0 {
+	if b.usable {
+		if len(b.data)+len(p) > maxShellInputBacklog {
+			return 0, errShellInputBacklogFull
+		}
+		b.enqueue(p)
+		return len(p), nil
+	}
+	if b.gated && b.prompts == 0 {
 		// ターミナルのwriterは入力を再送できないため、拒否ではなく消費済みとして捨てる。
 		return len(p), nil
 	}
 	if room := MaxBufferedInput - len(b.data); room > 0 {
-		if len(p) < room {
-			room = len(p)
-		}
-		b.data = append(b.data, p[:room]...)
-		b.ready.Broadcast()
+		b.enqueue(p[:min(room, len(p))])
 	}
 	// 捨てた分も書けたことにする。書き手はターミナルの入力であり、溢れたことを
 	// 伝える先が無い。伝えられるのはこの接続が固まることだけである。
 	return len(p), nil
 }
 
-// WriteExact waits until one complete frame fits and then enqueues it in a
-// single critical section. Broadcast commands use this path because the normal
-// keystroke writer deliberately reports overflow as consumed.
+// enqueue は、p を溜めて読み手を起こす。呼び出し側が mutex を持つ。
+//
+// append に伸ばさせない。append は古い配列をそのまま手放すので、まだ読まれていないパスワードが
+// そこに残る。
+func (b *InputBuffer) enqueue(p []byte) {
+	held := len(b.data)
+	needed := held + len(p)
+	if needed > maxShellInputBacklog {
+		// Write と WriteExact は上限までしか渡さないので、ここには来ない。確保する大きさが上限の中に
+		// あることを、呼び出し側の約束に頼らずに、計算した値で確かめる。
+		return
+	}
+	if needed > cap(b.data) {
+		// 続けて届く貼り付けのたびに全体を写さないよう、溜まっている分の倍は確保する。
+		capacity := needed + held
+		if capacity > 2*maxShellInputBacklog {
+			return
+		}
+		grown := make([]byte, held, capacity)
+		copy(grown, b.data)
+		clear(b.data)
+		b.data = grown
+	}
+	b.data = append(b.data, p...)
+	b.ready.Broadcast()
+}
+
+// WriteExact は、p の全部が MaxBufferedInput に収まるまで空きを待ち、1つのロックの中で溜める。一斉送信が使う。
+// Write は待たないので、シェルが前の入力を読み終えていないときに、送れたかを確かめられない。
 func (b *InputBuffer) WriteExact(ctx context.Context, p []byte) error {
 	if len(p) == 0 {
 		return nil
@@ -339,8 +380,7 @@ func (b *InputBuffer) WriteExact(ctx context.Context, p []byte) error {
 	if b.closed {
 		return io.ErrClosedPipe
 	}
-	b.data = append(b.data, p...)
-	b.ready.Broadcast()
+	b.enqueue(p)
 	return nil
 }
 
@@ -397,9 +437,7 @@ func (b *InputBuffer) answerConfirmation(about string, accept bool) bool {
 	if accept {
 		answer = "yes"
 	}
-	b.data = append(b.data, 0x15)
-	b.data = append(b.data, answer+"\r"...)
-	b.ready.Broadcast()
+	b.enqueue([]byte("\x15" + answer + "\r"))
 	return true
 }
 
@@ -430,6 +468,10 @@ func (b *InputBuffer) Read(p []byte) (int, error) {
 	// 読み終えた分は消す。再スライスだけでは裏配列にパスワードが残る。
 	clear(b.data[:read])
 	b.data = b.data[read:]
+	if len(b.data) == 0 {
+		// 大きな貼り付けのために確保した配列を、セッションが終わるまで持ち続けない。
+		b.data = nil
+	}
 	b.ready.Broadcast()
 	return read, nil
 }
