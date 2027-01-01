@@ -214,9 +214,10 @@ func (s *Service) reSealKeyBoundArtifacts(reSeal keyBoundReSeal) ([]storage.Chan
 			}
 			return err
 		}
-		// クラッシュで残った一時ファイルはバックアップではない。どの鍵でも開けない
-		// ことがあり、暗号化し直そうとすると以後のマスターパスワード変更が毎回失敗する。
-		if entry.IsDir() || storage.IsTemporaryName(entry.Name()) {
+		// クラッシュで残った一時ファイルと、ほかのプログラムが backups に置いたファイルは
+		// バックアップではない。どの鍵でも開けないので、暗号化し直そうとすると以後の
+		// マスターパスワード変更が毎回失敗する。
+		if entry.IsDir() || storage.IsTemporaryName(entry.Name()) || !s.workspace.IsBackupPath(path) {
 			return nil
 		}
 		body, readErr := s.workspace.ReadTransactionFile(path)
@@ -224,6 +225,11 @@ func (s *Service) reSealKeyBoundArtifacts(reSeal keyBoundReSeal) ([]storage.Chan
 			return readErr
 		}
 		resealed, sealErr := s.reSealBackup(path, body, reSeal)
+		// 名前だけでは飛ばさない。~/.ssh にある同じ名前のファイルを sshc が控えたものなら、
+		// 暗号化してあり、前の鍵のまま残すと開けなくなる。
+		if errors.Is(sealErr, envelope.ErrNotAnEnvelope) && isFileManagerMetadata(entry.Name()) {
+			return nil
+		}
 		if sealErr != nil {
 			relative, relativeErr := filepath.Rel(backups, path)
 			if relativeErr != nil {
@@ -251,6 +257,18 @@ func (s *Service) reSealKeyBoundArtifacts(reSeal keyBoundReSeal) ([]storage.Chan
 		travel[index].SkipBackup = reSeal.SkipBackup
 	}
 	return append(changes, travel...), nil
+}
+
+// fileManagerMetadataNames は、macOS の Finder と Windows のエクスプローラーが、開いたフォルダの中に作る
+// ファイルの名前である。
+var fileManagerMetadataNames = []string{".DS_Store", "Thumbs.db", "desktop.ini"}
+
+// isFileManagerMetadata は、name が fileManagerMetadataNames のどれかかを返す。これらの OS は名前の大文字と
+// 小文字を区別しないので、区別せずに比べる。
+func isFileManagerMetadata(name string) bool {
+	return slices.ContainsFunc(fileManagerMetadataNames, func(metadata string) bool {
+		return strings.EqualFold(metadata, name)
+	})
 }
 
 func openWithKnownGeneration(sealed []byte, previous envelope.Key, passphrase string) ([]byte, error) {
