@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -745,6 +746,65 @@ func TestAPullThatReplacesSnippetsKeepsThePreviousCiphertextAsABackup(t *testing
 	}
 	if string(backup) != "ciphertext-before-pull" {
 		t.Fatalf("snippet backup = %q, want the ciphertext before the pull", backup)
+	}
+}
+
+// 受信で消すsnippetの暗号文も、世代バックアップに残る。ほかのファイルと同じく、Historyから戻せる。
+func TestAPullThatRemovesSnippetsKeepsTheirCiphertextAsABackup(t *testing.T) {
+	bucket := &fakeBucket{}
+	document := []byte(`{"schemaVersion":1,"snippets":[{"command":"uptime"}]}`)
+	// 送るマシンは、途中でsnippetを全部消す。受け取るマシンは、適用した文書をそのまま開ける。
+	sent, received := document, []byte(nil)
+
+	sender := newInstallation(t, bucket, map[string]string{"config": "Host pelican\n"})
+	sender.replaceIntegrations(t, func(hooks *remotesync.IntegrationHooks) {
+		hooks.OpenSnippets = func() ([]byte, error) { return sent, nil }
+	})
+	if _, err := sender.service.PushUsing(context.Background(), keyOf(syncPassphrase), ""); err != nil {
+		t.Fatal(err)
+	}
+	receiver := newInstallation(t, bucket, map[string]string{})
+	receiver.replaceIntegrations(t, func(hooks *remotesync.IntegrationHooks) {
+		hooks.OpenSnippets = func() ([]byte, error) { return received, nil }
+		hooks.SealSnippets = func(applied []byte) ([]byte, error) {
+			received = applied
+			return append([]byte("sealed:"), applied...), nil
+		}
+	})
+	pullAndApply := func() remotesync.PullResult {
+		t.Helper()
+		preview, err := receiver.service.Pull(context.Background(), syncPassphrase, remotesync.ResolveNone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := applyPreview(receiver.service, remotesync.ResolveNone, "", preview); err != nil {
+			t.Fatal(err)
+		}
+		return preview
+	}
+	pullAndApply()
+
+	sent = nil
+	if _, err := sender.service.PushUsing(context.Background(), keyOf(syncPassphrase), "Remove the snippets"); err != nil {
+		t.Fatal(err)
+	}
+	if removing := pullAndApply(); !slices.Contains(removing.Removed, remotesync.SnippetsPath) {
+		t.Fatalf("pull removes %v, want the snippets", removing.Removed)
+	}
+
+	history, err := receiver.manager.History()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(history) == 0 || history[0].Operation != "sync.pull" {
+		t.Fatalf("latest transaction = %#v, want sync.pull", history)
+	}
+	backup, err := os.ReadFile(filepath.Join(history[0].BackupDir, filepath.FromSlash(remotesync.SnippetsPath)))
+	if err != nil {
+		t.Fatalf("the pull kept no backup of the removed snippets: %v", err)
+	}
+	if want := "sealed:" + string(document); string(backup) != want {
+		t.Fatalf("snippet backup = %q, want %q", backup, want)
 	}
 }
 
