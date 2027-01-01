@@ -42,13 +42,13 @@ describe("OrphanPanel", () => {
       schemaVersion: 10, presets: [{ id: "default" }],
       hosts: [{ identity: { path: "config", alias: "bastion" }, tags: ["kept"] }],
     };
-    const { container } = render(<OrphanPanel metadata={metadata} hosts={hosts} onSave={vi.fn()} />);
+    const { container } = render(<OrphanPanel metadata={metadata} hosts={hosts} draftOpen={false} onSave={vi.fn()} />);
 
     expect(container).toBeEmptyDOMElement();
   });
 
   it("says what the stranded settings hold, so discarding them is an informed choice", () => {
-    render(<OrphanPanel metadata={metadataWithOrphan()} hosts={hosts} onSave={vi.fn()} />);
+    render(<OrphanPanel metadata={metadataWithOrphan()} hosts={hosts} draftOpen={false} onSave={vi.fn()} />);
 
     expect(screen.getByText("old-build in config")).toBeInTheDocument();
     expect(screen.getByText(/tags ci/)).toBeInTheDocument();
@@ -58,7 +58,7 @@ describe("OrphanPanel", () => {
   it("re-points the entry at the host the user chose and drops the server's flag", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
-    render(<OrphanPanel metadata={metadataWithOrphan()} hosts={hosts} onSave={onSave} />);
+    render(<OrphanPanel metadata={metadataWithOrphan()} hosts={hosts} draftOpen={false} onSave={onSave} />);
 
     await user.selectOptions(screen.getByLabelText("Re-associate old-build with"), "config\u0000nas");
     await user.click(screen.getByRole("button", { name: "Re-associate old-build" }));
@@ -73,7 +73,7 @@ describe("OrphanPanel", () => {
   it("refuses a target that already has its own settings instead of merging them", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
-    render(<OrphanPanel metadata={metadataWithOrphan()} hosts={hosts} onSave={onSave} />);
+    render(<OrphanPanel metadata={metadataWithOrphan()} hosts={hosts} draftOpen={false} onSave={onSave} />);
 
     await user.selectOptions(screen.getByLabelText("Re-associate old-build with"), "config\u0000bastion");
     await user.click(screen.getByRole("button", { name: "Re-associate old-build" }));
@@ -85,7 +85,7 @@ describe("OrphanPanel", () => {
   it("asks for a target rather than picking one", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
-    render(<OrphanPanel metadata={metadataWithOrphan()} hosts={hosts} onSave={onSave} />);
+    render(<OrphanPanel metadata={metadataWithOrphan()} hosts={hosts} draftOpen={false} onSave={onSave} />);
 
     await user.click(screen.getByRole("button", { name: "Re-associate old-build" }));
 
@@ -96,10 +96,19 @@ describe("OrphanPanel", () => {
   it("discards the note when that is what the user wants", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
-    render(<OrphanPanel metadata={metadataWithOrphan()} hosts={hosts} onSave={onSave} />);
+    render(<OrphanPanel metadata={metadataWithOrphan()} hosts={hosts} draftOpen={false} onSave={onSave} />);
 
     await user.click(screen.getByRole("button", { name: "Discard old-build settings" }));
 
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ identity: { path: "config", alias: "old-build" } }), null);
+  });
+
+  it("waits for the open connection's draft, and says so, because saving reads that connection again", () => {
+    render(<OrphanPanel metadata={metadataWithOrphan()} hosts={hosts} draftOpen onSave={vi.fn()} />);
+
+    expect(screen.getByText("Save or discard your unsaved changes first.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Re-associate old-build with")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Re-associate old-build" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Discard old-build settings" })).toBeDisabled();
   });
 });

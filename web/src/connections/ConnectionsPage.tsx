@@ -665,6 +665,7 @@ export function ConnectionsPage({
             <OrphanPanel
               metadata={overview.metadata}
               hosts={overview.hosts}
+              draftOpen={editorDirty}
               onSave={(base, next) => void save.submit(hostMetadataEditRequest(base, next))}
             />
             {/* 読み直しの失敗は、［読み直す］が通るまで接続と編集が止まっている理由なので、消せない。 */}

@@ -339,6 +339,26 @@ describe("ConnectionsPage", () => {
       }));
     });
 
+    it("waits with moving and hiding groups while the editor of a group has unsaved changes, so that they are not dropped", async () => {
+      vi.mocked(configApi.overview).mockResolvedValue(threeGroups);
+      await renderPage();
+      let user = await openGroupMenu("work");
+      await user.click(screen.getByRole("menuitem", { name: "Edit" }));
+      await user.type(await screen.findByLabelText("User"), "deploy");
+
+      user = await openGroupMenu("home");
+      expect(screen.getByRole("menuitem", { name: "Move down" })).toBeDisabled();
+      expect(screen.getByRole("menuitem", { name: "Move down" })).toHaveAttribute("title", "Save or discard your unsaved changes first.");
+      expect(screen.getByRole("menuitem", { name: "Hide in Connections" })).toBeDisabled();
+      await user.keyboard("{Escape}");
+      expect(screen.getByLabelText("User")).toHaveValue("deploy");
+
+      await user.click(screen.getByRole("button", { name: "Discard changes" }));
+      await openGroupMenu("home");
+      expect(screen.getByRole("menuitem", { name: "Move down" })).toBeEnabled();
+      expect(screen.getByRole("menuitem", { name: "Hide in Connections" })).toBeEnabled();
+    });
+
     it("hides only a group with no connections of its own, and shows hidden groups on request", async () => {
       const hidden = { ...threeGroups, metadata: { schemaVersion: 10, presets: [{ id: "default" }], groups: [{ name: "work", hidden: true }] } };
       vi.mocked(configApi.overview).mockResolvedValueOnce(threeGroups).mockResolvedValue(hidden);
@@ -1224,6 +1244,23 @@ describe("ConnectionsPage", () => {
     await waitFor(() => expect(configApi.save).toHaveBeenCalledTimes(1));
     expect(await screen.findByText(/sshc settings changed in another window, the CLI or sync/)).toBeInTheDocument();
     expect(screen.getByText("retired in config")).toBeInTheDocument();
+  });
+
+  it("keeps the settings whose connection is gone until the draft of the open connection is saved or discarded", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.overview).mockResolvedValue({
+      ...overview,
+      metadata: { schemaVersion: 10, presets: [{ id: "default" }], hosts: [{ identity: { path: "config", alias: "retired" }, tags: ["old"], orphan: true }] },
+    });
+    render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+
+    await user.click(await screen.findByRole("button", { name: "bastion" }));
+    await user.type(await screen.findByLabelText("Port"), "22");
+    expect(screen.getByRole("button", { name: "Discard retired settings" })).toBeDisabled();
+    expect(screen.getByLabelText("Port")).toHaveValue("2222");
+
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(screen.getByRole("button", { name: "Discard retired settings" })).toBeEnabled();
   });
 
   it("discards the sshc draft when leaving for another connection is confirmed", async () => {

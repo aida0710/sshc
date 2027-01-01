@@ -22,6 +22,7 @@ type ConnectionListActionsOptions = {
   // editorBesideList は、絞り込んだグループの編集を、一覧の横に出すかである。出さなければ、［編集］で開いたときだけ出す。
   editorBesideList: boolean;
   // groupDraftDirty は、グループの編集に保存していない変更があるかである。横に出せなくなっても、編集を閉じずに残す。
+  // 並べ替えと非表示は、編集しているグループの設定も書き換え、編集欄が保存済みの値で作り直されるので、そのあいだは止める。
   groupDraftDirty: boolean;
   // connectionReplacesList は、接続先の編集か作成が、一覧の代わりに出ているかである。
   connectionReplacesList: boolean;
@@ -187,6 +188,7 @@ export function useConnectionListActions({
     const directMembers = overview?.hosts.filter((host) => host.identity.alias !== "" && (host.group ?? "") === name).length ?? 0;
     const members = new Set(decorated.filter((item) => belongsToGroup(item, name)).map((item) => item.host.identity.alias)).size;
     const connectProblem = connectAllProblem(members);
+    const draftProblem = groupDraftDirty ? t("settings.saveOrDiscardFirst") : undefined;
     return [
       {
         label: t("tree.connectAll"),
@@ -197,11 +199,16 @@ export function useConnectionListActions({
       { label: t("tree.newSubgroup"), onSelect: () => setGroupDialog({ kind: "create", parent: name }) },
       { label: t("tree.rename"), onSelect: () => setGroupDialog({ kind: "rename", name }), disabled: movesDisabled },
       ...edit,
-      { label: t("tree.moveGroupUp"), onSelect: () => move("up"), disabled: siblings[0] === name },
-      { label: t("tree.moveGroupDown"), onSelect: () => move("down"), disabled: siblings.at(-1) === name },
+      { label: t("tree.moveGroupUp"), onSelect: () => move("up"), disabled: siblings[0] === name || groupDraftDirty, title: draftProblem },
+      { label: t("tree.moveGroupDown"), onSelect: () => move("down"), disabled: siblings.at(-1) === name || groupDraftDirty, title: draftProblem },
       hidden
-        ? { label: t("tree.showGroup"), onSelect: () => void setGroupHidden(name, false) }
-        : { label: t("tree.hideGroup"), onSelect: () => void setGroupHidden(name, true), disabled: directMembers > 0, title: directMembers > 0 ? t("tree.hideNeedsEmptyGroup") : undefined },
+        ? { label: t("tree.showGroup"), onSelect: () => void setGroupHidden(name, false), disabled: groupDraftDirty, title: draftProblem }
+        : {
+          label: t("tree.hideGroup"),
+          onSelect: () => void setGroupHidden(name, true),
+          disabled: directMembers > 0 || groupDraftDirty,
+          title: directMembers > 0 ? t("tree.hideNeedsEmptyGroup") : draftProblem,
+        },
       { label: t("tree.deleteEllipsis"), tone: "danger", onSelect: () => setGroupDialog({ kind: "delete", name, memberCount }), disabled: movesDisabled },
     ];
   }
