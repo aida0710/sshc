@@ -3670,6 +3670,8 @@ export const ja = {
   "nameProblem.empty": "名前を入力してください。",
   "nameProblem.characters":
     "英数字、ピリオド、ハイフン、アンダースコアを使い、先頭は英数字にしてください。",
+  "nameProblem.bidirectionalControl":
+    "表示の順序を変える不可視文字（双方向制御文字）が含まれています。名前を入力し直してください。",
   "nameProblem.tooLong": "名前は{count}文字までです。",
   "nameProblem.tooLongInBytes": "名前が長すぎます。英数字は{count}文字、日本語は{japaneseCount}文字までです。",
   "nameProblem.reserved":

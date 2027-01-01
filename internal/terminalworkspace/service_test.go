@@ -106,6 +106,45 @@ func TestOnlyABuiltInWorkspaceGoesBackToItsDefaultNameWithAnEmptyName(t *testing
 	}
 }
 
+func TestANameWithABidirectionalControlIsRefusedOnCreateAndRename(t *testing.T) {
+	service, _ := newService(t)
+	reordered := "ops\u202edunlin"
+	if _, err := service.Create(reordered, false); !errors.Is(err, ErrInvalidName) {
+		t.Fatalf("Create = %v, want ErrInvalidName", err)
+	}
+	if _, err := service.Update(DefaultID, Change{Name: &reordered}); !errors.Is(err, ErrInvalidName) {
+		t.Fatalf("Update = %v, want ErrInvalidName", err)
+	}
+}
+
+func TestAnEmojiJoinedWithAZeroWidthJoinerCanBeAName(t *testing.T) {
+	service, _ := newService(t)
+	womanWithLaptop := "\U0001F469\u200d\U0001F4BB"
+	created, err := service.Create(womanWithLaptop, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.Name != womanWithLaptop {
+		t.Fatalf("created = %+v, want the name as entered", created)
+	}
+}
+
+func TestAWorkspaceSavedWithABidirectionalControlIsStillListedAndChanged(t *testing.T) {
+	service, path := newService(t)
+	acltest.WritePrivateFile(t, path, []byte(`{"schemaVersion":3,"workspaces":[{"id":"w1","name":"ops\u202edunlin","hidden":false}]}`))
+	if got := ids(t, service); !slices.Equal(got, []string{"w1", DefaultID, AgentsID}) {
+		t.Fatalf("ids = %v, want the saved workspace and the built-in ones", got)
+	}
+	hidden := true
+	if _, err := service.Update("w1", Change{Hidden: &hidden}); err != nil {
+		t.Fatalf("hiding it = %v", err)
+	}
+	name := "dunlin"
+	if _, err := service.Update("w1", Change{Name: &name}); err != nil {
+		t.Fatalf("renaming it = %v", err)
+	}
+}
+
 func TestDeletingAWorkspaceMovesItsSessionsToTheDefaultOne(t *testing.T) {
 	service, _ := newService(t)
 	created, err := service.Create("Ops", false)

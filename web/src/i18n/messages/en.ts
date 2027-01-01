@@ -3682,6 +3682,8 @@ export const en = {
   "nameProblem.empty": "Enter a name.",
   "nameProblem.characters":
     "Use letters, numbers, dot, dash, or underscore; start with a letter or number.",
+  "nameProblem.bidirectionalControl":
+    "The name has invisible characters that change its display order (bidirectional control characters). Enter the name again.",
   "nameProblem.tooLong": "A name is up to {count} characters.",
   "nameProblem.tooLongInBytes": "The name is too long. A name is up to {count} characters, or {japaneseCount} in Japanese.",
   "nameProblem.reserved":
