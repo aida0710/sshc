@@ -5560,7 +5560,8 @@ components:
         requiredVersion: { type: integer, minimum: 1 }
         # blockers は拒否理由を安定したコードで返す。
         # field・reason・limit は、入力のどの項目をどの理由で受け取れなかったかを
-        # 決まった語で返す。field は保存形式の JSON のパス、limit は長さや数の上限。
+        # 決まった語で返す。field は保存形式の JSON のパス（スニペットの変数の値は inputs.<変数の名前>）、limit は
+        # 長さや数の上限。
         # VPN のルートや接続先へ届かなかった応答（vpn_route_failed、vpn_target_failed、
         # vpn_destination_invalid）では reason だけが入る。
         field: { type: string }
@@ -5568,8 +5569,8 @@ components:
         limit: { type: integer, minimum: 1 }
         # remote_engine_connect_failed のときの、接続を試し始めてから失敗するまでの秒数。1秒に満たなければ無い。
         waitedSeconds: { type: integer, minimum: 1 }
-        # 設定ファイル（OpenVPN の .ovpn）の中の誤りでは、断った指示の名前が入る。行番号は
-        # line に入る。どちらも engine が決めた語と数だけで、設定ファイルの中身は載せない。
+        # 設定ファイルの中で断った指示（OpenVPN の .ovpn）か、断った理由の指示（SSH の設定）の名前。行番号は line に
+        # 入る。指示の名前と数だけで、設定ファイルの値は載せない。
         directive: { type: string }
         # remote_engine_incompatible のときの、このマシンと接続先のリモートセッションの互換の番号。画面は、
         # 古いほうを更新するよう案内する。
