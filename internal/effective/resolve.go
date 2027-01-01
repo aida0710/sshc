@@ -198,8 +198,7 @@ func (w *resolveWalk) matchContext() MatchContext {
 func (w *resolveWalk) directive(found directiveLine) {
 	line := found.line
 	entries := directiveValues(line)
-	if config.EqualKeyword(line.Keyword, "CanonicalizeHostname") &&
-		!strings.EqualFold(strings.Join(entries, " "), "no") {
+	if w.turnsOnCanonicalisation(line.Keyword, entries) {
 		w.refusals = append(w.refusals, Refusal{
 			Code: RefusalCanonicalize, Path: found.path, Line: found.number,
 			Detail: "canonicalisation re-reads the configuration, which this resolver does not do",
@@ -219,6 +218,16 @@ func (w *resolveWalk) directive(found directiveLine) {
 			Path: found.path, Line: found.number, Condition: found.state.condition,
 		})
 	}
+}
+
+// turnsOnCanonicalisation は、この行が CanonicalizeHostname を有効にするかを返す。OpenSSH は最初に読んだ値を使うので、
+// 先に読んだ行が値を決めていれば、この行は効かない。
+func (w *resolveWalk) turnsOnCanonicalisation(keyword string, entries []string) bool {
+	if !config.EqualKeyword(keyword, "CanonicalizeHostname") || w.claimed[settingName(keyword)] {
+		return false
+	}
+	written := strings.Join(entries, " ")
+	return !strings.EqualFold(written, "no") && !strings.EqualFold(written, "false")
 }
 
 // set は、ディレクティブ一行の値を採用するかを決め、採用したら values に積む。
