@@ -774,6 +774,77 @@ func TestSyncNowCallsExistingEngineOperationOnce(t *testing.T) {
 	}
 }
 
+func TestSyncNowFailsWhenNothingWasSynced(t *testing.T) {
+	blockedBy := func(detail string) func(*api.SyncStatus) {
+		return func(status *api.SyncStatus) {
+			status.Auto.Phase, status.Auto.Detail = api.AutoSyncPhaseBlocked, &detail
+		}
+	}
+	for name, test := range map[string]struct {
+		change     func(*api.SyncStatus)
+		wantKind   string
+		wantAdvice string
+	}{
+		"both sides changed a file": {blockedBy("conflicts"), "sync_blocked_conflicts", "sshc sync pull --force"},
+		"receiving deletes a file":  {blockedBy("removals"), "sync_blocked_removals", "sshc sync pull --force"},
+		"another machine pushed":    {blockedBy("remote_moved"), "sync_blocked_remote_moved", "sshc sync push --force"},
+		"the remote was deleted":    {blockedBy("remote_deleted"), "sync_blocked_remote_deleted", "deleted from the bucket"},
+		"a newer engine's reason":   {blockedBy("quarantined"), "sync_blocked", "waiting for your decision"},
+		"no sync target":            {func(status *api.SyncStatus) { status.Configured = false }, "sync_not_configured", "sshc sync setup"},
+		// 鍵を外したあとの phase は、外す前の巡回の値のままである。
+		"no sync key": {func(status *api.SyncStatus) { status.KeyConfigured = false }, "sync_not_configured", "sshc sync setup"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			status := syncStatusFixture()
+			test.change(&status)
+			_, server, stateDir := newSyncCommandHarness(t, func(response http.ResponseWriter, _ *http.Request) {
+				response.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(response).Encode(status)
+			})
+			defer server.Close()
+
+			var stdout, stderr strings.Builder
+			environment := commandEnvironment{stateDir: stateDir, client: server.Client(), stdout: &stdout, stderr: &stderr}
+			if code := runSync(context.Background(), syncInvocation{Action: syncNow}, environment); code != exitFailure {
+				t.Fatalf("code = %d, want %d", code, exitFailure)
+			}
+			if stdout.Len() != 0 || !strings.Contains(stderr.String(), test.wantAdvice) {
+				t.Fatalf("stdout = %q, stderr = %q", stdout.String(), stderr.String())
+			}
+
+			stdout.Reset()
+			if code := runSync(context.Background(), syncInvocation{Action: syncNow, JSON: true}, environment); code != exitFailure {
+				t.Fatalf("code with --json = %d, want %d", code, exitFailure)
+			}
+			var envelope commandEnvelope
+			if err := json.Unmarshal([]byte(stdout.String()), &envelope); err != nil {
+				t.Fatal(err)
+			}
+			if envelope.Success || envelope.Result != nil || envelope.Failure == nil ||
+				*envelope.Failure != (commandFailure{Kind: test.wantKind, Retryable: false}) {
+				t.Fatalf("envelope = %+v, failure = %+v", envelope, envelope.Failure)
+			}
+		})
+	}
+}
+
+func TestSyncAutoSucceedsWhileSyncWaitsForADecision(t *testing.T) {
+	status := syncStatusFixture()
+	detail := "conflicts"
+	status.Auto.Phase, status.Auto.Detail = api.AutoSyncPhaseBlocked, &detail
+	_, server, stateDir := newSyncCommandHarness(t, func(response http.ResponseWriter, _ *http.Request) {
+		response.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(response).Encode(status)
+	})
+	defer server.Close()
+	var stdout, stderr strings.Builder
+	code := runSync(context.Background(), syncInvocation{Action: syncAuto, Enabled: true},
+		commandEnvironment{stateDir: stateDir, client: server.Client(), stdout: &stdout, stderr: &stderr})
+	if code != 0 || stderr.Len() != 0 || !strings.Contains(stdout.String(), "blocked") {
+		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout.String(), stderr.String())
+	}
+}
+
 func TestSyncAutoSendsExactPersistentSettingAndReturnsJSONStatus(t *testing.T) {
 	for _, enabled := range []bool{true, false} {
 		t.Run(map[bool]string{true: "on", false: "off"}[enabled], func(t *testing.T) {

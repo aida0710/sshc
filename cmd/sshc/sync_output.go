@@ -156,6 +156,16 @@ func writeHumanSyncFailure(stderr io.Writer, failure commandFailure) {
 		fmt.Fprintln(stderr, "sshc: sync is not configured; run sshc sync setup")
 	case "sync_remote_moved", "sync_remote_deleted", "preview_stale", "sync_setup_target_changed":
 		fmt.Fprintf(stderr, "sshc: remote sync state changed (%s); run the command again to inspect the new state\n", failure.Kind)
+	case string(syncBlockedConflicts):
+		fmt.Fprintln(stderr, "sshc: nothing was synced: the same files changed on this machine and on the remote; run sshc sync pull to list them, then accept the remote state with sshc sync pull --force or keep this machine's files with sshc sync push --force")
+	case string(syncBlockedRemovals):
+		fmt.Fprintln(stderr, "sshc: nothing was synced: receiving would delete files on this machine; run sshc sync pull to list them, then delete them with sshc sync pull --force or keep them with sshc sync push --force")
+	case string(syncBlockedRemoteMoved):
+		fmt.Fprintln(stderr, "sshc: nothing was synced: another machine changed the remote snapshot; accept it with sshc sync pull --force, or replace it with this machine's files with sshc sync push --force")
+	case string(syncBlockedRemoteDeleted):
+		fmt.Fprintln(stderr, "sshc: nothing was synced: the remote snapshot this machine last synced was deleted from the bucket; check the bucket before syncing again")
+	case string(syncBlockedUnexplained):
+		fmt.Fprintln(stderr, "sshc: nothing was synced: sync is waiting for your decision; open Sync in the web UI to see why")
 	case "bucket_authentication_failed":
 		fmt.Fprintln(stderr, "sshc: the object store could not authenticate the request; check the access key and secret")
 	case "bucket_access_denied":
