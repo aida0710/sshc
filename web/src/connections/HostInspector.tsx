@@ -20,11 +20,13 @@ import { useRestartOnChange } from "./useRestartOnChange";
 import { useDraftHeldOnLock, useHeldDraft } from "../routing/useDraftAcrossLock";
 import { AppearancePicker } from "../terminal/AppearancePicker";
 import { BackgroundPicker } from "../terminal/BackgroundPicker";
-import { chooseAppearance } from "../terminal/appearance";
+import { chooseAppearance, resolveAppearance } from "../terminal/appearance";
 import { useConnectionFontChoices } from "./useConnectionFontChoices";
 import { operatingSystems, OperatingSystemIcon } from "../ui/OperatingSystemIcon";
 import { customPaletteList, paletteChoices } from "../terminal/customPalettes";
 import { ColorSourceChoice } from "../settings/ColorSourceChoice";
+import { useScreenPreset } from "../settings/screenPreset";
+import { usePaletteOnScreen } from "../settings/usePaletteOnScreen";
 
 type HostInspectorProps = {
   detail: HostDetail;
@@ -55,6 +57,8 @@ export function HostInspector({
   const held = useHeldDraft<HostMetadata>(draftName);
   const [draft, setDraft] = useState<HostMetadata>(held ?? saved);
   const fontChoices = useConnectionFontChoices(draft.appearance?.font ?? "");
+  // この接続のターミナルに出る配色。接続が選んでいなければ、プリセットの配色になる。
+  const palette = usePaletteOnScreen(resolveAppearance(draft.appearance, useScreenPreset().terminal?.appearance));
   // tagsText は、タグの入力欄の文字列である。入力途中のカンマや空白を消さないよう、
   // 下書きのタグとは別に持つ。
   const [tagsText, setTagsText] = useState(() => formatTags(draft.tags));
@@ -178,6 +182,7 @@ export function HostInspector({
                 color={draft.appearance?.backgroundColor ?? null}
                 choiceLabels={{ standard: t("terminal.backgroundColorFollowsOverall"), custom: t("terminal.backgroundColor.custom") }}
                 startFrom={{ variable: "--ui-term-bg", withoutStyles: "#14141a" }} // palette-exempt
+                palette={palette}
                 onChange={(chosen) => setDraft(chooseAppearance(draft, { backgroundColor: chosen ?? "" }))}
               />
               {draft.appearance?.backgroundColor === undefined ? null : (

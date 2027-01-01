@@ -9,6 +9,7 @@ import { asciiTextEntry } from "../ui/softKeyboard";
 import { Notice } from "../ui/surface";
 import { useTypedSetting, type ParsedSetting } from "./useTypedSetting";
 import { paletteAttributes } from "../terminal/customPalettes";
+import { shownColor } from "../terminal/paletteColors";
 import { useEditedPalettes } from "./customPaletteDraft";
 
 // ColorCodeInput は、自分で決める色を選ぶ行: システムのカラーピッカーと、同じ色をコードで打つ欄。さし色と、
@@ -45,7 +46,7 @@ export function ColorCodeInput({ color, labels, contrastAgainst, contrastPalette
   // the theme on <html>.
   useEffect(() => {
     if (pageProbe.current === null) return;
-    const page = parseAccentColor(getComputedStyle(pageProbe.current).getPropertyValue(contrastAgainst));
+    const page = shownColor(pageProbe.current, contrastAgainst);
     setLowContrast(page !== null && contrastRatio(color, page) < minimumAccentContrast);
   }, [color, resolved, contrastAgainst, contrastPalette, customPalettes]);
 

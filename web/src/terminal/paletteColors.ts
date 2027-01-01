@@ -69,6 +69,15 @@ export function shownPaletteColors(element: Element): PaletteColors {
 const fallbackBackground = "#14141a"; // palette-exempt
 const fallbackForeground = "#e6e6ea"; // palette-exempt
 
+// shownColor は、element に当たっている CSS の変数 variable の色（#rrggbb）。組み立てた CSS では、色が短い書き方（#rgb、
+// #rrggbbaa）に縮むので、書き方によらず hexColor で読む。透かしのある色（選択範囲の背景など）は、ターミナルの地の色に
+// 重ねた色にする。読めなければ null。
+export function shownColor(element: Element, variable: string): string | null {
+  const styles = getComputedStyle(element);
+  const background = hexColor(styles.getPropertyValue(paletteColorProperty("background")));
+  return hexColor(styles.getPropertyValue(variable), background ?? undefined);
+}
+
 const channel = (value: number) => Math.round(Math.min(255, Math.max(0, value))).toString(16).padStart(2, "0");
 
 // hexColor は、CSS の色（#rgb、#rrggbb、#rrggbbaa、rgb()）を #rrggbb（小文字）にしたもの。透かしのある色は、under

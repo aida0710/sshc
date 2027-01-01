@@ -2,11 +2,13 @@ import { useTranslate } from "../i18n/context";
 import { OptionalColorField } from "./OptionalColorField";
 import { SettingRow } from "./SettingRow";
 import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
+import { usePaletteOnScreen } from "./usePaletteOnScreen";
 
 // ターミナルで選んだ範囲の、地の色と文字の色。
 export function TerminalSelectionColorFields(props: TerminalGroupProps) {
   const t = useTranslate();
   const { draft, edit } = props;
+  const palette = usePaletteOnScreen(draft);
   return (
     <>
       <SettingRow setting="selection-background" reset={fieldReset(props, ["selectionBackground"])} label={t("terminal.selectionBackgroundLabel")} interactiveChildren>
@@ -17,7 +19,7 @@ export function TerminalSelectionColorFields(props: TerminalGroupProps) {
           startFrom={{ variable: "--ui-term-selection", withoutStyles: "#3a3a52" }} // palette-exempt
           // 選んだ範囲の文字は、選ぶ前の文字の色のまま描かれるので、配色の文字の色と比べる。
           contrastAgainst="--ui-term-fg"
-          contrastPalette={draft.palette}
+          palette={palette}
           labels={{ picker: t("terminal.selectionBackground.picker"), code: t("terminal.selectionBackground.code"), lowContrast: t("terminal.selectionBackgroundLowContrast") }}
           onChange={(next) => edit({ selectionBackground: next ?? "" })}
         />
@@ -29,7 +31,7 @@ export function TerminalSelectionColorFields(props: TerminalGroupProps) {
           choiceLabels={{ standard: t("terminal.selectionForeground.unchanged"), custom: t("terminal.backgroundColor.custom") }}
           startFrom={{ variable: "--ui-term-fg", withoutStyles: "#e6e6ea" }} // palette-exempt
           contrastAgainst="--ui-term-selection"
-          contrastPalette={draft.palette}
+          palette={palette}
           labels={{ picker: t("terminal.selectionForeground.picker"), code: t("terminal.selectionForeground.code"), lowContrast: t("terminal.selectionForegroundLowContrast") }}
           onChange={(next) => edit({ selectionForeground: next ?? "" })}
         />

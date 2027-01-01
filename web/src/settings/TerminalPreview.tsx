@@ -2,11 +2,10 @@
 import type { CSSProperties } from "react";
 import { defaultTint } from "../terminal/appearance";
 import { useBackgroundImage } from "../terminal/backgroundImage";
-import { useTheme } from "../theme/context";
 import { chosenFont, terminalFontStack } from "../terminal/terminalFontChoice";
-import { paletteForScheme } from "../terminal/themePalette";
 import { paletteAttributes } from "../terminal/customPalettes";
 import { useEditedPalettes } from "./customPaletteDraft";
+import { usePaletteOnScreen } from "./usePaletteOnScreen";
 import { defaultFontSize, fontSizeRange } from "../terminal/fontSize";
 import { backgroundPlacementStyle } from "../terminal/backgroundPlacement";
 import type { CursorStyle } from "../terminal/terminalLook";
@@ -35,8 +34,8 @@ type PreviewSize = "compact" | "large";
 // いまの画面のテーマで使う配色で描く。
 export function TerminalPreview({ draft, palette: chosenPalette, size = "compact" }: { draft: TerminalDraft; palette?: string; size?: PreviewSize }) {
   const { background, tint, backgroundColor, fontSize } = draft;
-  const { scheme } = useTheme();
-  const palette = chosenPalette ?? paletteForScheme({ palette: draft.palette, lightPalette: draft.lightPalette, scheme });
+  const paletteOnScreen = usePaletteOnScreen(draft);
+  const palette = chosenPalette ?? paletteOnScreen;
   const shownPalette = paletteAttributes(palette, useEditedPalettes());
   const fontChoice = { name: draft.font, family: draft.fontFamily };
   const backgroundURL = useBackgroundImage(background, "thisMachine");

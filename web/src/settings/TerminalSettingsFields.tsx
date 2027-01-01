@@ -20,6 +20,7 @@ import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
 import { BackgroundPlacementField } from "./TerminalLayoutFields";
 import { LightPaletteField } from "./LightPaletteField";
 import { TerminalFontField } from "./TerminalFontField";
+import { usePaletteOnScreen } from "./usePaletteOnScreen";
 
 // The rows of Settings > Terminal, in the groups the page shows together: on a computer each group (or two)
 // is a tab, on a phone each is a card. All of them edit the one draft.
@@ -31,6 +32,7 @@ const unitText = "text-xs text-ink-muted";
 export function TerminalLookFields(props: TerminalGroupProps) {
   const t = useTranslate();
   const { draft, edit } = props;
+  const palette = usePaletteOnScreen(draft);
   return (
     <>
       <LightPaletteField {...props} />
@@ -56,7 +58,7 @@ export function TerminalLookFields(props: TerminalGroupProps) {
           startFrom={{ variable: "--ui-term-bg", withoutStyles: "#14141a" }} // palette-exempt
           // 地の色は、その上に載る文字と見分けられないと困る。文字の色は、選んでいる配色のものと比べる。
           contrastAgainst="--ui-term-fg"
-          contrastPalette={draft.palette}
+          palette={palette}
           labels={{ picker: t("terminal.backgroundColor.picker"), code: t("terminal.backgroundColor.code"), lowContrast: t("terminal.backgroundColorLowContrast") }}
           onChange={(next) => edit({ backgroundColor: next ?? "" })}
         />
