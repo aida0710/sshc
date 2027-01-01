@@ -37,9 +37,9 @@ func attachTransport(ctx context.Context, stream duplexStream, stdin *os.File, s
 		}
 		defer func() { _ = term.Restore(descriptor, state) }()
 		typed = localterminal.RawInput(stdin)
-		if cols, rows, err := term.GetSize(descriptor); err == nil {
-			if sizer, ok := stream.(transportWindowSizer); ok && cols > 0 && rows > 0 && cols <= 1000 && rows <= 1000 {
-				_ = sizer.SetWindowSize(uint16(cols), uint16(rows))
+		if size, ok := localterminal.WindowSize(stdin, stdout); ok {
+			if sizer, ok := stream.(transportWindowSizer); ok && size.Cols > 0 && size.Rows > 0 && size.Cols <= 1000 && size.Rows <= 1000 {
+				_ = sizer.SetWindowSize(size.Cols, size.Rows)
 			}
 		}
 	}

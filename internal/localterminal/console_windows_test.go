@@ -16,10 +16,11 @@ import (
 	"golang.org/x/term"
 
 	"sshc/internal/localterminal"
+	"sshc/internal/terminal"
 )
 
-// consoleHelperLimit は、コンソールを持つ子プロセスが打鍵を読み終えるまで待つ上限である。
-// 打鍵が読めないと子は待ち続けるので、ここで止めて失敗にする。
+// consoleHelperLimit は、コンソールを持つ子プロセスが終わるまで待つ上限である。打鍵が読めないと
+// 子は待ち続けるので、ここで止めて失敗にする。
 const consoleHelperLimit = 30 * time.Second
 
 // keyEventRecord は、Windows の INPUT_RECORD のうち、キーの入力（KEY_EVENT）の形である。
@@ -35,43 +36,70 @@ type keyEventRecord struct {
 }
 
 func TestRawInputReadsCtrlZFromAWindowsConsoleAndKeepsReading(t *testing.T) {
-	const childEnvironment = "SSHC_TEST_RAW_CONSOLE_INPUT"
+	inNewConsole(t, readTypedCtrlZ)
+}
+
+func TestWindowSizeIsTheSizeOfTheWindowsConsole(t *testing.T) {
+	inNewConsole(t, func(t *testing.T) {
+		input, output := openConsole(t, "CONIN$"), openConsole(t, "CONOUT$")
+		cols, rows, err := term.GetSize(int(output.Fd()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := terminal.Size{Cols: uint16(cols), Rows: uint16(rows)}
+		if got, ok := localterminal.WindowSize(input, output); !ok || got != want {
+			t.Fatalf("WindowSize = %+v, %t, want %+v", got, ok, want)
+		}
+	})
+}
+
+// inNewConsole は、新しいコンソールを持つ子プロセスで、呼び出したテストを起動し直し、子の中で
+// check を実行する。CI のサービスのセッションではプロセスの中からコンソールを作れないが、
+// CREATE_NEW_CONSOLE で起動した子には Windows がコンソールを作る。
+func inNewConsole(t *testing.T, check func(*testing.T)) {
+	t.Helper()
+	const childEnvironment = "SSHC_TEST_IN_NEW_CONSOLE"
 	if os.Getenv(childEnvironment) == "1" {
-		readTypedCtrlZ(t)
+		check(t)
 		return
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), consoleHelperLimit)
 	defer cancel()
-	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestRawInputReadsCtrlZFromAWindowsConsoleAndKeepsReading$")
+	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^"+t.Name()+"$")
 	command.Env = append(os.Environ(), childEnvironment+"=1")
-	// CI のサービスのセッションではプロセスの中からコンソールを作れないが、
-	// CREATE_NEW_CONSOLE で起動した子には Windows がコンソールを作る。
 	command.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_CONSOLE}
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("console helper: %v, %s", err, output)
 	}
 }
 
-// readTypedCtrlZ は、自分のコンソールに a、Ctrl+Z、b を打ち、raw モードで読む。
-func readTypedCtrlZ(t *testing.T) {
-	name, err := windows.UTF16PtrFromString("CONIN$")
+// openConsole は、自分のコンソールの入力（CONIN$）か出力（CONOUT$）を開く。
+func openConsole(t *testing.T, name string) *os.File {
+	t.Helper()
+	encoded, err := windows.UTF16PtrFromString(name)
 	if err != nil {
 		t.Fatal(err)
 	}
-	console, err := windows.CreateFile(name, windows.GENERIC_READ|windows.GENERIC_WRITE,
+	handle, err := windows.CreateFile(encoded, windows.GENERIC_READ|windows.GENERIC_WRITE,
 		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := os.NewFile(uintptr(console), "CONIN$")
-	defer func() { _ = input.Close() }()
+	console := os.NewFile(uintptr(handle), name)
+	t.Cleanup(func() { _ = console.Close() })
+	return console
+}
+
+// readTypedCtrlZ は、自分のコンソールに a、Ctrl+Z、b を打ち、raw モードで読む。
+func readTypedCtrlZ(t *testing.T) {
+	input := openConsole(t, "CONIN$")
 	state, err := term.MakeRaw(int(input.Fd()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = term.Restore(int(input.Fd()), state) }()
 
-	typeKeys(t, console, []keyEventRecord{
+	typeKeys(t, windows.Handle(input.Fd()), []keyEventRecord{
 		{virtualKey: 'A', unicodeChar: 'a'},
 		{virtualKey: 'Z', unicodeChar: 0x1a, controlKeyState: windows.LEFT_CTRL_PRESSED},
 		{virtualKey: 'B', unicodeChar: 'b'},
