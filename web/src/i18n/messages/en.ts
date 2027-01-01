@@ -411,6 +411,7 @@ export const en = {
   "sftp.sortedBy": "Sorted by {column}",
   "sftp.filter": "Filter entries",
   "sftp.filterPlaceholder": "Filter",
+  "sftp.filteredBy": "Filtered by {filter}",
   "sftp.searchBelow": "Search everything under this directory",
   "sftp.searchResults": "{count} matches for \u201c{query}\u201d under {path}",
   "sftp.searchResultsTruncated": "First {count} matches for \u201c{query}\u201d under {path}; the search stopped early.",

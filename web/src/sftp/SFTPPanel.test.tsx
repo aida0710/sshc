@@ -1914,6 +1914,27 @@ describe("SFTPPanel uploads", () => {
       expect(within(details).getByText("File")).toBeVisible();
       expect(screen.queryByRole("list", { name: "File list" })).not.toBeInTheDocument();
     });
+
+    it("絞り込み中に行を選ぶと、絞り込み中の印が出て、押すと選んだまま絞り込みの欄に戻る", async () => {
+      render(<SFTPPanel aliases={["edge"]} />);
+      await chooseHost("edge");
+      await userEvent.click(await screen.findByRole("button", { name: "notes.txt" }));
+      expect(screen.queryByRole("button", { name: /^Filtered by/ })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Clear selection" }));
+
+      await userEvent.type(screen.getByRole("searchbox", { name: "Filter entries" }), "notes");
+      await userEvent.click(screen.getByRole("button", { name: "notes.txt" }));
+      await userEvent.click(screen.getByRole("button", { name: "Filtered by notes" }));
+
+      const field = screen.getByRole("searchbox", { name: "Filter entries" });
+      expect(field).toHaveFocus();
+      expect(field).toHaveValue("notes");
+      expect(screen.getByRole("button", { name: "Actions for notes.txt" })).toBeVisible();
+
+      await userEvent.click(screen.getByRole("button", { name: "notes.txt" }));
+      expect(screen.getByTitle("Selected: notes.txt")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Filtered by notes" })).toBeVisible();
+    });
   });
 
   describe("mobile file browsing", () => {
@@ -1978,7 +1999,7 @@ describe("SFTPPanel uploads", () => {
       await userEvent.type(screen.getByRole("searchbox", { name: "Filter entries" }), "notes");
       await holdRow(screen.getByRole("button", { name: "notes.txt" }), "Select notes.txt");
 
-      expect(screen.getByRole("button", { name: "Search files" })).toHaveAttribute("aria-expanded", "false");
+      expect(screen.getByRole("button", { name: "Filtered by notes" })).toHaveAttribute("aria-expanded", "false");
       expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Actions for notes.txt" }));
       await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
@@ -1988,7 +2009,7 @@ describe("SFTPPanel uploads", () => {
       await userEvent.click(within(fileDialog).getByRole("button", { name: "Cancel" }));
       expect(screen.getByRole("checkbox", { name: "Select notes.txt" })).toBeChecked();
 
-      await userEvent.click(screen.getByRole("button", { name: "Search files" }));
+      await userEvent.click(screen.getByRole("button", { name: "Filtered by notes" }));
       await userEvent.clear(screen.getByRole("searchbox", { name: "Filter entries" }));
       await userEvent.click(screen.getByRole("button", { name: "project" }));
       await userEvent.click(screen.getByRole("button", { name: "Actions for 2 selected items" }));
@@ -2005,6 +2026,23 @@ describe("SFTPPanel uploads", () => {
         expect.objectContaining({ sourceAlias: "edge", sourcePath: "/remote/notes.txt", kind: "file" }),
       ], "delete");
       expect(onQueueOpen).toHaveBeenCalledOnce();
+    });
+
+    it("絞り込み中に行を選ぶと、検索のボタンが絞り込み中の印になり、押すと選んだまま絞り込みの欄に戻る", async () => {
+      render(<SFTPPanel aliases={["edge"]} />);
+      await chooseHost("edge");
+      await userEvent.click(screen.getByRole("button", { name: "Search files" }));
+      await userEvent.type(screen.getByRole("searchbox", { name: "Filter entries" }), "notes");
+      await holdRow(screen.getByRole("button", { name: "notes.txt" }), "Select notes.txt");
+      await userEvent.click(screen.getByRole("button", { name: "Filtered by notes" }));
+
+      const field = screen.getByRole("searchbox", { name: "Filter entries" });
+      expect(field).toHaveFocus();
+      expect(field).toHaveValue("notes");
+      await userEvent.clear(field);
+      expect(screen.getByRole("checkbox", { name: "Select notes.txt" })).toBeChecked();
+      await userEvent.click(screen.getByRole("button", { name: "project" }));
+      expect(screen.getByRole("button", { name: "Search files" })).toBeVisible();
     });
 
     it("keeps only what is done to the folder itself in the folder sheet", async () => {

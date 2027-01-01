@@ -413,6 +413,7 @@ export const ja = {
   "sftp.rootDirectory": "ルートフォルダ",
   "sftp.filter": "項目を絞り込み",
   "sftp.filterPlaceholder": "絞り込み",
+  "sftp.filteredBy": "絞り込み中：{filter}",
   "sftp.searchBelow": "このフォルダ配下を検索する",
   "sftp.searchResults": "{path}配下で「{query}」に一致：{count}件",
   "sftp.searchResultsTruncated": "{path}配下で「{query}」に一致した先頭{count}件。検索は途中で終了しました。",

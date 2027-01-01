@@ -5,19 +5,22 @@ import { isImeComposing } from "../ui/imeComposition";
 import { literalTextEntry } from "../ui/softKeyboard";
 import { IconButton } from "../ui/IconButton";
 
-export function SFTPCompactSelection({ label, menuLabel, expanded, onClear, onMenu, onSearch }: {
+export function SFTPCompactSelection({ search, label, menuLabel, expanded, onClear, onMenu }: {
+  search: SFTPSearchModel;
   label: string;
   menuLabel: string;
   expanded: boolean;
   onClear: () => void;
-  onSearch: () => void;
   onMenu: (button: HTMLButtonElement) => void;
 }) {
   const t = useTranslate();
   return <>
     <IconButton label={t("sftp.clearSelection")} size="barLarge" ground="none" className="active:bg-select-fill" onClick={onClear}><Icon name="close" className="size-5" /></IconButton>
     <span title={label} className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
-    <IconButton label={t("sftp.mobile.search")} size="barLarge" ground="none" className="active:bg-select-fill" aria-expanded="false" onClick={onSearch}><Icon name="search" className="size-5" /></IconButton>
+    {/* 選んでいるあいだは絞り込みの欄が出ないので、絞り込み中であることをこのボタンの色と名前で示す。 */}
+    <IconButton label={search.isFiltering ? t("sftp.filteredBy", { filter: search.filter.trim() }) : t("sftp.mobile.search")} size="barLarge"
+      tone={search.isFiltering ? "plain" : "muted"} ground="none" className={`active:bg-select-fill ${search.isFiltering ? "text-accent" : ""}`}
+      aria-expanded="false" onClick={() => search.setMobileSearchOpen(true)}><Icon name="search" className="size-5" /></IconButton>
     <IconButton label={menuLabel} size="barLarge" ground="none" className="active:bg-select-fill" aria-haspopup="menu" aria-expanded={expanded} onClick={(event) => onMenu(event.currentTarget)}><Icon name="moreHorizontal" className="size-5" /></IconButton>
   </>;
 }
