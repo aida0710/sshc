@@ -16,7 +16,8 @@ func (s *Service) SessionLogDirectory() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := sessionlog.RefuseSynchronized(directory, s.workspace.Root(), goruntime.GOOS); err != nil {
+	// フォルダは $HOME の表記で展開されている。~/.ssh がシンボリックリンクだと解決済みのルートとは別の表記になるので、揃えて比べる。
+	if err := sessionlog.RefuseSynchronized(s.workspace.Normalise(directory), s.workspace.Root(), goruntime.GOOS); err != nil {
 		return "", err
 	}
 	return directory, nil

@@ -248,7 +248,7 @@ func (scanner *Scanner) walk(inventory *Inventory, directory string, depth int, 
 //
 // これはパスではなく識別子である。ItemID はこの文字列のハッシュであり、
 // vault の鍵も参照インデックスの鍵も filepath.ToSlash された同じ表記である
-// (`internal/app/ssh.go` の storedPassphrase、`references.go` の record と
+// (`internal/app/ssh.go` の passphraseByKeyPath、`references.go` の record と
 // ResolveWorkspaceKeyPath)。
 // ここだけがこのファイルシステムの区切り文字を返すと、Windows では `keys/work/id`
 // と `keys\work\id` という別々の鍵ができ、保存したパスフレーズも、その鍵を名指す
