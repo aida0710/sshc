@@ -98,6 +98,13 @@ async function completeTransfers() {
   await act(() => sftpTransferManager.reconcile());
 }
 
+// fileEntry と folderEntry は、ブラウザがドロップしたファイルとフォルダを渡すときの形（FileSystemEntry）。
+const fileEntry = (name: string) => ({ isFile: true, isDirectory: false, name, file: (success: (file: File) => void) => success(new File(["x"], name)) });
+const folderEntry = (name: string, children: unknown[]) => ({
+  isFile: false, isDirectory: true, name,
+  createReader: () => { let read = false; return { readEntries: (success: (entries: unknown[]) => void) => { success(read ? [] : children); read = true; } }; },
+});
+
 describe("SFTPPanel uploads", () => {
   beforeEach(async () => {
 	resetSettingsForTests(settingsDocument({
@@ -1239,11 +1246,6 @@ describe("SFTPPanel uploads", () => {
       const rules = vi.spyOn(sftpTransferManager, "getExcludePatterns").mockReturnValue(["*.log"]);
       render(<SFTPPanel aliases={["edge"]} />);
       await chooseHost("edge");
-      const fileEntry = (name: string) => ({ isFile: true, isDirectory: false, name, file: (success: (file: File) => void) => success(new File(["x"], name)) });
-      const folderEntry = (name: string, children: unknown[]) => ({
-        isFile: false, isDirectory: true, name,
-        createReader: () => { let read = false; return { readEntries: (success: (entries: unknown[]) => void) => { success(read ? [] : children); read = true; } }; },
-      });
       const project = folderEntry("project", [fileEntry("main.go"), fileEntry("debug.log"), fileEntry(backslashName), folderEntry(lineBreakName, [fileEntry("inside.txt")])]);
       fireEvent.drop(screen.getByLabelText("Upload files or folders to the current remote directory"), {
         dataTransfer: { items: [{ webkitGetAsEntry: () => project }], files: [] },
@@ -2013,6 +2015,78 @@ describe("SFTPPanel uploads", () => {
       expect(await screen.findByRole("button", { name: /^latest/ })).toBeInTheDocument();
       createSymlink.mockRestore();
     });
+  });
+
+  describe("sshcエンジンの転送が完了したとき", () => {
+    const project = { name: "project", path: "/remote/project", type: "directory", size: 0, mode: "0755", modifiedAt: "", revision: "project" };
+    const notes = { ...project, name: "notes.txt", path: "/remote/notes.txt", type: "file", revision: "notes" };
+
+    type TransferEnds = { operation: "copy" | "move"; source: string; target: string };
+
+    // source と target は「接続先:パス」。
+    async function completeTransfer({ operation, source, target }: TransferEnds) {
+      const [sourceAlias = "", sourcePath = ""] = source.split(":");
+      const [targetAlias = "", targetPath = ""] = target.split(":");
+      await act(async () => {
+        await sftpTransferManager.addRemoteTransfers([{ sourceAlias, sourcePath, targetAlias, targetPath, kind: "file", name: "notes.txt", totalBytes: 1 }], operation);
+      });
+      api.list.mockClear();
+      await completeTransfers();
+    }
+
+    beforeEach(async () => {
+      api.list.mockResolvedValue({ path: "/remote", entries: [project, notes] });
+      render(<SFTPPanel aliases={["edge", "mirage"]} showTransfers={false} />);
+      await chooseHost("edge");
+      await screen.findByRole("button", { name: "notes.txt" });
+    });
+
+    it.each([
+      { change: "同じフォルダへの複製", operation: "copy", source: "edge:/remote/notes.txt", target: "edge:/remote/notes.copy" },
+      { change: "ほかの接続先からのコピー", operation: "copy", source: "mirage:/srv/app.log", target: "edge:/remote/app.log" },
+      { change: "まだ無いフォルダの中へのコピー", operation: "copy", source: "mirage:/srv/logs/app.log", target: "edge:/remote/logs/app.log" },
+      { change: "ほかのフォルダからの移動", operation: "move", source: "edge:/archive/app.log", target: "edge:/remote/app.log" },
+      { change: "ほかのフォルダへの移動", operation: "move", source: "edge:/remote/notes.txt", target: "edge:/archive/notes.txt" },
+      { change: "ほかの接続先への移動", operation: "move", source: "edge:/remote/notes.txt", target: "mirage:/srv/notes.txt" },
+    ] as const)("$changeなら、一覧を1回読み直す", async (transfer) => {
+      await completeTransfer(transfer);
+
+      await waitFor(() => expect(api.list).toHaveBeenCalledExactlyOnceWith("edge", "/remote"));
+    });
+
+    it.each([
+      { change: "ほかの接続先へのコピー", operation: "copy", source: "edge:/remote/notes.txt", target: "mirage:/remote/notes.txt" },
+      { change: "一覧に出ているフォルダの中へのコピー", operation: "copy", source: "edge:/remote/notes.txt", target: "edge:/remote/project/notes.txt" },
+    ] as const)("$changeなら、一覧を読み直さない", async (transfer) => {
+      await completeTransfer(transfer);
+
+      expect(api.list).not.toHaveBeenCalled();
+    });
+
+    it("検索結果の項目を移動したなら、検索をやり直す", async () => {
+      api.search.mockResolvedValue({ path: "/remote", query: "notes", truncated: false, entries: [notes] });
+      await userEvent.type(screen.getByRole("searchbox", { name: "Filter entries" }), "notes{Enter}");
+      await screen.findByText(/matches for/);
+      await completeTransfer({ operation: "move", source: "edge:/remote/notes.txt", target: "edge:/archive/notes.txt" });
+
+      await waitFor(() => expect(api.search).toHaveBeenCalledTimes(2));
+    });
+  });
+
+  it("空のフォルダをドロップすると、作ったフォルダが一覧に出る", async () => {
+    render(<SFTPPanel aliases={["edge"]} showTransfers={false} />);
+    await chooseHost("edge");
+    await screen.findByText("This directory is empty.");
+    api.list.mockResolvedValue({
+      path: "/remote",
+      entries: [{ name: "empty", path: "/remote/empty", type: "directory", size: 0, mode: "0755", modifiedAt: "", revision: "empty" }],
+    });
+    fireEvent.drop(screen.getByLabelText("Upload files or folders to the current remote directory"), {
+      dataTransfer: { items: [{ webkitGetAsEntry: () => folderEntry("empty", []) }], files: [] },
+    });
+
+    expect(await screen.findByRole("button", { name: "empty" })).toBeInTheDocument();
+    expect(api.mkdir).toHaveBeenCalledWith("edge", "/remote/empty");
   });
 
   describe("ほかの操作の途中で、表示中のフォルダへの転送が完了したとき", () => {

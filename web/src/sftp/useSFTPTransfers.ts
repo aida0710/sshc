@@ -15,7 +15,7 @@ import { browserUploadExcluded, createTransferExclusions } from "./transferExclu
 import { payloadFor, registerDrag, releaseDrag } from "./dragRegistry";
 import { skippedItemsText } from "./skippedItemsText";
 import { usePaneNotice } from "./usePaneNotice";
-import type { SFTPBrowserModel } from "./useSFTPBrowser";
+import type { SFTPBrowserModel, SFTPLocation } from "./useSFTPBrowser";
 
 type DroppedEntry = {
   isFile: boolean;
@@ -85,6 +85,7 @@ export function useSFTPTransfers({
   busy,
   counterpart = null,
   onQueueOpen,
+  onFoldersMade,
 }: {
   browser: SFTPBrowserModel;
   selectedEntries: RemoteEntry[];
@@ -93,6 +94,8 @@ export function useSFTPTransfers({
   // to the engine's disk goes straight there instead of to the browser.
   counterpart?: SFTPCounterpart | null;
   onQueueOpen?: (() => void) | undefined;
+  // onFoldersMade は、place の中に、アップロードするフォルダを作ったときに呼ぶ。
+  onFoldersMade: (place: SFTPLocation) => void;
 }) {
   const sftpTransferManager = useSftpTransferManager();
   const { sftp } = useEngineApis();
@@ -155,7 +158,12 @@ export function useSFTPTransfers({
       admission = sftpTransferManager.reserveUploads(selections);
       const directories = [...new Set([...directoryPaths(safeFiles), ...safeDirectories])]
         .sort((left, right) => left.split("/").length - right.split("/").length || left.localeCompare(right));
-      for (const directory of directories) await ensureRemoteFolder(sftpApi, alias, join(directory));
+      try {
+        for (const directory of directories) await ensureRemoteFolder(sftpApi, alias, join(directory));
+      } finally {
+        // 途中で失敗しても、作れた分は一覧に出す。
+        if (directories.length > 0) onFoldersMade({ alias, path });
+      }
       const folderName = [...safeDirectories, ...safeFiles.map((item) => item.relativePath)]
         .map((value) => value.split("/")[0] ?? value).find((value) => value !== "") ?? t("sftp.manager.folder");
       const folderBatch = safeDirectories.length > 0 || safeFiles.length > 1 || safeFiles.some((item) => item.relativePath.includes("/"));

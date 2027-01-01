@@ -215,7 +215,7 @@ export function SFTPPanel({
       actions.dismissUndo();
     },
   });
-  useRefreshAfterTransfers({ browser, search, dirty });
+  const { refreshAfterFoldersMade } = useRefreshAfterTransfers({ browser, search, dirty });
   const displayedEntries = search.matches(sortEntries(search.listedEntries, sort));
   const thumbnailsHidden = useScreenInterface().hideSFTPThumbnails === true;
   // A pane reads thumbnails only once it shows a listing, so a pane that has not connected opens nothing for them.
@@ -267,6 +267,7 @@ export function SFTPPanel({
     busy: (browser.busy && !browser.busyInBackground) || actions.acting || metadataActions.acting || permissions.applying || editor.busy,
     counterpart,
     onQueueOpen,
+    onFoldersMade: refreshAfterFoldersMade,
   });
   const busy = browser.busy || actions.acting || metadataActions.acting || permissions.applying || editor.busy || transfers.queuing;
   // A terminal link's file, once its directory is listed, waiting for a render in which the pane shows that host and is idle.
