@@ -32,7 +32,7 @@ export type TerminalSequences = {
 // drawing: clipboard writes, the working directory, progress, command marks, prompts and the modes the
 // engine or this view answer. Handlers registered later see a sequence first (xterm.js), so the order of
 // this list matters where two read the same sequence.
-export function attachTerminalSequences({ view, t, replaying, clipboardWritesAllowed, identity, reply, notice, problem, setDirectory, setProgress, programStatusReported }: {
+export function attachTerminalSequences({ view, t, replaying, clipboardWritesAllowed, identity, reply, notice, setDirectory, setProgress, programStatusReported }: {
   view: Terminal;
   t: Translate;
   // replaying is true while history is being redrawn; what it asked for was answered long ago.
@@ -44,7 +44,6 @@ export function attachTerminalSequences({ view, t, replaying, clipboardWritesAll
   // reply sends an answer back to the program, as if typed.
   reply: (sequence: string) => void;
   notice: (message: string) => void;
-  problem: (message: string) => void;
   setDirectory: (directory: string) => void;
   setProgress: Dispatch<SetStateAction<TerminalProgress>>;
   // programStatusReported is called when the program says what it is doing (OSC 7501).
@@ -64,7 +63,7 @@ export function attachTerminalSequences({ view, t, replaying, clipboardWritesAll
     writeText: (text) => clipboard.writeText(text),
     copied: () => notice(t("terminal.osc52Copied")),
     blocked: tellBlockedCopyOnce,
-    refused: () => problem(t("terminal.clipboardRefused")),
+    refused: () => notice(t("terminal.clipboardRefused")),
   });
   const kittyClipboard = attachKittyClipboard({
     parser: view.parser,

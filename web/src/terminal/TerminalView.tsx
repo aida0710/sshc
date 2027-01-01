@@ -311,7 +311,6 @@ export function TerminalView({
   // reloads は、［ターミナルを再読み込み］を押した回数である。変わると、ターミナルを組み立て直す。
   const [reloads, setReloads] = useState(0);
   const reloadTerminal = () => setReloads((count) => count + 1);
-  const [problem, setProblem] = useState("");
   const [link, setLink] = useState<StreamLink>({ phase: "connecting", attempt: 1 });
   useEffect(() => {
     if (engineReachable) assembled.current?.link.attachIfWaiting();
@@ -336,7 +335,6 @@ export function TerminalView({
   const savedConnection = savedConnectionOf(session);
   const notices = useTerminalNotices({
     session,
-    problem,
     link,
     answersHostKey: hostKeyAnswer.answer !== undefined,
     mobile,
@@ -587,7 +585,6 @@ export function TerminalView({
       wiring: {
         link: setLink,
         notice: setTerminalNotice,
-        problem: setProblem,
         directory: setCurrentDirectory,
         progress: applyProgramProgress,
         statusLineHeight: setStatusLineHeight,
@@ -821,7 +818,6 @@ export function TerminalView({
   const statusBanners = (
     <TerminalStatusBanners
       session={session}
-      problem={problem}
       link={link}
       recovery={recovery}
       hostKeyAnswer={hostKeyAnswer}

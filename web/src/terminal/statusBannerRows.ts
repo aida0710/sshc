@@ -5,8 +5,6 @@ import type { TerminalNotice } from "./terminalNotice";
 
 // StatusBannerRow is one row of the strip of notices about a session (TerminalStatusBanners).
 export type StatusBannerRow =
-  // A message from the view itself, such as a refused clipboard write.
-  | "view-problem"
   | "host-key"
   | "reconnecting"
   // Why the connection is in trouble while the session still runs.
@@ -20,7 +18,6 @@ export type NoticeSeverity = "danger" | "notice";
 
 type SessionNotices = {
   session: TerminalSession;
-  problem: string;
   link: StreamLink;
   // answersHostKey is whether the view can answer the host key question from a button.
   answersHostKey: boolean;
@@ -29,9 +26,8 @@ type SessionNotices = {
 // statusBannerRows は、セッションについて帯が出す行を、出す順に返す。行は、言うことがあるあいだだけ出す。1つのことは
 // 1度だけ言う。覆ったターミナルの知らせ（offlineCoverFor）が言うこと（再接続を待っている、切断された、終了した、
 // sshcエンジンにもう無い、［再接続］が断られた）には、行は無い。
-export function statusBannerRows({ session, problem, link, answersHostKey }: SessionNotices): StatusBannerRow[] {
+export function statusBannerRows({ session, link, answersHostKey }: SessionNotices): StatusBannerRow[] {
   const rows: StatusBannerRow[] = [];
-  if (problem !== "") rows.push("view-problem");
   if (hostKeyQuestionOf(session) !== undefined && answersHostKey) rows.push("host-key");
   const covered = offlineCoverFor(session, link) !== null;
   // ターミナルに打つ答えを待っている再接続は、ターミナルを読めるままにするので、帯が言う。

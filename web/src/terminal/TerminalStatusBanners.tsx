@@ -41,10 +41,8 @@ function AnswerButtons({ giveBackFocus, children }: { giveBackFocus: () => void;
 // ターミナルのヘッダーと画面のあいだの、1行ずつの帯である。答えを待っている再接続、ホスト鍵の問い、接続の問題、
 // 前のシェルのプログラムを言う。どの行を出すかは statusBannerRows が決める。つなぎ直しを待っているターミナルと
 // 終わったセッションは、帯ではなく、ターミナルの上の知らせ（TerminalOfflinePill）が言う。
-export function TerminalStatusBanners({ session, problem, link, recovery, hostKeyAnswer, onResumeProgram, giveBackFocus, hiddenRows = [] }: {
+export function TerminalStatusBanners({ session, link, recovery, hostKeyAnswer, onResumeProgram, giveBackFocus, hiddenRows = [] }: {
   session: TerminalSession;
-  // A message from the view itself, such as a refused clipboard write.
-  problem: string;
   link: StreamLink;
   // recovery は、自動再接続を止める操作。無ければ［再接続を停止］を出さない。
   recovery?: SessionRecovery;
@@ -60,15 +58,11 @@ export function TerminalStatusBanners({ session, problem, link, recovery, hostKe
   const t = useTranslate();
   const question = hostKeyQuestionOf(session);
   const rows = new Set(statusBannerRows({
-    session, problem, link, answersHostKey: hostKeyAnswer?.answer !== undefined,
+    session, link, answersHostKey: hostKeyAnswer?.answer !== undefined,
   }).filter((row) => !hiddenRows.includes(row)));
 
   return (
     <>
-      {!rows.has("view-problem") ? null : (
-        <Banner tone="notice" role="status">{problem}</Banner>
-      )}
-
       {!rows.has("host-key") || question === undefined || hostKeyAnswer === undefined ? null : (
         <Banner
           tone="notice"

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StreamHandlers, TerminalStream } from "./stream";
 import { ApiError } from "../api/client";
 import type { TerminalSession } from "../api/terminalSessions";
+import { clipboard } from "../ui/clipboard";
 import { reducedMotionQuery } from "../ui/reducedMotion";
 import { mobileViewportQuery } from "../ui/useMediaQuery";
 
@@ -1062,6 +1063,32 @@ describe("TerminalView", () => {
 
     await waitFor(() => expect(savedNames).toHaveLength(1));
     expect(savedNames[0]).toMatch(/^build-/);
+  });
+
+  it("コピーを断られた知らせは、次にコピーできると残らない", async () => {
+    renderView();
+    await waitFor(() => expect(streams).toHaveLength(1));
+    await act(async () => {
+      streams[0]!.handlers.onOutput(new TextEncoder().encode("built\r\n"));
+      await new Promise((resolve) => setTimeout(resolve, outputWrittenMs));
+    });
+    const copyContext = async () => {
+      await userEvent.click(screen.getByRole("button", { name: "More terminal actions" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "Copy recent terminal context" }));
+    };
+    const writeText = vi.spyOn(clipboard, "writeText");
+    try {
+      writeText.mockRejectedValueOnce(new Error("clipboard_refused"));
+      await copyContext();
+      expect(await screen.findByText("The clipboard could not be accessed.")).toBeVisible();
+
+      writeText.mockResolvedValueOnce(undefined);
+      await copyContext();
+      expect(await screen.findByText("Recent terminal context copied.")).toBeVisible();
+      expect(screen.queryByText("The clipboard could not be accessed.")).toBeNull();
+    } finally {
+      writeText.mockRestore();
+    }
   });
 
   it("says what happens in the terminal in the language chosen after it was opened", async () => {
