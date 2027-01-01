@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { withRoute } from "../testing/withRoute";
 import { SnippetsPanel as SnippetsPanelPage } from "./SnippetsPanel";
-import { snippetsApi, type Job } from "./api";
+import { snippetsApi, type Job, type Preview } from "./api";
 
 const SnippetsPanel = withRoute(SnippetsPanelPage);
 
@@ -78,6 +78,69 @@ it("keeps the job of a snippet the user has left away when its poll answers late
 
   expect(screen.queryByText("late output")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+});
+
+it("確認の応答を待つあいだに別のスニペットを開くと、前のスニペットの確認を出さない", async () => {
+  let answerPreview: (shown: Preview) => void = () => undefined;
+  vi.mocked(snippetsApi.preview).mockImplementation(() => new Promise<Preview>((resolve) => { answerPreview = resolve; }));
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["web-1"]} />);
+  await user.click(await screen.findByRole("button", { name: /Alpha/ }));
+  await user.click(screen.getByRole("checkbox", { name: "web-1" }));
+  await user.click(screen.getByRole("button", { name: "Preview execution" }));
+
+  await user.click(screen.getByRole("button", { name: /Beta/ }));
+  await act(async () => answerPreview(preview));
+
+  expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Beta");
+  expect(screen.queryByRole("button", { name: "Run on these hosts" })).not.toBeInTheDocument();
+});
+
+it("確認の応答を待つあいだにコマンドを変えると、変える前の内容の確認を出さない", async () => {
+  let answerPreview: (shown: Preview) => void = () => undefined;
+  vi.mocked(snippetsApi.preview).mockImplementation(() => new Promise<Preview>((resolve) => { answerPreview = resolve; }));
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["web-1"]} />);
+  await user.click(await screen.findByRole("button", { name: /Alpha/ }));
+  await user.click(screen.getByRole("checkbox", { name: "web-1" }));
+  await user.click(screen.getByRole("button", { name: "Preview execution" }));
+
+  await user.type(screen.getByRole("textbox", { name: "Command" }), " -p");
+  await act(async () => answerPreview(preview));
+
+  expect(screen.queryByRole("button", { name: "Run on these hosts" })).not.toBeInTheDocument();
+});
+
+it("実行の応答を待つあいだに別のスニペットを開くと、前のスニペットの実行結果を出さない", async () => {
+  let answerStart: (job: Job) => void = () => undefined;
+  vi.mocked(snippetsApi.start).mockImplementation(() => new Promise<Job>((resolve) => { answerStart = resolve; }));
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["web-1"]} />);
+  await user.click(await screen.findByRole("button", { name: /Alpha/ }));
+  await user.click(screen.getByRole("checkbox", { name: "web-1" }));
+  await user.click(screen.getByRole("button", { name: "Preview execution" }));
+  await user.click(await screen.findByRole("button", { name: "Run on these hosts" }));
+
+  await user.click(screen.getByRole("button", { name: /Beta/ }));
+  await act(async () => answerStart(runningJob("first output")));
+
+  expect(screen.queryByText("first output")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+});
+
+it("失敗の応答が届く前に別のスニペットを開くと、前のスニペットの失敗を出さない", async () => {
+  let refuse: (error: Error) => void = () => undefined;
+  vi.mocked(snippetsApi.preview).mockImplementation(() => new Promise<Preview>((_resolve, reject) => { refuse = reject; }));
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["web-1"]} />);
+  await user.click(await screen.findByRole("button", { name: /Alpha/ }));
+  await user.click(screen.getByRole("checkbox", { name: "web-1" }));
+  await user.click(screen.getByRole("button", { name: "Preview execution" }));
+
+  await user.click(screen.getByRole("button", { name: /Beta/ }));
+  await act(async () => refuse(new ApiError("invalid_snippet", 400, null)));
+
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 it("says in words that the run had finished when a cancel is refused, instead of dropping the refusal", async () => {

@@ -24,6 +24,7 @@ import { useDraftDiscardConfirmation } from "../routing/useDraftDiscardConfirmat
 import { useStayingCheck } from "../routing/useStayingCheck";
 import { saveBarSlotClass, SaveBarSlotContext, useSaveBarSlot } from "../ui/saveBarSlot";
 import { usePolling } from "../ui/usePolling";
+import { useRequestGeneration } from "../ui/useRequestGeneration";
 import { useToast } from "../ui/useToast";
 import { describeSnippetFailure } from "./snippetFailure";
 import { variablesFor } from "./snippetVariables";
@@ -113,6 +114,11 @@ export function SnippetsPanel({
   const operation = useAsyncOperation();
   const { clearError, touch } = operation;
   const pending = usePendingAction<SnippetAction>();
+  // 応答を待つあいだに確認の前提が変わったら、届いた確認を出さない。
+  const previewGeneration = useRequestGeneration();
+  // 応答を待つあいだにほかのスニペットを開いたら、前のスニペットのジョブと失敗を出さない。値を変えただけでは捨てない。
+  // 捨てると、始まったジョブを中止できなくなる。
+  const openedGeneration = useRequestGeneration();
   const busy = pending.running !== null;
   // 保存できなかった理由は、保存の帯に出す。operation.error はどの操作の失敗でも立つので、最後に始めたのが保存だった
   // かを覚えておく。
@@ -183,15 +189,22 @@ export function SnippetsPanel({
     void loadLibrary();
   }, [loadLibrary]);
 
+  // forgetPreview は、出している確認を消し、待っている確認も届いたら捨てるようにする。
+  const forgetPreview = useCallback(() => {
+    previewGeneration.retire();
+    setPreview(null);
+  }, [previewGeneration]);
+
   // forgetRunState は、開くものを替えたときに、前のスニペットに入れた値・確認・実行の結果を捨てる。
   const forgetRunState = useCallback(() => {
+    openedGeneration.retire();
+    forgetPreview();
     setInputs({});
-    setPreview(null);
     setJob(null);
     setChosenStartupAlias("");
     clearError();
     touch();
-  }, [clearError, touch]);
+  }, [clearError, forgetPreview, openedGeneration, touch]);
 
   const openSnippet = useCallback((snippet: Snippet) => {
     setOpened({ kind: "saved", id: snippet.id });
@@ -214,16 +227,17 @@ export function SnippetsPanel({
   // changeDraft は、編集欄の入力を変える。変えた時点で、前の保存の成功はもう今の入力を指さない。
   // コマンドが変われば、確認した展開結果ももう今のコマンドではない。
   function changeDraft(next: SnippetDraft) {
-    if (templateText(next) !== templateText(draft)) setPreview(null);
+    if (templateText(next) !== templateText(draft)) forgetPreview();
     setDraft(next);
     touch();
   }
 
   // 失敗は operation が文にして編集欄の上に出すので、pending.start は断られても reject しない。
-  function perform<T>(action: SnippetAction, work: () => Promise<T>, options: RunOptions<T> = {}) {
+  function perform<T>(action: SnippetAction, work: () => Promise<T>, options: Pick<RunOptions<T>, "apply"> = {}) {
     return pending.start(action, () => {
       setLastStarted(action);
-      return operation.run(work, { describe: describeFailure, ...options });
+      const stillOpened = openedGeneration.observe();
+      return operation.run(work, { ...options, describe: (error) => (stillOpened() ? describeFailure(error) : "") });
     });
   }
 
@@ -290,20 +304,34 @@ export function SnippetsPanel({
     clearError();
     if (stopForInputs(savedVariables)) return;
     setJob(null);
-    await perform("preview", () => snippetsApi.preview(selected, targets, inputs), { apply: setPreview });
+    const isCurrent = previewGeneration.begin();
+    await perform("preview", () => snippetsApi.preview(selected, targets, inputs), {
+      apply: (shown) => {
+        if (isCurrent()) setPreview(shown);
+      },
+    });
   }
 
   async function run() {
     if (preview === null) return;
-    await perform("run", async () => {
-      setJob(await snippetsApi.start(preview, targets, inputs));
-      setPreview(null);
+    const stillOpened = openedGeneration.observe();
+    await perform("run", () => snippetsApi.start(preview, targets, inputs), {
+      apply: (started) => {
+        if (!stillOpened()) return;
+        setJob(started);
+        forgetPreview();
+      },
     });
   }
 
   // 取り消しの前にジョブが終わると、サーバーは 409 snippet_job_finished で断る。
   async function cancelJob(jobId: string) {
-    await perform("cancel", () => snippetsApi.cancel(jobId), { apply: setJob });
+    const stillOpened = openedGeneration.observe();
+    await perform("cancel", () => snippetsApi.cancel(jobId), {
+      apply: (cancelled) => {
+        if (stillOpened()) setJob(cancelled);
+      },
+    });
   }
 
   function updateVariable(name: string, update: Partial<SnippetVariable>) {
@@ -313,12 +341,12 @@ export function SnippetsPanel({
         variable.name === name ? { ...variable, ...update } : variable,
       ),
     });
-    setPreview(null);
+    forgetPreview();
   }
 
   function updateInputs(next: Record<string, string>) {
     setInputs(next);
-    setPreview(null);
+    forgetPreview();
   }
 
   async function removeCurrent() {
@@ -435,7 +463,7 @@ export function SnippetsPanel({
                       busy={busy}
                       onTargetsChange={(next) => {
                         setTargets(next);
-                        setPreview(null);
+                        forgetPreview();
                       }}
                       onPreview={() => void makePreview()}
                       onRun={() => void run()}
