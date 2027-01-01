@@ -146,6 +146,29 @@ func (w *loadOrderWalker) readIncludes(current readingFile, lineNumber int, stat
 	}
 }
 
+// FirstDeclaringFile は、alias を名指しして効く Host ブロックのうち、OpenSSH が最初に読むもののあるファイルを返す。無ければ空を
+// 返す。同じ接続名のブロックが 2 つ以上あると、先に読んだブロックの値が接続に使われる。groups file の Host ブロックは、sshc が
+// グループの設定を効かせるために書いた行で、接続先の宣言ではないので数えない。
+func FirstDeclaringFile(graph *config.Graph, alias string) string {
+	declaring := ""
+	walkLoadOrder(graph, loadOrderVisitor{
+		enterBlock: func(header blockHeader) (string, bool) {
+			if header.block.Kind == config.BlockMatch {
+				// Match の条件は接続するまで決まらないものがあるので、効くことがあるとみなす。
+				return "", true
+			}
+			kind, applies := hostBlockApplies(header.block, alias)
+			declares := applies && !header.neverMatch && !header.inGroupsFile && DeclaresExactly(header.block.Patterns, alias)
+			if declaring == "" && declares {
+				declaring = header.path
+			}
+			return kind, applies
+		},
+		directive: func(directiveLine) {},
+	})
+	return declaring
+}
+
 // HostBlockApplies は、Host ブロックが alias に効くかを報告する。
 func HostBlockApplies(block config.Block, alias string) bool {
 	_, applies := hostBlockApplies(block, alias)
