@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"sshc/internal/config"
+	"sshc/internal/effective"
 )
 
 var (
@@ -36,6 +37,7 @@ func ExtractHostBlock(file *config.File, alias string) ([]config.Line, error) {
 	return extracted, nil
 }
 
+// AppendHostBlock は、ブロックの行 lines を file の末尾に、前のブロックと空行で区切って足す。
 func AppendHostBlock(file *config.File, lines []config.Line) {
 	if len(lines) == 0 {
 		return
@@ -53,16 +55,52 @@ func AppendHostBlock(file *config.File, lines []config.Line) {
 	file.Lines = append(file.Lines, lines...)
 }
 
-// DuplicateHostBlock は、接続に付随するコメントを含めて同じファイルの末尾へ複製し、
-// 複製側の concrete alias だけを置き換える。呼び出し側は Include graph 全体で
-// newAlias が未使用であることを確認してから呼ぶ。
-func DuplicateHostBlock(file *config.File, alias, newAlias string) error {
-	copyForExtraction := &config.File{Lines: append([]config.Line(nil), file.Lines...)}
-	lines, err := ExtractHostBlock(copyForExtraction, alias)
-	if err != nil {
-		return err
+// insertHostBlock は、ブロックの行 lines を file の位置 position に、前後のブロックと空行で区切って入れる。
+func insertHostBlock(file *config.File, position int, lines []config.Line) {
+	updated := &config.File{Lines: slices.Clone(file.Lines[:position])}
+	AppendHostBlock(updated, lines)
+	AppendHostBlock(updated, file.Lines[position:])
+	file.Lines = updated.Lines
+}
+
+// insertConnectionBlock は、接続先のブロックの行 lines を file に入れる。OpenSSH は最初に読んだ値を使うので、
+// `Host *` のように同じ接続先に効くブロックの下に入れると、接続先が自分で決めた値が負ける。そのようなブロックが
+// あれば最初のもののすぐ上に、無ければファイルの末尾に入れる。
+func insertConnectionBlock(file *config.File, lines []config.Line) {
+	aliases := declaredAliases(lines)
+	position := len(file.Lines)
+	for _, block := range file.Blocks() {
+		if mayApplyToAny(block, aliases) {
+			position, _ = blockExtent(file, block)
+			break
+		}
 	}
-	duplicate := &config.File{Lines: lines}
+	insertHostBlock(file, position, lines)
+}
+
+// mayApplyToAny は、block が aliases のどれかに効くことがあるかを返す。Match の条件は接続するまで決まらないものが
+// あるので、効くことがあるとみなす。
+func mayApplyToAny(block config.Block, aliases []string) bool {
+	switch block.Kind {
+	case config.BlockMatch:
+		return true
+	case config.BlockHost:
+		return slices.ContainsFunc(aliases, func(alias string) bool { return effective.HostBlockApplies(block, alias) })
+	default:
+		return false
+	}
+}
+
+// DuplicateHostBlock は、接続に付随するコメントを含めて元のブロックのすぐ下へ複製し、複製側の concrete alias だけを
+// 置き換える。すぐ下に置くのは、`Host *` などのほかのブロックとの前後を元と同じにして、最終的な値を元とそろえる
+// ためである。呼び出し側は Include graph 全体で newAlias が未使用であることを確認してから呼ぶ。
+func DuplicateHostBlock(file *config.File, alias, newAlias string) error {
+	original, ok := FindHostBlock(file, alias)
+	if !ok {
+		return ErrHostNotFound
+	}
+	start, end := blockExtent(file, original)
+	duplicate := &config.File{Lines: slices.Clone(file.Lines[start:end])}
 	block, ok := FindHostBlock(duplicate, alias)
 	if !ok {
 		return ErrHostNotFound
@@ -70,7 +108,7 @@ func DuplicateHostBlock(file *config.File, alias, newAlias string) error {
 	if err := RenameHostAlias(duplicate, block, alias, newAlias); err != nil {
 		return err
 	}
-	AppendHostBlock(file, duplicate.Lines)
+	insertHostBlock(file, end, duplicate.Lines)
 	return nil
 }
 
@@ -83,7 +121,7 @@ func MoveHostBlock(source, destination *config.File, alias string) ([]config.Lin
 	if err != nil {
 		return nil, err
 	}
-	AppendHostBlock(destination, extracted)
+	insertConnectionBlock(destination, extracted)
 	return extracted, nil
 }
 

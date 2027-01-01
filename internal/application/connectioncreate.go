@@ -267,7 +267,7 @@ func (s *Service) planCreateConnection(
 		if err != nil {
 			return planned{}, HostIdentity{}, err
 		}
-		AppendHostBlock(file, block.Lines)
+		insertConnectionBlock(file, block.Lines)
 		block = file
 	}
 	updated := block.Render()

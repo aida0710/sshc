@@ -146,6 +146,12 @@ func (w *loadOrderWalker) readIncludes(current readingFile, lineNumber int, stat
 	}
 }
 
+// HostBlockApplies は、Host ブロックが alias に効くかを報告する。
+func HostBlockApplies(block config.Block, alias string) bool {
+	_, applies := hostBlockApplies(block, alias)
+	return applies
+}
+
 // hostBlockApplies は、Host ブロックが alias に効くか、そしてどう一致したかを報告する。
 //
 // 否定のパターンに当たれば、ほかのパターンに当たっていても効かない。OpenSSH の
