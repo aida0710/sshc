@@ -162,7 +162,7 @@ Close a session from the × on its row in the sidebar, the **Close session** sho
 - The time to undo is 30 seconds by default. Choose off or 10 seconds to 5 minutes under **Settings → Sessions → Time to undo**, the same setting as for [undoing a deletion](/en/connections/manage#undo-a-deletion). Until then the sshc engine keeps the processes running, and stops them once the time has passed. When the sshc engine stops, it stops them without waiting.
 - The notice stays for the time to undo. After it is dismissed with ×, within the time to undo, **Reopen closed session** in command search and its shortcut bring the session back.
 - With the time to undo off, closed sessions stop at once and no notice is shown.
-- A session cannot come back while the session limit is reached.
+- A session cannot come back while the session limit is reached. The notice stays for the time to undo, so close another session and press **Undo** again.
 - **Close all** under **Open connections** shows the sessions it closed in one notice, whose **Undo** brings them all back. Port forwards and SSH agent forwarding keep running until the time to undo has passed. To stop them at once, turn the time to undo off.
 - `sshc terminal close` stops a session at once, without an undo.
 

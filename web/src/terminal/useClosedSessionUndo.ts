@@ -3,17 +3,19 @@ import type { SplitPlacement } from "../splitView/splitPlacement";
 import { splitPlacementOf } from "../splitView/splitGroups";
 import { restoresBySplit } from "../splitView/splitPlacement";
 import type { SplitViewController } from "../splitView/useSplitView";
-import { keepStillClosed, latestUndoable, type ClosedSessionsNotice } from "./closedSessions";
+import { keepStillClosed, latestUndoable, noticeUndoUntil, withoutSessions, type ClosedSessionsNotice } from "./closedSessions";
 import type { SessionClosing } from "./sessionClosingContext";
 import { sessionMotionsSettled, type SessionMotion } from "./sessionMotion";
 import type { TerminalSessionsState } from "./sessions";
 
 const noMotions: ReadonlyMap<string, SessionMotion> = new Map();
 const noNotices: readonly ClosedSessionsNotice[] = [];
+const noSessionIds: ReadonlySet<string> = new Set();
 
 // useClosedSessionUndo は、画面でセッションを閉じる操作と、それを取り消す操作をまとめる。
 // 閉じるときは動かさずにすぐ閉じ、エンジンが戻せるように持っていれば、確かめてから閉じたときも知らせ（toast）を
 // 出す。続けて閉じたものの知らせは並べて出し、前の知らせを置き換えない。「すべて閉じる」は1つの知らせにまとめる。
+// 取り消しが上限や通信の失敗で断られたら、知らせを出し直す。エンジンはまだ持っているので、空きを作ってからもう一度押せる。
 // 分割表示のどこにいたかを覚えておき、取り消すと同じ位置に戻して、戻ったことを動きで見せる。
 export function useClosedSessionUndo({ terminalSessions, splitView, runTarget, revealTerminal }: {
   terminalSessions: Pick<TerminalSessionsState, "sessions" | "close" | "closeAll" | "undoClose" | "closed">;
@@ -28,6 +30,10 @@ export function useClosedSessionUndo({ terminalSessions, splitView, runTarget, r
   const [notices, setNotices] = useState(noNotices);
   // 閉じる要求を送って答えを待っているセッション。× を続けて押しても、要求を重ねない。
   const closingIds = useRef(new Set<string>());
+  // 戻すよう頼んで答えを待っているセッション。undoing はそのあいだ知らせに出さないため、undoingIds は、描き直す前に
+  // 続けて押されても同じ要求を重ねないために持つ。
+  const [undoing, setUndoing] = useState(noSessionIds);
+  const undoingIds = useRef(new Set<string>());
   // 閉じる直前の分割の位置。戻すときに使う。ID はエンジンをまたいでも重ならない。
   const placements = useRef(new Map<string, SplitPlacement | null>());
   // 「すべて閉じる」の知らせの ID の通し番号。続けて閉じても、知らせを取り違えない。
@@ -122,26 +128,54 @@ export function useClosedSessionUndo({ terminalSessions, splitView, runTarget, r
     }));
   }, [endMotion, markCommitted, revealTerminal, setMotion, splitView]);
 
-  // undoClose は、閉じたセッションを1つ戻す。ID が無ければ、いちばん新しく閉じたものを戻す（ショートカットとコマンド検索）。
-  const undoClose = useCallback(async (id?: string) => {
-    const target = id ?? latestUndoable(closed, Date.now())?.id ?? closed[0]?.id;
-    if (target === undefined) return;
-    setNotices((current) => keepStillClosed(current, closed.filter((session) => session.id !== target)));
-    if (!(await undoCloseOnEngine(target))) return;
-    await bringBack([target]);
-  }, [bringBack, closed, undoCloseOnEngine]);
+  // endUndoing は、答えの来たセッションを、また知らせに出せるようにする。
+  const endUndoing = useCallback((ids: readonly string[]) => {
+    for (const id of ids) undoingIds.current.delete(id);
+    setUndoing(new Set(undoingIds.current));
+  }, []);
 
-  // undoNotice は、知らせに載っているセッションを全部戻す。エンジンへは1つずつ頼み、戻ったものをまとめて見せる。
-  const undoNotice = useCallback(async (noticeId: string) => {
-    const notice = notices.find((shown) => shown.id === noticeId);
-    if (notice === undefined) return;
-    dismissNotice(noticeId);
+  // undoSessions は、エンジンへ1つずつ戻すよう頼み、戻ったものをまとめて見せる。頼んでいるあいだは知らせに出さない。
+  // 断られたものは、まだ戻せるなら、元の並びと期限のまま知らせに残る。
+  const undoSessions = useCallback(async (ids: readonly string[]) => {
+    const asked = ids.filter((id) => !undoingIds.current.has(id));
+    if (asked.length === 0) return;
+    for (const id of asked) undoingIds.current.add(id);
+    setUndoing(new Set(undoingIds.current));
+
     const restored: string[] = [];
-    for (const session of notice.sessions) {
-      if (await undoCloseOnEngine(session.id)) restored.push(session.id);
+    const failed: string[] = [];
+    for (const id of asked) {
+      const result = await undoCloseOnEngine(id);
+      if (result === "failed") {
+        failed.push(id);
+        continue;
+      }
+      // 残りの答えを待たずに外す。戻ったものをまた閉じたときに、その知らせを隠したり消したりしないためである。
+      setNotices((current) => withoutSessions(current, new Set([id])));
+      endUndoing([id]);
+      if (result === "restored") restored.push(id);
+    }
+    if (failed.length > 0) {
+      // 答えを待つあいだに期限が過ぎた知らせは、出し直してもすぐ消えるので、ここで消す。
+      const answeredAt = Date.now();
+      setNotices((current) => current.filter((notice) => noticeUndoUntil(notice) > answeredAt));
+      endUndoing(failed);
     }
     if (restored.length > 0) await bringBack(restored);
-  }, [bringBack, dismissNotice, notices, undoCloseOnEngine]);
+  }, [bringBack, endUndoing, undoCloseOnEngine]);
+
+  // undoClose は、閉じたセッションを1つ戻す。ID が無ければ、いちばん新しく閉じたものを戻す（ショートカットとコマンド検索）。
+  const undoClose = useCallback(async (id?: string) => {
+    const notAsked = closed.filter((session) => !undoingIds.current.has(session.id));
+    const target = id ?? latestUndoable(notAsked, Date.now())?.id ?? notAsked[0]?.id;
+    if (target !== undefined) await undoSessions([target]);
+  }, [closed, undoSessions]);
+
+  // undoNotice は、知らせに載っているセッションを全部戻す。
+  const undoNotice = useCallback(async (noticeId: string) => {
+    const notice = notices.find((shown) => shown.id === noticeId);
+    if (notice !== undefined) await undoSessions(notice.sessions.map((session) => session.id));
+  }, [notices, undoSessions]);
 
   // 時間が過ぎたか、ほかの画面が戻したセッションは、知らせから外す。
   useEffect(() => {
@@ -154,9 +188,11 @@ export function useClosedSessionUndo({ terminalSessions, splitView, runTarget, r
     motionOf: (id) => motions.get(id),
   }), [closeAll, closeSession, motions]);
 
+  const shownNotices = useMemo(() => withoutSessions(notices, undoing), [notices, undoing]);
+
   return {
     closing,
-    notices,
+    notices: shownNotices,
     dismissNotice,
     undoNotice,
     canUndo: closed.length > 0,

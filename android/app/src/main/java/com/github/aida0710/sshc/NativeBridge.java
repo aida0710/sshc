@@ -194,7 +194,7 @@ final class NativeBridge {
         if (constant != NO_HAPTIC_FEEDBACK) host.performHapticFeedback(constant);
     }
 
-    /** 戻るを Web 画面が受けるかどうかを知らせる。Home の一番上で何も開いていないとき false。 */
+    /** 戻るを Web 画面が受けるかどうかを知らせる。Home の一番上やロック画面で何も開いていないとき false。 */
     @JavascriptInterface
     public void setBackTakenByPage(boolean taken) {
         host.setBackTakenByPage(taken);
