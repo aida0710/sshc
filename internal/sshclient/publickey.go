@@ -264,6 +264,7 @@ func (o offeredIdentity) Sign(random io.Reader, data []byte) (*ssh.Signature, er
 // ssh.AlgorithmSigner を実装しないと、x/crypto/ssh は RSA の鍵を SHA-1 の署名（ssh-rsa）でしか使わず、今の OpenSSH に
 // 断られる。
 func (o offeredIdentity) SignWithAlgorithm(random io.Reader, data []byte, algorithm string) (*ssh.Signature, error) {
+	o.describeAccepted()
 	signature, err := o.sign(random, data, algorithm)
 	if err != nil {
 		// x/crypto/ssh は公開鍵認証をここで終える。次は、この鍵の次から試す。
@@ -272,6 +273,17 @@ func (o offeredIdentity) SignWithAlgorithm(random io.Reader, data []byte, algori
 		return nil, ErrNoIdentity
 	}
 	return signature, nil
+}
+
+// describeAccepted は、サーバーが受け付けた鍵を接続ログに書く。鍵が何本もあるとき、どれで通ったかは、試す鍵の
+// 一覧だけでは分からない。
+func (o offeredIdentity) describeAccepted() {
+	trace, fingerprint := o.authentication.auth.trace, ssh.FingerprintSHA256(o.identity.public)
+	if o.identity.file == nil {
+		trace.say(connectionlog.Detailed, "サーバーがssh-agentの鍵を受け付けました：%s", fingerprint)
+		return
+	}
+	trace.say(connectionlog.Detailed, "サーバーが鍵%sを受け付けました：%s", o.identity.file.path, fingerprint)
 }
 
 func (o offeredIdentity) sign(random io.Reader, data []byte, algorithm string) (*ssh.Signature, error) {

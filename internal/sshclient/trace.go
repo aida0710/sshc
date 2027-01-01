@@ -79,7 +79,7 @@ func (output *traceOutput) Write(contents []byte) (int, error) {
 // 深さを行ごとに付けるのは、OpenSSH の debug1:／debug2:／debug3: と同じ
 // 理由である。読む側は、その行がどの設定で出たかを行だけで判別でき、
 // `debug2` で grep すれば深さ 2 の行だけを拾える。深さの印が無い `[sshc]` は、
-// 設定に関係なく出る行（ProxyCommand の実行、再接続の通知）である。
+// 設定に関係なく出る行（ProxyCommand の実行、再接続の通知、サーバーの banner）である。
 func linePrefix(level connectionlog.Level) string {
 	return connectionlog.Mark(connectionlog.Notice) + connectionlog.Mark(level) + " "
 }
@@ -114,6 +114,16 @@ func (t *tracer) announceOnce(line string) {
 	t.announce("%s", line)
 }
 
+// announceAtInfo は、OpenSSH が LogLevel INFO（既定）で出す行を、verbosity に関係なく書く。LogLevel が INFO より
+// 静かな接続先では OpenSSH も出さないので、接続ログが求められているときだけ書く。
+func (t *tracer) announceAtInfo(target Target, format string, args ...any) {
+	if target.LogLevelBelowInfo {
+		t.say(connectionlog.Brief, format, args...)
+		return
+	}
+	t.announce(format, args...)
+}
+
 // writeLines は、text を行ごとに、印を付けて CRLF で終えて書く。
 //
 // 失敗の詳細（docker build の出力など）は複数行のことがある。改行を LF のまま
@@ -134,22 +144,21 @@ const (
 	maxBannerLineRunes = 256
 )
 
-// banner は、認証の前にサーバーが送った文言を Brief から出す。
+// banner は、認証の前にサーバーが送った文言を出す。
 //
-// OpenSSH は常に出すが、ここでは接続ログの一部として扱う。既定が無言なのは
-// 接続の途中経過についてであり、それと別の扱いにすると「無言」の意味が二つになる。
-// 文はサーバーが書いたものなので、行ごとに制御文字を落としてから出す。
-func (t *tracer) banner(message string) {
-	if !t.enabled(connectionlog.Brief) {
+// 接続の途中経過ではなく、利用の条件などをユーザーへ伝えるサーバーの文なので、OpenSSH と同じく
+// verbosity に関係なく出す。サーバーが書いたものなので、行ごとに制御文字を落としてから出す。
+func (t *tracer) banner(target Target, message string) {
+	if strings.TrimSpace(message) == "" {
 		return
 	}
 	lines := strings.Split(strings.TrimRight(message, "\r\n"), "\n")
 	if len(lines) > maxBannerLines {
 		lines = lines[:maxBannerLines]
 	}
-	t.say(connectionlog.Brief, "サーバーのバナー：")
+	t.announceAtInfo(target, "サーバーのバナー：")
 	for _, line := range lines {
-		t.say(connectionlog.Brief, "  %s", terminal.DisplayText(line, maxBannerLineRunes))
+		t.announceAtInfo(target, "  %s", terminal.DisplayText(line, maxBannerLineRunes))
 	}
 }
 

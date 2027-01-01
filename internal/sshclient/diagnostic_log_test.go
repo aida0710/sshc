@@ -40,7 +40,7 @@ func TestTheFullLogExplainsKeyRejectionAndPasswordSuccess(t *testing.T) {
 	seen := string(output) + info.Notice
 	expectLines(t, seen,
 		"提示する鍵交換アルゴリズム：", "提示する暗号：", "提示するMAC：",
-		"認証前のサーバーのSSHバージョン：SSH-2.0-Go",
+		"サーバーのSSHバージョン：SSH-2.0-Go",
 		"採用された鍵交換：", "クライアント → サーバー：暗号", "サーバー → クライアント：暗号",
 		"サーバーが受け付ける認証方式：", "成功しなかった認証方式：none, publickey",
 		"認証方式passwordで認証されました。",

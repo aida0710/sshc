@@ -22,7 +22,9 @@ func describeAlgorithmOffers(trace *tracer, config *ssh.ClientConfig) {
 	trace.say(connectionlog.Full, "提示するMAC：%s", strings.Join(defaults.MACs, ", "))
 }
 
-func describeNegotiatedAlgorithms(trace *tracer, algorithms ssh.NegotiatedAlgorithms) {
+// describeServer は、サーバーのバージョンと、鍵交換で決まったアルゴリズムを書く。
+func describeServer(trace *tracer, server ssh.ConnMetadata, algorithms ssh.NegotiatedAlgorithms) {
+	trace.say(connectionlog.Detailed, "サーバーのSSHバージョン：%s", terminal.DisplayText(string(server.ServerVersion()), maxBannerLineRunes))
 	trace.say(connectionlog.Detailed, "採用された鍵交換：%s、ホスト鍵：%s", algorithms.KeyExchange, algorithms.HostKey)
 	trace.say(connectionlog.Detailed, "クライアント → サーバー：暗号%s、MAC %s", algorithms.Write.Cipher, negotiatedMAC(algorithms.Write))
 	trace.say(connectionlog.Detailed, "サーバー → クライアント：暗号%s、MAC %s", algorithms.Read.Cipher, negotiatedMAC(algorithms.Read))
@@ -49,8 +51,7 @@ func (p *authenticationProgress) describe(attempted *ssh.ClientAuthContext) {
 		return
 	}
 	if !p.started {
-		trace.say(connectionlog.Full, "認証前のサーバーのSSHバージョン：%s", terminal.DisplayText(string(attempted.Metadata.ServerVersion()), maxBannerLineRunes))
-		describeNegotiatedAlgorithms(trace, attempted.Algorithms)
+		describeServer(trace, attempted.Metadata, attempted.Algorithms)
 		p.started = true
 	}
 	trace.say(connectionlog.Detailed, "サーバーが受け付ける認証方式：%s", strings.Join(attempted.AllowedMethods, ", "))

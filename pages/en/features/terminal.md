@@ -68,12 +68,13 @@ When SSH needs an unsaved password, key passphrase, or hidden keyboard-interacti
 
 **Settings → Sessions → Connection log** shows diagnostics for newly opened connections at the depth of OpenSSH's `-v`, `-vv` and `-vvv`. Each line carries the depth that produced it, such as `[sshc][debug1]`.
 
-- **Basic details (-v)**: the target, each hop as it connects, the server banner and the session start
+- **Basic details (-v)**: the target, each hop as it connects and the session start
 - **Keys, hops and timings (-vv)**: **Basic details (-v)**, plus:
   - The candidate authentication methods and why one is skipped
   - Each key's type, SHA256 fingerprint and how it was unlocked (no passphrase, saved or typed), and keys that could not be read
   - The server host key fingerprint and which known_hosts line matched (or which lines hold a different key)
-  - Where the password came from and which method authenticated
+  - The server's SSH version
+  - Where the password came from, and which method and which key authenticated
   - The terminal request (columns × rows), and the names of environment variables sent and refused
   - The keepalive interval and count, and settings that are read but not applied
 - **Everything (-vvv)**: **Keys, hops and timings (-vv)**, plus:
@@ -82,6 +83,11 @@ When SSH needs an unsaved password, key passphrase, or hidden keyboard-interacti
   - The agent keys by fingerprint
   - Each keyboard-interactive question
   - Each keepalive sent and how long the reply took (also shown in the middle of a session)
+
+Even at **None**, sshc shows these two, as OpenSSH does. For a host with `LogLevel ERROR`, `FATAL` or `QUIET` in `~/.ssh/config`, they appear only at **Basic details (-v)** and above.
+
+- The server banner, the text a server sends before you sign in
+- That a host key missing from known_hosts was saved without asking, for a host whose `StrictHostKeyChecking` is `accept-new` or `no`
 
 Up to **Keys, hops and timings (-vv)**, the log appears only while connecting and when the session ends. **Everything (-vvv)** also logs each keepalive in the middle of a session, as OpenSSH's `-vvv` does. Those lines interrupt the command you are typing and garble full-screen programs such as htop and vim. To avoid this, choose **Keys, hops and timings (-vv)** or lower and reconnect.
 

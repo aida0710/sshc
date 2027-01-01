@@ -156,6 +156,10 @@ type Target struct {
 	// するからで、OpenSSH が展開するのは接続する瞬間である。空なら普通に TCP で接続する。
 	ProxyCommand string
 
+	// LogLevelBelowInfo は、LogLevel が既定の INFO より静か（QUIET、FATAL、ERROR）であることを表す。OpenSSH は
+	// このとき、サーバーの banner と、known_hosts に鍵を保存した警告を出さない。
+	LogLevelBelowInfo bool
+
 	// Notices は、この接続について言っておくべきことである。
 	//
 	// 別の戻り値にせず Target に持たせるのは、値と一緒に運べば、捨てるには捨てると
@@ -398,6 +402,7 @@ func (b targetBuilder) build(request targetRequest) (Target, error) {
 		HostKeyAlgorithms: hostKeyAlgorithmsFrom(values),
 		HostKeyAlias:      hostKeyAliasFrom(values),
 		HashKnownHosts:    yes(values.First("hashknownhosts")),
+		LogLevelBelowInfo: logLevelBelowInfo(values.First("loglevel")),
 	}
 	if target.HostName == "" {
 		return Target{}, ErrNoHostName
@@ -472,6 +477,10 @@ func (b targetBuilder) build(request targetRequest) (Target, error) {
 	}
 	target.Notices = notices
 	return target, nil
+}
+
+func logLevelBelowInfo(written string) bool {
+	return slices.Contains([]string{"quiet", "fatal", "error"}, strings.ToLower(written))
 }
 
 // remoteCommandFrom は RemoteCommand を読み、トークンを展開する。OpenSSH と同じく、環境変数は展開しない
