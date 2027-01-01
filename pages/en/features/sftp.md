@@ -203,6 +203,7 @@ The sshc engine streams the data between the two SFTP connections without a plai
 
 Local panes work on the machine running the sshc engine. They support folder creation, rename, and deletion.
 
+- **Download** in a file's Details saves that file to the browser's machine. It does not appear for folders or links.
 - Deletion bypasses the trash and recursively removes selected folders. Selecting a symlink removes only the link.
 - Deletion and rename of the root, home directory, or folders containing them are refused.
 - sshc temporary files and paths used by transfers are also protected.

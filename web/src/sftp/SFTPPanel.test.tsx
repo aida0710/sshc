@@ -35,6 +35,7 @@ const api = vi.hoisted(() => ({
   updateTransfer: vi.fn(),
   streamDownload: vi.fn(),
   saveDownload: vi.fn(),
+  downloadLocalFile: vi.fn(),
   listTransfers: vi.fn(),
   downloadConnections: { reserve: () => ({ ready: async () => {}, release: () => {} }), whenFreed: () => {} },
   previewFile: vi.fn(),
@@ -1427,6 +1428,53 @@ describe("SFTPPanel uploads", () => {
     const first = await screen.findByRole("dialog", { name: "Details for a.png" });
     expect(within(first).getByRole("group", { name: "Properties" })).toHaveTextContent("/remote/a.png");
     expect(within(first).getByRole("button", { name: "Previous" })).toBeDisabled();
+  });
+
+  describe("ローカルの項目の詳細の［Download］", () => {
+    const notes = { name: "notes.txt", path: "/home/me/notes.txt", type: "file", size: 5, mode: "-rw-r--r--", modifiedAt: "", revision: "notes" };
+    const documents = { ...notes, name: "documents", path: "/home/me/documents", type: "directory", revision: "documents" };
+    const shortcut = { ...notes, name: "shortcut", path: "/home/me/shortcut", type: "symlink", linkTarget: "notes.txt", targetType: "file", revision: "shortcut" };
+
+    async function openLocalDetails(name: string, counterpart: { alias: string; path: string } | null = null) {
+      api.listLocal.mockResolvedValue({ path: "/home/me", home: "/home/me", entries: [notes, documents, shortcut] });
+      render(<SFTPPanel aliases={["edge"]} initialLocation={{ alias: localHostAlias, path: "/home/me" }} counterpart={counterpart} showTransfers={false} />);
+      await userEvent.click(await screen.findByRole("button", { name }));
+      await userEvent.click(screen.getByRole("button", { name: `Actions for ${name}` }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "Details" }));
+      return screen.findByRole("dialog", { name: `Details for ${name}` });
+    }
+
+    it.each([
+      { beside: "隣のペインが無いとき", counterpart: null },
+      { beside: "隣のペインが接続先のとき", counterpart: { alias: "edge", path: "/srv" } },
+    ])("$beside、ファイルを転送に回さず、ブラウザで保存する", async ({ counterpart }) => {
+      const contents = new Blob(["hello"]);
+      api.downloadLocalFile.mockResolvedValue(contents);
+      const addRemoteTransfers = vi.spyOn(sftpTransferManager, "addRemoteTransfers").mockResolvedValue(["put-one"]);
+      try {
+        const details = await openLocalDetails("notes.txt", counterpart);
+        await userEvent.click(within(details).getByRole("button", { name: "Download" }));
+
+        await waitFor(() => expect(api.saveDownload).toHaveBeenCalledWith("/home/me/notes.txt", false, [contents]));
+        expect(api.downloadLocalFile).toHaveBeenCalledWith("/home/me/notes.txt");
+        expect(addRemoteTransfers).not.toHaveBeenCalled();
+      } finally { addRemoteTransfers.mockRestore(); }
+    });
+
+    it("保存できなかった理由を、詳細の中に表示する", async () => {
+      api.downloadLocalFile.mockRejectedValue(new ApiError("sftp_not_found", 404, null));
+      const details = await openLocalDetails("notes.txt");
+      await userEvent.click(within(details).getByRole("button", { name: "Download" }));
+
+      expect(await within(details).findByRole("alert")).toHaveTextContent("The file or folder was not found.");
+    });
+
+    it.each(["documents", "shortcut"])("sshcエンジンがブラウザへ送らない項目（%s）には出さない", async (name) => {
+      const details = await openLocalDetails(name);
+
+      expect(within(details).getByRole("button", { name: "Rename" })).toBeVisible();
+      expect(within(details).queryByRole("button", { name: "Download" })).toBeNull();
+    });
   });
 
   it("summarises the count and the total size when several entries are inspected together", async () => {
