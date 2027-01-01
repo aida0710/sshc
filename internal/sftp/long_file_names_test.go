@@ -38,7 +38,7 @@ func TestAFileWithTheLongestNameTheServerAllowsCanBeReplaced(t *testing.T) {
 	name := strings.Repeat("題", 85)
 	target := "/srv/" + name
 	replacements := map[string]func(*testing.T, nameLimitedRemote){
-		"upload": func(t *testing.T, remote nameLimitedRemote) { uploadOver(t, remote, target, "new") },
+		"upload": func(t *testing.T, remote nameLimitedRemote) { uploadOver(t, remote, target) },
 		"save": func(t *testing.T, remote nameLimitedRemote) {
 			service := metadataService(remote)
 			opened, err := service.ReadText(t.Context(), "edge", target)

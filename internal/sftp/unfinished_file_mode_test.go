@@ -56,9 +56,10 @@ func (writer modeRecordingSeekWriter) Write(contents []byte) (int, error) {
 	return writer.WriteSeekCloser.Write(contents)
 }
 
-// uploadOver は、ジョブを使わずに、target を contents で上書きするアップロードを終わりまで行う。
-func uploadOver(t *testing.T, remote sftp.Remote, target, contents string) {
+// uploadOver は、ジョブを使わずに、target の中身を「new」で上書きするアップロードを、終わりまで行う。
+func uploadOver(t *testing.T, remote sftp.Remote, target string) {
 	t.Helper()
+	contents := []byte("new")
 	service := metadataService(remote)
 	manager := newTestTransferManager(t, &service)
 	size := int64(len(contents))
@@ -67,11 +68,11 @@ func uploadOver(t *testing.T, remote sftp.Remote, target, contents string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := manager.AppendUploadPartForTest(t.Context(), sftp.UploadAppend{Target: upload, Total: size, Contents: []byte(contents)}); err != nil {
+	if _, err := manager.AppendUploadPartForTest(t.Context(), sftp.UploadAppend{Target: upload, Total: size, Contents: contents}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := manager.CompleteUploadPartForTest(t.Context(), sftp.UploadCompletion{
-		Target: upload, Total: size, ExpectedRevision: started.ExpectedRevision, SourceFingerprint: transferFingerprint(t, []byte(contents)),
+		Target: upload, Total: size, ExpectedRevision: started.ExpectedRevision, SourceFingerprint: transferFingerprint(t, contents),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +91,7 @@ func TestReplacingAPrivateServerFileHidesTheContentsWhileTheyAreWritten(t *testi
 				t.Fatal(err)
 			}
 		},
-		"upload": func(t *testing.T, remote *writtenModeRemote) { uploadOver(t, remote, target, "new") },
+		"upload": func(t *testing.T, remote *writtenModeRemote) { uploadOver(t, remote, target) },
 		"put": func(t *testing.T, remote *writtenModeRemote) {
 			request := sftp.RemoteTransferRequest{
 				SourcePath: localSource(t, "new"), TargetAlias: "edge", TargetPath: target, Operation: sftp.RemotePut, Overwrite: true,

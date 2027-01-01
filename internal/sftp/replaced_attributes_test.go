@@ -157,7 +157,7 @@ func TestSavingAServerFileKeepsTheOwnerAndGroupTheAccountMaySet(t *testing.T) {
 func TestOverwritingAServerFileAsRootKeepsItsOwnerAndGroup(t *testing.T) {
 	const target = "/srv/notes.txt"
 	overwrites := map[string]func(*testing.T, *accountRemote){
-		"upload": func(t *testing.T, remote *accountRemote) { uploadOver(t, remote, target, "new") },
+		"upload": func(t *testing.T, remote *accountRemote) { uploadOver(t, remote, target) },
 		"put": func(t *testing.T, remote *accountRemote) {
 			request := sftp.RemoteTransferRequest{
 				SourcePath: localSource(t, "new"), TargetAlias: "edge", TargetPath: target, Operation: sftp.RemotePut, Overwrite: true,
