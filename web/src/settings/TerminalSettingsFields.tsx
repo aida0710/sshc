@@ -44,6 +44,7 @@ export function TerminalLookFields(props: TerminalGroupProps) {
           onTintChange={(next) => edit({ tint: next })}
           unchosen={t("terminal.backgroundNone")}
           onNameChange={(previous, next) => edit(backgroundNameChanged(draft, previous, next))}
+          imageLibrary="thisMachine"
         />
       </SettingRow>
       <BackgroundPlacementField {...props} />
@@ -325,7 +326,8 @@ export function ConversationBackgroundField(props: TerminalGroupProps) {
                 value={draft.conversationBackgroundImage}
                 onChange={(next) => edit({ conversationBackgroundImage: next })}
                 unchosen={t("terminal.conversationImageSameAsTerminal")}
-              onNameChange={(previous, next) => edit(backgroundNameChanged(draft, previous, next))}
+                onNameChange={(previous, next) => edit(backgroundNameChanged(draft, previous, next))}
+                imageLibrary="thisMachine"
               />
             </div>
             <label className="flex flex-col gap-1">

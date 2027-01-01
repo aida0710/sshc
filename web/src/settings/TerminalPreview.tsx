@@ -39,7 +39,7 @@ export function TerminalPreview({ draft, palette: chosenPalette, size = "compact
   const palette = chosenPalette ?? paletteForScheme({ palette: draft.palette, lightPalette: draft.lightPalette, scheme });
   const shownPalette = paletteAttributes(palette, useEditedPalettes());
   const fontChoice = { name: draft.font, family: draft.fontFamily };
-  const backgroundURL = useBackgroundImage(background, "shownEngine");
+  const backgroundURL = useBackgroundImage(background, "thisMachine");
   const chosenSize = wholeNumberOf(fontSize);
   const previewSize = chosenSize >= fontSizeRange.min && chosenSize <= fontSizeRange.max ? chosenSize : defaultFontSize;
   const hasBackground = background !== "" && backgroundURL !== "";
