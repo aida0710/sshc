@@ -235,6 +235,9 @@ export function ConnectionsPage({
     followCommittedIdentity,
   });
   const movesDisabled = editorDirty || refreshState !== "idle";
+  async function rereadOpened() {
+    if (selection !== null) await selected.reloadAfterSave(selection);
+  }
   const management = createConnectionManagement({
     config: configApi,
     overview,
@@ -244,13 +247,14 @@ export function ConnectionsPage({
     feedback,
     submit: save.submit,
     reload,
+    rereadOpened,
     followCommittedIdentity,
     leaveCommittedIdentityUnknown,
     clearSelection,
     clearTarget,
   });
 
-  const groups = createGroupOperations({ config: configApi, overview, feedback, reload });
+  const groups = createGroupOperations({ config: configApi, overview, feedback, reload, rereadOpened });
   const editorBesideList = !phone && !narrow;
   const listActions = useConnectionListActions({
     overview,
