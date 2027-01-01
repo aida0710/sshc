@@ -21,8 +21,9 @@ export type DraftProblem = { text: string; outOfSight: boolean };
 export type DescribeFailure = (error: unknown) => string | null;
 
 export type SettingsDraft = {
-  // document は、保存していない変更を当てた設定。loadFailed は、最初に読めなかったとき。
+  // document は、保存していない変更を当てた設定、stored は保存してある設定。loadFailed は、最初に読めなかったとき。
   document: SettingsDocument | null;
+  stored: SettingsDocument | null;
   loadFailed: boolean;
   // field は項目の名前。同じ名前の新しい変更は、前の変更を置き換える。
   editGlobal: (field: string, change: (settings: GlobalSettings) => GlobalSettings) => void;

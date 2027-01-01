@@ -128,6 +128,7 @@ export function SettingsDraftProvider({ library, pagePath, onNavigationBlockerCh
 
   const value = useMemo<SettingsDraft>(() => ({
     document,
+    stored,
     loadFailed,
     editGlobal: (field, change) => edit((current) => editGlobal(current, field, change)),
     editPreset: (id, field, change) => edit((current) => editPreset(current, { id, field, change })),
@@ -145,7 +146,7 @@ export function SettingsDraftProvider({ library, pagePath, onNavigationBlockerCh
     setProblem,
     setPart,
     addDescribeFailure,
-  }), [document, loadFailed, edit, discarded, confirmBeforeDiscarding, dirty, inputInvalid, problemOutOfSight, failure, saving, savedCount, discard, setProblem, setPart, addDescribeFailure]);
+  }), [document, stored, loadFailed, edit, discarded, confirmBeforeDiscarding, dirty, inputInvalid, problemOutOfSight, failure, saving, savedCount, discard, setProblem, setPart, addDescribeFailure]);
 
   return (
     <SettingsDraftContext.Provider value={value}>
