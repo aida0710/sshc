@@ -56,7 +56,7 @@ func windowsLocalTextFixtureSecurity(t *testing.T, filename, suffix string) {
 }
 
 // windowsLocalTextFixtureObjectID は、ファイルにオブジェクト ID を付ける。エクスプローラーなどで
-// ファイルを開くと、Windows がショートカットの追跡のために同じことをする。
+// ファイルを開くと、Windows がショートカットの追跡のために付けることがある。
 func windowsLocalTextFixtureObjectID(t *testing.T, filename string) {
 	t.Helper()
 	file, err := os.OpenFile(filename, os.O_RDWR, 0)

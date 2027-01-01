@@ -136,8 +136,8 @@ func readWindowsLocalTextStreams(file *os.File) (streams map[string][]byte, err 
 		}
 		if kind == windowsLocalTextBackupObjectID && nameBytes == 0 {
 			// オブジェクト ID は、ショートカットの追跡に使う番号で、エクスプローラーなどで開いた
-			// だけのファイルにも Windows が付ける。ほかのファイルへは写せないが、必要になれば
-			// Windows が付け直すので、保持する属性に数えない。数えると、開いているあいだに
+			// だけのファイルにも Windows が付けることがある。ほかのファイルへは写せないが、必要に
+			// なれば Windows が付け直すので、保持する属性に数えない。数えると、開いているあいだに
 			// 付いただけで、保存が競合になる。
 			if size > remaining {
 				return nil, ErrUnsupportedEntry
