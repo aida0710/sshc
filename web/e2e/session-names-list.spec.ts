@@ -3,8 +3,9 @@ import { callEngine } from "./support/engineRequest";
 import { expect, openApplication, openSettingsPage, test } from "./support/environment";
 import { longConnectionName } from "./support/worstCaseData";
 
-// 確認のダイアログの幅に収まらない長さの、行き先のアドレス。
-const longHostName = "node-0001.ap-northeast-1.compute.internal.acme-corporation.example.com";
+// 確認のダイアログの幅に収まらない長さの、行き先のアドレス。予約済みの .example で終える（.com で終わる見本を includes で比べると、
+// CodeQL が URL の検査の漏れと読み違える）。
+const longHostName = "node-0001.ap-northeast-1.compute.internal.acme-corporation.production-cluster.example";
 
 // keepsConnecting は、試験のあいだ接続を待ち続ける接続先。セッションは、接続名を名前にしたまま一覧に残る。
 function keepsConnecting(alias: string): string {
