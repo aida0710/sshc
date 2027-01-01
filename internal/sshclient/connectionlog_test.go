@@ -172,6 +172,24 @@ func TestALogLevelBelowInfoHidesTheBannerUntilTheConnectionLogIsAskedFor(t *test
 	expectLines(t, seen, "[sshc][debug1] サーバーのバナー：", "[sshc][debug1]   Welcome to the fixture")
 }
 
+// PAM は、アカウントのロックなど、断った理由を問いの無い形で送る。出さないと、保存したパスワードが違うように見える。
+func TestAMessageTheServerSendsWithoutAQuestionIsShownBeforeTheNextQuestion(t *testing.T) {
+	server := newTestServer(t, serverOptions{
+		Keyboard:               map[string]string{"Password: ": "hunter2"},
+		KeyboardRefusalMessage: "The account is locked\x07 due to 3 failed logins.\n(10 minutes left to unlock)\n",
+	})
+	auth := sshclient.Auth{Password: func(sshclient.Target) (string, bool) { return "hunter3", true }}
+	target := targetWith(server)
+	// OpenSSH 10.3 以降の ssh は、LogLevel ERROR などの接続先でもこのメッセージを出す。
+	target.LogLevelBelowInfo = true
+	process := openWithLog(t, dialerFor(t, server, auth), target, connectionlog.Notice)
+
+	seen := readUntil(t, process, "Saved password was rejected.")
+	expectLines(t, seen, "[sshc] サーバーからのメッセージ：\r\n"+
+		"[sshc]   The account is locked due to 3 failed logins.\r\n"+
+		"[sshc]   (10 minutes left to unlock)\r\n")
+}
+
 // serverWithABanner は、認証の前に案内を送り、シェルが始まると ready と書くサーバーと、そこへの接続を作る。
 func serverWithABanner(t *testing.T) (sshclient.Dialer, sshclient.Target) {
 	t.Helper()

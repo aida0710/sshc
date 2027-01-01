@@ -137,6 +137,29 @@ func TestProbeRefusesAnUnknownProxyJumpWithoutPersistingIt(t *testing.T) {
 	}
 }
 
+// 踏み台の名前を出さないと、接続先の鍵が断られたように見え、正しい接続先の設定を直し続けることになる。
+func TestProbeNamesTheJumpHostThatRejectedTheKey(t *testing.T) {
+	path, contents, public := keyPair(t)
+	_, _, accepted := keyPair(t)
+	inner := newTestServer(t, serverOptions{AcceptKeys: []ssh.PublicKey{public}})
+	edge := newTestServer(t, serverOptions{AcceptKeys: []ssh.PublicKey{accepted}, AllowDirectTCPIP: true})
+	edge.allow(inner.Address())
+	dialer := dialerFor(t, edge, sshclient.Auth{ReadFile: func(string) ([]byte, error) { return contents, nil }})
+	jump := targetWith(edge, path)
+	jump.Alias = "pelican"
+	target := targetWith(inner, path)
+	target.Jump = []sshclient.Target{jump}
+
+	_, err := dialer.Probe(context.Background(), target)
+
+	if !errors.Is(err, sshclient.ErrAuthenticationRejected) {
+		t.Fatalf("Probe = %v, want ErrAuthenticationRejected", err)
+	}
+	if !strings.HasPrefix(err.Error(), "jump host pelican (1/2): ") {
+		t.Errorf("Probe = %v, want the jump host named before the reason", err)
+	}
+}
+
 func TestProbeIncludesAProxyCommandsComplaint(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the fixture uses a POSIX shell command")

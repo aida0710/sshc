@@ -2,7 +2,6 @@ package sshclient
 
 import (
 	"context"
-	"errors"
 	"io"
 	"sync"
 	"time"
@@ -90,17 +89,9 @@ func (c *Connection) Run(ctx context.Context, command Command) (Output, error) {
 	})
 }
 
-// Ping は、keepalive を1回送り、limit のうちに SSH サーバーから何かが届くかを確かめる。答えのほかのものでも、届けば
-// 接続は生きている。大きいファイルを送っているあいだは、送るものが keepalive の前に詰まり、答えだけが遅れる。
+// Ping は、keepalive を1回送り、limit のうちに SSH サーバーから何かが届くかを確かめる（checkPeer）。
 // 何も届かなければ context.DeadlineExceeded を、Close のあとなら context.Canceled を返す。
-func (c *Connection) Ping(limit time.Duration) error {
-	before := receivedBytes(c.client)
-	err := keepAliveReply(c.client, limit, c.done)
-	if errors.Is(err, context.DeadlineExceeded) && receivedBytes(c.client) != before {
-		return nil
-	}
-	return err
-}
+func (c *Connection) Ping(limit time.Duration) error { return checkPeer(c.client, limit, c.done) }
 
 // Wait blocks until the final transport ends, whether the peer or Close ended it.
 func (c *Connection) Wait() error { return c.client.Wait() }

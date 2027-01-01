@@ -50,6 +50,19 @@ func TestRunSendsStdinAndReadsTheOutput(t *testing.T) {
 	}
 }
 
+// 渡した内容を読み切らずに終わるコマンドも、成功は成功として返す。
+func TestRunReturnsTheExitStatusOfACommandThatStopsReadingItsInput(t *testing.T) {
+	_, dialer, target := streamSetup(t, serverOptions{
+		OnShell: func(channel ssh.Channel) { _, _ = io.WriteString(channel, "first\n") },
+	})
+
+	output, err := dialer.Run(context.Background(), target, sshclient.Command{Line: "head -n 1", Stdin: inputBeyondTheWindow()})
+
+	if err != nil || output.ExitCode != 0 || string(output.Stdout) != "first\n" {
+		t.Errorf("Run = %+v, %v, want the remote exit status 0 and its output", output, err)
+	}
+}
+
 // 非対話処理なのでターミナルを要求しない。
 func TestRunRequestsNoTerminal(t *testing.T) {
 	path, contents, public := keyPair(t)

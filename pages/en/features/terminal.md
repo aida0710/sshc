@@ -89,6 +89,8 @@ Even at **None**, sshc shows these two, as OpenSSH does. For a host with `LogLev
 - The server banner, the text a server sends before you sign in
 - That a host key missing from known_hosts was saved without asking, for a host whose `StrictHostKeyChecking` is `accept-new` or `no`
 
+Messages a server sends during keyboard-interactive sign-in without a question, such as why it refused you (a locked account, for example), appear at every setting, whatever `LogLevel` says.
+
 Up to **Keys, hops and timings (-vv)**, the log appears only while connecting and when the session ends. **Everything (-vvv)** also logs each keepalive in the middle of a session, as OpenSSH's `-vvv` does. Those lines interrupt the command you are typing and garble full-screen programs such as htop and vim. To avoid this, choose **Keys, hops and timings (-vv)** or lower and reconnect.
 
 When sshc disconnects because keepalives went unanswered, **Keys, hops and timings (-vv)** and above list each unanswered keepalive after the disconnect.
@@ -97,7 +99,7 @@ Passwords, passphrases, TOTP codes, setup keys and environment variable values a
 
 ### Disconnects and reconnects
 
-sshc checks every 30 seconds that the host still answers, and treats three checks in a row without an answer as a disconnect. `ServerAliveInterval` and `ServerAliveCountMax` in `~/.ssh/config` change the interval and the count. `ServerAliveInterval 0` turns the check off for that host.
+sshc checks every 30 seconds that the host still answers, and treats three checks in a row without an answer as a disconnect. A late answer does not cause a disconnect while other data is still arriving. `ServerAliveInterval` and `ServerAliveCountMax` in `~/.ssh/config` change the interval and the count. `ServerAliveInterval 0` turns the check off for that host.
 
 A dropped SSH session retries automatically with a growing delay. While it reconnects, the terminal shows its last screen dimmed with a "Reconnecting" notice at the bottom.
 

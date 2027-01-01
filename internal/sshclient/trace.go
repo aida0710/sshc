@@ -149,17 +149,46 @@ const (
 // 接続の途中経過ではなく、利用の条件などをユーザーへ伝えるサーバーの文なので、OpenSSH と同じく
 // verbosity に関係なく出す。サーバーが書いたものなので、行ごとに制御文字を落としてから出す。
 func (t *tracer) banner(target Target, message string) {
-	if strings.TrimSpace(message) == "" {
+	lines := serverTextLines(message, maxBannerLineRunes)
+	if len(lines) == 0 {
 		return
-	}
-	lines := strings.Split(strings.TrimRight(message, "\r\n"), "\n")
-	if len(lines) > maxBannerLines {
-		lines = lines[:maxBannerLines]
 	}
 	t.announceAtInfo(target, "サーバーのバナー：")
 	for _, line := range lines {
-		t.announceAtInfo(target, "  %s", terminal.DisplayText(line, maxBannerLineRunes))
+		t.announceAtInfo(target, "  %s", line)
 	}
+}
+
+// keyboardMessage は、keyboard-interactive でサーバーが問いを付けずに送ったメッセージを出す。
+//
+// PAM を使う sshd は、認証を断った理由（アカウントのロックなど）をこの形で送る。出さないと、正しいパスワードを
+// 断られた理由が分からない。OpenSSH 10.3 以降の ssh と同じく、LogLevel にも verbosity にも関係なく出す（10.2 までは
+// LogLevel ERROR などで隠れる）。
+func (t *tracer) keyboardMessage(name, instruction string) {
+	lines := append(serverTextLines(name, maxChallengeTextRunes), serverTextLines(instruction, maxChallengeTextRunes)...)
+	if len(lines) == 0 {
+		return
+	}
+	t.announce("サーバーからのメッセージ：")
+	for _, line := range lines {
+		t.announce("  %s", line)
+	}
+}
+
+// serverTextLines は、サーバーが書いた文を、ターミナルへ出せる行に分ける。制御文字は改行も落とすので、行に分けてから
+// 落とす。文が空なら nil を返す。
+func serverTextLines(text string, maximumRunes int) []string {
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	lines := strings.Split(strings.TrimRight(text, "\r\n"), "\n")
+	if len(lines) > maxBannerLines {
+		lines = lines[:maxBannerLines]
+	}
+	for index, line := range lines {
+		lines[index] = terminal.DisplayText(line, maximumRunes)
+	}
+	return lines
 }
 
 // since は、始まりからの経過を返す。診断の水準にかかわらず同じ値を返す。
