@@ -839,6 +839,23 @@ describe("ConnectionBasicForm", () => {
     expect(onDirtyChange).not.toHaveBeenCalledWith(true);
   });
 
+  it("does not count a password left on a connection that names a key as an unsaved change, until a key is chosen", async () => {
+    const user = userEvent.setup();
+    const onDirtyChange = vi.fn();
+    renderForm({
+      onDirtyChange,
+      detail: buildDetail([{ line: 2, keyword: "IdentityFile", values: ["~/.ssh/id_work"], category: "basic", editable: true }]),
+      passwordVault: vi.fn().mockResolvedValue(vaultStatus({ aliases: ["edge"] })),
+      credentials: vi.fn().mockResolvedValue({ credentials: [{ kind: "password", name: "office", uses: ["edge"] }] }),
+    });
+    expect(await screen.findByText(/will remove this connection's assignment/i)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    await user.selectOptions(screen.getByLabelText("SSH private key"), secondKey.id);
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+  });
+
   it("shows a stale saved password and lets Save confirm the current route", async () => {
     const user = userEvent.setup();
     const detail = buildDetail();

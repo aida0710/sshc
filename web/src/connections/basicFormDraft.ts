@@ -318,10 +318,11 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
   const passwordAllowed = passwordChange.kind === "remove" || passwordChange.kind === "unchanged" ||
     (!draftHasExplicitKey && nonIdentityBlockers.length === 0);
   // edited は、ユーザーが欄を変えたか。停止中の割り当てを使えるように戻すだけの保存（confirmPasswordRoute・
-  // confirmTOTPRoute）は、開いただけで保存できる状態になるが、変えてはいないので数えない。
+  // confirmTOTPRoute）と、鍵を指定した接続先に残っているパスワードの割り当てを外すだけの保存（passwordCleanup）は、
+  // 開いただけで保存できる状態になるが、変えてはいないので数えない。
   const edited = hostNameChange !== undefined || userChange !== undefined || portChange !== undefined ||
     jumpChange !== undefined || vpnChange !== undefined || identityFileChange !== undefined || hasKeyPassphraseDraft ||
-    (changesPassword && !confirmPasswordRoute) || (changesTOTP && !confirmTOTPRoute);
+    (changesPassword && !confirmPasswordRoute && !passwordCleanup) || (changesTOTP && !confirmTOTPRoute);
   const dirty = edited || changesPassword || changesTOTP;
   const vaultOpen = vault?.unlocked === true && credentialOptionsStatus === "ready";
   const passwordResourcesReady = vaultOpen && eligibility !== null;
