@@ -84,7 +84,13 @@ func (s *Service) replaceKey(ctx context.Context, oldKey, newKey string, confirm
 		return err
 	}
 	if object.ETag != current.ETag {
-		return ErrRemoteMoved
+		// 別のマシンが先にこのキーへ置き換えていれば、リモートはもうこのキーで開ける。断ると、保存済みの
+		// 古いキーでは受信もできず、このマシンは同期に戻れない。保存するのはキーだけにし、リモートの
+		// 変更は次の受信で確かめる。
+		if _, _, err := openSnapshotObject(object, newKey); err != nil {
+			return ErrRemoteMoved
+		}
+		return commit()
 	}
 	archive, openedKey, err := envelope.OpenRemote(object.Body, oldKey)
 	if err != nil {

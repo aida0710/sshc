@@ -2564,6 +2564,46 @@ func TestReplaceKeyCommitsLocallyOnlyAfterRemoteCAS(t *testing.T) {
 	}
 }
 
+// 別のマシンで置き換えたキーを入力すると、リモートを書き換えずに、そのキーで同期を続けられる。
+func TestEnteringTheKeyAnotherMachineReplacedItWithLetsThisMachineKeepSyncing(t *testing.T) {
+	bucket := &fakeBucket{}
+	first := newInstallation(t, bucket, map[string]string{"config": "Host pelican\n"})
+	if _, err := first.service.PushUsing(context.Background(), keyOf(syncPassphrase), "Initial setup"); err != nil {
+		t.Fatal(err)
+	}
+	second := newInstallation(t, bucket, map[string]string{})
+	preview, err := second.service.Pull(context.Background(), syncPassphrase, remotesync.ResolveNone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := applyPreview(second.service, remotesync.ResolveNone, "", preview); err != nil {
+		t.Fatal(err)
+	}
+	const next = "a different strong shared synchronization key"
+	if err := first.service.ReplaceKeyUsing(context.Background(), next, true,
+		replacing(syncPassphrase, func() error { return nil })); err != nil {
+		t.Fatal(err)
+	}
+	resealed := bucket.object(remotesync.ObjectName)
+
+	committed := false
+	commit := func() error { committed = true; return nil }
+	if err := second.service.ReplaceKeyUsing(context.Background(), "a key that no machine has ever used", true,
+		replacing(syncPassphrase, commit)); !errors.Is(err, remotesync.ErrRemoteMoved) || committed {
+		t.Fatalf("ReplaceKey with an unrelated key = %v, committed=%v, want ErrRemoteMoved", err, committed)
+	}
+	if err := second.service.ReplaceKeyUsing(context.Background(), next, true,
+		replacing(syncPassphrase, commit)); err != nil || !committed {
+		t.Fatalf("ReplaceKey with the other machine's key = %v, committed=%v", err, committed)
+	}
+	if !bytes.Equal(resealed, bucket.object(remotesync.ObjectName)) {
+		t.Fatal("entering the other machine's key rewrote the remote snapshot")
+	}
+
+	second.write(t, "config", "Host dunlin\n")
+	joinAndSend(t, second, next)
+}
+
 func TestReplaceKeyRequiresExplicitHistoryLossConfirmation(t *testing.T) {
 	bucket := &fakeBucket{}
 	machine := newInstallation(t, bucket, map[string]string{"config": "Host one\n"})
