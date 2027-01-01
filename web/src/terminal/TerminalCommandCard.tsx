@@ -6,7 +6,7 @@ import { formatTimeOfDay } from "../ui/format";
 import { Button } from "../ui/surface";
 import { useCurrentTime } from "../ui/useCurrentTime";
 import { useDismissibleLayer } from "../ui/useDismissibleLayer";
-import { useHiddenWithSection } from "../ui/useHiddenWithSection";
+import { hiddenFrameStyle, useHiddenWithSection } from "../ui/useHiddenWithSection";
 import type { CommandBlock } from "./commandBlocks";
 import { commandClockMs, commandName, commandResult } from "./commandResult";
 import { homeRelativeDirectory } from "./homeRelativeDirectory";
@@ -52,6 +52,7 @@ export function TerminalCommandCard({ block, home, mark, onCopy, onSave, onClose
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       style={{
+        ...hiddenFrameStyle,
         left: Math.min(mark.right + edgePx, window.innerWidth - cardWidthPx - edgePx),
         top: Math.min(Math.max(mark.top, edgePx), window.innerHeight - 160),
         width: cardWidthPx,
