@@ -1,6 +1,6 @@
 import type { Translate } from "../i18n/context";
 import { isValidHostName } from "../rules/rules";
-import { nameProblemMessage } from "./nameProblemMessage";
+import { nameProblemMessage } from "../ui/nameProblemMessage";
 
 // The four fields of a new connection that are typed in, as the form holds them.
 export type CreateConnectionFields = {

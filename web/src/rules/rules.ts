@@ -7,6 +7,8 @@ import {
   maxGroupSegmentBytes,
   maxGroupSegments,
   maxHostnameLength,
+  maxSnippetNameBytes,
+  maxWorkspaceNameCharacters,
   reservedNames,
   restOfLineKeywords,
 } from "./generated";
@@ -16,8 +18,8 @@ function byteLength(value: string): number {
   return new TextEncoder().encode(value).length;
 }
 
-// NameProblem は、接続名かグループの名前が使用できない理由である。
-type NameProblem = "empty" | "characters" | "tooLong" | "reserved";
+// NameProblem は、名前（接続名、グループ、ワークスペース、スニペット）を使用できない理由である。
+export type NameProblem = "empty" | "characters" | "tooLong" | "reserved";
 
 // characterOrLengthProblem は、文字の種類を長さより先に見る。上限はバイトで数えるので、日本語の名前は
 // 上限の字数に届かなくても上限を超える。長さを先に見ると、字数の足りている名前を長すぎると言ってしまう。
@@ -36,6 +38,18 @@ export function groupSegmentProblem(segment: string): NameProblem | null {
   const problem = characterOrLengthProblem(segment, { pattern: groupSegmentPattern, maxBytes: maxGroupSegmentBytes });
   if (problem !== null) return problem;
   return reservedNames.has(segment.toLowerCase()) ? "reserved" : null;
+}
+
+// workspaceNameProblem は、ワークスペースの名前を見る。長さはエンジンと同じくコードポイントで数える。value.length で
+// 数えると、絵文字を2文字と数えて、エンジンが受け付ける名前を断ってしまう。
+export function workspaceNameProblem(name: string): NameProblem | null {
+  if (name === "") return "empty";
+  return Array.from(name).length > maxWorkspaceNameCharacters ? "tooLong" : null;
+}
+
+export function snippetNameProblem(name: string): NameProblem | null {
+  if (name === "") return "empty";
+  return byteLength(name) > maxSnippetNameBytes ? "tooLong" : null;
 }
 
 export function isValidGroupName(name: string): boolean {

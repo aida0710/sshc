@@ -280,6 +280,17 @@ describe("TerminalQuickCommands", () => {
     expect(screen.getByRole("textbox", { name: "Command" })).toHaveValue("deploy {{");
   });
 
+  it("長すぎるスニペット名は、保存を止めて理由を名前の欄の下に出す", async () => {
+    render(<LanguageProvider><TerminalQuickCommands session={session} initialCommand="uptime" onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
+    await screen.findByRole("option", { name: "Status" });
+    await userEvent.click(screen.getByRole("button", { name: "Add snippet" }));
+    const name = screen.getByRole("textbox", { name: "Snippet name" });
+    fireEvent.change(name, { target: { value: "踏".repeat(33) } });
+
+    expect(name).toHaveAccessibleDescription(/up to 96 characters, or 32 in Japanese/);
+    expect(screen.getByRole("button", { name: "Save snippet" })).toBeDisabled();
+  });
+
   it("puts the typed snippet away when adding is cancelled, and starts from the selection again", async () => {
     render(<LanguageProvider><TerminalQuickCommands session={session} initialCommand="uptime" onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
     await screen.findByRole("option", { name: "Status" });

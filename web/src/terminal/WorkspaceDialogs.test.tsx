@@ -10,7 +10,7 @@ it.each([
   const onCancel = vi.fn();
   const onSubmit = vi.fn();
   render(<WorkspaceNameDialog heading="Rename workspace" submitLabel="Save" initialName="Development"
-    allowEmpty={false} onSubmit={onSubmit} onCancel={onCancel} />);
+    allowEmpty={false} busyLabel="Changing…" error="" onSubmit={onSubmit} onCancel={onCancel} />);
   const input = screen.getByRole("textbox", { name: "Workspace name" });
   fireEvent.change(input, { target: { value: "開発" } });
   expect(fireEvent.keyDown(input, { key: "Escape", ...composition })).toBe(true);

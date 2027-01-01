@@ -874,7 +874,6 @@ export const ja = {
   "workspace.rename": "名前を変更",
   "workspace.renameConfirm": "変更",
   "workspace.nameLabel": "ワークスペース名",
-  "workspace.nameRequired": "名前を入力してください。",
   "workspace.cancel": "キャンセル",
   "workspace.show": "表示する",
   "workspace.hide": "非表示にする",
@@ -3555,7 +3554,6 @@ export const ja = {
   "groupDialog.deleteEmpty": "このグループに接続先はありません。",
   "groupDialog.deleteMoveTo": "中の接続先{count}件の移動先",
   "groupDialog.delete": "グループを削除",
-  "groupDialog.nameRequired": "名前を入力してください。",
   "groupDialog.noSlash": "名前に「/」は使用できません。グループの中に作成する場合は、そのグループの「…」から［中にグループを作成］を選択してください。",
   "groupDialog.tooDeep": "グループは{count}階層までです。",
   "groupDialog.deleteKeepsConnections": "グループを削除しても、中の接続先は削除されません。選択したグループへ移動します。",
@@ -3657,9 +3655,11 @@ export const ja = {
   "conn.createUntitledDraft": "名前未設定の接続",
   "conn.createReturnToDraft": "接続設定に戻る",
   "conn.createAliasRequired": "接続名を入力してください。",
+  "nameProblem.empty": "名前を入力してください。",
   "nameProblem.characters":
     "英数字、ピリオド、ハイフン、アンダースコアを使い、先頭は英数字にしてください。",
   "nameProblem.tooLong": "名前は{count}文字までです。",
+  "nameProblem.tooLongInBytes": "名前が長すぎます。英数字は{count}文字、日本語は{japaneseCount}文字までです。",
   "nameProblem.reserved":
     "{name}はOpenSSHかsshcが使用する名前のため、グループの名前に使用できません。別の名前にしてください。",
   "conn.createHostRequired": "ホスト名またはIPアドレスを入力してください。",

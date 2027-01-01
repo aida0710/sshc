@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useTranslate } from "../i18n/context";
+import { snippetNameProblem } from "../rules/rules";
 import { ActionArea } from "../ui/ActionArea";
-import { control, hintText } from "../ui/form";
+import { control, Field, hintText } from "../ui/form";
+import { nameProblemMessage } from "../ui/nameProblemMessage";
 import { literalTextEntry } from "../ui/softKeyboard";
 import { Button } from "../ui/surface";
 import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
@@ -22,18 +24,17 @@ export function QuickCommandSnippetForm({ initialCommand, saving, disabled, onSa
   const [name, setName] = useState("");
   const [command, setCommand] = useState(initialCommand);
   useInputLostOnLock(name !== "" || command !== initialCommand);
-  const filled = name.trim() !== "" && command.trim() !== "";
+  const canBeSaved = snippetNameProblem(name.trim()) === null && command.trim() !== "";
   return (
     <div className="grid gap-2 rounded-md border border-line p-2">
-      <label className="text-xs text-ink-muted">
-        {t("terminal.quickCommandName")}
+      <Field label={t("terminal.quickCommandName")} error={name === "" ? "" : nameProblemMessage(t, "snippet", name.trim())}>
         <input
           autoFocus
           value={name}
           onChange={(event) => setName(event.target.value)}
-          className={`mt-1 block ${control}`}
+          className={control}
         />
-      </label>
+      </Field>
       <label className="text-xs text-ink-muted">
         {t("snippets.command")}
         <textarea
@@ -49,7 +50,7 @@ export function QuickCommandSnippetForm({ initialCommand, saving, disabled, onSa
         <Button onClick={onCancel}>
           {t("terminal.quickCommandCancel")}
         </Button>
-        <Button kind="primary" busy={saving} busyLabel={t("busy.saving")} disabled={disabled || !filled} onClick={() => onSave({ name: name.trim(), command })}>
+        <Button kind="primary" busy={saving} busyLabel={t("busy.saving")} disabled={disabled || !canBeSaved} onClick={() => onSave({ name: name.trim(), command })}>
           {t("terminal.quickCommandSave")}
         </Button>
       </ActionArea>

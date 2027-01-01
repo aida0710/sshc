@@ -265,7 +265,7 @@ export function SnippetsPanel({
   async function save() {
     await perform("save", async () => {
       const staysHere = watchStaying();
-      const value = { ...draft, variables: draftVariables };
+      const value = { ...draft, name: draft.name.trim(), variables: draftVariables };
       const saved =
         selected === null
           ? await snippetsApi.create(value)

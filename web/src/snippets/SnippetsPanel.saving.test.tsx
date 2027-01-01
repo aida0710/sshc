@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ToastProvider } from "../ui/ToastProvider";
@@ -76,6 +76,36 @@ it("offers to save only while there are changes, and puts them back when they ar
   await user.click(screen.getByRole("button", { name: "Discard changes" }));
   expect(name).toHaveValue(checkDisk.name);
   expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+});
+
+it("スニペット名の前後の空白は、取り除いて保存する", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [checkDisk], startup: [] });
+  vi.mocked(snippetsApi.create).mockResolvedValue(restartWeb);
+  const user = userEvent.setup();
+  render(<ToastProvider><SnippetsPanel aliases={["test-host"]} /></ToastProvider>);
+  await user.click(await screen.findByRole("button", { name: "Add snippet" }));
+  await user.type(screen.getByRole("textbox", { name: "Name" }), `  ${restartWeb.name} `);
+  await user.type(screen.getByRole("textbox", { name: "Command" }), restartWeb.command);
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(snippetsApi.create).toHaveBeenCalledWith(expect.objectContaining({ name: restartWeb.name }));
+});
+
+// 上限の96はバイトの数で、日本語は1文字が3バイトである。
+it("日本語で33文字のスニペット名は、保存を止めて、日本語で入力できる文字数を欄の下に出す", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [checkDisk], startup: [] });
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["test-host"]} />);
+  await user.click(await screen.findByRole("button", { name: /Check disk/ }));
+  const name = screen.getByRole("textbox", { name: "Name" });
+
+  fireEvent.change(name, { target: { value: "踏".repeat(33) } });
+  expect(name).toHaveAccessibleDescription(/up to 96 characters, or 32 in Japanese/);
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+  fireEvent.change(name, { target: { value: ` ${"踏".repeat(32)} ` } });
+  expect(name).toHaveAccessibleDescription("");
+  expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 });
 
 it("does not call a finished preview a save", async () => {

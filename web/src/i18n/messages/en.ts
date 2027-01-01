@@ -870,7 +870,6 @@ export const en = {
   "workspace.rename": "Rename workspace",
   "workspace.renameConfirm": "Rename",
   "workspace.nameLabel": "Workspace name",
-  "workspace.nameRequired": "Enter a name.",
   "workspace.cancel": "Cancel",
   "workspace.show": "Show",
   "workspace.hide": "Hide",
@@ -3568,7 +3567,6 @@ export const en = {
   "groupDialog.deleteEmpty": "This group has no connections.",
   "groupDialog.deleteMoveTo": "Move its {count} connections to",
   "groupDialog.delete": "Delete group",
-  "groupDialog.nameRequired": "Enter a name.",
   "groupDialog.noSlash": "A name cannot contain “/”. To create a group inside another one, choose New group inside from that group’s … menu.",
   "groupDialog.tooDeep": "Groups can be nested at most {count} levels deep.",
   "groupDialog.deleteKeepsConnections": "Deleting the group does not delete its connections. They move to the group you choose.",
@@ -3669,9 +3667,11 @@ export const en = {
   "conn.createUntitledDraft": "Untitled connection",
   "conn.createReturnToDraft": "Return to connection setup",
   "conn.createAliasRequired": "Enter a connection name.",
+  "nameProblem.empty": "Enter a name.",
   "nameProblem.characters":
     "Use letters, numbers, dot, dash, or underscore; start with a letter or number.",
   "nameProblem.tooLong": "A name is up to {count} characters.",
+  "nameProblem.tooLongInBytes": "The name is too long. A name is up to {count} characters, or {japaneseCount} in Japanese.",
   "nameProblem.reserved":
     "OpenSSH or sshc uses the name {name}, so a group cannot have it. Enter a different name.",
   "conn.createHostRequired": "Enter a host name or IP address.",

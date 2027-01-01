@@ -8,7 +8,7 @@ import { selectAllOnFocus } from "../ui/selectAllOnFocus";
 import { asciiTextEntry, hasOnScreenKeyboard } from "../ui/softKeyboard";
 import { ActionArea } from "../ui/ActionArea";
 import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
-import { nameProblemMessage } from "./nameProblemMessage";
+import { nameProblemMessage } from "../ui/nameProblemMessage";
 
 // ConnectionAction は、見出しの「…」から開いて、入力してから書き込む操作である。複製と削除は入力が要らないので
 // ここには無い（複製はすぐ行い、削除は ConfirmDialog で確かめる）。

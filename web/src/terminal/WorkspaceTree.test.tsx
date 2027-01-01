@@ -354,6 +354,51 @@ describe("WorkspaceTree", () => {
     expect(props.workspaces.create).toHaveBeenCalledWith("training");
   });
 
+  // 上限はsshcエンジンと同じ文字数で数える。絵文字も1文字である。
+  it("64文字を超えるワークスペース名は、送らずに理由を欄の下に出し、入力した名前を残す", async () => {
+    const user = userEvent.setup();
+    const props = renderTree({ workspaces: { create: vi.fn(async () => workspaces[2]!) } });
+    await user.click(screen.getByRole("button", { name: "New workspace" }));
+    const name = screen.getByRole("textbox", { name: "Workspace name" });
+    fireEvent.change(name, { target: { value: "🦆".repeat(65) } });
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    expect(props.workspaces.create).not.toHaveBeenCalled();
+    expect(name).toHaveAccessibleDescription("A name is up to 64 characters.");
+    expect(name).toHaveValue("🦆".repeat(65));
+
+    fireEvent.change(name, { target: { value: ` ${"🦆".repeat(64)} ` } });
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    expect(props.workspaces.create).toHaveBeenCalledWith("🦆".repeat(64));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { action: "作成", open: async () => userEvent.click(screen.getByRole("button", { name: "New workspace" })), confirm: "Create" },
+    { action: "名前の変更", open: async () => {
+      await userEvent.click(screen.getByRole("button", { name: "Workspace actions for sshc dev" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "Rename workspace" }));
+    }, confirm: "Rename" },
+  ])("ワークスペースの$actionを断られると、ダイアログを開いたまま理由を1か所に出し、入力した名前を残す", async ({ open, confirm }) => {
+    const refused = "That name cannot be used.";
+    const refuse = () => props.rerenderWith({ workspaces: { ...props.workspaces, problem: refused } });
+    const props = renderTree({ workspaces: {
+      create: vi.fn(async () => { refuse(); return null; }),
+      update: vi.fn(async () => { refuse(); return false; }),
+    } });
+    await open();
+    const name = screen.getByRole("textbox", { name: "Workspace name" });
+    fireEvent.change(name, { target: { value: "lab" } });
+    await userEvent.click(screen.getByRole("button", { name: confirm }));
+
+    expect(within(screen.getByRole("dialog")).getByText(refused)).toBeVisible();
+    expect(screen.getAllByText(refused)).toHaveLength(1);
+    expect(name).toHaveValue("lab");
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(props.workspaces.dismissProblem).toHaveBeenCalled();
+  });
+
   it("disables workspace creation when the workspace limit is reached", () => {
     renderTree({ workspaces: { maxWorkspaces: workspaces.length } });
     expect(screen.getByRole("button", { name: "New workspace" })).toBeDisabled();

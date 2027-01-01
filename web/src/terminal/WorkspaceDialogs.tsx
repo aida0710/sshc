@@ -1,6 +1,7 @@
 import { useTranslate } from "../i18n/context";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { InputDialog } from "../ui/InputDialog";
+import { nameProblemMessage } from "../ui/nameProblemMessage";
 
 // Naming a workspace, for creating one or renaming one. A built-in workspace
 // may be given an empty name, which brings back the name the screen gives it.
@@ -9,6 +10,8 @@ export function WorkspaceNameDialog({
   submitLabel,
   initialName,
   allowEmpty,
+  busyLabel,
+  error,
   onSubmit,
   onCancel,
 }: {
@@ -16,7 +19,11 @@ export function WorkspaceNameDialog({
   submitLabel: string;
   initialName: string;
   allowEmpty: boolean;
-  onSubmit: (name: string) => void;
+  busyLabel: string;
+  // error は、エンジンが名前を断った理由である。
+  error: string;
+  // onSubmit の Promise が終わるまで、ダイアログは開いたまま待つ。先に閉じると、断られたときに入力した名前が消える。
+  onSubmit: (name: string) => Promise<unknown>;
   onCancel: () => void;
 }) {
   const t = useTranslate();
@@ -27,9 +34,10 @@ export function WorkspaceNameDialog({
       label={t("workspace.nameLabel")}
       initialValue={initialName}
       submitLabel={submitLabel}
-      busyLabel={null}
+      busyLabel={busyLabel}
       cancelLabel={t("workspace.cancel")}
-      validate={(value) => value === "" && !allowEmpty ? t("workspace.nameRequired") : ""}
+      validate={(value) => value === "" && allowEmpty ? "" : nameProblemMessage(t, "workspace", value)}
+      error={error}
       onSubmit={onSubmit}
       onCancel={onCancel}
     />
