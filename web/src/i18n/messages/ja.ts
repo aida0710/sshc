@@ -1335,8 +1335,8 @@ export const ja = {
   "sftp.manager.exclusionsLabel": "除外パターン",
   "sftp.manager.exclusionsLabelNote": "1行に1件",
   "sftp.manager.exclusionsHint": "フォルダの中の該当するファイルとフォルダを転送しません。単一ファイル・移動・削除には適用しません。",
-  "sftp.manager.exclusionsSyntax": "名前はどの階層でも一致し、/を含む指定は選んだフォルダからの相対パスです。*と?が使えます。64件まで。",
-  "sftp.manager.exclusionsInvalid": "指定を確認してください。1行512バイト以内で、*と?以外の特殊記法は使用できません。",
+  "sftp.manager.exclusionsSyntax": "名前はどの階層でも一致し、/を含む指定は選んだフォルダからの相対パスです。*と?が使えます。{count}件まで。",
+  "sftp.manager.exclusionsInvalid": "指定を確認してください。1行{bytes}バイト以内で、*と?以外の特殊記法は使用できません。",
   "sftp.manager.exclusionsApplied": "該当項目は転送から除外されています。",
   "sftp.manager.exclusionsSkipped": "除外指定により{count}項目を転送しません（フォルダ内の項目も含みます）。",
   "sftp.manager.unusableNames": "名前に使用できない文字（改行、「\\」など）があるため、{count}件をアップロードしませんでした：{names}",
@@ -2714,7 +2714,7 @@ export const ja = {
   "refusal.invalid_edit":
     "この変更は受け付けられませんでした。何も書き込んでいません。画面を再読み込みしてから、もう一度変更してください。",
   "refusal.alias_invalid":
-    "接続名には、英数字、ドット、ハイフン、アンダースコアを64文字まで使えます。",
+    "接続名には、英数字、ドット、ハイフン、アンダースコアを{count}文字まで使えます。",
   "refusal.block_header":
     "ブロックはHost行かMatch行で始めてください。何も書き込んでいません。",
   "refusal.block_structure":
@@ -3670,6 +3670,8 @@ export const ja = {
   "nameProblem.empty": "名前を入力してください。",
   "nameProblem.characters":
     "英数字、ピリオド、ハイフン、アンダースコアを使い、先頭は英数字にしてください。",
+  "nameProblem.bidirectionalControl":
+    "表示の順序を変える不可視文字（双方向制御文字）が含まれています。名前を入力し直してください。",
   "nameProblem.tooLong": "名前は{count}文字までです。",
   "nameProblem.tooLongInBytes": "名前が長すぎます。英数字は{count}文字、日本語は{japaneseCount}文字までです。",
   "nameProblem.reserved":
@@ -3953,10 +3955,10 @@ export const ja = {
     "鍵の一覧を再読み込みできませんでした。表示中の一覧は最新でない可能性があります。",
   "keys.createFailed": "鍵を作成できませんでした。",
   "keys.fileNameMissing": "ファイル名を入力してください。",
-  "keys.fileNameInvalid": "この名前は使用できません。半角英数字で始まる64文字以内の名前を、半角英数字と「.」「_」「-」で入力してください。",
+  "keys.fileNameInvalid": "この名前は使用できません。半角英数字で始まる{count}文字以内の名前を、半角英数字と「.」「_」「-」で入力してください。",
   "keys.fileNameTaken": "同じ名前のファイルがあります。別の名前を入力してください。",
-  "keys.commentInvalid": "127文字以内で入力してください。",
-  "keys.hardwareCommentInvalid": "127文字以内の半角英数字と「@._+=:,/-」で入力してください。空白は使用できません。",
+  "keys.commentInvalid": "{count}文字以内で入力してください。",
+  "keys.hardwareCommentInvalid": "{count}文字以内の半角英数字と「@._+=:,/-」で入力してください。空白は使用できません。",
   "keys.passphraseMissing": "パスフレーズを入力するか、［パスフレーズなしで作成する］をオンにしてください。",
   "keys.changedElsewhere":
     "この画面を開いた後に、ほかの画面、CLI、同期のいずれかで、鍵か設定のファイルが変更されました。何も書き込んでいません。画面を再読み込みしてから、もう一度操作してください。",

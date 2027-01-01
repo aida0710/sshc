@@ -1331,8 +1331,8 @@ export const en = {
   "sftp.manager.exclusionsLabel": "Exclusion patterns",
   "sftp.manager.exclusionsLabelNote": "One per line",
   "sftp.manager.exclusionsHint": "Matching files and folders inside a folder are not transferred. Single files, moves and deletions are unaffected.",
-  "sftp.manager.exclusionsSyntax": "Names match at any depth; a pattern containing / starts at the chosen folder. * and ? are supported. Up to 64 patterns.",
-  "sftp.manager.exclusionsInvalid": "Check the patterns. Each line can contain up to 512 bytes; only * and ? wildcard syntax is supported.",
+  "sftp.manager.exclusionsSyntax": "Names match at any depth; a pattern containing / starts at the chosen folder. * and ? are supported. Up to {count} patterns.",
+  "sftp.manager.exclusionsInvalid": "Check the patterns. Each line can contain up to {bytes} bytes; only * and ? wildcard syntax is supported.",
   "sftp.manager.exclusionsApplied": "Matching entries are omitted from this transfer.",
   "sftp.manager.exclusionsSkipped": "Omitting {count} matching entries, including their folder contents.",
   "sftp.manager.unusableNames": "Not uploaded ({count}), because the name has characters that cannot be used, such as a line break or \\: {names}",
@@ -2716,7 +2716,7 @@ export const en = {
   "refusal.invalid_edit":
     "The change was not accepted. Nothing was written. Reload the screen and make the change again.",
   "refusal.alias_invalid":
-    "A connection name takes up to 64 letters, digits, dots, hyphens and underscores.",
+    "A connection name takes up to {count} letters, digits, dots, hyphens and underscores.",
   "refusal.block_header":
     "Start the block with a Host or Match line. Nothing was written.",
   "refusal.block_structure":
@@ -3682,6 +3682,8 @@ export const en = {
   "nameProblem.empty": "Enter a name.",
   "nameProblem.characters":
     "Use letters, numbers, dot, dash, or underscore; start with a letter or number.",
+  "nameProblem.bidirectionalControl":
+    "The name has invisible characters that change its display order (bidirectional control characters). Enter the name again.",
   "nameProblem.tooLong": "A name is up to {count} characters.",
   "nameProblem.tooLongInBytes": "The name is too long. A name is up to {count} characters, or {japaneseCount} in Japanese.",
   "nameProblem.reserved":
@@ -3964,10 +3966,10 @@ export const en = {
     "The key list could not be read again. The list shown may be out of date.",
   "keys.createFailed": "The key could not be created.",
   "keys.fileNameMissing": "Enter a file name.",
-  "keys.fileNameInvalid": "This name cannot be used. Start with a letter or a digit and use up to 64 letters, digits, “.”, “_” and “-”.",
+  "keys.fileNameInvalid": "This name cannot be used. Start with a letter or a digit and use up to {count} letters, digits, “.”, “_” and “-”.",
   "keys.fileNameTaken": "A file with this name already exists. Enter another name.",
-  "keys.commentInvalid": "Enter up to 127 characters.",
-  "keys.hardwareCommentInvalid": "Enter up to 127 letters, digits and “@._+=:,/-”, without spaces.",
+  "keys.commentInvalid": "Enter up to {count} characters.",
+  "keys.hardwareCommentInvalid": "Enter up to {count} letters, digits and “@._+=:,/-”, without spaces.",
   "keys.passphraseMissing": "Enter a passphrase, or turn on “Create without a passphrase”.",
   "keys.changedElsewhere":
     "A key or configuration file changed in another window, the CLI or sync after this screen loaded it. Nothing was written. Reload the screen and try again.",

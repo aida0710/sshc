@@ -101,6 +101,21 @@ func TestRestoreOpensTheOfferedSessionsAndLetsGoOfWhatChanged(t *testing.T) {
 	}
 }
 
+func TestRestoreKeepsASavedNameThatHasABidirectionalControl(t *testing.T) {
+	saved := "ops\u202edunlin"
+	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 3, Scrollback: 1 << 12},
+		terminalrestore.Session{Kind: terminal.KindShell, Workspace: "default", PinnedTitle: saved},
+	)
+	response, body := fixture.do(t, http.MethodPost, "/api/v1/terminal/restore", `{"startPrograms":false}`)
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("restore = %d: %s", response.StatusCode, body)
+	}
+	sessions := fixture.registry.Sessions()
+	if len(sessions) != 1 || sessions[0].Title != saved {
+		t.Fatalf("sessions = %+v, want one named %q", sessions, saved)
+	}
+}
+
 func TestDecliningARestoreOpensNothingAndEndsTheOffer(t *testing.T) {
 	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 3, Scrollback: 1 << 12},
 		terminalrestore.Session{Kind: terminal.KindShell, Workspace: "default"},
