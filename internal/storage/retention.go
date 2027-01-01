@@ -43,12 +43,24 @@ const (
 // 変更が完了したときにも同じ規則で消すので、これを呼ぶのは sshcエンジンの起動時
 // だけでよい。長く変更の無かったワークスペースでも、期間を過ぎた控えを次の変更まで
 // 残さない。
+//
+// 中断した変更が残っているあいだは、何も消さない。マスターパスワードの変更は、ほかの記録の
+// 控えも書き換えの対象にする。起動時は復旧より前にここを通るので、その控えを消すと、対象が
+// 変更前とも変更後とも合わなくなり、完了も取り消しもできなくなる。片付けは、復旧を終えた
+// ときの finish が行う。
 func (m *Manager) PruneHistory() error {
 	unlock, err := m.workspace.lockMutation()
 	if err != nil {
 		return err
 	}
 	defer unlock()
+	interrupted, err := m.recordFileIdentifiers(m.journalDirectory())
+	if err != nil {
+		return err
+	}
+	if len(interrupted) > 0 {
+		return nil
+	}
 	return m.pruneHistory("")
 }
 
