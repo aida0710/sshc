@@ -1858,8 +1858,9 @@ select:not([multiple]):not([size]) {
   --key-bar-fade-after: 0.75rem;
 }
 /* キーバーのキーの字（keybar/KeyFace.tsx）。OS のフォントサイズの拡大（ui/systemTextScale.ts）は字だけを大きくし、キーの幅は
-   変えない。字は、名前のいちばん長いキー（Ctrl、Home など）がキーの幅に収まる所まで大きくし、標準の大きさより小さくは
-   しない。どのキーも同じ幅から決めるので、並んだキーの字の大きさはそろう。 */
+   変えない。字は、1列のキーのいちばん長い名前（Ctrl、Home など）が1列の幅に収まる所まで大きくし、標準の大きさより小さくは
+   しない。どのキーも1列の幅から決めるので、並んだキーの字の大きさはそろう。2列以上を使うキー（keybar/keyColumns.ts）は、
+   そのうえで自分の名前が収まる大きさにする。 */
 .sshc-key-letters {
   /* 縮めた字を、拡大された地の文の行に載せると、下に寄る。字だけの行にする。 */
   display: block;
@@ -1868,7 +1869,9 @@ select:not([multiple]):not([size]) {
   /* 等幅の字の幅は、大きさの 0.6 倍。 */
   --longest-key-name-ems: calc(4 * 0.6);
   --key-letters-room: calc(100cqi - 1px);
-  --largest-fitting-size: max(1em, var(--key-letters-room) / var(--longest-key-name-ems));
+  /* キーの間の線は左右を合わせて 4px（keyBarStyles.ts の keyBarKeyGap）。 */
+  --one-column-letters-room: calc((100cqi + 4px) / var(--key-columns, 1) - 4px - 1px);
+  --largest-fitting-size: max(1em, min(var(--one-column-letters-room) / var(--longest-key-name-ems), var(--key-letters-room) / var(--key-name-ems, var(--longest-key-name-ems))));
   font-size: calc(min(1em * var(--system-text-scale, 1), var(--largest-fitting-size)) / var(--system-text-scale, 1));
 }
 /* 開き直しの確認の、起動し直すプログラムのバッジ（terminal/TerminalRestoreDialog.tsx）。チェックボックスを切り替えると、
