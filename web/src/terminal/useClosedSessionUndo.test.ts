@@ -25,8 +25,8 @@ function setup({ closeResult, closed = [pelican] }: { closeResult?: SessionClose
   };
   const splitView = { groups: [split], dispatch: vi.fn() };
   const revealTerminal = vi.fn();
-  const hook = renderHook(({ listed }: { listed: ClosedSession[] }) => useClosedSessionUndo({
-    terminalSessions: { ...terminalSessions, closed: listed }, splitView, runTarget: null, revealTerminal,
+  const hook = renderHook(({ listed, runTarget = null }: { listed: ClosedSession[]; runTarget?: string | null }) => useClosedSessionUndo({
+    terminalSessions: { ...terminalSessions, closed: listed }, splitView, runTarget, revealTerminal,
   }), { initialProps: { listed: closed } });
   return { ...hook, terminalSessions, splitView, revealTerminal };
 }
@@ -47,6 +47,31 @@ describe("closing a session from the screen and undoing it", () => {
     terminalSessions.close.mockResolvedValueOnce({ kind: "undoable", closed: dunlin });
     act(() => result.current.closing.closeSession("dunlin"));
     await waitFor(() => expect(result.current.notices).toEqual([{ id: "pelican", sessions: [pelican] }, { id: "dunlin", sessions: [dunlin] }]));
+  });
+
+  it("閉じる答えを待つあいだに別のエンジンへ替えると、替えた先には取り消しの知らせを出さない", async () => {
+    const closed = [pelican];
+    const { result, rerender, terminalSessions } = setup({ closed });
+    let answer: (closing: { kind: "undoable"; closed: ClosedSession }) => void = () => {};
+    terminalSessions.close.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    act(() => result.current.closing.closeSession("pelican"));
+    rerender({ listed: closed, runTarget: "mirage" });
+
+    await act(async () => answer({ kind: "undoable", closed: pelican }));
+    expect(result.current.notices).toEqual([]);
+  });
+
+  it("戻す答えを待つあいだに別のエンジンへ替えると、分割の位置だけを戻し、ターミナルの画面へは移らない", async () => {
+    const closed = [pelican];
+    const { result, rerender, terminalSessions, splitView, revealTerminal } = setup({ closed });
+    let answer: (restored: boolean) => void = () => {};
+    terminalSessions.undoClose.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    act(() => { void result.current.undoClose("pelican"); });
+    rerender({ listed: closed, runTarget: "mirage" });
+
+    await act(async () => answer(true));
+    expect(splitView.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "restore", sessionIds: ["pelican"] }));
+    expect(revealTerminal).not.toHaveBeenCalled();
   });
 
   it("sends one close for a session whose close is pressed twice", async () => {

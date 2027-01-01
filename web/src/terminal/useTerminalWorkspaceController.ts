@@ -3,6 +3,7 @@ import type { OpenTerminalSessionRequest } from "../api/terminalSessions";
 import type { TerminalWorkspace } from "../api/terminalWorkspaces";
 import { sshSessionTarget } from "../connections/directDestination";
 import type { Section } from "../routing/sectionRoute";
+import { useStillInUse } from "../ui/useStillInUse";
 import { duplicateSessionRequest } from "./duplicateSessionRequest";
 import { useSplitView, type SplitRequest } from "../splitView/useSplitView";
 import type { TerminalSessionsState } from "./sessions";
@@ -91,6 +92,17 @@ export function useTerminalWorkspaceController({
     [closeNavigation, terminalSessions, navigate, setActiveSessionId],
   );
 
+  // showOpened は、開いたセッションを出す。開くのを待つあいだにエンジンを選び直していたら、そのエンジンに戻ったときに
+  // 出るよう選ぶだけにして、今見ている画面からターミナルへ移らない。
+  const runTargetStillShown = useStillInUse(runTarget);
+  const showOpened = useCallback(
+    (id: string) => {
+      if (runTargetStillShown()) showSession(id);
+      else setActiveSessionId(id);
+    },
+    [runTargetStillShown, setActiveSessionId, showSession],
+  );
+
   // ターミナルの画面は、一度セッションを出したら、ほかの画面を開いているあいだもバックグラウンドで保持する。選んで
   // いるエンジンにセッションが無くても、ほかのエンジンのターミナルを持っている（KeptTerminals）ので、外すと、
   // 戻ったときに全部作り直しになる。
@@ -115,10 +127,10 @@ export function useTerminalWorkspaceController({
   const openAndShow = useCallback(
     async (request: OpenTerminalSessionRequest) => {
       const opened = await terminalSessions.open(atOpeningSize(request));
-      if (opened !== null) showSession(opened.id);
+      if (opened !== null) showOpened(opened.id);
       return opened;
     },
-    [atOpeningSize, showSession, terminalSessions],
+    [atOpeningSize, showOpened, terminalSessions],
   );
   // openEachAndShow opens a session for each request and shows the first one as soon as it opens, while the others open
   // behind it. It hands back the requests a run target refused.
@@ -129,10 +141,10 @@ export function useTerminalWorkspaceController({
       return terminalSessions.openEach(sized, (session) => {
         if (shown) return;
         shown = true;
-        showSession(session.id);
+        showOpened(session.id);
       });
     },
-    [atOpeningSize, showSession, terminalSessions],
+    [atOpeningSize, showOpened, terminalSessions],
   );
   const reopenRefused = useCallback(
     (requests: readonly OpenTerminalSessionRequest[]) =>
@@ -221,10 +233,11 @@ export function useTerminalWorkspaceController({
       const opened = await terminalSessions.open(atOpeningSize(request, openingPane(place)));
       if (opened === null) return;
       dispatchSplit({ type: "split", sourceSessionId: opened.id, ...place });
+      if (!runTargetStillShown()) return;
       closeNavigation();
       navigate("Terminal");
     },
-    [atOpeningSize, closeNavigation, dispatchSplit, navigate, openingPane, terminalSessions],
+    [atOpeningSize, closeNavigation, dispatchSplit, navigate, openingPane, runTargetStillShown, terminalSessions],
   );
 
   const revealTerminal = useCallback(() => {
