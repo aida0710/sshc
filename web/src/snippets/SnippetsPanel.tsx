@@ -28,6 +28,7 @@ import { useToast } from "../ui/useToast";
 import { describeSnippetFailure } from "./snippetFailure";
 import { variablesFor } from "./snippetVariables";
 import { hasSteps, templateText } from "./snippetKind";
+import { startupAliasesOf, startupAssignmentOf } from "./startupAssignment";
 import { SnippetList, type SnippetLibraryState } from "./SnippetList";
 import { SnippetEditor } from "./SnippetEditor";
 import { SnippetRunSection } from "./SnippetRunSection";
@@ -118,9 +119,12 @@ export function SnippetsPanel({
   const saveFailure = lastStarted === "save" ? operation.error : "";
   const describeFailure = (error: unknown) => describeSnippetFailure(t, error);
   const selected = opened.kind === "saved" ? opened.id : null;
-  // ホストの一覧は後から届くので、選んだホストが一覧に無いあいだは先頭を選んでいるとみなす。
-  // select が表示するホストと、ボタンで送るホストを同じ値にする。
-  const startupAlias = aliases.includes(chosenStartupAlias) ? chosenStartupAlias : (aliases[0] ?? "");
+  const assignedAliases = selected === null ? [] : startupAliasesOf(startupAssignments, selected);
+  // ホストの一覧は後から届くので、選んだホストが一覧に無いあいだは、割り当ててあるホスト、無ければ先頭を選んでいると
+  // みなす。select が表示するホストと、ボタンで送るホストを同じ値にする。
+  const startupAlias = aliases.includes(chosenStartupAlias)
+    ? chosenStartupAlias
+    : (aliases.find((alias) => assignedAliases.includes(alias)) ?? aliases[0] ?? "");
   const current = useMemo(
     () => snippets.find((snippet) => snippet.id === selected) ?? null,
     [snippets, selected],
@@ -179,6 +183,7 @@ export function SnippetsPanel({
     setInputs({});
     setPreview(null);
     setJob(null);
+    setChosenStartupAlias("");
     clearError();
     touch();
   }, [clearError, touch]);
@@ -324,6 +329,8 @@ export function SnippetsPanel({
 
   async function updateStartup(snippetId: string) {
     if (startupAlias === "") return;
+    // 割り当てが変わっても、操作した接続先を選んだままにする。
+    setChosenStartupAlias(startupAlias);
     await perform(snippetId === "" ? "clearStartup" : "setStartup", async () => {
       await snippetsApi.setStartup(
         startupAlias,
@@ -427,6 +434,8 @@ export function SnippetsPanel({
                     <SnippetStartupSection
                       aliases={aliases}
                       alias={startupAlias}
+                      assignment={startupAssignmentOf({ snippets, startup: startupAssignments }, startupAlias, current.id)}
+                      assignedAliases={assignedAliases}
                       staleAliases={staleStartupAliases}
                       sendsSecrets={draftVariables.some((variable) => variable.type === "secret")}
                       assigning={pending.running === "setStartup"}

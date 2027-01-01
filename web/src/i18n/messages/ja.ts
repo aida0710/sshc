@@ -1014,6 +1014,10 @@ export const ja = {
     "シェルの準備ができるたびに送信します（自動再接続を含む）。接続先や認証の設定を変更すると停止します。",
   "snippets.startupHintWithSecret":
     "シェルの準備ができるたびに送信します（自動再接続を含む）。シークレット変数の値は、リモートのシェル履歴や画面に残ることがあります。接続先や認証の設定を変更すると停止します。",
+  "snippets.startupAssigned": "割り当て済み",
+  "snippets.startupAssignedHosts": "このスニペットを自動実行する接続先",
+  "snippets.startupOther":
+    "「{name}」を割り当て済みです。自動実行できるスニペットは接続先ごとに1つなので、置き換えると「{name}」は自動実行されなくなります。",
   "snippets.startupStale":
     "停止中です。割り当てた後で接続先の行き先、認証の設定、またはVPNプロファイルが変更されたため、送信しません。接続先の設定を確認してから、もう一度割り当ててください。",
   "snippets.startupStaleCount":
@@ -1021,6 +1025,8 @@ export const ja = {
   "snippets.startupStaleHosts": "停止中の割り当ての接続先",
   "snippets.startupHost": "自動実行する接続先",
   "snippets.setStartup": "接続時に自動実行",
+  "snippets.updateStartup": "割り当てを更新",
+  "snippets.replaceStartup": "このスニペットに置き換え",
   "snippets.clearStartup": "解除",
   "host.duplicateKeyword":
     "このブロックより前に同じキーワードがあります。OpenSSHは最初に出てきた値を使用します。",

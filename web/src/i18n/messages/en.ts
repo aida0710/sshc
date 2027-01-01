@@ -1010,6 +1010,10 @@ export const en = {
     "Sent every time the shell is ready, including automatic reconnections. Changing the destination or authentication settings stops it.",
   "snippets.startupHintWithSecret":
     "Sent every time the shell is ready, including automatic reconnections. Secret variable values may remain in the remote shell history or on screen. Changing the destination or authentication settings stops it.",
+  "snippets.startupAssigned": "Assigned to",
+  "snippets.startupAssignedHosts": "Hosts that run this snippet on connection",
+  "snippets.startupOther":
+    "{name} is assigned to this host. A host runs one startup snippet, so replacing it stops {name} from running.",
   "snippets.startupStale":
     "Stopped. The destination, the authentication settings, or the VPN profile changed after this snippet was assigned, so it is not sent to this host. Check the destination and assign it again.",
   "snippets.startupStaleCount":
@@ -1017,6 +1021,8 @@ export const en = {
   "snippets.startupStaleHosts": "Hosts with a stopped assignment",
   "snippets.startupHost": "Host for the startup snippet",
   "snippets.setStartup": "Set startup snippet",
+  "snippets.updateStartup": "Update startup snippet",
+  "snippets.replaceStartup": "Replace with this snippet",
   "snippets.clearStartup": "Clear",
   "host.duplicateKeyword":
     "A previous line in this block uses the same keyword. OpenSSH keeps the first one.",
