@@ -68,10 +68,11 @@ export function useConversation({ api, sessionId, claudeCodeReported, shown, not
   const watching = reading && pageVisible;
 
   // readPartBefore は、終わりの部分 newest に、そのすぐ前の部分を読んで足す。持っている会話との抜けを埋めるためで、
-  // 足してもつながらなければ、別の会話か、間が空くほど進んだ会話なので、それより前は読まない。
+  // 足してもつながらなければ、別の会話か、間が空くほど進んだ会話なので、それより前は読まない。前の部分を読めなければ、
+  // 届いた発言は出せるように、newest だけを返す。
   const readPartBefore = async (newest: Conversation): Promise<Conversation> => {
     if (newest.cursor === undefined) return newest;
-    const before = await api.terminalSessionConversation(sessionId, { before: newest.cursor });
+    const before = await api.terminalSessionConversation(sessionId, { before: newest.cursor }).catch(() => null);
     return before === null ? newest : withPartBefore(newest, before);
   };
 

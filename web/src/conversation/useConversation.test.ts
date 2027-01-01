@@ -122,6 +122,22 @@ describe("useConversation", () => {
     expect(result.current.history?.entries.map((entry) => entry.id)).toEqual(["u1", "a1", "pictured", "a2"]);
   });
 
+  it("持っている会話との間の部分を読めなくても、届いた返事は表示する", async () => {
+    let newest = answer("r1", { entries: said("u1", "pictured") });
+    const source = sourceStandIn(async (_id, asked) => {
+      if (asked?.before !== undefined) throw new Error("timed out");
+      return newest;
+    });
+    const engine = noticesStandIn();
+    const { result } = renderConversation(source, engine);
+    await engine.tell(true);
+    await settled();
+    newest = answer("r2", { earlier: true, cursor: "5600000", entries: said("a2") });
+    await engine.tell(true);
+    await settled();
+    expect(result.current.history).toMatchObject({ entries: said("a2"), earlier: true, cursor: "5600000" });
+  });
+
   it("別の会話に替わったら、前の部分を1度だけ読み、新しい会話だけにする", async () => {
     let newest = answer("r1", { entries: said("u1", "a1") });
     const source = sourceStandIn(async (_id, asked) => asked?.before === undefined ? newest : answer("r2", { earlier: true, cursor: "4096", entries: said("x1") }));
