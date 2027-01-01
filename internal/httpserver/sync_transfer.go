@@ -27,10 +27,19 @@ func (h SyncHandlers) Push(c *echo.Context) error {
 	if err != nil {
 		return syncKeyProblem(c, err)
 	}
+	h.manualTransferCompleted()
 	return c.JSON(http.StatusOK, api.PushResponse{
 		Status: h.statusResponse(),
 		Result: pushResultResponse(result),
 	})
+}
+
+// manualTransferCompleted は、ユーザーが始めた送受信の成功を自動同期へ知らせる。応答の状態を作る前に
+// 呼ぶ。知らせないと、解消したはずの停止の知らせが次の巡回まで残り、自動同期がオフなら消えない。
+func (h SyncHandlers) manualTransferCompleted() {
+	if h.Auto != nil {
+		h.Auto.ManualTransferCompleted()
+	}
 }
 
 // pushResultResponse は、この push が記録した変更をパスだけで返す。null ではなく
@@ -86,6 +95,7 @@ func (h SyncHandlers) ForcePush(c *echo.Context) error {
 	if err != nil {
 		return syncKeyProblem(c, err)
 	}
+	h.manualTransferCompleted()
 	return c.JSON(http.StatusOK, api.PushResponse{
 		Status: h.statusResponse(),
 		Result: pushResultResponse(result),
@@ -178,9 +188,7 @@ func (h SyncHandlers) Pull(c *echo.Context) error {
 
 	if request.Apply != nil && *request.Apply {
 		response.Applied = true
-		if h.Auto != nil {
-			h.Auto.ManualApplyCompleted()
-		}
+		h.manualTransferCompleted()
 		// Apply is a second request and therefore a second download. Its
 		// completion is the point after the workspace transaction and state
 		// write, not the earlier moment when this request finished downloading.

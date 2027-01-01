@@ -546,13 +546,9 @@ func TestPushRejectsRequestsFromOlderClients(t *testing.T) {
 	}
 }
 
-func TestForcePushRequiresAOneTimeConfirmationForTheCurrentRemoteGeneration(t *testing.T) {
-	bucket := &measuredSyncBucket{}
-	_, service, secrets := measuredSyncEngine(t, bucket, map[string]string{"config": "Host replacement\n"})
-	if _, err := service.PushUsing(context.Background(), keyOf(measuredSyncKey), ""); err != nil {
-		t.Fatalf("initial Push = %v", err)
-	}
-
+// forcePushEngine は、強制送信の前に要る確認のトークンも発行する engine を、handlers で組み立てる。
+func forcePushEngine(t *testing.T, handlers SyncHandlers) (*echo.Echo, session.Credentials) {
+	t.Helper()
 	manager, bootstrap, err := session.NewManager(bytes.NewReader(bytes.Repeat([]byte{0x61}, 4096)))
 	if err != nil {
 		t.Fatal(err)
@@ -564,10 +560,21 @@ func TestForcePushRequiresAOneTimeConfirmationForTheCurrentRemoteGeneration(t *t
 	engine := echo.New()
 	engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, WatchLock: neverLocked}).Middleware)
 	registry := actionRegistry{}
-	addSyncActions(registry, service)
-	actions := ActionHandlers{Sessions: manager, Kinds: registry}
-	registerActionRoutes(engine, actions)
-	registerSyncRoutes(engine, SyncHandlers{Service: service, Vault: secrets, Actions: actions})
+	addSyncActions(registry, handlers.Service)
+	handlers.Actions = ActionHandlers{Sessions: manager, Kinds: registry}
+	registerActionRoutes(engine, handlers.Actions)
+	registerSyncRoutes(engine, handlers)
+	return engine, credentials
+}
+
+func TestForcePushRequiresAOneTimeConfirmationForTheCurrentRemoteGeneration(t *testing.T) {
+	bucket := &measuredSyncBucket{}
+	_, service, secrets := measuredSyncEngine(t, bucket, map[string]string{"config": "Host replacement\n"})
+	if _, err := service.PushUsing(context.Background(), keyOf(measuredSyncKey), ""); err != nil {
+		t.Fatalf("initial Push = %v", err)
+	}
+
+	engine, credentials := forcePushEngine(t, SyncHandlers{Service: service, Vault: secrets})
 
 	before := bucket.liveETag()
 	requestBody := []byte(`{"message":"Replace remote workspace"}`)

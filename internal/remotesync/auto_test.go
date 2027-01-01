@@ -421,7 +421,7 @@ func TestLiveReplayIsBlockedButExplicitHistoryRestoreRemainsAvailable(t *testing
 	if err := applyPreview(consumer.service, remotesync.ResolveRemote, firstHistoryKey, preview); err != nil {
 		t.Fatalf("Apply explicit history = %v", err)
 	}
-	auto.ManualApplyCompleted()
+	auto.ManualTransferCompleted()
 	if view := auto.View(); view.Phase != remotesync.AutoIdle || view.Detail != "" {
 		t.Fatalf("manual apply left a stale blocked view: %+v", view)
 	}
@@ -745,6 +745,27 @@ func TestAutoConfigurationResetClearsFailureEvidence(t *testing.T) {
 	}
 	if got := bucket.downloads(); got != downloads+1 {
 		t.Fatalf("configuration reset kept stale failure cache: %d then %d", downloads, got)
+	}
+}
+
+// 設定を変える前の設定で止まった表示が残ると、自動同期がオフのマシンでは［今すぐ同期］も出ないままになる。
+func TestAutoConfigurationResetForgetsTheReasonItStopped(t *testing.T) {
+	bucket := &fakeBucket{}
+	sender := newInstallation(t, bucket, map[string]string{"config": "Host bastion\n"})
+	sender.direct(remotesync.DirectionPush)
+	other := newInstallation(t, bucket, map[string]string{"config": "Host mirage\n"})
+	if _, err := other.service.PushUsing(context.Background(), keyOf(syncPassphrase), ""); err != nil {
+		t.Fatal(err)
+	}
+	auto := autoFor(t, sender, false)
+	if view := auto.Now(context.Background()); view.Phase != remotesync.AutoBlocked || view.Detail != "remote_moved" {
+		t.Fatalf("view before the change = %+v, want blocked remote_moved", view)
+	}
+
+	auto.ResetRemoteCache()
+
+	if view := auto.View(); view.Phase != remotesync.AutoIdle || view.Detail != "" || view.At != "" {
+		t.Fatalf("view after the change = %+v, want idle and not checked yet", view)
 	}
 }
 

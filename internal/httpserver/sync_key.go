@@ -136,6 +136,10 @@ func (h SyncHandlers) SetKey(c *echo.Context) error {
 		}
 		return unexpectedProblem(c, "vault_failed", err)
 	}
+	// 前のキーで復号できなかった失敗の表示を、新しいキーにしたあとに残さない。
+	if h.Auto != nil {
+		h.Auto.ResetRemoteCache()
+	}
 	return c.JSON(http.StatusOK, api.SyncKeyResponse{Key: syncKey})
 }
 
