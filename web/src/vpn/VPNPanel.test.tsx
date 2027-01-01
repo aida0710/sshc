@@ -828,7 +828,10 @@ describe("VPNPanel", () => {
     await fillWireGuardProfile(user, form);
     await user.click(within(form).getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByText(/already exists/)).toBeVisible();
+    const reason = await within(form).findByRole("alert");
+    expect(reason).toHaveTextContent(/already exists/);
+    // 理由は［保存］のそばにだけ出す。
+    expect(screen.getAllByText(/already exists/)).toHaveLength(1);
     expect(within(form).getByLabelText("Name")).toHaveValue("lab");
     expect(within(form).getByLabelText("Configuration file")).toHaveValue(wireGuardConfig());
     expect(within(form).getByRole("button", { name: "Save" })).toBeEnabled();
@@ -865,6 +868,10 @@ describe("VPNPanel", () => {
     expect(resolvers).toHaveAttribute("aria-invalid", "true");
     expect(resolvers).toHaveAccessibleDescription(expect.stringContaining("Not an IPv4 address."));
     expect(createVPNProfile).not.toHaveBeenCalled();
+    // 断られた項目が画面の外にあっても分かるよう、［保存］のそばでも伝える。項目を変えると消える。
+    expect(within(form).getByRole("alert")).toHaveTextContent("Some values were not accepted. See the reason next to each field.");
+    await user.clear(resolvers);
+    expect(within(form).queryByRole("alert")).toBeNull();
   });
 
   // 送る前の検査（validateAPIRequest）は、長さや形の違反を項目の名前なしで断る。その前に
@@ -956,8 +963,25 @@ describe("VPNPanel", () => {
     await user.click(within(form).getByRole("button", { name: "Save" }));
 
     expect(await within(form).findByText("This is not written in a form this field accepts.")).toBeVisible();
-    expect(screen.getByText("Some values were not accepted. See the reason next to each field.")).toBeVisible();
+    expect(within(form).getByRole("alert")).toHaveTextContent("Some values were not accepted. See the reason next to each field.");
     expect(within(form).getByLabelText("Configuration file")).toHaveValue(wireGuardConfig());
+  });
+
+  it("編集の保存を断られると、理由を下の帯に出し、変更を破棄すると消す", async () => {
+    const user = userEvent.setup();
+    const saveVPNProfile = vi.fn().mockRejectedValue(
+      new ApiError("vpn_changed_concurrently", 409, { code: "vpn_changed_concurrently", message: "request rejected" }),
+    );
+    render(<VPNPanel api={buildApi({ saveVPNProfile })} />);
+    await chooseRowAction(user, await screen.findByRole("article", { name: "tundra" }), "Edit");
+    const form = screen.getByRole("region", { name: "Edit tundra" });
+    await user.type(within(form).getByLabelText("VPN username"), "2");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+
+    const reason = await screen.findByText(/^Another operation changed the same settings/);
+    expect(reason.closest("[data-save-bar]")).not.toBeNull();
+    await user.click(within(form).getByRole("button", { name: "Discard changes" }));
+    expect(screen.queryByText(/^Another operation changed the same settings/)).toBeNull();
   });
 
   it("says why the route did not come up and offers its logs", async () => {

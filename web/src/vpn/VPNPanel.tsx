@@ -17,7 +17,7 @@ import { Button, Notice } from "../ui/surface";
 import { useAsyncOperation } from "../ui/useAsyncOperation";
 import { usePendingAction } from "../ui/usePendingAction";
 import { usePolling } from "../ui/usePolling";
-import { describeVPNFieldError, vpnFieldErrorOf, type VPNFieldError } from "./vpnFieldErrors";
+import { describeVPNFieldError, vpnFieldErrorOf } from "./vpnFieldErrors";
 import { useToast } from "../ui/useToast";
 import { VPNLogsDialog } from "./VPNLogsDialog";
 import { VPNProfileListHeader, VPNProfileRow, type VPNProfileRowAction } from "./VPNProfileRow";
@@ -188,16 +188,17 @@ export function VPNPanel({ api: apiOverride, onNavigationBlockerChange, onNaviga
     [api, clearError, describe, fail, overviewGeneration, showOverview],
   );
 
-  // saveProfile は、プロファイルを保存する操作を走らせる。項目の誤りは、フォームの
-  // その項目の横に理由を出す。ここでは横を見るよう促すだけにする。
+  // saveProfile は、プロファイルを保存する操作を走らせる。断られた理由は、フォームが［保存］のそばに出すので、
+  // 画面の上の知らせには出さない（act に空の文を返す）。項目の誤りは、その項目の横を見るよう促すだけにする。
   const saveProfile = useCallback(
     async (work: () => Promise<VPNOverview>): Promise<VPNProfileSaveResult> => {
-      let fieldError: VPNFieldError | null = null;
-      const saved = await act(work, (error) => {
-        fieldError = vpnFieldErrorOf(error);
-        return fieldError === null ? describe(error) : t("vpn.fieldRefused");
+      let result: VPNProfileSaveResult = { saved: true };
+      await act(work, (error) => {
+        const fieldError = vpnFieldErrorOf(error);
+        result = { saved: false, fieldError, failure: fieldError === null ? describe(error) : t("vpn.fieldRefused") };
+        return "";
       });
-      return saved ? { saved: true } : { saved: false, fieldError };
+      return result;
     },
     [act, describe, t],
   );
