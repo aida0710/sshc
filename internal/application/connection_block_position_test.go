@@ -66,7 +66,7 @@ func TestMoveグループなしへ移しても接続先のユーザー名は変�
 
 	assertResolvedUser(t, service, "r100", "alice")
 	// 生成領域の中に入ると、次にグループを保存したときに消える。
-	saveGroups(t, service, GroupMetadata{Name: "work"}, GroupMetadata{Name: "lab"})
+	declareGroup(t, service, "work", "lab")
 	assertResolvedUser(t, service, "r100", "alice")
 }
 
