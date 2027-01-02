@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { HostDetail } from "../api/config";
 import { AdvancedSettings } from "./AdvancedSettings";
+import type { InheritedForward } from "./inheritedForwards";
 
 const detail: HostDetail = {
   form: {
@@ -32,9 +33,10 @@ const detail: HostDetail = {
   },
 };
 
-function renderAdvanced(area: "Settings" | "Raw" = "Raw", selected = detail) {
+function renderAdvanced(area: "Settings" | "Raw" = "Raw", selected = detail, inheritedForwards: InheritedForward[] = []) {
   const props = {
     detail: selected,
+    inheritedForwards,
     area,
     onAreaChange: vi.fn(),
     onFieldEdits: vi.fn(),
@@ -149,6 +151,7 @@ describe("AdvancedSettings", () => {
     render(
       <AdvancedSettings
         detail={duplicated}
+        inheritedForwards={[]}
         area="Settings"
         onAreaChange={vi.fn()}
         onFieldEdits={vi.fn()}
@@ -280,6 +283,60 @@ describe("AdvancedSettings", () => {
     await user.clear(screen.getByLabelText("Compression"));
     await user.type(screen.getByLabelText("Compression"), "no");
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
+  describe("継承した転送との重なり", () => {
+    const fromGroup: InheritedForward = {
+      keyword: "LocalForward", values: ["8080", "db.example:5432"], origin: { group: "work", heading: "Host bastion", file: "groups.sshc.conf", line: 6 },
+    };
+    const fromWildcard: InheritedForward = {
+      keyword: "DynamicForward", values: ["8080"], origin: { group: "", heading: "Host *", file: "config", line: 12 },
+    };
+
+    it("どの転送と重なるかを、継承元のグループか見出し、ファイル、行と一緒に知らせる", () => {
+      const saved: HostDetail = { ...detail, form: { ...detail.form, fields: [
+        ...detail.form.fields,
+        { line: 4, keyword: "LocalForward", values: ["8080", "127.0.0.1:80"], category: "advanced", editable: true },
+      ] } };
+      renderAdvanced("Settings", saved, [fromGroup, fromWildcard]);
+
+      const notice = screen.getByText(/local port 8080/);
+      expect(notice).toHaveTextContent("Local tunnel 127.0.0.1:80");
+      expect(notice).toHaveTextContent("Local tunnel db.example:5432 inherited from group work at groups.sshc.conf:6");
+      expect(notice).toHaveTextContent("SOCKS proxy inherited from Host * at config:12");
+    });
+
+    it("継承した転送と重なる転送を足しても、保存は止めない", async () => {
+      const user = userEvent.setup();
+      const harness = renderAdvanced("Settings", detail, [fromGroup]);
+      await user.type(screen.getByLabelText("Local port"), "8080");
+      await user.type(screen.getByLabelText("Destination"), "127.0.0.1:80");
+      await user.click(screen.getAllByRole("button", { name: "Add" })[0]!);
+
+      expect(screen.getByText(/inherited from group work/)).toBeVisible();
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      expect(harness.props.onFieldEdits).toHaveBeenCalledWith([
+        { action: "add", keyword: "LocalForward", values: ["8080", "127.0.0.1:80"] },
+      ]);
+    });
+
+    it("この接続先の2つの転送も重なるときは、継承した転送があっても保存を止める", async () => {
+      const user = userEvent.setup();
+      renderAdvanced("Settings", detail, [fromGroup]);
+      for (const destination of ["127.0.0.1:80", "127.0.0.1:81"]) {
+        await user.type(screen.getByLabelText("Local port"), "8080");
+        await user.type(screen.getByLabelText("Destination"), destination);
+        await user.click(screen.getAllByRole("button", { name: "Add" })[0]!);
+      }
+
+      expect(screen.getByText(/inherited from group work/)).toBeVisible();
+      expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    });
+
+    it("この接続先の転送と重ならなければ、継承した転送どうしの重なりは知らせない", () => {
+      renderAdvanced("Settings", detail, [fromGroup, fromWildcard]);
+      expect(screen.queryByText(/8080/)).not.toBeInTheDocument();
+    });
   });
 
   it("hides the fixed destination for a Dynamic SOCKS proxy", async () => {

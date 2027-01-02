@@ -72,6 +72,8 @@ Saved forwards live under **Port forwarding** in a connection's Advanced tab. A 
 
 A connection cannot keep two forwards that listen on the same port, because the second one could not start when you connect.
 
+A forward that overlaps one inherited from a group's settings or `Host *` can still be saved. The table then shows which group or heading it comes from, with the file and line. Only one of them can start when you connect, so change the port of one.
+
 When a saved forward cannot be opened, the terminal and the forwarding list show the reason, and the connection stays open. Fix the cause, such as a port that is already in use, then choose **Start again** in the terminal's **…** menu → **Port forwarding**. You do not need to reconnect.
 
 Listeners are loopback-only, but are not a strong isolation boundary from other local processes or users. Keep authentication enabled on destination services.

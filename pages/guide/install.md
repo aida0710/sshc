@@ -213,6 +213,8 @@ macOS・LinuxのHomebrew版と`install.sh`版、Windowsの`install.ps1`版では
 
 インストールが成功して再起動だけに失敗した場合は、再インストールせず、案内に従って再起動してから画面を再読み込みしてください。
 
+ターミナルで`brew upgrade`を実行した場合は、sshcは更新されますが、sshcエンジンは再起動するまで更新前のバージョンで動作します。`sshc restart`を実行してください。Linuxでは、画面のバージョン表示欄の下とAbout sshcにも、この案内が表示されます。
+
 ### CLIから更新する
 
 Windowsでは、[Windowsの更新](#更新する)で説明したとおり、インストーラーがsshcエンジンの停止と再起動を行います。以下はmacOS・Linuxの動作です。

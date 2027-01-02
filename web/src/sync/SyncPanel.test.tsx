@@ -358,6 +358,71 @@ describe("SyncPanel", () => {
     );
   });
 
+  describe("過去のスナップショットを復元した直後", () => {
+    const pastCreatedAt = "2026-08-24T18:00:00Z";
+    const withPast = { ...historyStatus, revisions: [
+      ...historyStatus.revisions,
+      { ...historyStatus.revisions[0]!, key: "snapshots/past.tar.gz.enc", revision: "c".repeat(64), createdAt: pastCreatedAt, message: "Add hosts", relation: "ancestor" as const },
+    ] };
+    const noChanges = { message: "Record current workspace", added: 0, modified: 0, removed: 0, paths: { added: [], modified: [], removed: [] } };
+    const restored: SyncStatus = { ...configured, lastOperation: {
+      kind: "apply", completedAt: "2026-08-25T02:00:00Z", summary: { createdAt: pastCreatedAt, fileCount: 7, sourceBytes: 1200, snapshotBytes: 900 },
+    } };
+    const guidance = /復元した内容を他のマシンへ送信するには、［強制送信］を使用してください。/;
+
+    function restoringApi(overrides: Partial<SyncPanelApi> = {}): SyncPanelApi {
+      return buildApi(configured, { ...nothingToDo, written: ["config"] }, {
+        syncStatus: vi.fn().mockResolvedValueOnce(configured).mockResolvedValue(restored),
+        syncHistory: vi.fn().mockResolvedValue(withPast),
+        syncPushDraft: vi.fn().mockResolvedValue(noChanges),
+        diffSyncHistory: vi.fn().mockResolvedValue({ added: [], modified: ["config"], removed: [], downloadedBytes: 1800 }),
+        ...overrides,
+      });
+    }
+
+    async function restorePast(api: SyncPanelApi): Promise<HTMLElement> {
+      render(<LanguageProvider initial="ja"><SyncPanel api={api} /></LanguageProvider>);
+      await userEvent.click(await screen.findByRole("button", { name: /cccccccccccc/ }));
+      const sending = screen.getByRole("region", { name: "送信" });
+      expect(within(sending).getByText("送信するローカル変更はありません。")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "このスナップショットの復元を確認" }));
+      await userEvent.click(await screen.findByRole("button", { name: "スナップショットを適用" }));
+      return sending;
+    }
+
+    it("送信の欄で、［強制送信］を使うことを案内する", async () => {
+      const sending = await restorePast(restoringApi());
+      expect(await within(sending).findByText(guidance)).toBeInTheDocument();
+    });
+
+    it("履歴とバケットの状態を読み直しているあいだも、案内を消さない", async () => {
+      const neverAnswers = () => new Promise<never>(() => undefined);
+      const sending = await restorePast(restoringApi({
+        syncHistory: vi.fn().mockResolvedValueOnce(withPast).mockImplementation(neverAnswers),
+        syncBucketStatus: vi.fn().mockResolvedValueOnce(bucketStatus).mockImplementation(neverAnswers),
+      }));
+      expect(await within(sending).findByText(guidance)).toBeInTheDocument();
+    });
+
+    it("強制送信したら、案内を消す", async () => {
+      const pushed: SyncStatus = { ...configured, lastOperation: { ...restored.lastOperation!, kind: "push" } };
+      const api = restoringApi({
+        forcePushSnapshot: vi.fn().mockResolvedValue({ status: pushed, result: {
+          summary: measuredSummary, objectCount: 2, uploadedBytes: 1800, completedAt: "2026-08-25T02:01:00Z", added: [], modified: [], removed: [],
+        } }),
+      });
+      const sending = await restorePast(api);
+      await within(sending).findByText(guidance);
+
+      await userEvent.click(screen.getByRole("button", { name: "強制送信" }));
+      await userEvent.click(screen.getByRole("checkbox", { name: /置き換えることを理解しました/ }));
+      await userEvent.click(screen.getByRole("button", { name: "リモートスナップショットを置き換える" }));
+
+      await waitFor(() => expect(within(sending).queryByText(guidance)).not.toBeInTheDocument());
+      expect(within(sending).getByText("送信するローカル変更はありません。")).toBeInTheDocument();
+    });
+  });
+
   it("requires explicit confirmation before replacing the remote snapshot", async () => {
     const api = buildApi(configured, nothingToDo);
     render(<SyncPanel api={api} />);

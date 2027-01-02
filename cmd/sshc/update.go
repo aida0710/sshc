@@ -46,7 +46,10 @@ type updateDependencies struct {
 	installWeb        func(context.Context, webInstallRequest) error
 	upgradeHomebrew   func(context.Context, webInstallRequest) (string, error)
 	serviceExecutable func(context.Context, installation) (string, error)
-	restartService    func(context.Context, string) (bool, error)
+	// replacedByHomebrew は、動いている実行ファイルを Homebrew が更新したかを返す（replacedByHomebrew）。画面からの
+	// 更新だけが使う。
+	replacedByHomebrew func(ctx context.Context, executable string) bool
+	restartService     func(context.Context, string) (bool, error)
 	// engineStatus は、再起動した engine の Vault の状態を読み、次にすることを選ぶために使う。
 	engineStatus engineStatusReader
 	// endingSessions は、確認に出す、engine が止まると終わるセッションを読む。
@@ -55,6 +58,11 @@ type updateDependencies struct {
 }
 
 func defaultUpdateDependencies() updateDependencies {
+	return updateDependenciesRunning(systemInstallationCommands{})
+}
+
+// updateDependenciesRunning は、管理元（brew など）への問い合わせと更新を commands で実行する依存を返す。
+func updateDependenciesRunning(commands installationCommands) updateDependencies {
 	checker := &releasecheck.Checker{
 		API:    releasecheck.LatestAPI,
 		Page:   releasecheck.LatestPage,
@@ -62,7 +70,6 @@ func defaultUpdateDependencies() updateDependencies {
 		HTTP:   &http.Client{Timeout: updateReleaseCheckTimeout},
 	}
 	installerClient := taggedInstallerHTTPClient()
-	commands := systemInstallationCommands{}
 	installers := webInstallers{client: installerClient, commands: commands}
 	return updateDependencies{
 		executable:    os.Executable,
@@ -76,6 +83,9 @@ func defaultUpdateDependencies() updateDependencies {
 		installWeb: installers.runTaggedInstaller,
 		serviceExecutable: func(ctx context.Context, found installation) (string, error) {
 			return managedInstallationExecutable(ctx, found, commands)
+		},
+		replacedByHomebrew: func(ctx context.Context, executable string) bool {
+			return replacedByHomebrew(ctx, executable, commands)
 		},
 		upgradeHomebrew: installers.upgradeHomebrew,
 		restartService:  restartServiceWithInstalledExecutable(commands),

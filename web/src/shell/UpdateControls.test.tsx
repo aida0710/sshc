@@ -270,6 +270,15 @@ describe("Web self update", () => {
     expect(document.body.textContent).not.toContain("unavailable for this installation");
   });
 
+  it("brew upgradeのあとで古いsshcエンジンが動いていると、導入元が分からないとは出さず、再起動を案内する", async () => {
+    const api = updater();
+    vi.mocked(api.updateStatus).mockResolvedValue({ ...available, canUpdate: false, reason: "update_homebrew_restart_required" });
+    render(<UpdateBadge api={api} />);
+    expect(await screen.findByText(/run sshc restart in a terminal on the client\./)).toBeVisible();
+    expect(screen.queryByText(/not managed by Homebrew/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Update in About sshc" })).not.toBeInTheDocument();
+  });
+
   it("links the version to About when there is nothing to explain", async () => {
     const api = updater();
     vi.mocked(api.updateStatus).mockResolvedValue({ current: "v1.0.0", latest: "v1.0.0", available: false, canUpdate: false, reason: "" });

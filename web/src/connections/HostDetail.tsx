@@ -21,6 +21,7 @@ import { SavePreviewPanel } from "./SavePreview";
 import { NoticeList } from "./NoticeList";
 import { draftResetKey } from "./draftResetKey";
 import { HostInspector } from "./HostInspector";
+import type { InheritedForward } from "./inheritedForwards";
 import { useReportDirty } from "./useReportDirty";
 import { activateTabFromKeyboard } from "../ui/tabKeyboard";
 import { editorContainer } from "../ui/FieldRow";
@@ -58,6 +59,8 @@ type HostDetailPanelProps = {
   savedAliases?: readonly string[] | undefined;
   // groupJump は、この接続先のグループの既定の踏み台である。無ければ ""。
   groupJump?: string | undefined;
+  // inheritedForwards は、この接続先がグループの設定や Host * などから継承する転送である。
+  inheritedForwards?: readonly InheritedForward[] | undefined;
 };
 
 // The tabs go from what every connection needs to what only some do, and end with the values the
@@ -96,6 +99,7 @@ export function HostDetailPanel({
   vpnProfiles = [],
   savedAliases = [],
   groupJump = "",
+  inheritedForwards = [],
 }: HostDetailPanelProps) {
   const t = useTranslate();
   const engineApis = useEngineApis();
@@ -236,6 +240,7 @@ export function HostDetailPanel({
           >
             <AdvancedSettings
               detail={detail}
+              inheritedForwards={inheritedForwards}
               area={advancedArea}
               onAreaChange={selectAdvanced}
               onFieldEdits={onFieldEdits}

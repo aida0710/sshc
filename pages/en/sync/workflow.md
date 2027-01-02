@@ -34,6 +34,8 @@ Force Pull previews conflicts and removals with the remote selected as authorita
 
 Bucket history is read directly from S3. The screen initially shows the latest five entries. Expand the list or reveal long S3 object names only when needed. Listing encrypted objects does not require decryption; content diffs and restoration require the encryption key.
 
+Restoring an earlier snapshot does not count as a local change to push. To send the restored contents to other machines, use **Force send** after restoring. After that, the history diverges on machines that already received the previous head, and their automatic sync stops. On those machines, select **Review current remote** or **Force receive**, check the contents, and receive them.
+
 Showing or restoring history on a receive-only device never rewrites the snapshot in S3.
 
 Remote snapshots are read only in schema v6. Schema v5 snapshots written by sshc before v0.24.0 are not read. If a v5 snapshot is still the live snapshot of a target, overwrite it with Force Push from a device allowed to send. v5 snapshots left in history can be neither shown nor restored.

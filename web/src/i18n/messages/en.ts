@@ -2225,6 +2225,7 @@ export const en = {
   "update.installFailed": "The update failed. Check the installation, permissions and network, then review the update again.",
   "update.interrupted": "The update was interrupted. Check the installed version before retrying.",
   "update.homebrewNotUpdated": "Homebrew did not provide the new version. Run brew update in a terminal, then review the update again.",
+  "update.homebrewRestartRequired": "Homebrew updated sshc. To start using the new version, run sshc restart in a terminal on {shownMachine}.",
   "update.restartRequired": "The new release was installed, but restart could not be confirmed. Run sshc service install for a managed service, or sshc engine --replace for another engine, then reload this page.",
   "update.checkFailed": "Could not check the latest release. Check the network and try again.",
   "update.unavailable": "Automatic update is unavailable for this installation.",
@@ -3216,8 +3217,9 @@ export const en = {
   "sync.historyDiff.added": "Added · {count}",
   "sync.historyDiff.modified": "Modified · {count}",
   "sync.historyDiff.removed": "Removed · {count}",
-  "sync.historyRestoreHint":
-    "Restore previews local file changes first. It does not rewind the remote head; the next push creates a new head from this revision.",
+  "sync.historyRestoreHint": "Restore previews local file changes first. It does not change the remote head.",
+  "sync.historyRestoreHint.both":
+    "Restore previews local file changes first. It does not change the remote head. To send the restored contents to other machines, use Force send after restoring.",
   "sync.historyRestorePreview": "Preview restoring this revision",
   "sync.forceHeading": "Replace the remote snapshot",
   "sync.forceHint":
@@ -3234,6 +3236,7 @@ export const en = {
   "sync.pushed": "Pushed.",
   "sync.pushFailed": "The snapshot could not be uploaded.",
   "sync.noLocalChanges": "There are no local changes to push.",
+  "sync.noLocalChangesAfterRestore": "There are no local changes to push. To send the restored contents to other machines, use Force send.",
   "sync.remoteMoved":
     "Another machine sent changes first, so this stopped. Use Check for changes to receive them and try again, or Force send to replace them with {shownMachine}'s settings.",
   "sync.remoteMoved.push":
@@ -4002,6 +4005,11 @@ export const en = {
   "conn.forwardInvalidPort": "Enter a port from 1 to 65535.",
   "conn.forwardLocalPortRepeated": "More than one forward listens on local port {port} ({forwards}). Keep one and remove the rest.",
   "conn.forwardServerPortRepeated": "More than one forward listens on port {port} of the SSH server ({forwards}). Keep one and remove the rest.",
+  "conn.forwardLocalPortInherited": "A forward on local port {port} overlaps an inherited one ({forwards}). Only one of them can start when you connect, so remove the others or change their ports.",
+  "conn.forwardServerPortInherited": "A forward on port {port} of the SSH server overlaps an inherited one ({forwards}). Only one of them can start when you connect, so remove the others or change their ports.",
+  "conn.forwardFromGroup": "{forward} inherited from group {group} at {file}:{line}",
+  "conn.forwardFromBlock": "{forward} inherited from {heading} at {file}:{line}",
+  "conn.forwardFromFile": "{forward} inherited from {file}:{line}",
   "conn.forwardSeparator": ", ",
   "conn.forwardInvalidDestination": "Enter the destination as host:port.",
   "conn.advancedRawBlocksFields":

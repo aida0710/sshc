@@ -9,11 +9,13 @@ import { SyncErrorNotice } from "./SyncErrorNotice";
 import type { PushDraftFailure } from "./useSyncRemoteState";
 
 // SyncTransferCard は送信の側。エンジンが数えたローカルの変更に付けるコミットメッセージと、送信するボタンを出す。
-export function SyncTransferCard({ status, busy, pushDraft, pushDraftFailure, pushMessage, failure, onMessageChange, onPush }: {
+export function SyncTransferCard({ status, busy, pushDraft, pushDraftFailure, restoredUnsent, pushMessage, failure, onMessageChange, onPush }: {
   status: SyncStatus;
   busy: boolean;
   pushDraft: SyncPushDraft | null;
   pushDraftFailure: PushDraftFailure | null;
+  // restoredUnsent は、復元した過去のスナップショットを、まだ送っていないか（holdsUnsentRestore）。
+  restoredUnsent: boolean;
   pushMessage: string;
   // 送信できなかった理由の知らせ。
   failure: ReactNode;
@@ -54,7 +56,7 @@ export function SyncTransferCard({ status, busy, pushDraft, pushDraftFailure, pu
           {pushDraft === null
             ? t("sync.commitMessageHint")
             : pushChangeCount === 0
-              ? t("sync.noLocalChanges")
+              ? t(restoredUnsent ? "sync.noLocalChangesAfterRestore" : "sync.noLocalChanges")
               : t("sync.commitMessageChanges", {
                   added: pushDraft.added,
                   modified: pushDraft.modified,

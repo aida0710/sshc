@@ -2225,6 +2225,7 @@ export const ja = {
   "update.installFailed": "更新に失敗しました。管理元、パーミッション、ネットワークを確認し、更新内容を確認し直してください。",
   "update.interrupted": "更新が中断されました。インストール済みのバージョンを確認してからやり直してください。",
   "update.homebrewNotUpdated": "Homebrewで新しいバージョンを確認できませんでした。ターミナルでbrew updateを実行してから、更新内容を確認し直してください。",
+  "update.homebrewRestartRequired": "Homebrewでsshcが更新されました。反映するには、{shownMachine}のターミナルでsshc restartを実行してください。",
   "update.restartRequired": "新しいリリースは入りましたが、再起動を確認できませんでした。管理されたサービスはsshc service install、それ以外はsshc engine --replaceを実行し、この画面を再読み込みしてください。",
   "update.checkFailed": "最新リリースを確認できませんでした。ネットワークを確認してやり直してください。",
   "update.unavailable": "この導入では自動更新を利用できません。",
@@ -3205,8 +3206,9 @@ export const ja = {
   "sync.historyDiff.added": "追加{count}件",
   "sync.historyDiff.modified": "変更{count}件",
   "sync.historyDiff.removed": "削除{count}件",
-  "sync.historyRestoreHint":
-    "復元前にローカルの変更内容を確認します。リモートの最新バージョンは巻き戻さず、次の送信でこのスナップショットを親にした新しい最新バージョンを作成します。",
+  "sync.historyRestoreHint": "復元前にローカルの変更内容を確認します。リモートの最新バージョンは変更しません。",
+  "sync.historyRestoreHint.both":
+    "復元前にローカルの変更内容を確認します。リモートの最新バージョンは変更しません。復元した内容を他のマシンへ送信するには、復元後に［強制送信］を使用してください。",
   "sync.historyRestorePreview": "このスナップショットの復元を確認",
   "sync.forceHeading": "リモートスナップショットを置き換える",
   "sync.forceHint":
@@ -3223,6 +3225,7 @@ export const ja = {
   "sync.pushed": "{shownMachine}の設定を送信しました。",
   "sync.pushFailed": "スナップショットを送信できませんでした。",
   "sync.noLocalChanges": "送信するローカル変更はありません。",
+  "sync.noLocalChangesAfterRestore": "送信するローカル変更はありません。復元した内容を他のマシンへ送信するには、［強制送信］を使用してください。",
   "sync.remoteMoved": "別のマシンが先に送信していたため、停止しました。［変更を確認］で受信してからやり直すか、［強制送信］で{shownMachine}の内容に置き換えてください。",
   "sync.remoteMoved.push": "別のマシンが先に送信していたため、停止しました。{shownMachine}の内容に置き換えるには［強制送信］、受信するには［方向を変更］を選択してください。",
   "sync.remoteDiverged": "現在のリモートは、{shownMachine}が最後に同期した履歴から分岐しています。［強制受信］でリモートの内容を受信するか、［強制送信］で{shownMachine}の内容に置き換えてください。",
@@ -3989,6 +3992,11 @@ export const ja = {
   "conn.forwardInvalidPort": "1〜65535のポートを入力してください。",
   "conn.forwardLocalPortRepeated": "ローカルポート{port}で待ち受ける転送が重なっています（{forwards}）。1つだけ残し、ほかを削除してください。",
   "conn.forwardServerPortRepeated": "SSH接続先のポート{port}で待ち受ける転送が重なっています（{forwards}）。1つだけ残し、ほかを削除してください。",
+  "conn.forwardLocalPortInherited": "ローカルポート{port}で待ち受ける転送が、継承した転送と重なっています（{forwards}）。接続したときに開始できるのは1つだけなので、ほかは削除するか、ポートを変更してください。",
+  "conn.forwardServerPortInherited": "SSH接続先のポート{port}で待ち受ける転送が、継承した転送と重なっています（{forwards}）。接続したときに開始できるのは1つだけなので、ほかは削除するか、ポートを変更してください。",
+  "conn.forwardFromGroup": "{file}:{line}のグループ{group}から継承した{forward}",
+  "conn.forwardFromBlock": "{file}:{line}の{heading}から継承した{forward}",
+  "conn.forwardFromFile": "{file}:{line}から継承した{forward}",
   "conn.forwardSeparator": "、",
   "conn.forwardInvalidDestination":
     "転送先をhost:portの形式で入力してください。",
