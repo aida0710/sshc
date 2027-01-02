@@ -57,4 +57,4 @@ This uses the connection resolver without connecting. It never prints passwords,
 
 Settings sshc does not apply, such as `BindAddress` and `Compression`, appear as `notice` lines.
 
-`KexAlgorithms`, `Ciphers` and `MACs` are used as written, including algorithms added for old equipment such as `+aes128-cbc`. An algorithm sshc does not have, such as `aes256-cbc`, is left out and reported as a `notice` line. When no usable algorithm remains, sshc does not connect. The reason a setting is not applied, and the names of the algorithms sshc does not have, appear in the connection log when it shows keys, jump hosts and timings (`-vv`) or more.
+`KexAlgorithms`, `Ciphers`, `MACs` and `HostKeyAlgorithms` are used as written, including algorithms added for old equipment such as `+aes128-cbc`. An algorithm sshc does not have, such as `aes256-cbc` or `ssh-dss`, is left out and reported as a `notice` line. When no usable algorithm remains, sshc does not connect. The reason a setting is not applied, and the names of the algorithms sshc does not have, appear in the connection log when it shows keys, jump hosts and timings (`-vv`) or more.

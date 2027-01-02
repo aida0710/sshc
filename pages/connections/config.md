@@ -61,4 +61,4 @@ sshc info <alias> --json
 
 `BindAddress`や`Compression`など、sshcが適用しない設定は`notice`の行に表示します。
 
-`KexAlgorithms`、`Ciphers`、`MACs`は、古い機器のために`+aes128-cbc`のように書いた方式も使用します。sshcにない方式（`aes256-cbc`など）は使用せず、`notice`の行に表示します。使用できる方式が1つも残らないときは接続しません。適用しない理由と、sshcにない方式の名前は、［Settings］→［Sessions］の［接続のログ］を［鍵・経由ホスト・所要時間（-vv）］以上にすると、接続ログに表示されます。
+`KexAlgorithms`、`Ciphers`、`MACs`、`HostKeyAlgorithms`は、古い機器のために`+aes128-cbc`のように書いた方式も使用します。sshcにない方式（`aes256-cbc`、`ssh-dss`など）は使用せず、`notice`の行に表示します。使用できる方式が1つも残らないときは接続しません。適用しない理由と、sshcにない方式の名前は、［Settings］→［Sessions］の［接続のログ］を［鍵・経由ホスト・所要時間（-vv）］以上にすると、接続ログに表示されます。

@@ -35,6 +35,7 @@ const (
 	NoteEmptyFile              = "empty_file"
 	NoteNotRegularFile         = "not_regular_file"
 	NoteCommentNotPreserved    = "comment_not_preserved"
+	NoteUnsupportedKeyType     = "unsupported_key_type"
 )
 
 // 読めない理由のコード。
@@ -314,6 +315,9 @@ func classify(item *Item, contents []byte) {
 		if item.Fingerprint == "" {
 			item.Notes = append(item.Notes, NoteFingerprintUnavailable)
 		}
+		if item.Algorithm == AlgorithmDSA {
+			item.Notes = append(item.Notes, NoteUnsupportedKeyType)
+		}
 		return
 	}
 
@@ -343,7 +347,7 @@ func classify(item *Item, contents []byte) {
 			return
 		}
 	}
-	if _, _, _, _, _, err := ssh.ParseKnownHosts(line); err == nil {
+	if _, _, _, _, _, err := ssh.ParseKnownHosts(line); err == nil || isDSAKnownHostsLine(line) {
 		item.Kind = KindKnownHosts
 		return
 	}

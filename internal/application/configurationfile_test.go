@@ -95,6 +95,35 @@ func TestConfigExplorerRefusesFilesThatAreNotConfiguration(t *testing.T) {
 	}
 }
 
+// sshcが使用できない種類の鍵も、鍵のファイルなので、設定ファイルとして読み書きしない。
+func TestConfigExplorerRefusesAPrivateKeyOfATypeSshcCannotUse(t *testing.T) {
+	service, root := newFileOpsService(t)
+	const relative = "conf.d/deploy.conf"
+	key := string(pem.EncodeToMemory(&pem.Block{Type: "DSA PRIVATE KEY", Bytes: []byte("not a real key")}))
+	if err := os.WriteFile(filepath.Join(root, relative), []byte(key), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if contents, err := service.FileContents(relative); !errors.Is(err, ErrNotEditable) || contents.Contents != "" {
+		t.Errorf("FileContents = %d bytes, %v, want ErrNotEditable and nothing of the key", len(contents.Contents), err)
+	}
+	for _, request := range []EditRequest{
+		{Kind: EditFileRaw, Path: relative, Raw: "# created by sshc\n"},
+		{Kind: EditFileRename, Path: relative, DestinationPath: "conf.d/moved.conf"},
+		{Kind: EditFileDelete, Path: relative},
+	} {
+		if _, err := service.Preview(request); !errors.Is(err, ErrNotEditable) {
+			t.Errorf("Preview(%s) = %v, want ErrNotEditable", request.Kind, err)
+		}
+		if _, err := service.Save(request); !errors.Is(err, ErrNotEditable) {
+			t.Errorf("Save(%s) = %v, want ErrNotEditable", request.Kind, err)
+		}
+	}
+	if got := readWorkspace(t, root, relative); got != key {
+		t.Error("the private key was changed")
+	}
+}
+
 // Includeから届かない場所にも、新しい設定ファイルは作れて、そのまま開いて直せる。
 // Config Explorerは作ったファイルや、改名でIncludeから外れたファイルをその場で開く。
 func TestConfigExplorerStillEditsAConfigurationFileOutsideTheIncludeGraph(t *testing.T) {

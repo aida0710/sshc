@@ -1271,9 +1271,9 @@
   },
   {
     "name": "golang.org/x/crypto",
-    "version": "v0.56.0",
+    "version": "v0.62.0",
     "category": "Go",
-    "url": "https://pkg.go.dev/golang.org/x/crypto@v0.56.0",
+    "url": "https://pkg.go.dev/golang.org/x/crypto@v0.62.0",
     "license": "BSD",
     "notices": [
       {
@@ -1305,9 +1305,9 @@
   },
   {
     "name": "golang.org/x/mod",
-    "version": "v0.41.0",
+    "version": "v0.43.0",
     "category": "Go",
-    "url": "https://pkg.go.dev/golang.org/x/mod@v0.41.0",
+    "url": "https://pkg.go.dev/golang.org/x/mod@v0.43.0",
     "license": "BSD",
     "notices": [
       {
@@ -1322,9 +1322,9 @@
   },
   {
     "name": "golang.org/x/sync",
-    "version": "v0.23.0",
+    "version": "v0.25.0",
     "category": "Go",
-    "url": "https://pkg.go.dev/golang.org/x/sync@v0.23.0",
+    "url": "https://pkg.go.dev/golang.org/x/sync@v0.25.0",
     "license": "BSD",
     "notices": [
       {
@@ -1339,9 +1339,9 @@
   },
   {
     "name": "golang.org/x/sys",
-    "version": "v0.48.0",
+    "version": "v0.51.0",
     "category": "Go",
-    "url": "https://pkg.go.dev/golang.org/x/sys@v0.48.0",
+    "url": "https://pkg.go.dev/golang.org/x/sys@v0.51.0",
     "license": "BSD",
     "notices": [
       {
@@ -1356,9 +1356,9 @@
   },
   {
     "name": "golang.org/x/term",
-    "version": "v0.45.0",
+    "version": "v0.49.0",
     "category": "Go",
-    "url": "https://pkg.go.dev/golang.org/x/term@v0.45.0",
+    "url": "https://pkg.go.dev/golang.org/x/term@v0.49.0",
     "license": "BSD",
     "notices": [
       {
@@ -1373,9 +1373,9 @@
   },
   {
     "name": "golang.org/x/text",
-    "version": "v0.41.0",
+    "version": "v0.45.0",
     "category": "Go",
-    "url": "https://pkg.go.dev/golang.org/x/text@v0.41.0",
+    "url": "https://pkg.go.dev/golang.org/x/text@v0.45.0",
     "license": "BSD",
     "notices": [
       {

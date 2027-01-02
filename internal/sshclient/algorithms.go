@@ -12,13 +12,13 @@ import (
 )
 
 // TransportAlgorithms は、設定の KexAlgorithms・Ciphers・MACs から決めた、交渉で提示する方式である。
-// 空の並びは、書かれていないことを表し、x/crypto/ssh の既定の方式を提示する。
+// 空の並びは、書かれていないことを表し、x/crypto/ssh の既定の方式を既定の順で提示する。
 type TransportAlgorithms struct {
 	KeyExchanges []string
 	Ciphers      []string
 	MACs         []string
-	// Problem は、設定に従うと提示できる方式が残らない理由である。既定の方式で接続すると、ユーザーが
-	// 外した方式を使うことになるので、nil でなければ接続する前に断る。
+	// Problem は、設定（HostKeyAlgorithms を含む）に従うと提示できる方式が残らない理由である。既定の方式で
+	// 接続すると、ユーザーが外した方式を使うことになるので、nil でなければ接続する前に断る。
 	Problem error
 }
 
@@ -71,18 +71,10 @@ func transportAlgorithmsFrom(values effective.Values) (TransportAlgorithms, []No
 			continue
 		}
 		var missing []string
-		for _, algorithm := range algorithmListFrom(written, list.defaults) {
-			if slices.Contains(list.defaults, algorithm) || slices.Contains(list.implemented, algorithm) {
-				*list.offered = append(*list.offered, algorithm)
-			} else {
-				missing = append(missing, algorithm)
-			}
-		}
+		*list.offered, missing = splitByImplementation(
+			algorithmListFrom(written, list.defaults), slices.Concat(list.defaults, list.implemented))
 		if len(missing) > 0 {
-			notices = append(notices, Notice{
-				Keyword: strings.ToLower(list.setting),
-				Detail:  "sshc does not implement these algorithms, so it does not offer them: " + strings.Join(missing, ", "),
-			})
+			notices = append(notices, unimplementedNotice(list.setting, missing))
 		}
 		if len(*list.offered) > 0 || (list.setting == "MACs" && algorithms.limitToAuthenticatedCiphers(defaults.Ciphers)) {
 			continue
@@ -91,7 +83,59 @@ func transportAlgorithmsFrom(values effective.Values) (TransportAlgorithms, []No
 			algorithms.Problem = &NoUsableAlgorithmError{Setting: list.setting, Written: written}
 		}
 	}
-	return algorithms, append(notices, algorithms.separateCBCFromETM(values, defaults.MACs)...)
+	return algorithms, append(notices, algorithms.checkHostKeyAlgorithms(values)...)
+}
+
+// splitByImplementation は、listed を、implemented にある方式と無い方式に、順を保って分ける。
+func splitByImplementation(listed, implemented []string) (offered, missing []string) {
+	for _, algorithm := range listed {
+		if slices.Contains(implemented, algorithm) {
+			offered = append(offered, algorithm)
+		} else {
+			missing = append(missing, algorithm)
+		}
+	}
+	return offered, missing
+}
+
+func unimplementedNotice(setting string, missing []string) Notice {
+	return Notice{
+		Keyword: strings.ToLower(setting),
+		Detail:  "sshc does not implement these algorithms, so it does not offer them: " + strings.Join(missing, ", "),
+	}
+}
+
+// checkHostKeyAlgorithms は、設定の HostKeyAlgorithms のうち、sshc が実装していない方式を notice にする。1つも
+// 残らなければ、Problem に理由を入れる。
+//
+// x/crypto/ssh は、実装していない名前を黙って除き、1つも残らなければ、サーバーの最初の行を読む前に断る。接続して
+// から断らせると、SSH サーバーが応答しなかった失敗と見分けられない。
+func (algorithms *TransportAlgorithms) checkHostKeyAlgorithms(values effective.Values) []Notice {
+	const setting = "HostKeyAlgorithms"
+	written := strings.TrimSpace(values.First(setting))
+	if written == "" {
+		return nil
+	}
+	offered, missing := offerableHostKeyAlgorithms(hostKeyAlgorithmsFrom(values))
+	if len(offered) == 0 && algorithms.Problem == nil {
+		algorithms.Problem = &NoUsableAlgorithmError{Setting: setting, Written: written}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	return []Notice{unimplementedNotice(setting, missing)}
+}
+
+// securityKeyHostKeyAlgorithms は、x/crypto/ssh が実装しているのに、SupportedAlgorithms と InsecureAlgorithms の
+// どちらにも載せていないホスト鍵アルゴリズムである。
+var securityKeyHostKeyAlgorithms = []string{
+	ssh.KeyAlgoSKED25519, ssh.KeyAlgoSKECDSA256, ssh.CertAlgoSKED25519v01, ssh.CertAlgoSKECDSA256v01,
+}
+
+// offerableHostKeyAlgorithms は、listed を、sshc が提示できるホスト鍵アルゴリズムと、実装していない名前に分ける。
+func offerableHostKeyAlgorithms(listed []string) (offered, missing []string) {
+	return splitByImplementation(listed, slices.Concat(
+		ssh.SupportedAlgorithms().HostKeys, ssh.InsecureAlgorithms().HostKeys, securityKeyHostKeyAlgorithms))
 }
 
 // authenticatedCiphers は、暗号自身が改ざんを見つけるので、MAC を使わない暗号である。
@@ -108,42 +152,6 @@ func (algorithms *TransportAlgorithms) limitToAuthenticatedCiphers(defaultCipher
 		return !slices.Contains(authenticatedCiphers, cipher)
 	})
 	return len(algorithms.Ciphers) > 0
-}
-
-// separateCBCFromETM は、CBC の暗号と -etm の MAC の両方を提示しないように、片方を外す。
-//
-// x/crypto/ssh の CBC の暗号（cipher.go の cbcCipher）は、-etm の MAC が決まっても、パケットの長さを暗号化して
-// 送る。OpenSSH はその形を読めず、鍵交換のあとで切断する。CBC は書かれたときだけ提示するので、MAC の方を外す。
-// 設定が -etm の MAC しか許さないときは、CBC の暗号を外す。
-func (algorithms *TransportAlgorithms) separateCBCFromETM(values effective.Values, defaultMACs []string) []Notice {
-	isCBC := func(cipher string) bool { return strings.HasSuffix(cipher, "-cbc") }
-	isETM := func(mac string) bool { return strings.Contains(mac, "-etm@") }
-	if !slices.ContainsFunc(algorithms.Ciphers, isCBC) {
-		return nil
-	}
-	written := algorithms.MACs
-	if len(written) == 0 {
-		algorithms.MACs = slices.DeleteFunc(slices.Clone(defaultMACs), isETM)
-		return nil
-	}
-	if !slices.ContainsFunc(written, isETM) {
-		return nil
-	}
-	const reason = "sshc cannot use a CBC cipher together with an -etm MAC, so it does not offer these: "
-	if usable := slices.DeleteFunc(slices.Clone(written), isETM); len(usable) > 0 {
-		algorithms.MACs = usable
-		return []Notice{{Keyword: "macs", Detail: reason + namesMatching(written, isETM)}}
-	}
-	notice := Notice{Keyword: "ciphers", Detail: reason + namesMatching(algorithms.Ciphers, isCBC)}
-	algorithms.Ciphers = slices.DeleteFunc(slices.Clone(algorithms.Ciphers), isCBC)
-	if len(algorithms.Ciphers) == 0 && algorithms.Problem == nil {
-		algorithms.Problem = &NoUsableAlgorithmError{Setting: "Ciphers", Written: values.First("ciphers")}
-	}
-	return []Notice{notice}
-}
-
-func namesMatching(algorithms []string, matches func(string) bool) string {
-	return strings.Join(slices.DeleteFunc(slices.Clone(algorithms), func(name string) bool { return !matches(name) }), ", ")
 }
 
 // algorithmListFrom は、方式の並びを書くキーワードの値を読む。

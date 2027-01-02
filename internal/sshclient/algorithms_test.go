@@ -3,13 +3,14 @@ package sshclient_test
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
-	"slices"
 	"strings"
 	"testing"
 
 	"golang.org/x/crypto/ssh"
 
+	"sshc/internal/connectionlog"
 	"sshc/internal/sshclient"
 )
 
@@ -59,12 +60,35 @@ func TestAnAlgorithmWrittenInTheConfigurationReachesAServerThatHasNoOther(t *tes
 		{ssh.Algorithms{KeyExchanges: []string{"diffie-hellman-group1-sha1"}}, "kexalgorithms", "+diffie-hellman-group1-sha1"},
 		{ssh.Algorithms{Ciphers: []string{"aes128-cbc"}}, "ciphers", "+aes128-cbc"},
 		{ssh.Algorithms{Ciphers: []string{"3des-cbc"}}, "ciphers", "aes256-ctr,3des-cbc"},
+		{ssh.Algorithms{Ciphers: []string{"aes128-cbc"}, MACs: []string{"hmac-sha2-256-etm@openssh.com"}}, "ciphers", "+aes128-cbc"},
 		{ssh.Algorithms{Ciphers: []string{"aes128-ctr"}, MACs: []string{"hmac-sha1-96"}}, "macs", "^hmac-sha1-96"},
 	} {
 		server := newTestServer(t, serverOptions{Password: algorithmTestPassword, Algorithms: example.server})
 		if err := probeWithSettings(t, server, map[string]string{example.keyword: example.written}); err != nil {
 			t.Errorf("%s %s: %v", example.keyword, example.written, err)
 		}
+	}
+}
+
+// 256ビットの曲線より、384ビット以上の曲線を先に使う。持っていないサーバーへも、持っている方式で接続する。
+func TestWithoutKexAlgorithmsALargerCurveIsPreferredWhenTheServerHasOne(t *testing.T) {
+	for _, example := range []struct {
+		server     []string
+		negotiated string
+	}{
+		{[]string{"curve25519-sha256", "ecdh-sha2-nistp384"}, "ecdh-sha2-nistp384"},
+		{[]string{"curve25519-sha256"}, "curve25519-sha256"},
+	} {
+		server := newTestServer(t, serverOptions{
+			Password: algorithmTestPassword, Algorithms: ssh.Algorithms{KeyExchanges: example.server},
+		})
+		auth := sshclient.Auth{Password: func(sshclient.Target) (string, bool) { return algorithmTestPassword, true }}
+		process := openWithLog(t, dialerFor(t, server, auth), targetWith(server), connectionlog.Detailed)
+		output, err := io.ReadAll(process)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectLines(t, string(output)+process.Wait().Notice, "採用された鍵交換："+example.negotiated+"、")
 	}
 }
 
@@ -88,8 +112,12 @@ func TestAnAlgorithmSshcDoesNotHaveIsNamed(t *testing.T) {
 		"kexalgorithms": "sntrup761x25519-sha512,curve25519-sha256,curve25519-sha256@libssh.org",
 		"ciphers":       "+aes256-cbc,aes128-cbc",
 		"macs":          "hmac-sha2-256",
+		// x/crypto/ssh は、セキュリティキーのホスト鍵を実装しているが、一覧には載せていない。
+		"hostkeyalgorithms": "sk-ssh-ed25519@openssh.com,ssh-rsa,ssh-dss",
 	})
-	for keyword, missing := range map[string]string{"kexalgorithms": "sntrup761x25519-sha512", "ciphers": "aes256-cbc"} {
+	for keyword, missing := range map[string]string{
+		"kexalgorithms": "sntrup761x25519-sha512", "ciphers": "aes256-cbc", "hostkeyalgorithms": "ssh-dss",
+	} {
 		detail, noticed := noticeDetail(target, keyword)
 		if !noticed || !strings.HasSuffix(detail, ": "+missing) {
 			t.Errorf("the notice for %s = %q, want it to name only %s", keyword, detail, missing)
@@ -108,6 +136,8 @@ func TestAConfigurationThatLeavesNoAlgorithmIsRefusedBeforeConnecting(t *testing
 	}{
 		{map[string]string{"ciphers": "aes256-cbc"}, "Ciphersの設定「aes256-cbc」には、sshcで使用できる方式がありません。"},
 		{map[string]string{"kexalgorithms": "-*"}, "KexAlgorithmsの設定「-*」には、sshcで使用できる方式がありません。"},
+		{map[string]string{"hostkeyalgorithms": "ssh-dss"}, "HostKeyAlgorithmsの設定「ssh-dss」には、sshcで使用できる方式がありません。"},
+		{map[string]string{"hostkeyalgorithms": "-*"}, "HostKeyAlgorithmsの設定「-*」には、sshcで使用できる方式がありません。"},
 		{map[string]string{"ciphers": "aes256-ctr", "macs": "umac-64@openssh.com"}, "MACsの設定「umac-64@openssh.com」には、sshcで使用できる方式がありません。"},
 	} {
 		dialer := sshclient.Dialer{Dial: func(context.Context, string, string) (net.Conn, error) {
@@ -164,45 +194,5 @@ func TestSettingsThatAskForWhatSshcDoesAnywayAreNotReported(t *testing.T) {
 	})
 	if len(target.Notices) != 0 {
 		t.Errorf("notices = %#v, want none", target.Notices)
-	}
-}
-
-// x/crypto/ssh の CBC の暗号は、-etm の MAC と組み合わせると、OpenSSH と違う形のパケットを送る。サーバーは、
-// 提示した MAC のうち最初のものを選ぶので、両方を提示すると、CBC しか持たないサーバーへ接続できない。
-func TestACBCCipherIsNotOfferedTogetherWithAnETMMAC(t *testing.T) {
-	const etm = "hmac-sha2-256-etm@openssh.com"
-	for _, example := range []struct {
-		settings map[string]string
-		ciphers  []string
-		macs     []string
-		noticed  string
-	}{
-		{map[string]string{"ciphers": "aes128-cbc", "macs": etm + ",hmac-sha2-256"},
-			[]string{"aes128-cbc"}, []string{"hmac-sha2-256"}, "macs"},
-		{map[string]string{"ciphers": "aes128-ctr,aes128-cbc", "macs": etm},
-			[]string{"aes128-ctr"}, []string{etm}, "ciphers"},
-		{map[string]string{"ciphers": "aes128-ctr", "macs": etm},
-			[]string{"aes128-ctr"}, []string{etm}, ""},
-	} {
-		target := targetWithSettings(t, example.settings)
-		if !slices.Equal(target.Algorithms.Ciphers, example.ciphers) || !slices.Equal(target.Algorithms.MACs, example.macs) {
-			t.Errorf("%v: offered %v with %v, want %v with %v", example.settings,
-				target.Algorithms.Ciphers, target.Algorithms.MACs, example.ciphers, example.macs)
-		}
-		if len(target.Notices) > 1 || (len(target.Notices) == 1) != (example.noticed != "") {
-			t.Errorf("%v: notices = %#v, want one for %q", example.settings, target.Notices, example.noticed)
-		} else if _, found := noticeDetail(target, example.noticed); example.noticed != "" && !found {
-			t.Errorf("%v: notices = %#v, want one for %q", example.settings, target.Notices, example.noticed)
-		}
-	}
-
-	unwritten := targetWithSettings(t, map[string]string{"ciphers": "+aes128-cbc"})
-	if slices.ContainsFunc(unwritten.Algorithms.MACs, func(mac string) bool { return strings.Contains(mac, "-etm@") }) ||
-		len(unwritten.Algorithms.MACs) == 0 || len(unwritten.Notices) != 0 {
-		t.Errorf("+aes128-cbc: MACs = %v, notices = %#v", unwritten.Algorithms.MACs, unwritten.Notices)
-	}
-	onlyBroken := targetWithSettings(t, map[string]string{"ciphers": "aes128-cbc", "macs": etm})
-	if onlyBroken.Algorithms.Problem == nil {
-		t.Error("a CBC cipher with nothing but an ETM MAC was not refused")
 	}
 }
