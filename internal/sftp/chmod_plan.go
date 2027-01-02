@@ -166,7 +166,10 @@ func (p *ChmodPlan) inspectAncestors(ctx context.Context, candidate string) erro
 		if err != nil {
 			return err
 		}
-		if !metadataTypeKnown(info) || !info.IsDir() || info.Mode()&fs.ModeSymlink != 0 {
+		if info.Mode()&fs.ModeSymlink != 0 {
+			return ErrPathThroughLink
+		}
+		if !metadataTypeKnown(info) || !info.IsDir() {
 			return ErrNotDirectory
 		}
 		if previous, observed := p.observed[candidate]; observed {

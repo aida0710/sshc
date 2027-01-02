@@ -379,6 +379,8 @@ export const ja = {
     "この接続先の接続名は、sshcがSFTPの内部で使用する名前と同じため、ファイルを開けません。Connectionsで接続名を変更してください。",
   "sftp.problem.wrongType": "対象がファイルかフォルダかが、想定と異なります。",
   "sftp.problem.unsupportedEntry": "この種類の項目には、この操作を行えません。",
+  "sftp.problem.pathThroughLink":
+    "パスの途中にシンボリックリンクがあるため、この操作を行えません。リンク先のフォルダを実際のパスで開き直してから、もう一度実行してください。",
   "sftp.problem.compareLimit": "フォルダが大きすぎるため比較できません。",
   "sftp.problem.traversalLimit": "フォルダ内の項目が多すぎるため処理できません。",
   "sftp.problem.targetInsideSource":

@@ -322,6 +322,13 @@ Symlinks are listed as `name → target`, also in a pane showing the engine's di
 
 On the engine's disk, a link opens even when its target is an absolute path, but the link itself cannot be transferred with the engine.
 
+In a directory opened through a link (`/tmp` on macOS is one), these actions behave differently.
+
+| Action | What happens |
+| --- | --- |
+| **Content** search | Available. Results show the actual path behind the link |
+| Permission changes | Refused. Open the linked directory by its actual path to change them |
+
 When a selection includes kinds that cannot be transferred, such as links and devices, dragging it to another pane or downloading it transfers the rest and shows how many were left out, with their names.
 
 ### Creating and changing links
@@ -361,6 +368,7 @@ Cancelling either modal changes no permissions. Single-entry changes and applyin
 | Recursive walk | All selected trees share a 20,000-entry budget, with a depth limit of 32 |
 | Server | `lsetstat@openssh.com` version 1 for no-follow attribute changes. Unsupported servers refuse permission changes, including single-entry changes |
 | Symbolic links | Never followed or changed. A selection containing a link has no permissions action. Links found inside recursive folders are skipped and counted in the confirmation |
+| Links on the path | Permissions cannot be changed in a directory opened through a link. Open the linked directory by its actual path |
 | setuid, setgid and sticky | Cannot be specified. Folders keep the ones they have, and files lose them |
 | Local panes | Do not offer chmod |
 
@@ -404,6 +412,11 @@ It reads regular UTF-8 files only. These are skipped, and results explain unread
 - Otherwise you first choose the two tabs to compare.
 
 It compares metadata such as size, modification time, permissions, and type, and distinguishes entries that only one connection has (shown as its name followed by "only"), changed entries, and type-mismatched entries. When you compare two folders on the same host, the folder names are shown instead of the connection names.
+
+Comparing a local folder with a remote one differs in two ways.
+
+- Modification times are compared to the second, because SFTP times have no fraction of a second.
+- Permissions are not compared with a local folder on Windows, where only the read-only attribute is known. On Linux and macOS, a file that differs only in its permissions is still listed as changed.
 
 | Tabs compared | What you can do |
 | --- | --- |
