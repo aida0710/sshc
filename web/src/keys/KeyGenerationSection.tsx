@@ -56,7 +56,7 @@ export function KeyGenerationSection({
     private: GeneratedPrivateKeyHandoff;
     public: GeneratedPublicKeyHandoff;
   } | null>(null);
-  // 選ぶまでは、sshcエンジンが先頭に並べる種類（Ed25519）にする。
+  // 選ぶまでは、sshcエンジンが先頭に並べる種類にする。
   const selected = variants.find((variant) => variantValue(variant) === chosenVariant) ?? variants[0];
   const inProcess = selected === undefined || selected.inProcess;
   // 失敗は、押したボタンのすぐ上に出す。ページの上端に出すと、長いフォームでは画面の外になる。

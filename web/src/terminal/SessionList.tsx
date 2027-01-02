@@ -16,7 +16,8 @@ import { SessionRowActions } from "./SessionRowActions";
 import { SessionRowMenu, type SessionDragActions, type WorkspaceMoveTarget } from "./SessionRowMenu";
 import { useMouseDesktop } from "./mouseDesktop";
 import { SessionTitle } from "./SessionTitle";
-import { terminalDisplayTitle } from "./terminalPresentation";
+import { numberedTitle } from "./sessionNumbers";
+import { useNumberedDisplayTitle, useSessionNumberOf } from "./sessionNumbersContext";
 import { notificationText, type UnreadSessions } from "./terminalNotifications";
 import { useShiftKeyHeld } from "../ui/useShiftKeyHeld";
 import { rowMenuOpenedAt, type RowMenu } from "../ui/rowMenu";
@@ -104,6 +105,8 @@ export function SessionList({
   const t = useTranslate();
   const [menu, setMenu] = useState<RowMenu | null>(null);
   const sessionClosing = useSessionClosing();
+  const numberedDisplayTitle = useNumberedDisplayTitle();
+  const numberOf = useSessionNumberOf();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [renameProblem, setRenameProblem] = useState("");
@@ -222,7 +225,6 @@ export function SessionList({
           }}
         >
           {sessions.map((session, index) => {
-            const displayTitle = terminalDisplayTitle(session);
             const splitGroup = splitGroupBySession?.get(session.id);
             const unread = unreadBySession.has(session.id);
             const programStatus = rowProgramStatus(session, seenProgramStatus);
@@ -325,7 +327,7 @@ export function SessionList({
                         <input
                           autoFocus
                           onFocus={selectAllOnFocus}
-                          aria-label={t("terminal.renameLabel", { title: session.title })}
+                          aria-label={t("terminal.renameLabel", { title: numberedTitle(session.title, numberOf(session)) })}
                           {...(renameNote === "" ? {} : { "aria-describedby": renameNoteId })}
                           {...(renameProblem === "" ? {} : { "aria-invalid": true })}
                           value={draft}
@@ -353,7 +355,7 @@ export function SessionList({
                     <button
                       type="button"
                       data-touch-dense
-                      aria-label={displayTitle}
+                      aria-label={numberedDisplayTitle(session)}
                       aria-describedby={statusId}
                       aria-current={isSelected ? "true" : undefined}
                       onClick={() => onSelect(session.id)}

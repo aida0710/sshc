@@ -68,6 +68,18 @@ function programSession(index: number, options: { program: string; directory?: s
   };
 }
 
+// serveSessions は、sshc エンジンの一覧の代わりに sessions を答え、どのターミナルにもプロンプトだけを出す。
+async function serveSessions(page: Page, sessions: readonly ReturnType<typeof programSession>[]) {
+  await page.route("**/api/v1/terminal/sessions**", async (route) => {
+    if (new URL(route.request().url()).pathname.endsWith("/stream")) {
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ streamTicket: "program" }) });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ sessions, maxSessions: 50 }) });
+  });
+  await page.routeWebSocket("**/terminal/stream?**", (socket) => { socket.send(Buffer.from("$ ")); });
+}
+
 test("どのプログラムの行にも、名前の前に印が付き、コマンド検索の結果にも同じ印が出る", async ({ page, installation }) => {
   const sessions = [
     programSession(0, { program: "claude", title: "✳ API認証の修正", alias: "pelican" }),
@@ -79,14 +91,7 @@ test("どのプログラムの行にも、名前の前に印が付き、コマ�
     programSession(6, { program: "yt-dlp", directory: "~/media" }),
     programSession(7, { program: "bash", directory: "~" }),
   ];
-  await page.route("**/api/v1/terminal/sessions**", async (route) => {
-    if (new URL(route.request().url()).pathname.endsWith("/stream")) {
-      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ streamTicket: "program" }) });
-      return;
-    }
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ sessions, maxSessions: 50 }) });
-  });
-  await page.routeWebSocket("**/terminal/stream?**", (socket) => { socket.send(Buffer.from("$ ")); });
+  await serveSessions(page, sessions);
   await openApplication(page, installation);
 
   const rows = sessionRows(page);
@@ -106,4 +111,27 @@ test("どのプログラムの行にも、名前の前に印が付き、コマ�
   await page.keyboard.type("storefront");
   await expect(results.locator('[data-program="nvim"]')).toBeVisible();
   await shot(page, "palette");
+});
+
+test("名前が長くて行とヘッダーに入りきらなくても、名前を縮めて、同じ名前のセッションの番号を残す", async ({ page, installation }) => {
+  const directory = `~/code/${"storefront-checkout-components/".repeat(6)}src`;
+  const sessions = [programSession(0, { program: "bash", directory }), programSession(1, { program: "bash", directory })];
+  await serveSessions(page, sessions);
+  await openApplication(page, installation);
+
+  await expect(sessionRows(page)).toHaveCount(sessions.length);
+  const second = sessionRows(page).nth(1);
+  await second.getByRole("button", { name: `bash ${directory} 2`, exact: true }).click();
+  const header = page.getByRole("region", { name: `Terminal for bash ${directory} 2`, exact: true }).locator(".sshc-terminal-header");
+  for (const place of [second, header]) {
+    const number = place.locator("[data-session-number]");
+    await expect(number).toHaveText("2");
+    await expect(number).toBeInViewport({ ratio: 1 });
+    const name = place.getByText(`bash ${directory}`, { exact: true });
+    expect(await name.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    const [nameBox, numberBox, placeBox] = await Promise.all([name.boundingBox(), number.boundingBox(), place.boundingBox()]);
+    expect(numberBox!.x).toBeGreaterThanOrEqual(nameBox!.x + nameBox!.width);
+    expect(numberBox!.x + numberBox!.width).toBeLessThanOrEqual(placeBox!.x + placeBox!.width);
+  }
+  await expect(sessionRows(page).first().locator("[data-session-number]")).toHaveCount(0);
 });

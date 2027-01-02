@@ -127,6 +127,28 @@ func TestChmodPreflightRefusesTheEntireSelectionWhenAnyConfirmedTargetChanges(t 
 	}
 }
 
+func TestChmodThroughAFolderLinkIsRefusedBecauseOfTheLink(t *testing.T) {
+	remote := &permissionRemote{fakeRemote: remoteWith(map[string]node{
+		"/app": directory("app"), "/app/current": symlink("current", "releases/42"),
+		"/app/releases": directory("releases"), "/app/releases/42": directory("42"), "/app/releases/42/a": file("a", "alpha", 0o600),
+		// 代わりのサーバーの Lstat は途中のリンクをたどらないので、リンクの下にも同じファイルを置く。
+		"/app/current/a": file("a", "alpha", 0o600),
+	})}
+	service := permissionService(remote)
+	prepare := func(target string) (*sftp.ChmodPlan, error) {
+		return service.PrepareChmod(t.Context(), sftp.ChmodRequest{Alias: "edge", Entries: chmodSelection(t, service, []string{target}),
+			Options: sftp.ChmodOptions{FileMode: 0o644, DirectoryMode: 0o755}})
+	}
+	if _, err := prepare("/app/current/a"); !errors.Is(err, sftp.ErrPathThroughLink) {
+		t.Fatalf("plan through the link = %v, want %v", err, sftp.ErrPathThroughLink)
+	}
+	plan, err := prepare("/app/releases/42/a")
+	if err != nil {
+		t.Fatalf("plan at the real path = %v", err)
+	}
+	plan.Close()
+}
+
 func TestChmodPlanBindsEverySelectionRevisionAndOption(t *testing.T) {
 	remote := &permissionRemote{fakeRemote: remoteWith(map[string]node{
 		"/tree": directory("tree"), "/tree/a": file("a", "alpha", 0o600), "/z": file("z", "last", 0o600),

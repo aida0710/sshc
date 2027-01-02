@@ -6,6 +6,9 @@ import { clickAndAwait, expect, openSection, test, openApplication } from "./sup
 import { createGroups, groupList } from "./support/groups";
 import { openKeyCreation } from "./support/keys";
 
+// defaultKeyType は、種類を選ばずに作成した鍵の、公開鍵の行の先頭に書かれる種類である。
+const defaultKeyType = "ecdsa-sha2-nistp384";
+
 // rsaNumbers は、ssh-rsaの公開鍵（base64）から、法と指数を取り出す。どの欄も、4バイトの長さと、その長さの中身が並ぶ。
 function rsaNumbers(encoded: string): { n: string; e: string } {
   const blob = Buffer.from(encoded, "base64");
@@ -71,7 +74,7 @@ test("preloads a generated public key only on the requested server workflow", as
   await expect(page).toHaveURL(/\/install-key$/);
   const picker = page.getByLabel("Public key from ~/.ssh");
   await expect(picker.getByRole("option", { name: /^id_handoff_server\.pub/ })).toHaveJSProperty("selected", true);
-  await expect(page.getByLabel("Public key line")).toHaveValue(/ssh-ed25519 /);
+  await expect(page.getByLabel("Public key line")).toHaveValue(new RegExp(`^${defaultKeyType} `));
 
   // 渡された鍵は一度だけ使い、次に開いたときは ~/.ssh の最初の公開鍵を選ぶ。
   await openSection(page, "Keys");
@@ -106,7 +109,7 @@ test("lists generated keys and reveals one only after an explicit confirmation",
   const details = page.getByRole("complementary", { name: "Key details" });
   await expect(details).toContainText(process.platform === "win32" ? "0666" : "0600");
   await expect(details).toContainText("id_e2e.pub");
-  expect(await installation.read("id_e2e.pub")).toContain("ssh-ed25519 ");
+  expect(await installation.read("id_e2e.pub")).toContain(`${defaultKeyType} `);
 
   await expect(page.locator("body")).not.toContainText("BEGIN OPENSSH PRIVATE KEY");
 
@@ -227,7 +230,7 @@ test("renames a key and carries every directive that named it", async ({ page, i
   await page.getByLabel("Name", { exact: true }).fill("id_renamed");
   expect(await clickAndAwait(page, "Rename or move the key", { path: "/api/v1/keys/" })).toBe(200);
 
-  expect(await installation.read("id_renamed.pub")).toContain("ssh-ed25519 ");
+  expect(await installation.read("id_renamed.pub")).toContain(`${defaultKeyType} `);
   expect(await installation.read("conf.d/20-rename.conf")).toBe(
     "Host renamed\n\tIdentityFile ~/.ssh/id_renamed\n\tCertificateFile %d/.ssh/id_renamed.pub\n",
   );
@@ -262,7 +265,7 @@ test("refuses a rename whose destination is taken, and writes nothing", async ({
 
   await expect(page.getByRole("alert")).toContainText("already exists");
   expect(await installation.read("id_first")).toBe(before);
-  expect(await installation.read("id_second.pub")).toContain("ssh-ed25519 ");
+  expect(await installation.read("id_second.pub")).toContain(`${defaultKeyType} `);
 });
 
 test("says why the engine refused to change a key, and changes nothing", async ({ page, installation }) => {
@@ -387,8 +390,8 @@ test("moves several chosen keys into a folder at once", async ({ page, installat
   expect(await clickAndAwait(page, "Move", { path: "/api/v1/keys/" })).toBe(200);
 
   await expect(page.getByText("Moved 2.")).toBeVisible();
-  expect(await installation.read("keys/archive/id_bulk_a.pub")).toContain("ssh-ed25519 ");
-  expect(await installation.read("keys/archive/id_bulk_b.pub")).toContain("ssh-ed25519 ");
+  expect(await installation.read("keys/archive/id_bulk_a.pub")).toContain(`${defaultKeyType} `);
+  expect(await installation.read("keys/archive/id_bulk_b.pub")).toContain(`${defaultKeyType} `);
   expect(await installation.read("conf.d/30-bulk.conf")).toBe(
     "Host bulk\n\tIdentityFile ~/.ssh/keys/archive/id_bulk_a\n",
   );

@@ -9,6 +9,8 @@ The Keys screen shows private and public keys under `~/.ssh`, with fingerprints,
 
 Keys generated with a group selected are saved under `~/.ssh/keys/<group>/`; without a group they go directly under `~/.ssh`. Moving a key into a group relocates it the same way. When `IdentityFile` points to a missing path, the connection skips that key and tries the other keys and methods. If authentication fails, the terminal names the key that was not found.
 
+**Algorithm** sets the kind of key to generate. The default is `ECDSA 384` (the NIST P-384 curve), the same as `ssh-keygen` in OpenSSH 10.7. You can also choose Ed25519, RSA, or ECDSA in another size. If a server does not support this kind of key, choose one it does support.
+
 ### Turn a key folder into a group
 
 A folder you made yourself under `~/.ssh/keys/` also appears in the group list once it holds a key. Until it is a group, keys cannot be moved into it. **Make it a group** under the folder's name creates a group of the same name, and the folder becomes a destination for keys.
