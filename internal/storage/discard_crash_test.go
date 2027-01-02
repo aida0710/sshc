@@ -111,7 +111,7 @@ func (run discardCrashRun) checkRestart(t *testing.T, stopped interruption) {
 	t.Helper()
 	restarted := newCrashManager(stopped.workspace, run.mode, &crashBudget{limit: -1})
 	run.checkHalfDiscardedIsNotRecovered(t, restarted)
-	if err := restarted.FinishInterruptedDiscards(); err != nil {
+	if err := restarted.FinishInterruptedDiscards(allowEveryDiscard); err != nil {
 		t.Fatalf("%s: finishing the discard at the next start: %v", run, err)
 	}
 	remaining, err := restarted.Pending()
@@ -145,12 +145,12 @@ func (run discardCrashRun) checkStoppedFinish(t *testing.T, finishLimit int) boo
 	discarding := newCrashManager(stopped.workspace, run.mode, &crashBudget{limit: run.discardLimit})
 	runUntilStopped(func() { _, _ = discarding.Discard(stopped.pending.ID, allowEveryDiscard) })
 	finishing := newCrashManager(stopped.workspace, run.mode, &crashBudget{limit: finishLimit})
-	if !runUntilStopped(func() { _ = finishing.FinishInterruptedDiscards() }) {
+	if !runUntilStopped(func() { _ = finishing.FinishInterruptedDiscards(allowEveryDiscard) }) {
 		return false
 	}
 	restarted := newCrashManager(stopped.workspace, run.mode, &crashBudget{limit: -1})
 	run.checkHalfDiscardedIsNotRecovered(t, restarted)
-	if err := restarted.FinishInterruptedDiscards(); err != nil {
+	if err := restarted.FinishInterruptedDiscards(allowEveryDiscard); err != nil {
 		t.Fatalf("%s: finishing at the start after one that stopped at %d: %v", run, finishLimit, err)
 	}
 	run.checkDiscarded(t, stopped)

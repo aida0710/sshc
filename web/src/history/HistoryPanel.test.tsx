@@ -330,6 +330,30 @@ describe("HistoryPanel", () => {
     expect(states).toEqual(["configNeither before nor after", "conf.d/old.confDeleted", "keys/id_mirage → keys/work/id_mirageMoved", "conf.d/10-home.confAs changed"]);
   });
 
+  it("この画面の知らない状態は、不明と表示する", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.pendingRecovery).mockResolvedValue({
+      ...editedOutside,
+      files: [{ path: "config", action: "write", state: "changed" }, { path: "conf.d/10-home.conf", action: "write", state: "a state of a later release" }],
+    });
+    render(<HistoryPanel />);
+
+    await user.click(await screen.findByRole("button", { name: "Discard the record" }));
+    const states = within(await screen.findByRole("dialog")).getAllByRole("listitem").map((item) => item.textContent);
+    expect(states).toEqual(["configNeither before nor after", "conf.d/10-home.confUnknown"]);
+  });
+
+  it("読み込めないファイルがあるあいだは、権限の確認だけを案内し、破棄を出さない", async () => {
+    vi.mocked(configApi.pendingRecovery).mockResolvedValue({
+      ...editedOutside, canDiscard: false,
+      files: [{ path: "config", action: "write", state: "after" }, { path: "conf.d/10-home.conf", action: "write", state: "unreadable" }],
+    });
+    render(<HistoryPanel />);
+
+    expect(await screen.findByText(/^conf\.d\/10-home\.conf could not be read/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Discard the record" })).toBeNull();
+  });
+
   it("確認を開くまでに取り消せるようになっていたら、破棄の代わりに取り消しと完了を出す", async () => {
     const user = userEvent.setup();
     vi.mocked(configApi.pendingRecovery).mockResolvedValueOnce(editedOutside).mockResolvedValue(recoveryOf());
@@ -357,7 +381,7 @@ describe("HistoryPanel", () => {
     }] as never);
     await user.click(within(dialog).getByRole("button", { name: "Discard" }));
 
-    const notice = await screen.findByText(/could not check whether this temporary file was deleted/);
+    const notice = await screen.findByText(/could not find these temporary files/);
     expect(notice.closest("[role]")).toHaveTextContent("work/.sshc-20260805T115900.000-ffff-1a2b");
   });
 

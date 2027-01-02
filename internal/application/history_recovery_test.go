@@ -142,3 +142,98 @@ func TestAChangeThatWroteTheVaultIsNotDiscardedWhileTheVaultIsLocked(t *testing.
 		t.Fatalf("DiscardPending after unlocking = %v", err)
 	}
 }
+
+// removalRefusingFileSystem は、refused を消す操作だけを断る。破棄を途中で止めるために使う。
+type removalRefusingFileSystem struct {
+	storage.FileSystem
+	refused string
+}
+
+var errInjectedRemoval = errors.New("injected removal failure")
+
+func (f removalRefusingFileSystem) Remove(path string) error {
+	if path == f.refused {
+		return errInjectedRemoval
+	}
+	return f.FileSystem.Remove(path)
+}
+
+// stoppedDiscard は、変更 identifier の破棄が、控えの中の at を消す手前で止まったことである。at が空なら、控えのファイルは
+// 全部消え、フォルダだけが残る。
+type stoppedDiscard struct {
+	identifier string
+	at         string
+}
+
+func (stopped stoppedDiscard) leave(t *testing.T, harness connectionUpdateHarness) {
+	t.Helper()
+	refused := filepath.Join(harness.workspace.StateDir(), storage.BackupDirectoryName, stopped.identifier, filepath.FromSlash(stopped.at))
+	workspace, err := storage.NewWorkspace(removalRefusingFileSystem{FileSystem: storage.OSFileSystem{}, refused: refused}, harness.workspace.Home())
+	if err != nil {
+		t.Fatal(err)
+	}
+	allow := func([]string) error { return nil }
+	if _, err := storage.NewManager(workspace, time.Now, rand.Reader).Discard(stopped.identifier, allow); !errors.Is(err, errInjectedRemoval) {
+		t.Fatalf("Discard = %v, want it to stop at %q", err, stopped.at)
+	}
+}
+
+// 途中で止まった破棄でも、Vault の控えが残っているあいだは、続けるとそれを失う。ディスクの Vault を開けなければ断る。
+func TestAHalfDiscardedChangeIsNotContinuedWhileItsVaultBackupIsTheLastCopy(t *testing.T) {
+	harness := newConnectionUpdateHarness(t, "Host web\n  HostName web.example.com\n")
+	if err := setTestBoundPassword(harness, "web", "kept"); err != nil {
+		t.Fatal(err)
+	}
+	vaultPath := filepath.Join(harness.workspace.Root(), filepath.FromSlash(secret.WorkspacePath))
+	vault, err := os.ReadFile(vaultPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	identifier := leaveEditedVaultWrite(t, harness, vault)
+	stoppedDiscard{identifier: identifier, at: secret.WorkspacePath}.leave(t, harness)
+	if err := os.WriteFile(vaultPath, []byte("damaged"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	recovery, err := harness.service.PendingRecovery(identifier)
+	if err != nil || recovery.CanDiscard || recovery.Files[0].State != pendingFileUnopenable {
+		t.Errorf("recovery = %+v, %v; want the vault to be the reason the discard is not offered", recovery, err)
+	}
+	if err := harness.service.DiscardPending(identifier); !errors.Is(err, ErrStoredVaultUnopenable) {
+		t.Fatalf("DiscardPending = %v, want ErrStoredVaultUnopenable", err)
+	}
+	if got := testBoundPasswordFor(harness.secrets, "web"); got != "kept" {
+		t.Errorf("password after the refused discard = %q, want the vault in memory to stay open", got)
+	}
+
+	if err := os.WriteFile(vaultPath, vault, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := harness.service.DiscardPending(identifier); err != nil {
+		t.Fatalf("DiscardPending after the vault was put back = %v", err)
+	}
+	if err := setTestBoundPassword(harness, "web", "next"); err != nil {
+		t.Errorf("a vault save after the discard: %v", err)
+	}
+}
+
+// Vault の控えがもう無ければ、断っても戻らないので破棄を終える。ディスクの Vault を開けないなら、メモリの Vault が最後の
+// 写しなので、ディスクに合わせて閉じない。
+func TestFinishingADiscardKeepsTheVaultInMemoryWhenTheOneOnTheDiskDoesNotOpen(t *testing.T) {
+	harness := newConnectionUpdateHarness(t, "Host web\n  HostName web.example.com\n")
+	if err := setTestBoundPassword(harness, "web", "kept"); err != nil {
+		t.Fatal(err)
+	}
+	identifier := leaveEditedVaultWrite(t, harness, []byte("damaged"))
+	stoppedDiscard{identifier: identifier}.leave(t, harness)
+
+	if err := harness.service.DiscardPending(identifier); err != nil {
+		t.Fatalf("DiscardPending = %v", err)
+	}
+	if got := testBoundPasswordFor(harness.secrets, "web"); got != "kept" {
+		t.Errorf("password after the discard = %q, want the vault in memory to stay open", got)
+	}
+	if pending, err := harness.service.Pending(); err != nil || len(pending) != 0 {
+		t.Errorf("Pending = %+v, %v; want the discard to be finished", pending, err)
+	}
+}

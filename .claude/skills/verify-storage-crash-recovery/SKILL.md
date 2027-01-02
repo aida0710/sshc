@@ -26,7 +26,7 @@ description: sshcの~/.sshへの書き込みのトランザクション（intern
 make verify-storage-crash
 ```
 
-復旧の途中でもう一度止まる場合も含めた約5300の位置と、破棄の約6300の位置、破棄を終える起動がもう一度止まる約770の位置を確かめます（35秒ほど）。`make test`とCIは、復旧の途中では止めない約850の位置と、破棄の約320の位置（要求ごとに、書き終えたファイルがはじめて現れる中断の1か所だけ）、起動がもう一度止まる約80の位置（1つの要求だけ）を、Linux・Windows・macOSで流します。
+復旧の途中でもう一度止まる場合も含めた約5300の位置と、破棄の約6600の位置、破棄を終える起動がもう一度止まる約870の位置を確かめます（35秒ほど）。`make test`とCIは、復旧の途中では止めない約850の位置と、破棄の約360の位置（要求ごとに、書き終えたファイルがはじめて現れる中断の1か所だけ）、起動がもう一度止まる約80の位置（1つの要求だけ）を、Linux・Windows・macOSで流します。
 
 ## 確かめる範囲
 
@@ -42,9 +42,9 @@ make verify-storage-crash
 | ファイル | 関数 |
 |---|---|
 | `internal/storage/commit_run.go` | `begin`、`apply`、`makeDirectories`、`writeBackups`、`stageWrites`、`markStaged`、`finishDiscardingBackups`、`fail` |
-| `internal/storage/transaction.go` | `Commit`、`CommitAtomic`、`CommitAtomicDiscardBackups`、`validateAtomicRequest`、`validateDiscardBackupsRequest`、`commitStaged`、`finish`、`removeStagedTemps`、`removeLeftoverTemps`、`finishApplied`、`publishHistory` |
+| `internal/storage/transaction.go` | `Commit`、`CommitAtomic`、`CommitAtomicDiscardBackups`、`validateAtomicRequest`、`validateDiscardBackupsRequest`、`commitStaged`、`finish`、`removeStagedTemps`、`removeLeftoverTemps`、`leftoverTemps`、`finishApplied`、`publishHistory` |
 | `internal/storage/recovery.go` | `Pending`、`Complete`、`Rollback`、`rollbackRecord`、`rollbackEntry`、`restorePrevious`、`rollbackMakeDirectory`、`reconcileRecord`、`entryEvidence` |
-| `internal/storage/discard.go` | `Discard`、`FinishInterruptedDiscards`、`prepareDiscard`、`finishDiscard`、`removeDiscardedCopies`、`removeDiscardedTemps`、`noteDiscard` |
+| `internal/storage/discard.go` | `Discard`、`FinishInterruptedDiscards`、`checkDiscardReach`、`markForDiscard`、`finishDiscard`、`removeDiscardedCopies`、`removeDiscardedTemps`、`noteDiscard` |
 | `internal/storage/commit_builder.go` | `stage`、`stageDirectories`、`missingAncestors` |
 | `internal/storage/backup.go` | `discardRollbackBackups` |
 | `internal/storage/journal.go` | `validateLoadedJournalRecord` |

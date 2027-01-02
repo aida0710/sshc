@@ -24,20 +24,22 @@ If saving shows that an interrupted change is still pending, or the CLI says `an
 2. Compare the before and after of each file. Private keys and Vault files are listed without their contents.
 3. Choose **Roll back** to return every file to before, or **Complete** to bring every file to after.
 
-If one of the files was changed after the interruption, for example in an editor, the change can be neither rolled back nor completed. In that case, and when rolling back or completing fails with an internal engine error, **Discard the record** appears. If the screen says a file could not be read, check the owner and permissions of the file and its folder first: once it can be read, the change can often be rolled back or completed.
+If one of the files was changed after the interruption, for example in an editor, the change can be neither rolled back nor completed. In that case, and when rolling back or completing fails with an internal engine error, **Discard the record** appears.
 
 1. Press **Discard the record** and check the state each file is in now.
 2. Press **Discard**. Other changes can be saved again.
+
+If the screen says a file could not be read, check the owner and permissions of the file and its folder: once it can be read, the change can often be rolled back or completed. If you cannot change its permissions, give the file another name, and the record can be discarded.
 
 Before discarding a record:
 
 - The files stay as they are now. If the change covered several files, some may be from before it and others from after, so check their contents.
 - The backups from before the change and the contents that were still to be written are deleted. Discarding cannot be undone.
-- If a folder of the change was moved or replaced with a symbolic link after the interruption, a temporary file with the contents that were still to be written may remain in its new place. If a temporary file is named after discarding, look in the new folder and delete it if it is there. The name is also kept under **Interrupted change discarded** in **History**.
-- While the vault file does not open, a record that includes a change to the vault cannot be discarded, because the saved secrets might be lost. Put the vault file (`~/.ssh/sshc/secrets`) back, then check again.
+- If a folder of the change was moved or replaced with a symbolic link after the interruption, a temporary file with the contents that were still to be written may remain in its new place. If the screen names temporary files it could not find after discarding, look in the new folder and delete it if it is there. The name is also kept under **Interrupted change discarded** in **History**.
+- While the vault file does not open, a record that includes a change to the vault cannot be discarded, because the saved secrets might be lost. Put the vault file (`~/.ssh/sshc/secrets`) back, then check again. The vault backups in `~/.ssh/sshc/backups/` are encrypted once more, so a copy of one does not open in its place.
 - The record of a vault creation or a master password change cannot be discarded, because encrypted files might no longer open without it.
 
-If you go back to an earlier sshc release while discarding a record has stopped partway, startup may stop with `invalid transaction journal: unexpected pending status`. Start the newer release once more and the discard finishes.
+If you go back to an earlier sshc release while discarding a record has stopped partway, startup may stop with `invalid transaction journal: unexpected pending status`. Start the newer release once more and the discard finishes. If the change is still under **Interrupted transactions** in **History**, press **Discard the record** again.
 
 If startup stops with `was recorded by an sshc release before v0.24.0`, an interrupted change recorded by sshc before v0.24.0 is still in `~/.ssh/sshc/journal/`. This release can neither complete nor roll back that change.
 

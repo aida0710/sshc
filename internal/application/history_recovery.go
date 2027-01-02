@@ -36,11 +36,7 @@ func (s *Service) PendingRecovery(identifier string) (PendingRecoveryView, error
 	if err != nil {
 		return PendingRecoveryView{}, err
 	}
-	var vaultErr error
-	if !recovery.Discarding {
-		// 始めた破棄は、Vault を確かめ直さずに続けられる（storage.Manager.Discard）。
-		vaultErr = s.checkStoredVault(touchedBy(recovery.Targets))
-	}
+	vaultErr := s.checkStoredVault(recovery.DiscardLoses)
 	if errors.Is(vaultErr, secret.ErrLocked) {
 		return PendingRecoveryView{}, vaultErr
 	}
@@ -62,31 +58,19 @@ func (s *Service) PendingRecovery(identifier string) (PendingRecoveryView, error
 	return view, nil
 }
 
-func touchedBy(targets []storage.PendingTarget) []string {
-	paths := make([]string, 0, len(targets))
-	for _, target := range targets {
-		paths = append(paths, target.Path)
-		if target.Target != "" {
-			paths = append(paths, target.Target)
-		}
-	}
-	return paths
-}
-
-// checkStoredVault は、touched に Vault のファイルがあるとき、変更の控えを失っても Vault の中身を失わないことを確かめる。
-// Vault を組み込まないテストでは、確かめるものが無い。
-func (s *Service) checkStoredVault(touched []string) error {
+// checkStoredVault は、losing（破棄すると控えを失うパス）に Vault のファイルがあるとき、控えを失っても Vault の中身を
+// 失わないことを確かめる。Vault を組み込まないテストでは、確かめるものが無い。
+func (s *Service) checkStoredVault(losing []string) error {
 	if s.vault == nil {
 		return nil
 	}
-	return s.vault.CheckStoredVault(touched)
+	return s.vault.CheckStoredVault(losing)
 }
 
 // DiscardPending は、中断した変更 identifier の記録を破棄する。ファイルはいまの中身のまま残るので、外から書き換えた
 // 中身に、メモリの Vault と自動ロックの時間を合わせる。
 //
-// ディスクの Vault を開けないときは断る。破棄すると、変更の控えを消し、メモリの Vault もディスクに合わせて閉じるので、
-// 保存したシークレットがどこにも残らない。
+// Vault の控えを失うのに、ディスクの Vault を開けないときは断る。保存したシークレットが、その控えとメモリにしか無い。
 func (s *Service) DiscardPending(identifier string) error {
 	s.saveMutex.Lock()
 	defer s.saveMutex.Unlock()
@@ -95,6 +79,10 @@ func (s *Service) DiscardPending(identifier string) error {
 		return err
 	}
 	s.applyVaultAutoLock()
-	s.reloadVaultFromDisk(touched)
+	// 途中で止まった破棄の続きでは、Vault の控えがもう無く、ディスクの Vault を開けないまま終わることがある。メモリの Vault が
+	// 最後の写しなので、ディスクに合わせて閉じない。
+	if s.checkStoredVault(touched) == nil {
+		s.reloadVaultFromDisk(touched)
+	}
 	return nil
 }

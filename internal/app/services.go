@@ -78,11 +78,6 @@ func newEngineServices(dependencies Dependencies) (*engineServices, error) {
 		return nil, fmt.Errorf("workspace state: %w", err)
 	}
 	transactions := storage.NewManager(workspace, time.Now, dependencies.Random)
-	// 途中で止まった、中断した変更の破棄を終える。保留記録を読むほかの処理（履歴の片付け、Vault の自動の
-	// 復旧）より先に行う。終えられなくても起動は止めず、History からやり直せるようにする。
-	if err := transactions.FinishInterruptedDiscards(); err != nil && dependencies.Logger != nil {
-		dependencies.Logger.Error("finish discarding an interrupted change", "error", err)
-	}
 	// 保持の上限を超えた変更の履歴と控えを消す。変更が完了するたびにも消すが、長く
 	// 変更の無かったワークスペースで期間を過ぎたものは、ここで消す。消せなくても
 	// 起動は止めない。
@@ -119,6 +114,12 @@ func newEngineServices(dependencies Dependencies) (*engineServices, error) {
 	// 管理対象ファイルのひとつにすぎないので、ジャーナルはひとつで足りる。
 	vault := secret.NewService(workspace, transactions, time.Now)
 	configService.SetVault(vault)
+	// 途中で止まった、中断した変更の破棄を終える。Vault の自動の復旧（AutoUnlock）より先に行う。Vault の控えが残る破棄は、
+	// ロック中の今はディスクの Vault を開けるか確かめられず、断られて残る。終えられなくても起動は止めない。どちらも
+	// History から続けられる。
+	if err := transactions.FinishInterruptedDiscards(vault.CheckStoredVault); err != nil && dependencies.Logger != nil {
+		dependencies.Logger.Error("finish discarding an interrupted change", "error", err)
+	}
 	recentStore := recent.NewStore(workspace, time.Now)
 
 	// ProxyCommand と docker は、ログインシェルの PATH で起動する。launchd や

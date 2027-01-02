@@ -34,12 +34,13 @@ type PendingTarget struct {
 type PendingRecovery struct {
 	CanComplete bool
 	CanRollback bool
-	// CanDiscard は、記録を破棄できること（Discard）。破棄できない種類の変更と、対象のフォルダを読めないあいだは
-	// false になる。
+	// CanDiscard は、記録を破棄できること（Discard）。破棄できない種類の変更では false になる。読めない対象があるあいだも、
+	// 権限を戻せば取り消すか完了できることがあるので false にする。途中で止まった破棄は、もうどちらもできないので、読めない
+	// 対象があっても続けられる。
 	CanDiscard bool
-	// Discarding は、破棄が途中で止まっていること（Pending.Discarding）。
-	Discarding bool
-	Targets    []PendingTarget
+	// DiscardLoses は、破棄すると、変更前の控えを失う対象のパス（Discard が allow に渡すもの）。
+	DiscardLoses []string
+	Targets      []PendingTarget
 }
 
 // PendingRecovery は、中断した変更 identifier のできる片付け方と、対象ごとのいまの状態を読む。
@@ -59,16 +60,26 @@ func (m *Manager) PendingRecovery(identifier string) (PendingRecovery, error) {
 	}
 	item := m.pendingItem(record)
 	recovery := PendingRecovery{
-		CanComplete: item.CanComplete, CanRollback: item.CanRollback, CanDiscard: record.discardable() && m.checkTargetFoldersReadable(record) == nil,
-		Discarding: item.Discarding, Targets: make([]PendingTarget, 0, len(record.Entries)),
+		CanComplete: item.CanComplete, CanRollback: item.CanRollback, CanDiscard: record.discardable() && m.canReadDiscarded(record),
+		DiscardLoses: m.discardLoses(record), Targets: make([]PendingTarget, 0, len(record.Entries)),
 	}
 	for _, entry := range record.Entries {
+		state, _ := m.targetState(entry)
 		recovery.Targets = append(recovery.Targets, PendingTarget{
-			Path: entry.Path, Target: entry.Target, Action: entry.Action, State: m.targetState(entry),
+			Path: entry.Path, Target: entry.Target, Action: entry.Action, State: state,
 		})
 	}
 	m.markReverted(record, recovery.Targets)
 	return recovery, nil
+}
+
+// canReadDiscarded は、破棄が読むもの（始める前は対象のファイル、いつも一時ファイルのあるフォルダ）を読めるかを返す。
+func (m *Manager) canReadDiscarded(record journalRecord) bool {
+	if record.Status != statusDiscarding && m.checkTargetsReadable(record) != nil {
+		return false
+	}
+	_, err := m.leftoverTemps(m.reachablePart(record))
+	return err == nil
 }
 
 // markReverted は、変更後になった最後の対象より前にある、変更前の対象を TargetReverted にする。変更前と変更後が同じ
@@ -88,52 +99,52 @@ func (m *Manager) markReverted(record journalRecord, targets []PendingTarget) {
 	}
 }
 
-// targetState は、エントリひとつの対象が、いまどの状態にあるかを返す。
-func (m *Manager) targetState(entry journalEntry) TargetState {
+// targetState は、エントリひとつの対象が、いまどの状態にあるかを返す。TargetUnreadable のときだけ、読めなかった理由も返す。
+func (m *Manager) targetState(entry journalEntry) (TargetState, error) {
 	evidence, err := m.entryEvidence(entry)
 	if err != nil {
 		return stateOfUnmatchedTarget(err)
 	}
 	switch evidence {
 	case evidenceApplied:
-		return TargetAfter
+		return TargetAfter, nil
 	case evidenceUnapplied:
-		return TargetBefore
+		return TargetBefore, nil
 	}
 	return m.stateOfSameTarget(entry)
 }
 
 // stateOfSameTarget は、変更前と変更後が同じ姿のエントリ（evidenceNone）の対象を見る。entryEvidence は、証拠に
 // ならない対象を読まずに返すので、外から書き換えられたかどうかはここで初めて分かる。
-func (m *Manager) stateOfSameTarget(entry journalEntry) TargetState {
+func (m *Manager) stateOfSameTarget(entry journalEntry) (TargetState, error) {
 	if entry.Action == actionMakeDir {
 		present, err := m.directoryPresent(entry.Path)
 		if err != nil {
 			return stateOfUnmatchedTarget(err)
 		}
 		if !present {
-			return TargetChanged
+			return TargetChanged, nil
 		}
-		return TargetBefore
+		return TargetBefore, nil
 	}
 	digest, exists, err := m.targetDigest(entry.Path)
 	if err != nil {
 		return stateOfUnmatchedTarget(err)
 	}
 	if !exists || digest != entry.Digest {
-		return TargetChanged
+		return TargetChanged, nil
 	}
-	return TargetBefore
+	return TargetBefore, nil
 }
 
 // stateOfUnmatchedTarget は、対象を記録と照らせなかった理由 err から、対象が別のものに変わったのか、読めないだけ
 // なのかを分ける。シンボリックリンク、フォルダ、上限を超えるファイルは、sshc が書いたファイルではない。ENOTDIR は、
 // 途中のフォルダの場所にファイルがあるとき。
-func stateOfUnmatchedTarget(err error) TargetState {
+func stateOfUnmatchedTarget(err error) (TargetState, error) {
 	for _, replaced := range []error{ErrRecoveryStateUnknown, ErrSymlinkPath, ErrNotRegularFile, ErrFileTooLarge, syscall.ENOTDIR} {
 		if errors.Is(err, replaced) {
-			return TargetChanged
+			return TargetChanged, nil
 		}
 	}
-	return TargetUnreadable
+	return TargetUnreadable, err
 }

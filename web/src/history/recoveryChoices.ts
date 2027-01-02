@@ -47,9 +47,10 @@ export function recoveryChoices({ transaction, recovery }: InterruptedChange, fa
 // stuckReason は、直せば片付けられる理由を、破棄につながる理由より先に選ぶ。
 function stuckReason(transaction: PendingTransaction, recovery: PendingRecovery): StuckReason {
   const filesIn = (...states: string[]) => recovery.files.filter((file) => states.includes(file.state));
+  // 途中で止まった破棄は、もう取り消しも完了もできない。続けられるなら、ほかの理由を直しても変わらない。
+  if (transaction.status === discardingStatus && recovery.canDiscard) return { message: "history.stuck.discardStopped", files: [] };
   const unreadable = filesIn("unreadable");
   if (unreadable.length > 0) return { message: "history.stuck.unreadable", files: unreadable };
-  if (transaction.status === discardingStatus) return { message: "history.stuck.discardStopped", files: [] };
   if (filesIn("unopenable").length > 0) return { message: "history.stuck.vaultUnopenable", files: [] };
   if (!recovery.canDiscard) return { message: "history.stuck.undiscardable", files: [] };
   const changed = filesIn("changed", "reverted");

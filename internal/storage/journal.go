@@ -485,15 +485,20 @@ func (m *Manager) validateLoadedBackup(record journalRecord, entry journalEntry,
 		}
 		return invalidJournal("required backup path is missing")
 	}
-	relative, ok := nativepath.RelativeBelow(m.workspace.Root(), entry.Path)
+	expected, ok := m.backupPathOf(record.ID, entry.Path)
 	if !ok {
 		return invalidJournal("backup target is invalid")
 	}
-	expected := filepath.Join(m.workspace.StateDir(), backupDirectoryName, record.ID, relative)
 	if !sameJournalPath(entry.Backup, expected) {
 		return invalidJournal("backup path does not match its entry")
 	}
 	return nil
+}
+
+// backupPathOf は、変更 identifier が対象 target の変更前の中身を控える場所を返す。target がワークスペースの外なら false。
+func (m *Manager) backupPathOf(identifier, target string) (string, bool) {
+	relative, ok := nativepath.RelativeBelow(m.workspace.Root(), target)
+	return filepath.Join(m.backupsDirectory(), identifier, relative), ok
 }
 
 func (m *Manager) validLoadedWorkspacePath(path string) bool {

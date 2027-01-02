@@ -2665,7 +2665,7 @@ export const en = {
   "history.discard.moved": "{from} → {to}",
   "history.discard.confirm": "Discard",
   "history.discard.cancel": "Cancel",
-  "history.discard.leftovers": "A folder was moved or replaced, so sshc could not check whether this temporary file was deleted. It may hold the contents that were still to be written: look in the folder's new place and delete it if it is there.",
+  "history.discard.leftovers": "sshc could not find these temporary files, so it cannot tell whether they were deleted. If a folder of the change was moved or replaced after the interruption, the contents that were still to be written may remain in its new place: delete them if they are there.",
   "history.discard.done": "The record of the interrupted change was discarded.",
   "history.change.heading": "What the interrupted change writes: {operation}",
   "history.change.summary": "Started {startedAt} · {committed} of {total} files written",

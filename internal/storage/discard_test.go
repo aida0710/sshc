@@ -296,15 +296,68 @@ func TestADiscardThatFailsAfterRemovingABackupCanBeRepeated(t *testing.T) {
 	}
 
 	workspace.fileSystem = OSFileSystem{}
-	// 確かめは、始めた破棄を続けるときには尋ねない。控えの一部はもう無く、断っても取り消しはできない。
-	refuse := func([]string) error { return errors.New("the discard was confirmed already") }
-	if _, err := manager.Discard(identifier, refuse); err != nil {
+	if _, err := manager.Discard(identifier, allowEveryDiscard); err != nil {
 		t.Fatalf("the second Discard = %v", err)
 	}
 	if pending, err := manager.Pending(); err != nil || len(pending) != 0 {
 		t.Fatalf("Pending after the second discard = %#v, %v", pending, err)
 	}
 	assertFileContents(t, config, "edited by hand\n")
+}
+
+// halfDiscarded は、config の控えを消し、鍵の控えを消せずに止まった破棄を残す。鍵の控えのパスも返す。
+func halfDiscarded(t *testing.T, workspace *Workspace) (identifier, key, backup string) {
+	t.Helper()
+	identifier, _, key = interruptedThenEdited(t, workspace)
+	backup = filepath.Join(workspace.StateDir(), backupDirectoryName, identifier, "id_mirage")
+	refused := errors.New("injected removal failure")
+	workspace.fileSystem = refusingRemovalOf(backup, refused)
+	if _, err := restartedManager(t, workspace).Discard(identifier, allowEveryDiscard); !errors.Is(err, refused) {
+		t.Fatalf("Discard = %v, want the removal failure", err)
+	}
+	workspace.fileSystem = OSFileSystem{}
+	return identifier, key, backup
+}
+
+// 途中で止まった破棄の続きも、まだ残っている控えを失う。最初の破棄と同じく、失ってよいかを呼び出し側に尋ねる。もう無い
+// 控えは、断っても戻らないので尋ねない。
+func TestContinuingADiscardAsksAboutTheBackupsThatRemain(t *testing.T) {
+	workspace := newTestWorkspace(t)
+	identifier, key, backup := halfDiscarded(t, workspace)
+	manager := restartedManager(t, workspace)
+	recovery, err := manager.PendingRecovery(identifier)
+	if err != nil || !slices.Equal(recovery.DiscardLoses, []string{key}) {
+		t.Errorf("PendingRecovery = %#v, %v; want it to say that only the backup of the key would be lost", recovery, err)
+	}
+	refused := errors.New("the caller refuses")
+	var asked []string
+	if _, err := manager.Discard(identifier, func(losing []string) error { asked = losing; return refused }); !errors.Is(err, refused) {
+		t.Fatalf("Discard = %v, want the refusal of the caller", err)
+	}
+	if !slices.Equal(asked, []string{key}) {
+		t.Errorf("the caller was asked about %v, want %s", asked, key)
+	}
+	assertFileContents(t, backup, discardedPrivateKeyBefore)
+	if _, err := manager.Discard(identifier, allowEveryDiscard); err != nil {
+		t.Fatalf("the allowed Discard = %v", err)
+	}
+}
+
+// 起動時の片付けは、失ってよいと確かめられない控えの残る破棄を飛ばす。起動は失敗にせず、あとで History から続けられる。
+func TestTheStartLeavesADiscardWhoseBackupMayNotBeLost(t *testing.T) {
+	workspace := newTestWorkspace(t)
+	identifier, _, backup := halfDiscarded(t, workspace)
+	manager := restartedManager(t, workspace)
+	if err := manager.FinishInterruptedDiscards(func([]string) error { return errors.New("the caller cannot tell yet") }); err != nil {
+		t.Fatalf("FinishInterruptedDiscards = %v, want the record to be left without a failure", err)
+	}
+	assertFileContents(t, backup, discardedPrivateKeyBefore)
+	if pending, err := manager.Pending(); err != nil || len(pending) != 1 || !pending[0].Discarding {
+		t.Fatalf("Pending = %#v, %v; want the discard left to be continued", pending, err)
+	}
+	if _, err := manager.Discard(identifier, allowEveryDiscard); err != nil {
+		t.Fatalf("Discard after the start = %v", err)
+	}
 }
 
 // 呼び出し側の確かめが断ったら、何も消さず、記録も変えない。
@@ -407,6 +460,66 @@ func TestDiscardingNamesAStagedFileItCouldNotReach(t *testing.T) {
 	}
 }
 
+// フォルダを移動したあとに同じ名前のフォルダを作り直すと、フォルダはあるのに、中の一時ファイルは移動先にある。
+func TestDiscardingNamesAStagedFileWhoseFolderWasMovedAndMadeAgain(t *testing.T) {
+	for name, previous := range map[string]string{"replaced key": discardedPrivateKeyBefore, "new key": ""} {
+		t.Run(name, func(t *testing.T) {
+			workspace := newTestWorkspace(t)
+			config := writeWorkspaceFile(t, workspace, "config", "Host before\n", 0o600)
+			folder := filepath.Join(workspace.Root(), "work")
+			if err := os.Mkdir(folder, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			key := Change{Path: filepath.Join(folder, "id_mirage"), Contents: []byte(discardedPrivateKeyAfter)}
+			if previous != "" {
+				writeWorkspaceFile(t, workspace, filepath.Join("work", "id_mirage"), previous, 0o600)
+				key.Precondition = existing(previous)
+			}
+			identifier := commitWithStaleJournal(t, workspace, 0x36, Request{Operation: "connection.update", Changes: []Change{
+				{Path: config, Contents: []byte("Host after\n"), Precondition: existing("Host before\n")}, key,
+			}})
+			staged := filesContaining(t, workspace, discardedPrivateKeyAfter)
+			if err := errors.Join(os.Rename(folder, folder+"2"), os.Mkdir(folder, 0o700)); err != nil {
+				t.Fatal(err)
+			}
+
+			manager := restartedManager(t, workspace)
+			if _, err := manager.Discard(identifier, allowEveryDiscard); err != nil {
+				t.Fatalf("Discard = %v", err)
+			}
+			history, err := manager.History()
+			if err != nil || len(history) != 1 {
+				t.Fatalf("History = %#v, %v", history, err)
+			}
+			if want := []string{config, key.Path, staged[0]}; !slices.Equal(history[0].Paths, want) {
+				t.Errorf("the discard noted %v, want %v", history[0].Paths, want)
+			}
+		})
+	}
+}
+
+// 取り消しは、一時ファイルを先に消してから控えを書き戻す。書き戻せずに失敗したあとの破棄で、もう消した一時ファイルを、
+// 見つからないものとして知らせない。
+func TestDiscardingAfterAFailedRollbackDoesNotNameTheStagedFilesItRemoved(t *testing.T) {
+	workspace := newTestWorkspace(t)
+	identifier, folder, _ := interruptedInFolder(t, workspace)
+	config := filepath.Join(workspace.Root(), "config")
+	if err := os.Remove(filepath.Join(workspace.StateDir(), backupDirectoryName, identifier, "config")); err != nil {
+		t.Fatal(err)
+	}
+	manager := restartedManager(t, workspace)
+	if err := manager.Rollback(identifier); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("Rollback = %v, want it to fail without the backup", err)
+	}
+	if _, err := manager.Discard(identifier, allowEveryDiscard); err != nil {
+		t.Fatalf("Discard = %v", err)
+	}
+	history, err := manager.History()
+	if want := []string{config, filepath.Join(folder, "id_mirage")}; err != nil || len(history) != 1 || !slices.Equal(history[0].Paths, want) {
+		t.Fatalf("History = %#v, %v; want only %v", history, err, want)
+	}
+}
+
 // ステージの途中で止まった記録は、一時ファイルの名前を持たない。移動されたフォルダには、名前の始まりを残す。
 func TestDiscardingNamesTheStartOfAStagedFileTheRecordDoesNotKnow(t *testing.T) {
 	workspace := newTestWorkspace(t)
@@ -491,7 +604,7 @@ func TestARecordThatCannotBeDiscardedIsRefusedWhenItIsMarkedAsDiscarding(t *test
 	if err := manager.writeRecord(path, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := manager.FinishInterruptedDiscards(); !errors.Is(err, ErrInvalidJournal) {
+	if err := manager.FinishInterruptedDiscards(allowEveryDiscard); !errors.Is(err, ErrInvalidJournal) {
 		t.Fatalf("FinishInterruptedDiscards = %v, want ErrInvalidJournal", err)
 	}
 	if kept := filesContaining(t, workspace, "Host before\n"); len(kept) != 1 {

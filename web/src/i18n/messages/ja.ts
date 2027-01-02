@@ -2662,7 +2662,7 @@ export const ja = {
   "history.discard.moved": "{from} → {to}",
   "history.discard.confirm": "破棄する",
   "history.discard.cancel": "キャンセル",
-  "history.discard.leftovers": "フォルダが移動されたか置き換えられたため、次の一時ファイルを削除できたか確認できませんでした。書き込む予定だった内容が残っていることがあるので、移動先のフォルダを確認し、残っている場合は削除してください。",
+  "history.discard.leftovers": "次の一時ファイルが見つからず、削除できたか確認できませんでした。中断したあとに対象のフォルダを移動したか置き換えた場合は、書き込む予定だった内容が移動先に残っていることがあります。残っている場合は削除してください。",
   "history.discard.done": "中断した変更の記録を破棄しました。",
   "history.change.heading": "中断した変更の内容：{operation}",
   "history.change.summary": "{startedAt}に開始・{total}件のうち{committed}件を書き込み済み",

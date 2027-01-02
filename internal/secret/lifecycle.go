@@ -639,11 +639,11 @@ func (s *Service) ReloadAfterRecovery(paths []string) error {
 	return s.Reload()
 }
 
-// CheckStoredVault は、touched に vault のファイルがあれば、ディスクの vault を、いま使っている鍵で開けることを確かめる。
-// 中断した変更の控えを捨てる前に使う。ディスクの vault が壊れていると、シークレットは、この実行のメモリと、その変更の
+// CheckStoredVault は、losing に vault のファイルがあれば、ディスクの vault を、いま使っている鍵で開けることを確かめる。
+// 中断した変更の控えを捨てる前に使い、losing には控えを失うファイルを渡す。ディスクの vault が壊れていると、シークレットは、この実行のメモリと、その変更の
 // 控えにしか無い。ロック中は確かめられないので ErrLocked を返す。
-func (s *Service) CheckStoredVault(touched []string) error {
-	if !slices.Contains(touched, s.path()) {
+func (s *Service) CheckStoredVault(losing []string) error {
+	if !slices.Contains(losing, s.path()) {
 		return nil
 	}
 	s.mutex.Lock()

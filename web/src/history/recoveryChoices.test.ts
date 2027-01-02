@@ -39,6 +39,15 @@ describe("recoveryChoices", () => {
     expect(choices.discard).toBe(false);
   });
 
+  it("途中で止まった破棄でも、Vaultのファイルを開けなくて続けられないときは、その理由を挙げる", () => {
+    const recovery = stuckRecovery(["unopenable", "before"], { canDiscard: false });
+    expect(reasonFor(recovery, "discarding")?.message).toBe("history.stuck.vaultUnopenable");
+  });
+
+  it("途中で止まった破棄は、読み込めないファイルがあっても、続けられることを先に挙げる", () => {
+    expect(reasonFor(stuckRecovery(["unreadable", "after"]), "discarding")?.message).toBe("history.stuck.discardStopped");
+  });
+
   it("知らない状態が返っても、理由を出せる", () => {
     expect(reasonFor(stuckRecovery(["a state of a later release", "after"]))).toEqual({ message: "history.stuck.other", files: [] });
   });

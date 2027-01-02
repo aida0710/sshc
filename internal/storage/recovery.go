@@ -183,7 +183,13 @@ func (m *Manager) rollback(identifier string) ([]string, error) {
 	if record.Status == statusApplied || record.Status == statusDiscarding {
 		return nil, ErrCannotRollback
 	}
-	return record.touchedPaths(), m.rollbackRecord(record, journalPath)
+	rollbackErr := m.rollbackRecord(record, journalPath)
+	if rollbackErr != nil && record.Status == statusStaged {
+		// 一時ファイルは、控えを書き戻す前に消してある。消した名前を記録に残すと、あとの破棄が、見つからない一時ファイル
+		// として知らせてしまう。書けなくても、前の記録のままやり直せる。
+		_ = m.writeRecord(journalPath, *record)
+	}
+	return record.touchedPaths(), rollbackErr
 }
 
 // rollbackRecord は CommitAtomic でも使用する。その場合は、対象の rename 後に
