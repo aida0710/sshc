@@ -1592,6 +1592,11 @@ select:not([multiple]):not([size]) {
 :root:has([data-save-bar]) {
   --notice-stack-lift: 4.5rem;
 }
+/* 試作の案A。引き出したナビゲーションの上に積む知らせを、ナビゲーションの下の端のリモートセッションの欄の上まで上げる。
+   4.25rem は、欄の高さ（44px）と下の余白（12px）に、間（12px）を足したもの。 */
+[data-notice-stack-bottom="above-navigation-foot"] {
+  bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+}
 /* サイドバーの状態ごとの並び（terminal/SessionActivityList.tsx）。行とまとまりの見出しは、高さと不透明度で出入りし、
    ほかのまとまりへ移ると前の位置から滑る（ui/FlipMoves.tsx が translate をずらしてから戻す）。出るのは止まり際を
    ゆっくりにし（0.32秒）、消えるのは短くする（0.2秒）。高さは grid の行を 0fr と 1fr のあいだで動かし、中身は

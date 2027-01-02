@@ -92,7 +92,8 @@ export function FloatNotice({ tone = "neutral", waiting = false, role, marker, v
 const frameShape = "sshc-float-notice relative flex min-h-9 max-w-[min(28rem,100%)] items-center gap-2 overflow-hidden rounded-md border bg-toolbar/95 px-3 py-0.5 text-xs text-ink shadow-float backdrop-blur mobile-layout:min-h-12.5";
 
 // textRoom は、ボタンを文の右に置いたままにする、文の幅の下限（10rem）である。これより短い文は、その長さで足りる。
-const textRoom = "max-w-max flex-[1_1_10rem]";
+// 幅の狭い積む場所（ナビゲーションの中）は、--notice-text-room で下限を下げる。
+const textRoom = "max-w-max flex-[1_1_var(--notice-text-room,10rem)]";
 
 // textWrap は、文の折り返し方である。日本語は文節の間で折り、最後の行に1文字だけを残さない。対応していないブラウザでは、
 // ふつうに折り返す。長いファイル名やアドレスは、枠からはみ出さないように途中でも折る。

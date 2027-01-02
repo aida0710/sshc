@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 import { isDetailsSummary } from "./detailsSummary";
 import { isElementVisible } from "./elementVisibility";
 import { isImeComposing } from "./imeComposition";
+import { noticePosition } from "./noticePositionPrototype";
 import { focusRaisesKeyboard } from "./softKeyboard";
 import { notifyAndroidBackClosersChanged } from "./androidBackClosers";
 
@@ -100,6 +101,9 @@ function handlePressOutside(event: PointerEvent) {
   pressedOutside = null;
   const layer = topLayer();
   if (layer === undefined || !layer.closeOnOutside || !layer.dismissible() || !isOutside(layer, event.target)) return;
+  // 試作の案A。ナビゲーションの外に積んだ知らせを押すと、押した瞬間にナビゲーションが閉じて知らせが上へ移り、
+  // ［取り消す］も×も押したことにならない。
+  if (noticePosition === "bottom" && insideNoticeStack(event.target)) return;
   if (layer.outsideDismissal === "press") layer.dismiss("outside");
   else if (!insideNoticeStack(event.target)) pressedOutside = layer;
 }

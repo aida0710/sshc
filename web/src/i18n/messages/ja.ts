@@ -1401,6 +1401,8 @@ export const ja = {
   "terminal.closeFailed": "セッションを閉じられませんでした。",
   "terminal.closedNotice": "「{title}」を閉じました",
   "terminal.closedAllNotice": "{count}件のセッションを閉じました",
+  "terminal.undoCloseAll": "すべて取り消す",
+  "terminal.closedMergedNotice": "{count}件を閉じました",
   "floatNotice.undo": "取り消す",
   "floatNotice.dismiss": "通知を閉じる",
   "deletionUndo.undone": "削除を取り消しました。",

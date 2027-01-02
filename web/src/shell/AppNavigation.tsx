@@ -23,6 +23,9 @@ import { Icon, type IconName } from "../ui/icons";
 import { BrandMark } from "../ui/BrandMark";
 import { useTranslate } from "../i18n/context";
 import { ColumnResizeHandle } from "../ui/ColumnResizeHandle";
+import { noticePosition } from "../ui/noticePositionPrototype";
+import { useNoticeStacks } from "../ui/toastStack";
+import { noticeStackProps } from "../ui/useDismissibleLayer";
 import type { MessageKey } from "../i18n/messages";
 import { sectionPath, type Section } from "../routing/sectionRoute";
 import type { TerminalSessionsState } from "../terminal/sessions";
@@ -46,6 +49,7 @@ export function AppNavigation({
   version,
   state,
   navigationOpen,
+  drawerOpen,
   mobileLayout = false,
   hidden = false,
   settingsSidebar = null,
@@ -89,6 +93,8 @@ export function AppNavigation({
   version: string;
   state: string;
   navigationOpen: boolean;
+  // drawerOpen は、スマホの組み方で、ナビゲーションを画面の上に引き出しているか。左に固定しているときは false。
+  drawerOpen: boolean;
   mobileLayout?: boolean;
   // hidden は、PC でサイドバーを閉じているか。閉じても、ダイアログを開けるように中身は残す。
   hidden?: boolean;
@@ -267,6 +273,8 @@ export function AppNavigation({
         />
       </div>
 
+      {drawerOpen ? <NavigationNoticeStack /> : null}
+
       <div className="shrink-0">
         <RunTargetSwitcher targets={runTargets} link={runTargetLink} aliases={engineChoices.aliases} hosts={engineChoices.hosts} onShowTerminal={onShowTerminal} onOpenConnectionSettings={onOpenConnectionSettings} />
       </div>
@@ -282,6 +290,22 @@ export function AppNavigation({
         </div>
       ) : null}
     </nav>
+  );
+}
+
+// NavigationNoticeStack は、引き出したナビゲーションの中で、操作の付いた通知を並べる場所である。一覧と
+// リモートセッションの欄の間に場所を取るので、どちらも覆わない。新しい通知をいちばん下に足し、いつも同じ高さに出す。
+// 一覧の高さを半分は残すので、それを超えて並んだ古い通知は、上から隠れる。
+function NavigationNoticeStack() {
+  const { offerNavigation } = useNoticeStacks();
+  return (
+    <div
+      ref={offerNavigation}
+      role="status"
+      {...noticeStackProps}
+      hidden={noticePosition !== "navigation"}
+      className="-mx-2.5 flex max-h-1/2 shrink-0 flex-col justify-end gap-2 overflow-hidden not-empty:pt-2 not-empty:pb-3 px-2.5 [--notice-text-room:7rem]"
+    />
   );
 }
 

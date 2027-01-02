@@ -693,6 +693,7 @@ export function App({
             version={version}
             state={state}
             navigationOpen={navigationOpen || navigationPinned}
+            drawerOpen={mobileLayout && navigationOpen && !navigationPinned}
             mobileLayout={mobileLayout}
             hidden={navigationHidden}
             settingsSidebar={settingsInSidebar ? (

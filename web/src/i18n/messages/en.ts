@@ -1397,6 +1397,8 @@ export const en = {
   "terminal.closeFailed": "The session could not be closed.",
   "terminal.closedNotice": "Closed {title}",
   "terminal.closedAllNotice": "Closed {count} sessions",
+  "terminal.undoCloseAll": "Undo all",
+  "terminal.closedMergedNotice": "Closed {count} sessions",
   "floatNotice.undo": "Undo",
   "floatNotice.dismiss": "Dismiss",
   "deletionUndo.undone": "Deletion undone.",

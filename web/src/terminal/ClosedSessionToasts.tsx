@@ -1,7 +1,10 @@
 import { useCallback } from "react";
 import { useTranslate } from "../i18n/context";
 import { FloatNoticeLayer } from "../ui/FloatNoticeLayer";
+import { noticePosition } from "../ui/noticePositionPrototype";
 import { UndoNoticeCard } from "../ui/UndoNoticeCard";
+import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
+import { MergedClosedSessionsToast } from "./MergedClosedSessionsToast";
 import { noticeUndoUntil, type ClosedSessionsNotice } from "./closedSessions";
 
 // ClosedSessionToasts は、閉じる操作ごとに、閉じたことと［取り消す］を知らせで出す。確かめてから閉じたときも出す。
@@ -12,6 +15,8 @@ export function ClosedSessionToasts({ notices, onUndo, onDismiss }: {
   onUndo: (id: string) => void;
   onDismiss: (id: string) => void;
 }) {
+  const phone = useMediaQuery(mobileViewportQuery);
+  if (phone && noticePosition === "merged") return <MergedClosedSessionsToast notices={notices} onUndo={onUndo} onDismiss={onDismiss} />;
   return (
     <FloatNoticeLayer>{notices.length === 0 ? null : (
       <>
