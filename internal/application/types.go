@@ -22,6 +22,7 @@ const (
 	EditFileDelete      EditKind = "file_delete"
 	EditDirectoryCreate EditKind = "directory_create"
 	EditDirectoryDelete EditKind = "directory_delete"
+	EditIncludeAdd      EditKind = "include_add"
 )
 
 // EditRequest は、要求された 1 個の変更である。

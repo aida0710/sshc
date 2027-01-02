@@ -224,6 +224,8 @@ func (s *Service) planEdit(graph *config.Graph, request EditRequest) (planned, e
 		return s.planDirectoryDelete(graph, request)
 	case EditFileDelete:
 		return s.planFileDelete(graph, request)
+	case EditIncludeAdd:
+		return s.planIncludeAdd(graph, request)
 	default:
 		return planned{}, ErrUnknownEditKind
 	}

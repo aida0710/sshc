@@ -178,7 +178,8 @@ func validateEditRequest(request application.EditRequest) error {
 	case application.EditHostFields, application.EditBlockRaw, application.EditFileRaw,
 		application.EditRename, application.EditDuplicate, application.EditMove, application.EditComment,
 		application.EditFileRename, application.EditFileDelete,
-		application.EditDirectoryCreate, application.EditDirectoryDelete, application.EditMetadata:
+		application.EditDirectoryCreate, application.EditDirectoryDelete, application.EditIncludeAdd,
+		application.EditMetadata:
 		if err := validatePathParameter(request.Path); err != nil {
 			return err
 		}
@@ -404,6 +405,13 @@ func serviceProblem(c *echo.Context, err error) error {
 		return problemWith(c, http.StatusConflict, problemPayload{Code: "entry_file_protected"})
 	case errors.Is(err, application.ErrDestinationExists):
 		return problemWith(c, http.StatusConflict, problemPayload{Code: "destination_exists"})
+	case errors.Is(err, application.ErrUnincludedFileNotFound):
+		// 画面の一覧が古い。読み直せば、そのファイルがどこへ移ったかが分かる。
+		return problemWith(c, http.StatusConflict, problemPayload{Code: "unincluded_file_not_found"})
+	case errors.Is(err, application.ErrIncludePathNotLiteral):
+		return problemWith(c, http.StatusUnprocessableEntity, problemPayload{Code: "include_path_not_literal"})
+	case errors.Is(err, application.ErrIncludePathInConnections):
+		return problemWith(c, http.StatusUnprocessableEntity, problemPayload{Code: "include_path_in_connections"})
 	case errors.Is(err, application.ErrSamePath):
 		return problemWith(c, http.StatusBadRequest, problemPayload{Code: "invalid_request"})
 	case errors.Is(err, application.ErrUnknownVPNProfile):

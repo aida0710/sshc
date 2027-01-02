@@ -34,6 +34,7 @@ import { useDraftDiscardConfirmation } from "../routing/useDraftDiscardConfirmat
 import { useStayingCheck } from "../routing/useStayingCheck";
 import { configFileLocation, parseConfigFileLocation } from "../routing/configFileRoute";
 import { sectionPath } from "../routing/sectionRoute";
+import { isAddableToInclude } from "./addableToInclude";
 import { ConfigFileList } from "./ConfigFileList";
 import { reapplyEdit } from "./reapplyEdit";
 import { sshDirectoryPath } from "./sshDirectoryPath";
@@ -53,7 +54,10 @@ export type FileTarget = { path: string; line: number; request: number };
 
 // ConfigOperation は、SSH Config の画面が走らせるプレビューと書き込みである。一度に一つだけ
 // 走らせ、押したボタンだけに回転の印を出し、ほかの操作のボタンは終わるまで止める。
-type ConfigOperation = "preview" | "save" | "delete" | ConfigPathTask;
+type ConfigOperation = "preview" | "save" | "delete" | "previewIncludeAdd" | ConfigPathTask;
+
+// includeAddOperation は、Include に追加する保存のプレビューに、sshc エンジンが付ける操作の名前（operation）である。
+const includeAddOperation = "config.include_add";
 
 // FileMenuTask は、開いたファイルの「…」メニューから始める、パスを入れる操作である。
 type FileMenuTask = Exclude<ConfigPathTask, "createFile">;
@@ -83,6 +87,8 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
   const [undoneOverDraft, setUndoneOverDraft] = useState(false);
   const [preview, setPreview] = useState<SavePreview | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
+  // refusedOperation は、最後に断られた操作である。同じ code でも、操作によって出す文が違う。
+  const [refusedOperation, setRefusedOperation] = useState<ConfigOperation | null>(null);
   const [fileMenuTask, setFileMenuTask] = useState<FileMenuTask | null>(null);
   const [pathInput, setPathInput] = useState("");
   const [pathProblem, setPathProblem] = useState("");
@@ -173,9 +179,14 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
     setPathProblem("");
   }
 
-  function beginFileMenuTask(task: FileMenuTask) {
+  // closePathForm は、［ファイルを作成］の欄も含めて、パスを入れる欄を閉じる。
+  function closePathForm() {
     if (creatingFile) leaveCreation();
     closePathTask();
+  }
+
+  function beginFileMenuTask(task: FileMenuTask) {
+    closePathForm();
     setFileMenuTask(task);
   }
 
@@ -247,6 +258,7 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
         await work();
       } catch (error) {
         setPreview(null);
+        setRefusedOperation(operation);
         const refused = toProblem(error);
         const underPath = operation === pathTask ? pathTaskProblem(t, operation, refused) : null;
         if (underPath === null) setProblem(refused);
@@ -314,6 +326,25 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
         setDraft("");
       }
       if (staysHere()) onNavigateLocation(configFileLocation({ kind: "list" }), { stepBack: true });
+      await reload();
+    });
+  }
+
+  // 書き換えるのは開いているファイルではなく ~/.ssh/config なので、差分を見せてから保存させる。
+  async function previewIncludeAdd(path: string) {
+    closePathForm();
+    await perform("previewIncludeAdd", async () => {
+      const includeAddPreview = await configApi.preview({ kind: "include_add", path });
+      // 待つあいだに別のファイルへ移っていたら、その画面の［保存］が、見せた差分と違うファイルを追加してしまう。
+      if (requestedPath.current === path) setPreview(includeAddPreview);
+    });
+  }
+
+  async function saveIncludeAdd(path: string) {
+    await perform("save", async () => {
+      await configApi.save({ kind: "include_add", path });
+      reportWritten(t("explorer.addedToInclude", { path }));
+      setPreview(null);
       await reload();
     });
   }
@@ -390,6 +421,8 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
 
   const saveBar = useSaveBarSlot();
   const modified = file !== null && draft !== file.contents;
+  // addingToInclude は、Include に追加する差分を見せて、保存するかを待っているか。
+  const addingToInclude = preview?.operation === includeAddOperation;
   useDraftHeldOnLock(fileDraftName, modified ? { file, draft } satisfies FileDraft : null);
   const editing = useRef({ file, draft });
   editing.current = { file, draft };
@@ -421,6 +454,12 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
     } catch (error) {
       setProblem(toProblem(error));
     }
+  }
+
+  // 下の帯の［保存］は1つなので、本文を編集し始めたら、Include に追加する保存は取りやめる。
+  function editDraft(edited: string) {
+    setDraft(edited);
+    if (addingToInclude && edited !== file?.contents) setPreview(null);
   }
 
   function discardDraft() {
@@ -476,7 +515,12 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
   const editableFiles = overview.files.filter((node) => node.editable).length;
   const fileLocked = file === null || file.file.path === undefined || !file.editable || modified;
   const fileLockedReason = modified ? t("explorer.saveOrDiscardFirst") : undefined;
+  const openRelativePath = file?.file.path;
+  const addToIncludeActions: ActionMenuItem[] = openRelativePath === undefined || !isAddableToInclude(openRelativePath, unincludedFiles) ? [] : [
+    { label: t("explorer.addToInclude"), onSelect: () => void previewIncludeAdd(openRelativePath), disabled: fileLocked || busy, title: fileLockedReason },
+  ];
   const fileActions: ActionMenuItem[] = [
+    ...addToIncludeActions,
     { label: t("explorer.renameFile"), onSelect: () => beginFileMenuTask("rename"), disabled: fileLocked || busy, title: fileLockedReason },
     { label: t("explorer.createDirectory"), onSelect: () => beginFileMenuTask("createDirectory"), disabled: busy },
     {
@@ -491,6 +535,16 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
     },
     { label: t("explorer.deleteDirectory"), tone: "danger", onSelect: () => beginFileMenuTask("deleteDirectory"), disabled: busy },
   ];
+  // screenProblemMessage は、断られた理由のうち、この画面のほうがよく知っているものの文である。
+  function screenProblemMessage(): string | undefined {
+    if (undoneOverDraft && problem?.code === "config_conflict") return t("explorer.undoneOverDraft");
+    // 保存を断る文は「編集内容は画面上に残っています」と言う。Include への追加では、何も編集していない。
+    if (refusedOperation === "previewIncludeAdd" && problem?.code === "config_syntax_error") {
+      return t("explorer.addToIncludeSyntaxError", { path: problem.path ?? openPath, line: problem.line ?? 0, column: problem.column ?? 0 });
+    }
+    return undefined;
+  }
+  const problemMessage = screenProblemMessage();
   // 削除の確認ダイアログは、同じ失敗を自分の中に出す。背面にも出すと、スクリーンリーダーが同じ文を 2 回読み上げる。
   const shownProblem = confirmingDelete ? null : problem;
   const hasResult = preview !== null || (problem?.conflict ?? null) !== null || shownProblem !== null;
@@ -555,7 +609,7 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
                   preview={preview}
                   conflict={problem?.conflict ?? null}
                   problem={shownProblem}
-                  {...(undoneOverDraft && problem?.code === "config_conflict" ? { problemMessage: t("explorer.undoneOverDraft") } : {})}
+                  {...(problemMessage === undefined ? {} : { problemMessage })}
                 />
               </div>
             ) : null}
@@ -569,7 +623,7 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
                     language="ssh-config"
                     fill
                     value={draft}
-                    onChange={setDraft}
+                    onChange={editDraft}
                     disabled={!file.editable}
                     markers={diagnosticMarkers}
                     selectedLine={selectedLine}
@@ -583,6 +637,15 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
                     discardDisabled={busy}
                     onDiscard={discardDraft}
                     onSave={() => void run("save")}
+                  />
+                ) : addingToInclude && openRelativePath !== undefined ? (
+                  <DraftSaveBar
+                    saving={busyWith("save")}
+                    saveDisabled={busy}
+                    discardDisabled={busy}
+                    note={t("explorer.addToIncludePending")}
+                    onDiscard={() => setPreview(null)}
+                    onSave={() => void saveIncludeAdd(openRelativePath)}
                   />
                 ) : null}
               </>

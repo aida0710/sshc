@@ -267,6 +267,18 @@ var routeEdits = map[string]routeEdit{
 			return err
 		},
 	},
+	"同じ名前の接続先のあるファイルをIncludeに追加する": {
+		alias: "edge", after: []string{"root@edge.example:22"},
+		prepare: func(t *testing.T, engine routedEngine) {
+			engine.write(t, "draft.conf", "Host edge\n\tUser root\n")
+		},
+		save: func(engine routedEngine, answer *application.AuthenticationRouteConfirmation) error {
+			_, err := engine.config.SaveWithSecrets(application.EditRequest{
+				Kind: application.EditIncludeAdd, Path: "draft.conf", AuthenticationRoutes: answer,
+			})
+			return err
+		},
+	},
 	"ホスト名を書いていない接続先の名前を変える": {
 		alias: "gateway", after: []string{"ops@gateway:22"},
 		save: func(engine routedEngine, answer *application.AuthenticationRouteConfirmation) error {

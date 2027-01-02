@@ -45,6 +45,29 @@ test("どこからもIncludeされていないファイルを作ると、画面�
   expect(await installation.read("drafts/30-lab.conf")).toContain("Host dunlin");
 });
 
+test("Includeされていないファイルを、~/.ssh/configの差分を確かめてからIncludeに追加すると、Include階層に移る", async ({ page, installation }) => {
+  await installation.write("drafts/30-lab.conf", "Host dunlin\n\tHostName 192.0.2.6\n");
+  const entryBefore = await installation.read("config");
+  await openApplication(page, installation);
+  await openSection(page, "Config");
+  await page.getByRole("button", { name: "drafts/30-lab.conf" }).click();
+
+  await page.getByRole("button", { name: "Actions for drafts/30-lab.conf" }).click();
+  await page.getByRole("menuitem", { name: "Add to Include" }).click();
+  await expect(page.getByText("+ Include drafts/30-lab.conf", { exact: true })).toBeVisible();
+  expect(await installation.read("config")).toBe(entryBefore);
+
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/config/save" })).toBe(200);
+  await expect(page.getByText(/^Files not included/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "drafts/30-lab.conf", exact: true })).toBeVisible();
+  expect(await installation.read("config")).toBe(
+    entryBefore.replace("Include conf.d/*.conf\n", "Include conf.d/*.conf\nInclude drafts/30-lab.conf\n"),
+  );
+
+  await openSection(page, "Connections");
+  await expect(page.getByRole("main").getByText("dunlin", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+});
+
 test("keeps long conditional Include paths inside the hierarchy pane", async ({
   page,
   installation,

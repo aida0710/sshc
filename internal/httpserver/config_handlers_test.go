@@ -536,7 +536,7 @@ func TestEveryEditKindTheApplicationAcceptsPassesValidation(t *testing.T) {
 		application.EditHostFields, application.EditBlockRaw, application.EditFileRaw,
 		application.EditRename, application.EditDuplicate, application.EditMove, application.EditComment,
 		application.EditFileRename, application.EditFileDelete,
-		application.EditDirectoryCreate, application.EditDirectoryDelete,
+		application.EditDirectoryCreate, application.EditDirectoryDelete, application.EditIncludeAdd,
 		application.EditGroups, application.EditMetadata,
 		application.EditMoveHosts, application.EditDeleteHosts,
 	} {
