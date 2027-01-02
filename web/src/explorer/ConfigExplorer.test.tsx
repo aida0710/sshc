@@ -293,6 +293,18 @@ describe("ConfigExplorer", () => {
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
+  it("connections/の中のファイルの操作に、Includeへの追加を出さない", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.unincludedFiles).mockResolvedValue(["connections/old/mirage.conf"]);
+    render(<ConfigExplorer />);
+    await user.click(await screen.findByRole("button", { name: "connections/old/mirage.conf" }));
+
+    await user.click(await screen.findByRole("button", { name: "Actions for connections/old/mirage.conf" }));
+
+    expect(screen.getByRole("menuitem", { name: "Rename file" })).toBeEnabled();
+    expect(screen.queryByRole("menuitem", { name: "Add to Include" })).not.toBeInTheDocument();
+  });
+
   it("Includeされているファイルの操作に、Includeへの追加を出さない", async () => {
     const user = userEvent.setup();
     render(<ConfigExplorer />);

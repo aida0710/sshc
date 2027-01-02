@@ -410,6 +410,8 @@ func serviceProblem(c *echo.Context, err error) error {
 		return problemWith(c, http.StatusConflict, problemPayload{Code: "unincluded_file_not_found"})
 	case errors.Is(err, application.ErrIncludePathNotLiteral):
 		return problemWith(c, http.StatusUnprocessableEntity, problemPayload{Code: "include_path_not_literal"})
+	case errors.Is(err, application.ErrIncludePathInConnections):
+		return problemWith(c, http.StatusUnprocessableEntity, problemPayload{Code: "include_path_in_connections"})
 	case errors.Is(err, application.ErrSamePath):
 		return problemWith(c, http.StatusBadRequest, problemPayload{Code: "invalid_request"})
 	case errors.Is(err, application.ErrUnknownVPNProfile):

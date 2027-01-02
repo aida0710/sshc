@@ -2719,6 +2719,8 @@ export const ja = {
     "~/.ssh/configの名前の変更、移動、削除はできません。sshcはこのファイルから設定を読み始めます。",
   "refusal.unincluded_file_not_found":
     "このファイルは、Includeされていないファイルの一覧にありません。すでにIncludeに追加されたか、ファイル名の変更や削除をされた可能性があります。画面を再読み込みしてください。",
+  "refusal.include_path_in_connections":
+    "connections/の中のファイルは、グループのIncludeの行が読み込むため、Includeに追加できません。Connectionsの「フォルダの確認」でフォルダを［グループとして追加］するか、［ファイル名を変更］でグループのフォルダの中へ移動してください。",
   "refusal.include_path_not_literal":
     "ファイルのパスに、Includeの行では別の意味になる文字（*、?、[、\\、%、$と、先頭の~）があるため、Includeに追加できません。ファイル名かフォルダの名前を変更してから、もう一度実行してください。",
   "refusal.external_change":

@@ -28,6 +28,7 @@ const refusalKeys: Record<string, MessageKey> = {
   group_file_exists: "refusal.group_file_exists",
   group_is_declared: "refusal.group_is_declared",
   group_not_declared: "refusal.group_not_declared",
+  include_path_in_connections: "refusal.include_path_in_connections",
   include_path_not_literal: "refusal.include_path_not_literal",
   internal_error: "refusal.internal_error",
   jump_depth_exceeded: "refusal.jump_depth_exceeded",

@@ -15,6 +15,9 @@ var (
 	// ErrIncludePathNotLiteral は、Include の引数に書くと、その文字のままには読まれないパスを断る。行を足しても、
 	// そのファイルは読まれないか、ほかのファイルも読まれる。
 	ErrIncludePathNotLiteral = errors.New("an Include would not read that path literally")
+	// ErrIncludePathInConnections は、connections/ の中のファイルを断る。そこは生成領域の Include が読む場所で、生成領域の外にも
+	// 読む Include があると、次のグループの保存が RegionIncludeExistsError で断られる。
+	ErrIncludePathInConnections = errors.New("the generated group region reads the files under connections")
 )
 
 // nonLiteralIncludeCharacters は、OpenSSH が Include の引数で、ワイルドカード、エスケープ、トークン（%h）、環境変数（${HOME}）
@@ -60,6 +63,9 @@ func (s *Service) checkIncludeAddPath(path string) error {
 	}
 	if !slices.Contains(unincluded, path) {
 		return ErrUnincludedFileNotFound
+	}
+	if strings.HasPrefix(path, ConnectionsDirectory+"/") {
+		return ErrIncludePathInConnections
 	}
 	// 先頭の ~ は、ホームフォルダとして読まれる。
 	if strings.ContainsAny(path, nonLiteralIncludeCharacters) || strings.HasPrefix(path, "~") {

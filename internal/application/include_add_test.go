@@ -202,6 +202,22 @@ func TestIncludeで別の意味になる文字を含むパスのIncludeへの追
 	}
 }
 
+// connections/ の中を読む Include が生成領域の外にあると、次のグループの保存が RegionIncludeExistsError で断られる。
+func TestグループのファイルのIncludeへの追加は断る(t *testing.T) {
+	const entry = "Host r100\n"
+	service, root := newIncludeAddService(t, entry)
+
+	for _, path := range []string{"connections/old/mirage.conf", "connections/pelican.conf"} {
+		writeUnder(t, root, map[string]string{path: "Host mirage\n"})
+		if _, err := service.Save(includeAddRequest(path)); !errors.Is(err, ErrIncludePathInConnections) {
+			t.Errorf("%s: Save = %v, want ErrIncludePathInConnections", path, err)
+		}
+	}
+	if got := readWorkspace(t, root, entryFileName); got != entry {
+		t.Errorf("config = %q, want it unchanged", got)
+	}
+}
+
 func Test生成領域のマーカーが片方しか無ければIncludeへの追加は断る(t *testing.T) {
 	service, _ := newIncludeAddService(t, RegionStartMarker+"\nHost r100\n")
 

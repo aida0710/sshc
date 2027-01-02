@@ -2721,6 +2721,8 @@ export const en = {
     "~/.ssh/config cannot be renamed, moved or deleted. sshc starts reading the configuration from it.",
   "refusal.unincluded_file_not_found":
     "This file is no longer among the files not included. It may have been added to an Include, renamed, or deleted. Reload the screen.",
+  "refusal.include_path_in_connections":
+    "Files under connections/ are read by the Include lines of the groups, so this file cannot be added. Choose Make it a group for its folder in Folder checks on the Connections screen, or use Rename file to move it into the folder of a group.",
   "refusal.include_path_not_literal":
     "The path of this file contains a character that an Include line reads differently (*, ?, [, \\, %, $, or a leading ~), so it cannot be added. Rename the file or its directory, then try again.",
   "refusal.external_change":

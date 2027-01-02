@@ -9,10 +9,14 @@ import (
 	"sshc/internal/application"
 )
 
-// writeUnincluded は、どの Include からも読まれない設定ファイルを置く。
-func (h *testHarness) writeUnincluded(t *testing.T, path string) {
+// writeUnincluded は、どの Include からも読まれない設定ファイルを、無いフォルダごと置く。
+func (h *testHarness) writeUnincluded(t *testing.T, path, contents string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(h.root, path), []byte("Host dunlin\n\tHostName 192.0.2.6\n"), 0o600); err != nil {
+	absolute := filepath.Join(h.root, filepath.FromSlash(path))
+	if err := os.MkdirAll(filepath.Dir(absolute), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(absolute, []byte(contents), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -28,7 +32,7 @@ func (h *testHarness) entryContents(t *testing.T) string {
 
 func TestIncludeへの追加はプレビューで差分を見せ保存でIncludeの行を書く(t *testing.T) {
 	harness := newConfigHarness(t)
-	harness.writeUnincluded(t, "draft.conf")
+	harness.writeUnincluded(t, "draft.conf", "Host dunlin\n\tHostName 192.0.2.6\n")
 	request := map[string]string{"kind": "include_add", "path": "draft.conf"}
 
 	previewed := harness.call(t, http.MethodPost, "/api/v1/config/preview", request, true, true)
@@ -54,7 +58,8 @@ func TestIncludeへの追加はプレビューで差分を見せ保存でInclude
 
 func TestIncludeに追加できないファイルは理由の分かるcodeで断る(t *testing.T) {
 	harness := newConfigHarness(t)
-	harness.writeUnincluded(t, "50%.conf")
+	harness.writeUnincluded(t, "50%.conf", "Host dunlin\n")
+	harness.writeUnincluded(t, "connections/old/mirage.conf", "Host mirage\n")
 
 	for _, testCase := range []struct {
 		path   string
@@ -64,6 +69,7 @@ func TestIncludeに追加できないファイルは理由の分かるcodeで断
 		{"absent.conf", http.StatusConflict, "unincluded_file_not_found"},
 		{"config", http.StatusConflict, "unincluded_file_not_found"},
 		{"50%.conf", http.StatusUnprocessableEntity, "include_path_not_literal"},
+		{"connections/old/mirage.conf", http.StatusUnprocessableEntity, "include_path_in_connections"},
 		{"../outside.conf", http.StatusBadRequest, "invalid_request"},
 	} {
 		response := harness.call(t, http.MethodPost, "/api/v1/config/preview",

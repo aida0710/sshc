@@ -34,6 +34,7 @@ import { useDraftDiscardConfirmation } from "../routing/useDraftDiscardConfirmat
 import { useStayingCheck } from "../routing/useStayingCheck";
 import { configFileLocation, parseConfigFileLocation } from "../routing/configFileRoute";
 import { sectionPath } from "../routing/sectionRoute";
+import { isAddableToInclude } from "./addableToInclude";
 import { ConfigFileList } from "./ConfigFileList";
 import { reapplyEdit } from "./reapplyEdit";
 import { sshDirectoryPath } from "./sshDirectoryPath";
@@ -512,7 +513,7 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
   const fileLocked = file === null || file.file.path === undefined || !file.editable || modified;
   const fileLockedReason = modified ? t("explorer.saveOrDiscardFirst") : undefined;
   const openRelativePath = file?.file.path;
-  const addToIncludeActions: ActionMenuItem[] = openRelativePath === undefined || !unincludedFiles.includes(openRelativePath) ? [] : [
+  const addToIncludeActions: ActionMenuItem[] = openRelativePath === undefined || !isAddableToInclude(openRelativePath, unincludedFiles) ? [] : [
     { label: t("explorer.addToInclude"), onSelect: () => void previewIncludeAdd(openRelativePath), disabled: fileLocked || busy, title: fileLockedReason },
   ];
   const fileActions: ActionMenuItem[] = [
