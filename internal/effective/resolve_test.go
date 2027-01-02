@@ -125,6 +125,11 @@ func TestResolveRefusesWhatItWillNotEvaluate(t *testing.T) {
 			"Host bastion\n\tCanonicalizeHostname yes\n\tUser ops\n",
 			effective.RefusalCanonicalize,
 		},
+		{
+			"canonicalize before no",
+			"Host bastion\n\tCanonicalizeHostname yes\n\tUser ops\n\nHost *\n\tCanonicalizeHostname no\n",
+			effective.RefusalCanonicalize,
+		},
 	} {
 		graph := graphFor(t, map[string]string{testConfig: test.contents})
 		resolution := effective.Resolve(graph, "bastion", resolveFacts())
@@ -141,19 +146,26 @@ func TestResolveRefusesWhatItWillNotEvaluate(t *testing.T) {
 	}
 }
 
-// CanonicalizeHostname no は既定なので、書いてあっても拒む理由にならない。
+// CanonicalizeHostname no は既定なので、書いてあっても拒む理由にならない。先に no を読んでいれば、あとの Host * の yes は
+// 効かない。
 func TestResolveAcceptsCanonicalisationTurnedOff(t *testing.T) {
-	graph := graphFor(t, map[string]string{
-		testConfig: "Host bastion\n\tCanonicalizeHostname no\n\tUser ops\n",
-	})
+	for name, contents := range map[string]string{
+		"no":                  "Host bastion\n\tCanonicalizeHostname no\n\tUser ops\n",
+		"false":               "Host bastion\n\tCanonicalizeHostname false\n\tUser ops\n",
+		"no before yes":       "Host bastion\n\tCanonicalizeHostname no\n\tUser ops\n\nHost *\n\tCanonicalizeHostname yes\n",
+		"false before always": "Host bastion\n\tCanonicalizeHostname false\n\tUser ops\n\nHost *\n\tCanonicalizeHostname always\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			graph := graphFor(t, map[string]string{testConfig: contents})
 
-	resolution := effective.Resolve(graph, "bastion", resolveFacts())
-	values, refusals := resolution.Values, resolution.Refusals
-	if len(refusals) != 0 {
-		t.Fatalf("refusals = %#v", refusals)
-	}
-	if values.First("user") != "ops" {
-		t.Errorf("user = %q", values.First("user"))
+			resolution := effective.Resolve(graph, "bastion", resolveFacts())
+			if len(resolution.Refusals) != 0 {
+				t.Fatalf("refusals = %#v", resolution.Refusals)
+			}
+			if got := resolution.Values.First("user"); got != "ops" {
+				t.Errorf("user = %q", got)
+			}
+		})
 	}
 }
 

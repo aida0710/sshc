@@ -149,7 +149,7 @@ describe("CreateConnectionPane", () => {
     expect(screen.getByLabelText("Connection name")).toHaveFocus();
     expect(screen.getByLabelText("Group")).toHaveDisplayValue("No group");
     expect(screen.getByRole("option", { name: "home-lab/others" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Port")).toHaveValue(null);
+    expect(screen.getByLabelText("Port")).toHaveValue("");
     expect(screen.getByLabelText("Port")).toHaveAttribute("placeholder", "22");
     await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
     expect(screen.getByLabelText("Authentication method")).toHaveDisplayValue("SSH private key");
@@ -191,6 +191,20 @@ describe("CreateConnectionPane", () => {
     }));
     expect(harness.onCreated).toHaveBeenCalledWith(created);
     expect(screen.getByLabelText("Connection password")).toHaveValue("");
+  });
+
+  it("refuses a port with a character that is not a digit, instead of creating the connection without it", async () => {
+    const user = userEvent.setup();
+    renderPane();
+    await fillConnection(user);
+    await chooseAuthentication(user, "Enter when connecting");
+    expect(screen.getByRole("button", { name: "Create connection" })).toBeEnabled();
+
+    await user.type(screen.getByLabelText("Port"), "22e");
+
+    expect(screen.getByLabelText("Port")).toHaveValue("22e");
+    expect(screen.getByText("Port must be a whole number from 1 to 65535.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create connection" })).toBeDisabled();
   });
 
   it("supports saved, new shared, and private-key authentication without showing key passphrases or public keys", async () => {
@@ -547,6 +561,16 @@ describe("CreateConnectionPane", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Check how the jump host is written.");
   });
 
+  it("says that the configuration does not settle one destination", async () => {
+    const user = userEvent.setup();
+    const refusal = new ApiError("alias_unresolvable", 422, { code: "alias_unresolvable", message: "refused" });
+    renderPane({ createConnection: vi.fn().mockRejectedValue(refusal) });
+    await chooseAuthentication(user, "SSH private key");
+    await user.type(screen.getByLabelText("Host name or IP address"), "web.example.com");
+    await user.click(screen.getByRole("button", { name: "Create connection" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("such as Match exec");
+  });
+
   it("行き先の確認をキャンセルすると、作っていないことを伝え、入力を残す", async () => {
     const user = userEvent.setup();
     const refusal = new ApiError("authentication_routes_changed", 409, { code: "authentication_routes_changed", message: "refused" });
@@ -592,7 +616,7 @@ describe("CreateConnectionPane", () => {
     expect(screen.getByLabelText("Group")).toHaveValue("home-lab/others");
     expect(screen.getByLabelText("Host name or IP address")).toHaveValue("host.example");
     expect(screen.getByLabelText("User")).toHaveValue("root");
-    expect(screen.getByLabelText("Port")).toHaveValue(2202);
+    expect(screen.getByLabelText("Port")).toHaveValue("2202");
     expect(screen.getByLabelText("Connect through")).toHaveValue("bastion");
     expect(await screen.findByText("Enter a connection password to continue.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create connection" })).toBeDisabled();

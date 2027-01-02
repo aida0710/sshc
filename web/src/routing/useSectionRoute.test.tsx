@@ -174,6 +174,23 @@ describe("useSectionRoute", () => {
     expect(result.current.route).toMatchObject({ kind: "section", section: "Keys" });
   });
 
+  it("離れてよいかだけを尋ねるときは、移らず、破棄したあとに続けることを画面に渡す", () => {
+    window.history.replaceState(null, "", "/keys");
+    const { result } = renderHook(() => useSectionRoute());
+    const afterDiscard = vi.fn();
+    expect(result.current.mayLeaveFor("Terminal", afterDiscard)).toBe(true);
+
+    const blocker = vi.fn(() => false);
+    act(() => {
+      result.current.setNavigationBlocker(blocker);
+    });
+
+    expect(result.current.mayLeaveFor("Terminal", afterDiscard)).toBe(false);
+    expect(blocker).toHaveBeenCalledExactlyOnceWith({ pathname: "/terminal", search: "", afterDiscard });
+    expect(window.location.pathname).toBe("/keys");
+    expect(afterDiscard).not.toHaveBeenCalled();
+  });
+
   it("allows navigation after the blocker is cleared", () => {
     const { result } = renderHook(() => useSectionRoute());
     act(() => {

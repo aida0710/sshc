@@ -27,7 +27,7 @@ func TestCommentRunStopsAtABlankLineSoAFileBannerIsNotAdopted(t *testing.T) {
 	if got := file.CommentRun(header); got != 2 {
 		t.Fatalf("CommentRun = %d, want 2", got)
 	}
-	if got := file.CommentText(header); got != "the production bastion\nask infra before changing it" {
+	if got := file.CommentText(file.CommentRun(header), header); got != "the production bastion\nask infra before changing it" {
 		t.Fatalf("CommentText = %q", got)
 	}
 }
@@ -40,7 +40,7 @@ func TestCommentRunIsEmptyWhenADirectivePrecedesTheHeader(t *testing.T) {
 	if got := file.CommentRun(header); got != header {
 		t.Fatalf("CommentRun = %d, want %d", got, header)
 	}
-	if got := file.CommentText(header); got != "" {
+	if got := file.CommentText(file.CommentRun(header), header); got != "" {
 		t.Fatalf("CommentText = %q, want empty", got)
 	}
 }
@@ -48,7 +48,7 @@ func TestCommentRunIsEmptyWhenADirectivePrecedesTheHeader(t *testing.T) {
 func TestCommentTextStripsTheMarkerAndKeepsADeliberateBlankLine(t *testing.T) {
 	file := Parse([]byte("# first\n#\n# third\nHost nas\n"))
 
-	if got := file.CommentText(3); got != "first\n\nthird" {
+	if got := file.CommentText(file.CommentRun(3), 3); got != "first\n\nthird" {
 		t.Fatalf("CommentText = %q", got)
 	}
 }
@@ -57,7 +57,7 @@ func TestRenderCommentRoundTripsWhatCommentTextProduced(t *testing.T) {
 	source := []byte("# first\n#\n# third\nHost nas\n")
 	file := Parse(source)
 
-	rendered := RenderComment(file.CommentText(3), "", "\n")
+	rendered := RenderComment(file.CommentText(file.CommentRun(3), 3), "", "\n")
 	if len(rendered) != 3 {
 		t.Fatalf("rendered %d lines, want 3", len(rendered))
 	}

@@ -75,13 +75,13 @@ func (s *Service) Path() string { return filepath.Join(s.Workspace.Root(), "know
 
 func (s *Service) read() ([]byte, error) { return readInWorkspace(s.Workspace, s.Path()) }
 
-// Listing は query に一致するエントリを返す。
-func (s *Service) Listing(query string) (Listing, error) {
+// Listing は query に一致するエントリを返す。names は、ハッシュ化されたエントリを探すための接続先である（Search）。
+func (s *Service) Listing(query string, names []ConnectionName) (Listing, error) {
 	contents, err := s.read()
 	if err != nil {
 		return Listing{}, err
 	}
-	return Listing{Path: s.Path(), Lines: Search(ParseFile(contents), query)}, nil
+	return Listing{Path: s.Path(), Lines: Search(ParseFile(contents), query, names)}, nil
 }
 
 // Evidence は現在のファイルのダイジェスト。known_hosts の変更に対するアクション

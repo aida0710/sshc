@@ -13,7 +13,7 @@ import (
 // boundaryRefusalFor は、err が、どの画面の操作でも起きうる storage・secret・application の
 // 境界の拒否なら、それを HTTP の status と安定した code に写したものを返す。
 //
-// 設定、接続、鍵、Vault の各 problem 関数は、自分の対応付けに当てはまらなかったエラーを
+// 設定、接続、鍵、Vault、known_hosts、背景画像の各 problem 関数は、自分の対応付けに当てはまらなかったエラーを
 // 500 にする前にこれを通す。同じエラーが handler の系統ごとに 409 と 500 に分かれると、
 // 画面は待てば済む拒否と内部の欠陥を見分けられないからである。
 func boundaryRefusalFor(err error) (problemReply, bool) {

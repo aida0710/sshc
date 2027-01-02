@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { HostDetail } from "../api/config";
@@ -87,6 +87,26 @@ describe("AdvancedSettings", () => {
       { action: "set", line: 3, values: ["no"] },
     ]);
     expect(harness.props.onBlockRaw).not.toHaveBeenCalled();
+  });
+
+  it("removes the line of a directive whose value is emptied, so that the inherited value is used again", async () => {
+    const user = userEvent.setup();
+    const harness = renderAdvanced("Settings");
+    await user.clear(screen.getByLabelText("Compression"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(harness.props.onFieldEdits).toHaveBeenCalledWith([{ action: "remove", line: 3 }]);
+  });
+
+  it("asks for a value instead of adding a directive without one", async () => {
+    const user = userEvent.setup();
+    renderAdvanced("Settings");
+    await user.type(screen.getByLabelText("New directive"), "ServerAliveInterval");
+    await user.click(within(screen.getByRole("region", { name: "Other settings" })).getByRole("button", { name: "Add" }));
+
+    expect(screen.getByText("Enter a value for ServerAliveInterval.")).toBeInTheDocument();
+    expect(screen.getByLabelText("New directive")).toHaveValue("ServerAliveInterval");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
   it("counts a Raw draft as saved as soon as the save succeeds, before the host is loaded again", async () => {

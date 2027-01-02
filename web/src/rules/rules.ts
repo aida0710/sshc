@@ -15,6 +15,7 @@ import {
   reservedNames,
   restOfLineKeywords,
 } from "./generated";
+import { hasBidirectionalControl } from "../ui/unicodeFormatCharacters";
 
 // byteLength は、UTF-8 でのバイト数である。エンジン（Go）は、長さの上限の多くをバイト数で数える。
 export function byteLength(value: string): number {
@@ -22,7 +23,7 @@ export function byteLength(value: string): number {
 }
 
 // NameProblem は、名前（接続名、グループ、ワークスペース、スニペット）を使用できない理由である。
-export type NameProblem = "empty" | "characters" | "tooLong" | "reserved";
+export type NameProblem = "empty" | "characters" | "bidirectionalControl" | "tooLong" | "reserved";
 
 // KeyFileNameProblem は、鍵のファイル名が使用できない理由である。
 export type KeyFileNameProblem = NameProblem | "publicKeyExtension";
@@ -62,6 +63,7 @@ function isReservedName(name: string): boolean {
 // 数えると、絵文字を2文字と数えて、エンジンが受け付ける名前を断ってしまう。
 export function workspaceNameProblem(name: string): NameProblem | null {
   if (name === "") return "empty";
+  if (hasBidirectionalControl(name)) return "bidirectionalControl";
   return Array.from(name).length > maxWorkspaceNameCharacters ? "tooLong" : null;
 }
 

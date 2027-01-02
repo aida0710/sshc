@@ -153,7 +153,7 @@ type managedForward struct {
 	// spec は、開けなかった転送を同じ中身で開き直すために残す。agent の転送では空。
 	spec     ForwardSpec
 	listener net.Listener
-	// resource owns an agent connection or a remote listener and its active sockets.
+	// resource は、agent の転送か、リモートの listener と、それぞれがつないでいる接続を持つ。
 	resource io.Closer
 }
 
@@ -502,8 +502,8 @@ const agentForwardingFailedNotice = "ssh-agent転送を開始できませんで�
 //
 // 鍵そのものは渡らない。渡るのは鍵を使う権利である。リモートのプロセスが
 // 署名を求めると、その要求はこのチャンネルを通ってこちらの agent へ届く。
-// agent への接続は SSH 接続が閉じるまで生かし、forwards.close で閉じる。
-// x/crypto の ForwardToAgent は自分では閉じないので、ここで持たないと漏れる。
+// agent への接続は、リモートがチャンネルを開くたびに開く（agentForward）。
+// 開いたままの接続は、forwards.close で閉じる。
 func (f *forwards) forwardAgent(ctx context.Context, client *ssh.Client, session *ssh.Session, connector AgentConnector, trace *tracer) {
 	entry := terminal.Forward{Kind: terminal.ForwardAgent}
 	if connector == nil || connector.Address() == "" {
@@ -521,17 +521,15 @@ func (f *forwards) forwardAgent(ctx context.Context, client *ssh.Client, session
 		f.note(managedForward{view: entry})
 		return
 	}
-	if err := agent.ForwardToAgent(client, agent.NewClient(conn)); err != nil {
-		entry.Problem = terminal.ForwardProblemFailed
-		trace.announce("%s：%v", agentForwardingFailedNotice, err)
-		_ = conn.Close()
-		f.note(managedForward{view: entry})
-		return
-	}
+	// 開けることを確かめるためだけの接続である。
+	_ = conn.Close()
+	// 求める前に受け始める。認めた接続先は、すぐにチャンネルを開いてよい。
+	forward := newAgentForward(ctx, connector)
+	go forward.serve(client.HandleChannelOpen(agentChannelType))
 	if err := agent.RequestAgentForwarding(session); err != nil {
 		entry.Problem = terminal.ForwardProblemFailed
 		trace.announce("%s：%v", agentForwardingFailedNotice, err)
-		_ = conn.Close()
+		_ = forward.Close()
 		f.note(managedForward{view: entry})
 		return
 	}
@@ -539,10 +537,10 @@ func (f *forwards) forwardAgent(ctx context.Context, client *ssh.Client, session
 	f.mutex.Lock()
 	if f.closed {
 		f.mutex.Unlock()
-		_ = conn.Close()
+		_ = forward.Close()
 		return
 	}
 	entry.ID = f.nextID()
-	f.opened = append(f.opened, managedForward{view: entry, resource: conn})
+	f.opened = append(f.opened, managedForward{view: entry, resource: forward})
 	f.mutex.Unlock()
 }

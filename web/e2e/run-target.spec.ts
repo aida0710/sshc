@@ -250,6 +250,11 @@ function sshSession(alias: string) {
   return { ...terminalSession(alias, alias), kind: "ssh", alias };
 }
 
+// renamedSession は、接続先 alias のセッションに、ユーザーが name という名前を付けたものである。
+function renamedSession(name: string, alias: string) {
+  return { ...sshSession(alias), title: name, presentation: { displayTitle: name, titleSource: "user", titlePinned: true } };
+}
+
 // answerVPNRouteOnBastion は、bastion の SSH の設定が、aliases の接続先に VPN ルート vpnRoute を付けていると答える。
 // 設定のほかの部分は、このマシンの答えのままにする。stubRunTarget のあとに呼ぶと、こちらの答えが先に使われる。
 async function answerVPNRouteOnBastion(page: Page, { aliases, vpnRoute }: { aliases: readonly string[]; vpnRoute: string }) {
@@ -622,6 +627,29 @@ test("keeps the connection names in narrow panes' headers whole, and hides the a
     expect(await isShortened(name!)).toBe(true);
     for (const detail of details) expect((await visibleBox(detail)).width).toBe(0);
   }
+});
+
+test("長い名前を付けたセッションのヘッダーは、名前を「…」で省略し、接続名は全部見せる", async ({ page, installation }) => {
+  const longName = "watching the replica lag and the job queue after the nightly rollout";
+  const shortName = "deploy logs";
+  const aliases = ["mirage-api", "dunlin-db"];
+  await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [renamedSession(longName, "mirage-api"), renamedSession(shortName, "dunlin-db")] });
+  await answerVPNRouteOnBastion(page, { aliases, vpnRoute });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openApplication(page, installation);
+  const [long, short] = await splitRemoteSessionsInRow(page, [longName, shortName]);
+  for (const [terminal, alias] of [[long!, "mirage-api"], [short!, "dunlin-db"]] as const) {
+    const connectionName = terminal.getByText(alias, { exact: true });
+    await expectWhole(connectionName);
+    const find = (await terminal.getByRole("button", { name: "Find", exact: true }).boundingBox())!;
+    const visible = await visibleBox(connectionName);
+    expect(visible.width).toBeGreaterThan(0);
+    expect(visible.right).toBeLessThanOrEqual(find.x);
+  }
+  expect(await isShortened(long!.getByText(longName, { exact: true }))).toBe(true);
+  await expectWhole(short!.getByText(shortName, { exact: true }));
+  // VPN のルートは、名前を縮めてまでは出さない。
+  expect((await visibleBox(vpnRouteIn(long!))).width).toBe(0);
 });
 
 // visibleBox は、要素の見えている部分の右端と幅・高さ（px）と、切られる前の要素の高さ（wholeHeight）である。はみ出しを
@@ -1469,8 +1497,8 @@ test("asks the chosen engine, not this machine, for the Vault, the SSH keys and 
   expect(asked.filter((path) => ["/api/v1/credentials", "/api/v1/keys", "/api/v1/vpn"].includes(path))).toEqual([]);
 });
 
-// 画面はまるごと選んでいる sshc エンジンのもの。Snippets、Sync、Settings、About も、このマシンではなく bastion へ尋ねる。
-test("asks the chosen engine, not this machine, for the snippets, the sync, the settings and the version", async ({ page, installation }) => {
+// 画面はまるごと選んでいる sshc エンジンのもの。Snippets、Sync、About も、このマシンではなく bastion へ尋ねる。
+test("asks the chosen engine, not this machine, for the snippets, the sync and the version", async ({ page, installation }) => {
   await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
   await openApplication(page, installation);
   await chooseBastion(page);
@@ -1487,15 +1515,27 @@ test("asks the chosen engine, not this machine, for the snippets, the sync, the 
     await openSection(page, section);
     await expect.poll(() => asked).toContain(path);
   }
-  // ターミナルの設定の背景の画像も、bastion のライブラリのもの。
-  await openSettingsPage(page, "Terminal");
-  await expect.poll(() => asked).toContain("/api/v1/engines/bastion/terminal/backgrounds");
-  expect(asked.filter((path) => ["/api/v1/snippets", "/api/v1/sync", "/api/v1/terminal/backgrounds", "/api/v1/about"].includes(path))).toEqual([]);
+  expect(asked.filter((path) => ["/api/v1/snippets", "/api/v1/sync", "/api/v1/about"].includes(path))).toEqual([]);
 });
 
-test("asks about an unsaved connection before the engine changes under it, and keeps it when told to", async ({ page, installation }) => {
+// Settings の Terminal のページは、このマシンのプリセットを編集する。プリセットが選ぶ背景の画像も、このマシンの
+// ライブラリのもの（docs/design.md「設定の置き場所」）。
+test("asks this machine, not the chosen engine, for the background images its own terminal settings choose from", async ({ page, installation }) => {
   await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
   await openApplication(page, installation);
+  await chooseBastion(page);
+  await expect(page.locator("[data-remote-session-frame]")).toBeVisible();
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+
+  await openSettingsPage(page, "Terminal");
+
+  await expect.poll(() => asked).toContain("/api/v1/terminal/backgrounds");
+  expect(asked).not.toContain("/api/v1/engines/bastion/terminal/backgrounds");
+});
+
+// chooseBastionWithUnsavedPort は、接続先のポートを変えて保存しないまま bastion のエンジンを選び、破棄の確認を返す。
+async function chooseBastionWithUnsavedPort(page: Page): Promise<Locator> {
   await openSection(page, "Connections");
   await page.getByRole("navigation", { name: "Connections" }).getByRole("button", { name: "bastion", exact: true }).click();
   await page.getByLabel("Port", { exact: true }).fill("2244");
@@ -1504,11 +1544,28 @@ test("asks about an unsaved connection before the engine changes under it, and k
   await chooseBastion(page);
   const discardDialog = page.getByRole("dialog", { name: "Discard changes" });
   await expect(discardDialog).toBeVisible();
+  return discardDialog;
+}
+
+test("asks about an unsaved connection before the engine changes under it, and keeps it when told to", async ({ page, installation }) => {
+  await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
+  await openApplication(page, installation);
+  const discardDialog = await chooseBastionWithUnsavedPort(page);
   await discardDialog.getByRole("button", { name: "Keep editing" }).click();
 
   // The engine did not change, and what was typed is still there.
   await expect(page.locator("[data-remote-session-frame]")).toHaveCount(0);
   await expect(page.getByLabel("Port", { exact: true })).toHaveValue("2244");
+});
+
+test("保存していない接続先の変更を破棄すると、選んだリモートセッションに切り替わり、ターミナルへ移る", async ({ page, installation }) => {
+  await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
+  await openApplication(page, installation);
+  const discardDialog = await chooseBastionWithUnsavedPort(page);
+  await discardDialog.getByRole("button", { name: "Discard changes" }).click();
+
+  await expect(page.locator("[data-remote-session-frame]")).toBeVisible();
+  await expect(page).toHaveURL(/\/terminal$/);
 });
 
 test("lists no connection for a new session while the chosen engine's cannot be read", async ({ page, installation }) => {

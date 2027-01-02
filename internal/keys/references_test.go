@@ -74,6 +74,42 @@ func TestBuildReferenceIndexFindsHostsThatNameAKey(t *testing.T) {
 	}
 }
 
+// IdentityAgent の値は ssh-agent のソケットで、none は鍵を使わない指定である。どちらも鍵のファイルを
+// 指さないので、場所を決められない鍵には数えない。
+func TestAgentSocketsAndNoneAreNotReportedAsUnresolvedKeys(t *testing.T) {
+	t.Parallel()
+	workspace := newTestWorkspace(t)
+	writeFixture(t, workspace, "config", []byte(""+
+		"Host mirage\n"+
+		"  IdentityAgent \"~/Library/Group Containers/agent.sock\"\n"+
+		"  IdentityFile none\n"+
+		"  CertificateFile None\n"+
+		"\n"+
+		"Host pelican\n"+
+		"  IdentityAgent $SSH_AUTH_SOCK\n"+
+		"\n"+
+		"Host dunlin\n"+
+		"  IdentityAgent ~/.ssh/agent.sock\n"+
+		"  IdentityFile id_relative\n"), 0o600)
+
+	graph, err := configresolver.ForWorkspace(workspace).Resolve(filepath.Join(workspace.Root(), "config"))
+	if err != nil {
+		t.Fatalf("Resolve error = %v", err)
+	}
+	index := BuildReferenceIndex(graph, workspace)
+
+	if got := len(index.AgentDelegations()); got != 3 {
+		t.Errorf("agent delegations = %d, want the three IdentityAgent lines", got)
+	}
+	if got := index.For("agent.sock"); len(got) != 0 {
+		t.Errorf("references for the agent socket = %#v, want none", got)
+	}
+	unresolved := index.Unresolved()
+	if len(unresolved) != 1 || unresolved[0].Value != "id_relative" || unresolved[0].Reason != ReasonRelativePath {
+		t.Errorf("unresolved = %#v, want only the relative IdentityFile", unresolved)
+	}
+}
+
 func TestAttachReferencesNeverPointsAtEngineState(t *testing.T) {
 	t.Parallel()
 	workspace := newTestWorkspace(t)

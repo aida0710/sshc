@@ -9,8 +9,8 @@ import java.util.Locale;
  * Android の戻る（ボタンとジェスチャー）を Web 画面へ渡す。ジェスチャーのあいだは進み具合を
  * sshc-android-back-gesture イベントで送り、Web 画面はそれに合わせてページを縮める
  * （web/src/android/backGestureMotion.ts）。Web 画面が戻るを自分のものではないと知らせたとき
- * （Home の一番上で何も開いていない、web/src/android/backOwnership.ts）は止まる。そのときは Android が
- * 戻るを受け、ホーム画面へ戻る動きを自分で描く。
+ * （Home の一番上やロック画面で何も開いていない、web/src/android/backOwnership.ts）は止まる。そのときは
+ * Android が戻るを受け、ホーム画面へ戻る動きを自分で描く。
  */
 final class PageBackCallback extends OnBackPressedCallback {
     interface Page {

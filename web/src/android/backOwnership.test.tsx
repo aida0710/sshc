@@ -10,34 +10,34 @@ function appWindow() {
   return { bridge, target: { sshcAndroid: bridge } as unknown as Window };
 }
 
-function Page({ onTopOfHome, menuOpen, target }: { onTopOfHome: boolean; menuOpen: boolean; target: Window }) {
-  useBackOwnership(onTopOfHome, target);
+function Page({ backLeavesApp, menuOpen, target }: { backLeavesApp: boolean; menuOpen: boolean; target: Window }) {
+  useBackOwnership(backLeavesApp, target);
   const menu = useRef<HTMLDivElement>(null);
   useDismissibleLayer({ open: menuOpen, containerRefs: [menu], onDismiss: () => undefined });
   return <div ref={menu}>menu</div>;
 }
 
 describe("useBackOwnership", () => {
-  it("leaves Back to Android on the top of Home with nothing open, and takes it back while a menu is open", () => {
+  it("leaves Back to Android where it leaves the app with nothing open, and takes it back while a menu is open", () => {
     const { bridge, target } = appWindow();
-    const { rerender } = render(<Page onTopOfHome menuOpen={false} target={target} />);
+    const { rerender } = render(<Page backLeavesApp menuOpen={false} target={target} />);
     expect(bridge.setBackTakenByPage).toHaveBeenLastCalledWith(false);
-    act(() => rerender(<Page onTopOfHome menuOpen target={target} />));
+    act(() => rerender(<Page backLeavesApp menuOpen target={target} />));
     expect(bridge.setBackTakenByPage).toHaveBeenLastCalledWith(true);
-    act(() => rerender(<Page onTopOfHome menuOpen={false} target={target} />));
+    act(() => rerender(<Page backLeavesApp menuOpen={false} target={target} />));
     expect(bridge.setBackTakenByPage).toHaveBeenLastCalledWith(false);
   });
 
-  it("takes Back anywhere but the top of Home", () => {
+  it("takes Back where it does not leave the app", () => {
     const { bridge, target } = appWindow();
-    render(<Page onTopOfHome={false} menuOpen={false} target={target} />);
+    render(<Page backLeavesApp={false} menuOpen={false} target={target} />);
     expect(bridge.setBackTakenByPage).toHaveBeenLastCalledWith(true);
   });
 
   it("does not repeat what it already said", () => {
     const { bridge, target } = appWindow();
-    const { rerender } = render(<Page onTopOfHome={false} menuOpen={false} target={target} />);
-    act(() => rerender(<Page onTopOfHome={false} menuOpen target={target} />));
+    const { rerender } = render(<Page backLeavesApp={false} menuOpen={false} target={target} />);
+    act(() => rerender(<Page backLeavesApp={false} menuOpen target={target} />));
     expect(bridge.setBackTakenByPage).toHaveBeenCalledTimes(1);
   });
 });

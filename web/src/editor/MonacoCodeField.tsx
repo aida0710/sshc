@@ -10,9 +10,9 @@ import { useReducedMotion } from "../theme/motionContext";
 import { keyboardOwnerProps } from "../ui/useDismissibleLayer";
 import { codeFieldFrame, type CodeMarker, type LoadedCodeFieldProps } from "./CodeField";
 import { editorLookOptions, monacoTheme } from "./editorAppearance";
+import { connectModelValue, type ModelValue } from "./modelValue";
 import { noUnrequestedEditOptions, startWithTabIndenting } from "./monacoEditing";
 import { registerSSHConfigLanguage, sshConfigLanguageId } from "./sshConfigLanguage";
-import { useModelFollowsValue } from "./useModelFollowsValue";
 
 // The field's text is set as the editors are (13px), with a line a little taller than the text.
 const fontSize = 13;
@@ -41,7 +41,7 @@ export function MonacoCodeField({
 }: LoadedCodeFieldProps) {
   const container = useRef<HTMLDivElement>(null);
   const editor = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
-  const reports = useRef<string[]>([]);
+  const modelValue = useRef<ModelValue | null>(null);
   const change = useRef(onChange);
   const leave = useRef(onBlur);
   change.current = onChange;
@@ -90,13 +90,10 @@ export function MonacoCodeField({
       view.setPosition(model.getFullModelRange().getEndPosition());
       view.focus();
     }
-    reports.current = [];
+    const connection = connectModelValue(model, value, (next) => change.current(next));
+    modelValue.current = connection;
     const subscriptions = [
-      model.onDidChangeContent(() => {
-        const next = model.getValue();
-        reports.current.push(next);
-        change.current(next);
-      }),
+      connection,
       view.onDidBlurEditorText(() => leave.current?.()),
       view.onDidContentSizeChange((event) => {
         if (!fill) setHeight(Math.min(Math.max(event.contentHeight, linesHeight(minLines)), linesHeight(maxLines)));
@@ -107,12 +104,15 @@ export function MonacoCodeField({
       view.dispose();
       model.dispose();
       editor.current = null;
+      modelValue.current = null;
     };
     // The editor is made once; the effects below follow the props that change.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useModelFollowsValue(editor, value, reports);
+  useEffect(() => {
+    modelValue.current?.follow(value);
+  }, [value]);
 
   useEffect(() => {
     editor.current?.updateOptions({

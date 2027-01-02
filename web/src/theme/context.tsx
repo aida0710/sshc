@@ -75,8 +75,9 @@ export function ThemeProvider({ children, initial }: { children: ReactNode; init
   const setTheme = useCallback((next: Theme) => {
     setThemeState(next);
     copyTheme(next);
-    // A refused save leaves the theme on screen; the next read of the settings puts the synced one back.
-    void updateScreenPreset((preset) => ({ ...preset, appearance: { ...preset.appearance, theme: next } })).catch(() => undefined);
+    // ロック画面でも選べるが、ロック中は設定を読み書きできない。保存できなくても、次に設定を読めるまでは選んだテーマで
+    // 描く。
+    void updateScreenPreset((preset) => ({ ...preset, appearance: { ...preset.appearance, theme: next } }), "keep").catch(() => undefined);
   }, []);
 
   const value = useMemo<ThemeState>(

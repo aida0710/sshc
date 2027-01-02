@@ -170,20 +170,16 @@ func (f *File) CommentRun(header int) (start int) {
 	return start
 }
 
-// CommentText は、付随するコメントをテキストとして返す。各行から先頭の '#' と、
-// その直後の空白ひとつを取り除く。
+// CommentText は、コメント行の範囲 [start, end) をテキストとして返す。各行から先頭の
+// '#' と、その直後の空白ひとつを取り除く。範囲は CommentRun で求める。
 //
 // マーカーを取り除くのは、エディタに、それを運ぶ構文ではなくユーザーが書いた
 // ものを見せるためである。戻すときには RenderComment が付け直す。"#" だけの
 // コメント行はテキスト上では空行になる。これにより、コメントブロック内の意図的な
 // 空行が往復を生き延びる。
-func (f *File) CommentText(header int) string {
-	start := f.CommentRun(header)
-	if start == header {
-		return ""
-	}
-	lines := make([]string, 0, header-start)
-	for _, line := range f.Lines[start:header] {
+func (f *File) CommentText(start, end int) string {
+	lines := make([]string, 0, end-start)
+	for _, line := range f.Lines[start:end] {
 		text := strings.TrimLeft(line.Text, " \t")
 		text = strings.TrimSuffix(strings.TrimSuffix(text, "\n"), "\r")
 		text = strings.TrimPrefix(text, "#")

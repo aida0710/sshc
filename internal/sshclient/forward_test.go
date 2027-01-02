@@ -538,15 +538,7 @@ func assertAgentForwarded(t *testing.T, connector sshclient.AgentConnector, agen
 			_, _ = io.WriteString(channel, "ready\r\n")
 			_, _ = io.Copy(io.Discard, channel)
 		},
-		OnAgentChannel: func(conn net.Conn) {
-			// リモート側から、借りた agent に鍵を尋ねる。
-			loaded, err := agent.NewClient(conn).List()
-			if err != nil || len(loaded) == 0 {
-				seen <- ""
-				return
-			}
-			seen <- ssh.FingerprintSHA256(loaded[0])
-		},
+		OnAgentChannel: func(conn net.Conn) { seen <- firstLentKey(conn) },
 	})
 	auth := sshclient.Auth{
 		ReadFile: func(string) ([]byte, error) { return contents, nil },
@@ -566,19 +558,89 @@ func assertAgentForwarded(t *testing.T, connector sshclient.AgentConnector, agen
 		t.Errorf("the connection log does not say the agent is forwarded: %q", connectionLog)
 	}
 
-	select {
-	case fingerprint := <-seen:
-		if fingerprint != ssh.FingerprintSHA256(agentKey.PublicKey()) {
-			t.Fatalf("the remote saw %q", fingerprint)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the remote never reached the forwarded agent")
-	}
+	expectLentKey(t, seen, agentKey)
 
 	forwards := process.(terminal.Forwarder).Forwards()
 	if len(forwards) != 1 || forwards[0].Kind != terminal.ForwardAgent || forwards[0].Problem != "" {
 		t.Fatalf("forwards = %#v", forwards)
 	}
+}
+
+// firstLentKey は、リモートの側から、借りた agent に鍵を尋ね、最初の鍵のフィンガープリントを返す。読めなければ空を返す。
+func firstLentKey(conn net.Conn) string {
+	loaded, err := agent.NewClient(conn).List()
+	if err != nil || len(loaded) == 0 {
+		return ""
+	}
+	return ssh.FingerprintSHA256(loaded[0])
+}
+
+// expectLentKey は、リモートが借りた agent で見た鍵が want であることを確かめる。
+func expectLentKey(t *testing.T, seen <-chan string, want ssh.Signer) {
+	t.Helper()
+	select {
+	case fingerprint := <-seen:
+		if fingerprint != ssh.FingerprintSHA256(want.PublicKey()) {
+			t.Fatalf("the remote saw %q", fingerprint)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the remote never reached the forwarded agent")
+	}
+}
+
+// restartableAgent は、同じ宛先で動き直せる agent である。
+type restartableAgent struct {
+	pipeAgent
+	mutex  sync.Mutex
+	opened []net.Conn
+}
+
+func (a *restartableAgent) Connect(ctx context.Context) (net.Conn, error) {
+	conn, err := a.pipeAgent.Connect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+	a.opened = append(a.opened, conn)
+	return conn, nil
+}
+
+// restart は、agent が終わって動き直したときと同じく、それまでに開いた接続をすべて切る。次の接続は開ける。
+func (a *restartableAgent) restart() {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+	for _, conn := range a.opened {
+		_ = conn.Close()
+	}
+	a.opened = nil
+}
+
+// 1Password や gpg-agent は、更新や再起動で終わって、同じ宛先で動き直す。開いたままのセッションからも、また使える。
+func TestAgentForwardingWorksAgainAfterTheAgentRestarts(t *testing.T) {
+	keyring, agentKey := agentKeyring(t)
+	lent := &restartableAgent{pipeAgent: pipeAgent{keyring: keyring}}
+	seen, reopen := make(chan string, 1), make(chan struct{}, 1)
+	t.Cleanup(func() { close(reopen) })
+	_, dialer, target := streamSetup(t, serverOptions{
+		OnShell:            holdShell,
+		OnAgentChannel:     func(conn net.Conn) { seen <- firstLentKey(conn) },
+		ReopenAgentChannel: reopen,
+	})
+	dialer.Auth.Agent = lent
+	target.AgentForward = true
+	process, err := dialer.Open(context.Background(), target, terminal.Size{Cols: 80, Rows: 24})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = process.Close() })
+	drain(process)
+	expectLentKey(t, seen, agentKey)
+
+	lent.restart()
+	reopen <- struct{}{}
+
+	expectLentKey(t, seen, agentKey)
 }
 
 // 転送できないことを理由に接続を断らない。
@@ -816,24 +878,33 @@ func (a *countingAgent) waitForConnections(t *testing.T, want int) {
 func TestClosingTheSessionReleasesTheForwardedAgentSocket(t *testing.T) {
 	agentServer := &countingAgent{}
 	socket := agentServer.serve(t)
-	path, contents, public := keyPair(t)
-	server := newTestServer(t, serverOptions{
-		AcceptKeys: []ssh.PublicKey{public},
-		OnShell: func(channel ssh.Channel) {
-			_, _ = io.WriteString(channel, "ready\r\n")
-			_, _ = io.Copy(io.Discard, channel)
+	lent := make(chan string, 1)
+	_, dialer, target := streamSetup(t, serverOptions{
+		OnShell: holdShell,
+		// リモートのプログラムが、借りた agent のチャンネルを開いたままにする。
+		OnAgentChannel: func(conn net.Conn) {
+			lent <- firstLentKey(conn)
+			<-t.Context().Done()
 		},
 	})
-	auth := sshclient.Auth{ReadFile: func(string) ([]byte, error) { return contents, nil }, Agent: unixSocketAgent(socket)}
-	target := targetWith(server, path)
+	dialer.Auth.Agent = unixSocketAgent(socket)
 	target.AgentForward = true
 
-	process, err := dialerFor(t, server, auth).Open(context.Background(), target, terminal.Size{Cols: 80, Rows: 24})
+	process, err := dialer.Open(context.Background(), target, terminal.Size{Cols: 80, Rows: 24})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = process.Close() })
-	readUntil(t, process, "ready")
+	drain(process)
+	select {
+	case fingerprint := <-lent:
+		if fingerprint == "" {
+			t.Fatal("the remote could not read a key from the forwarded agent")
+		}
+	case <-time.After(testwait.Limit):
+		t.Fatal("the remote never reached the forwarded agent")
+	}
+	// 認証と、始める前の確認に使った接続は閉じていて、残るのはチャンネルの1本だけになる。
 	agentServer.waitForConnections(t, 1)
 	if err := process.Close(); err != nil {
 		t.Fatal(err)

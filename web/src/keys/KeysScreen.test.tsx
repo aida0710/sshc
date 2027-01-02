@@ -8,7 +8,7 @@ import { vaultStatus } from "../testing/vaultStatus";
 import { ApiError } from "../api/client";
 import type { InspectorContent } from "../ui/Inspector";
 import { KeysScreen } from "./KeysScreen";
-import type { KeyInventoryResponse, KeysApi } from "./api";
+import type { KeyInventoryResponse, KeysApi, RelocateKeyResponse, RestoreTrashResponse } from "./api";
 import type { KeySecretsApi } from "./secretsApi";
 import type { AboutApi } from "../api/about";
 import { WithDeletionUndo } from "../testing/deletionUndo";
@@ -836,6 +836,58 @@ describe("KeysScreen", () => {
     expect(screen.getByRole("row", { name: /id_old/ })).toBeInTheDocument();
   });
 
+  it("restores a trash entry once when its button is pressed twice, and lets no other restore start meanwhile", async () => {
+    const user = userEvent.setup();
+    const { entries: [entry], retentionDays } = await buildApi().listTrash();
+    const other = { ...entry!, id: "20260806T090000.000-eeffaabb", files: [{ ...entry!.files[0]!, originalRelativePath: "id_other" }] };
+    const listTrash = vi.fn()
+      .mockResolvedValueOnce({ entries: [entry, other], retentionDays })
+      .mockResolvedValue({ entries: [other], retentionDays });
+    let answer: () => void = () => undefined;
+    const restore = vi.fn(() => new Promise<RestoreTrashResponse>((resolve) => {
+      answer = () => resolve({ entryId: entry!.id, restored: ["id_old"], blockers: [], transactionId: "tx" });
+    }));
+    render(<KeysScreen api={buildApi({ listTrash, restore })} />);
+
+    await openTrash();
+    const restoring = within(await screen.findByRole("row", { name: /id_old/ })).getByRole("button", { name: "Restore" });
+    await user.dblClick(restoring);
+
+    expect(restoring).toHaveAttribute("aria-busy", "true");
+    expect(within(screen.getByRole("row", { name: /id_other/ })).getByRole("button", { name: "Restore" })).toBeDisabled();
+    expect(restore).toHaveBeenCalledTimes(1);
+    answer();
+    await waitFor(() => expect(within(screen.getByRole("row", { name: /id_other/ })).getByRole("button", { name: "Restore" })).toBeEnabled());
+    expect(screen.queryByRole("row", { name: /id_old/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("closes an open form when the trash is opened, so a refused restore is shown there", async () => {
+    const api = buildApi({
+      restore: vi.fn().mockResolvedValue({
+        entryId: "20260805T090000.000-aabbccdd",
+        restored: [],
+        blockers: ["restore_path_occupied:id_old"],
+        transactionId: "",
+      }),
+    });
+    render(<KeysScreen api={api} />);
+
+    const keyRow = await screen.findByRole("row", { name: /id_work/ });
+    const actions = await openKeyActions(keyRow);
+    await userEvent.click(within(actions).getByRole("menuitem", { name: "Change passphrase" }));
+    expect(await screen.findByLabelText("Current passphrase")).toBeInTheDocument();
+
+    await openTrash();
+    const trashRow = await screen.findByRole("row", { name: /id_old/ });
+    await userEvent.click(within(trashRow).getByRole("button", { name: "Restore" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The entry cannot be restored: id_old already exists");
+
+    await userEvent.click(screen.getByRole("button", { name: /^All keys, \d+$/ }));
+    expect(await screen.findByRole("row", { name: /id_work/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Current passphrase")).not.toBeInTheDocument();
+  });
+
   it("says why a trash entry cannot be restored in words instead of its code", async () => {
     const base = buildApi();
     const listed = await base.listTrash();
@@ -902,32 +954,33 @@ describe("KeysScreen", () => {
   it("names the files it could not classify instead of leaving them out", async () => {
     const inventory = buildInventory();
     inventory.unreadable = [
-      { relativePath: "sockets/agent.sock", reason: "not_a_regular_file" },
-      { relativePath: "vault", reason: "permission_denied" },
+      { relativePath: "backup.img", reason: "file_too_large" },
+      { relativePath: "vault", reason: "read_failed" },
     ];
     render(<KeysScreen api={buildApi({ inventory: vi.fn().mockResolvedValue(inventory) })} />);
 
-    expect(await screen.findByText(/sockets\/agent\.sock — not_a_regular_file/)).toBeInTheDocument();
-    expect(screen.getByText(/vault — permission_denied/)).toBeInTheDocument();
+    expect(await screen.findByText("backup.img — the file is too large")).toBeInTheDocument();
+    expect(screen.getByText("vault — could not be read")).toBeInTheDocument();
     expect(screen.getByText(/missing from the table above/)).toBeInTheDocument();
   });
 
-  it("reports a configuration entry pointing at a key that is not there", async () => {
+  it("reports a configuration entry whose key sshc cannot locate, and why", async () => {
     const inventory = buildInventory();
     inventory.unresolvedReferences = [
       {
         directive: "IdentityFile",
-        value: "~/.ssh/id_gone",
+        value: "id_relative",
         configPath: "config",
         line: 14,
-        reason: "file_missing",
+        reason: "relative_path",
       },
     ];
     render(<KeysScreen api={buildApi({ inventory: vi.fn().mockResolvedValue(inventory) })} />);
 
     expect(
-      await screen.findByText(/IdentityFile ~\/\.ssh\/id_gone — config:14 \(file_missing\)/),
+      await screen.findByText("IdentityFile id_relative — config:14 (a relative path, so its location is unknown)"),
     ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Key settings sshc did not check" })).toBeInTheDocument();
   });
 
   it("shows a certificate's principals and marks one that has run out", async () => {
@@ -1288,6 +1341,16 @@ describe("KeysScreen", () => {
     expect(screen.getByLabelText("Name")).toHaveValue("id_build");
   });
 
+  it("takes down why a key could not be moved once its form is closed by opening the trash", async () => {
+    const refused = { ...await buildApi().relocate("key-one", {}), blockers: ["key_destination_occupied:id_build"] };
+    await submitNewName(buildApi({ relocate: vi.fn().mockResolvedValue(refused) }), "id_build");
+    expect(await screen.findByText("id_build already exists")).toBeInTheDocument();
+
+    await openTrash();
+
+    expect(screen.queryByText("id_build already exists")).not.toBeInTheDocument();
+  });
+
   async function submitNewName(api: KeysApi, newName: string) {
     render(<KeysScreen api={api} />);
     const actions = await openKeyActions(await screen.findByRole("row", { name: /id_work\b/ }));
@@ -1336,7 +1399,7 @@ describe("KeysScreen", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/conf\.d\/broken\.conf.*7/);
   });
 
-  it("says why a key could not be moved to the trash", async () => {
+  it("says why a key could not be moved to the trash in the confirmation alone, and takes that down when it is cancelled", async () => {
     render(<KeysScreen api={buildApi({ trash: vi.fn().mockRejectedValue(new ApiError("name_conflict", 409, null)) })} />);
     const actions = await openKeyActions(await screen.findByRole("row", { name: /id_work\b/ }));
     await userEvent.click(within(actions).getByRole("menuitem", { name: "Move to trash" }));
@@ -1344,6 +1407,11 @@ describe("KeysScreen", () => {
     await userEvent.click(within(confirmation).getByRole("button", { name: /trash/i }));
 
     expect(await within(confirmation).findByText(/files that move together have the same name/)).toBeInTheDocument();
+    expect(screen.getAllByText(/files that move together have the same name/)).toHaveLength(1);
+
+    await userEvent.click(within(confirmation).getByRole("button", { name: "Keep it" }));
+
+    expect(screen.queryByText(/files that move together have the same name/)).not.toBeInTheDocument();
   });
 
   it("offers no relocation for half of a key pair", async () => {
@@ -1411,6 +1479,21 @@ describe("KeysScreen", () => {
 
     await user.click(screen.getByRole("button", { name: "Move it to the trash" }));
     await waitFor(() => expect(api.trash).toHaveBeenCalled());
+  });
+
+  it("names each place that references the key before a trash move, in a Host block or not", async () => {
+    const user = userEvent.setup();
+    const inventory = buildInventory();
+    const [inHost] = inventory.items[0]!.references;
+    inventory.items[0]!.references = [inHost!, { ...inHost!, hostPatterns: [], condition: "", line: 1 }];
+    render(<KeysScreen api={buildApi({ inventory: vi.fn().mockResolvedValue(inventory) })} />);
+
+    const actions = await openKeyActions((await screen.findByRole("button", { name: "id_work" })).closest("tr")!);
+    await user.click(within(actions).getByRole("menuitem", { name: "Move to trash" }));
+
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("build-* · /home/.ssh/config:2")).toBeInTheDocument();
+    expect(dialog.getByText("Outside any Host or Match block · /home/.ssh/config:1")).toBeInTheDocument();
   });
 
   it("offers to undo moving a key to the trash, and undoing restores it from the trash", async () => {
@@ -1616,6 +1699,19 @@ describe("taking a key back out of the agent", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 
+  it("says that the public key is missing when that is why the key cannot be removed", async () => {
+    const api = buildApi({
+      inventory: vi.fn().mockResolvedValue(inventoryWithLoadedKey()),
+      deregisterFromAgent: vi.fn().mockRejectedValue(new ApiError("public_key_missing", 422, null)),
+    });
+    render(<KeysScreen api={api} />);
+
+    const actions = await openKeyActions(await screen.findByRole("row", { name: /id_work/ }));
+    await userEvent.click(within(actions).getByRole("menuitem", { name: "Remove from ssh-agent" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("because its public key (.pub) is not in ~/.ssh");
+  });
+
   it("offers nothing to remove when the agent is not holding this key", async () => {
     const api = buildApi({ inventory: vi.fn().mockResolvedValue(inventoryWithAgent()) });
     render(<KeysScreen api={api} />);
@@ -1709,6 +1805,34 @@ describe("organising keys into folders", () => {
     expect(screen.queryByRole("row", { name: /id_loose/ })).not.toBeInTheDocument();
   });
 
+  it("opens a folder that is not a declared group, and offers it as no destination", async () => {
+    const user = userEvent.setup();
+    render(<KeysScreen api={buildApi({ inventory: vi.fn().mockResolvedValue(grouped()) })} groups={["archive"]} />);
+
+    await user.click(await screen.findByRole("button", { name: "work, 1" }));
+
+    expect(screen.getByRole("row", { name: /id_work/ })).toBeInTheDocument();
+    expect(screen.queryByRole("row", { name: /id_loose/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Choose keys/work/id_work" }));
+    expect(within(screen.getByRole("combobox", { name: "Move into" })).getAllByRole("option").map((option) => option.textContent))
+      .toEqual(["No group", "archive"]);
+  });
+
+  it("moves a key out of a folder that is not a declared group from its form", async () => {
+    const user = userEvent.setup();
+    const api = buildApi({ inventory: vi.fn().mockResolvedValue(grouped()) });
+    render(<KeysScreen api={api} groups={["archive"]} />);
+
+    const actions = await openKeyActions(await screen.findByRole("row", { name: /id_work/ }));
+    await user.click(within(actions).getByRole("menuitem", { name: "Rename or move" }));
+    const group = screen.getByLabelText("Group");
+    expect(group).toHaveDisplayValue("work");
+    await user.selectOptions(group, "No group (~/.ssh itself)");
+    await user.click(screen.getByRole("button", { name: "Rename or move the key" }));
+
+    expect(api.relocate).toHaveBeenCalledWith("key-one", { group: "" });
+  });
+
   it("moves every key that was chosen in one action", async () => {
     const user = userEvent.setup();
     const relocate = vi.fn().mockResolvedValue({
@@ -1737,6 +1861,31 @@ describe("organising keys into folders", () => {
     expect(await screen.findByText("Moved 1.")).toBeInTheDocument();
   });
 
+  it("moves the chosen keys once when the button is pressed twice, and takes no dropped key meanwhile", async () => {
+    const user = userEvent.setup();
+    let answer: () => void = () => undefined;
+    const relocate = vi.fn(() => new Promise<RelocateKeyResponse>((resolve) => {
+      answer = () => resolve({
+        id: "key-moved", relativePath: "keys/work/id_loose", group: "work",
+        files: [], references: [], skipped: [], notes: [], blockers: [], transactionId: "tx",
+      });
+    }));
+    render(<KeysScreen api={buildApi({ inventory: vi.fn().mockResolvedValue(grouped()), relocate })} groups={["work"]} />);
+
+    const row = await screen.findByRole("row", { name: /id_loose/ });
+    await user.click(within(row).getByRole("checkbox", { name: "Choose id_loose" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Move into" }), "work");
+    const move = screen.getByRole("button", { name: "Move" });
+    await user.dblClick(move);
+    fireEvent.dragStart(row, { dataTransfer: { setData: vi.fn(), effectAllowed: "" } });
+    fireEvent.drop(screen.getByRole("button", { name: "work, 1" }));
+
+    expect(move).toHaveAttribute("aria-busy", "true");
+    expect(relocate).toHaveBeenCalledTimes(1);
+    answer();
+    expect(await screen.findByText("Moved 1.")).toBeInTheDocument();
+  });
+
   it("names the key that was refused and still moves the rest", async () => {
     const user = userEvent.setup();
     const bothInWork = (): KeyInventoryResponse => {
@@ -1753,7 +1902,7 @@ describe("organising keys into folders", () => {
       references: [],
       skipped: [],
       notes: [],
-      blockers: keyId === "key-two" ? ["an Include glob would read the destination as configuration"] : [],
+      blockers: keyId === "key-two" ? ["key_destination_occupied:legacy", "key_reference_outside_workspace:/etc/ssh/ssh_config"] : [],
       transactionId: "tx",
     }));
     render(
@@ -1769,8 +1918,24 @@ describe("organising keys into folders", () => {
 
     expect(await screen.findByText("Moved 1.")).toBeInTheDocument();
     expect(
-      screen.getByText(/keys\/work\/legacy cannot be moved: an Include glob would read the destination as configuration/),
+      screen.getByText("keys/work/legacy cannot be moved: legacy already exists, /etc/ssh/ssh_config is outside ~/.ssh and cannot be rewritten"),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    { code: "external_change", status: 409, message: /^id_loose: A key or configuration file changed in another window, the CLI or sync/ },
+    { code: "vault_locked", status: 409, message: /^id_loose: The Vault was locked/ },
+    { code: "operation_failed", status: 500, message: /^id_loose: The key could not be moved\.$/ },
+  ])("says why the engine refused to move a chosen key: $code", async ({ code, status, message }) => {
+    const user = userEvent.setup();
+    const relocate = vi.fn().mockRejectedValue(new ApiError(code, status, null));
+    render(<KeysScreen api={buildApi({ inventory: vi.fn().mockResolvedValue(grouped()), relocate })} groups={["work"]} />);
+
+    await user.click(await screen.findByRole("checkbox", { name: "Choose id_loose" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Move into" }), "work");
+    await user.click(screen.getByRole("button", { name: "Move" }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
   });
 });
 

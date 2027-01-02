@@ -391,7 +391,7 @@ describe("ConnectionBasicForm", () => {
 
     await user.click(screen.getByRole("button", { name: "日本語" }));
 
-    expect(await screen.findByLabelText("ポート")).toHaveValue(2222);
+    expect(await screen.findByLabelText("ポート")).toHaveValue("2222");
   });
 
   it("stages a freshly generated key from a fresh inventory and applies it only on Save", async () => {
@@ -457,7 +457,7 @@ describe("ConnectionBasicForm", () => {
     expect(screen.getByLabelText("Host name or IP address")).toHaveValue("");
     expect(screen.getByLabelText("Host name or IP address")).toHaveAttribute("placeholder", "inherited.example");
     expect(screen.getByLabelText("User")).toHaveAttribute("placeholder", "deploy");
-    expect(screen.getByLabelText("Port")).toHaveValue(null);
+    expect(screen.getByLabelText("Port")).toHaveValue("");
     expect(screen.getByLabelText("Port")).toHaveAttribute("placeholder", "22");
     expect(screen.getByTitle("Inherited from config:8.")).toHaveTextContent("inherited");
     expect(screen.getByTitle(/SSH default/)).toHaveTextContent("default");
@@ -472,13 +472,13 @@ describe("ConnectionBasicForm", () => {
     const port = screen.getByLabelText("Port");
 
     await user.type(port, "22");
-    expect(port).toHaveValue(22);
+    expect(port).toHaveValue("22");
     await user.clear(port);
     await user.type(port, "2201");
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 
     await user.click(screen.getByRole("button", { name: "Use inherited/default port" }));
-    expect(port).toHaveValue(null);
+    expect(port).toHaveValue("");
     expect(port).toHaveAttribute("placeholder", "22");
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
@@ -494,6 +494,61 @@ describe("ConnectionBasicForm", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(harness.onSave).toHaveBeenCalledWith(expect.objectContaining({ hostName: { action: "inherit" } }));
+  });
+
+  describe("a line written without a value", () => {
+    const withoutValue = (keyword: string, category: string, line: number): HostDetail["form"]["fields"][number] =>
+      ({ keyword, values: [], line, category, editable: true });
+    const detail = buildDetail([withoutValue("User", "basic", 2), withoutValue("ProxyJump", "jump", 3)]);
+
+    it("is not an unsaved change when the connection is only opened", async () => {
+      const onDirtyChange = vi.fn();
+      renderForm({ detail, onDirtyChange });
+      await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
+
+      expect(screen.getByLabelText("User")).toHaveValue("");
+      expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+      expect(onDirtyChange).not.toHaveBeenCalledWith(true);
+    });
+
+    it("stays as it is when another field is saved", async () => {
+      const user = userEvent.setup();
+      const { onSave } = renderForm({ detail });
+      await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
+      await user.type(screen.getByLabelText("Port"), "2222");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ port: { action: "set", value: 2222 } })));
+      expect(vi.mocked(onSave).mock.calls[0]![0]).not.toHaveProperty("user");
+      expect(vi.mocked(onSave).mock.calls[0]![0]).not.toHaveProperty("proxyJump");
+    });
+
+    it("is removed when the field goes back to the inherited value, and kept when that is discarded", async () => {
+      const user = userEvent.setup();
+      const { onSave } = renderForm({ detail });
+      await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
+      await user.click(screen.getByRole("button", { name: "Use inherited/default user" }));
+      await user.click(screen.getByRole("button", { name: "Discard changes" }));
+      expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Use inherited/default user" }));
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ user: { action: "inherit" } })));
+    });
+  });
+
+  it("keeps a port with a character that is not a digit as typed, and refuses it instead of removing the written port", async () => {
+    const user = userEvent.setup();
+    const detail = buildDetail([{ line: 2, keyword: "Port", values: ["2222"], category: "basic", editable: true }]);
+    renderForm({ detail });
+    await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
+    const port = screen.getByLabelText("Port");
+
+    await user.type(port, "e");
+
+    expect(port).toHaveValue("2222e");
+    expect(port).toHaveAccessibleDescription("Port must be a whole number from 1 to 65535.");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
   it("emits semantic set and inherit changes in one request", async () => {
@@ -707,6 +762,7 @@ describe("ConnectionBasicForm", () => {
     const savedState: ConnectionSavedState = {
       detail,
       keys: { status: "ready", value: [privateKey, secondKey, unencryptedKey] },
+      identityFileMissing: false,
       vault: {
         status: "ready",
         value: vaultStatus(),
@@ -825,6 +881,23 @@ describe("ConnectionBasicForm", () => {
     expect(onDirtyChange).not.toHaveBeenCalledWith(true);
   });
 
+  it("does not count a password left on a connection that names a key as an unsaved change, until a key is chosen", async () => {
+    const user = userEvent.setup();
+    const onDirtyChange = vi.fn();
+    renderForm({
+      onDirtyChange,
+      detail: buildDetail([{ line: 2, keyword: "IdentityFile", values: ["~/.ssh/id_work"], category: "basic", editable: true }]),
+      passwordVault: vi.fn().mockResolvedValue(vaultStatus({ aliases: ["edge"] })),
+      credentials: vi.fn().mockResolvedValue({ credentials: [{ kind: "password", name: "office", uses: ["edge"] }] }),
+    });
+    expect(await screen.findByText(/will remove this connection's assignment/i)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    await user.selectOptions(screen.getByLabelText("SSH private key"), secondKey.id);
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+  });
+
   it("shows a stale saved password and lets Save confirm the current route", async () => {
     const user = userEvent.setup();
     const detail = buildDetail();
@@ -870,6 +943,64 @@ describe("ConnectionBasicForm", () => {
     await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
     expect(screen.getByLabelText("SSH private key")).toBeDisabled();
     expect(screen.getByText(/custom IdentityFile path/i)).toBeInTheDocument();
+  });
+
+  it("says the key file is missing instead of calling it a custom path once the key was moved to the trash", async () => {
+    renderForm({
+      detail: buildDetail([{ line: 2, keyword: "IdentityFile", values: ["~/.ssh/id_work"], category: "basic", editable: true }]),
+      inventory: vi.fn().mockResolvedValue({ ...inventory, items: [secondKey] }),
+    });
+
+    expect(await screen.findByText(/^The file ~\/\.ssh\/id_work was not found\./)).toBeInTheDocument();
+    expect(screen.getByLabelText("SSH private key")).toHaveDisplayValue("~/.ssh/id_work");
+    expect(screen.queryByText(/custom IdentityFile path/i)).not.toBeInTheDocument();
+  });
+
+  it.each<{ written: string; fields: HostDetail["form"]["fields"] }>([
+    {
+      written: "a host name with %h and a user with a space",
+      fields: [
+        { line: 2, keyword: "HostName", values: ["%h.example"], category: "basic", editable: true },
+        { line: 3, keyword: "User", values: ["build bot"], category: "basic", editable: true },
+      ],
+    },
+    {
+      written: "a host name written twice",
+      fields: [
+        { line: 2, keyword: "HostName", values: ["one.example"], category: "basic", editable: true },
+        { line: 3, keyword: "HostName", values: ["two.example"], category: "basic", editable: true, duplicate: true },
+      ],
+    },
+  ])("saves another field of a connection with $written, and finds no fault with what was not touched", async ({ fields }) => {
+    const user = userEvent.setup();
+    const detail = buildDetail(fields);
+    const harness = renderForm({ detail });
+    await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
+    expect(screen.queryByText(/Enter a DNS name/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/User cannot contain/)).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Port"), "2222");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(harness.onSave).toHaveBeenCalledWith({
+      identity: detail.form.entry.identity,
+      base: detail.file.contents,
+      port: { action: "set", value: 2222 },
+      password: { kind: "unchanged" },
+      keyPassphrase: { kind: "unchanged" },
+      totp: { kind: "unchanged" },
+    });
+  });
+
+  it("refuses a host name typed over one with %h when it cannot be one", async () => {
+    const user = userEvent.setup();
+    renderForm({ detail: buildDetail([{ line: 2, keyword: "HostName", values: ["%h.example"], category: "basic", editable: true }]) });
+    await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
+
+    await user.type(screen.getByLabelText("Host name or IP address"), " backup");
+
+    expect(screen.getByText(/Enter a DNS name/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
   it("clears a rejected password but preserves the connection draft", async () => {

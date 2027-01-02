@@ -1,6 +1,7 @@
 package application
 
 import (
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -207,6 +208,30 @@ func TestProjectHostFormFlagsDangerousDirectivesAndUnstructuredLines(t *testing.
 	}
 	if !codes[NoticeDangerousDirective] || !codes[NoticeUnstructuredLine] {
 		t.Fatalf("notices = %#v", form.Notices)
+	}
+}
+
+// 画面は values が配列でない応答を断る。値を書いていない行が1つあるだけで、接続先を開けなくならないこと。
+func TestALineWithoutAValueIsSentWithAnEmptyListOfValues(t *testing.T) {
+	graph := newTestGraph(t, map[string]string{
+		"config": "Host pelican\n\tUser\n\tServerAliveInterval # later\n\tProxyCommand\n",
+	})
+
+	form, err := ProjectHostForm(graph, testRoot, HostIdentity{Path: "config", Alias: "pelican"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(form.Fields) != 3 {
+		t.Fatalf("fields = %#v", form.Fields)
+	}
+	for _, field := range form.Fields {
+		encoded, err := json.Marshal(field)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(encoded), `"values":[]`) {
+			t.Errorf("%s was sent as %s, want an empty list of values", field.Keyword, encoded)
+		}
 	}
 }
 

@@ -6,6 +6,7 @@ import type { CredentialList, CredentialKind, CredentialsApi } from "../api/cred
 import type { PasswordVaultStatus, VaultApi } from "../api/vault";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
+import { withStorageReason } from "../ui/storageFailureMessage";
 import { Button, Notice } from "../ui/surface";
 import { PageHeader, PageStateFrame, phoneCardFrame } from "../ui/page";
 import { EmptyState } from "../ui/EmptyState";
@@ -19,6 +20,7 @@ import type { NavigateLocationOptions, NavigationBlocker } from "../routing/useS
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { CredentialAddPanel } from "./CredentialAddPanel";
 import { CredentialEditPanel } from "./CredentialEditPanel";
+import { credentialFailure } from "./credentialFailure";
 import { CredentialRow, plainColumns, totpColumns, type RowPanel } from "./CredentialRow";
 import { credentialRows, type CredentialRow as Row } from "./credentialRows";
 
@@ -88,6 +90,10 @@ export function SecretsPanel({
   const [adding, setAdding] = useState(false);
   const [openPanel, setOpenPanel] = useState<{ rowId: string; panel: RowPanel } | null>(null);
   const [pendingDeletion, setPendingDeletion] = useState<PendingDeletion | null>(null);
+  // savedCounts は、行の id ごとの、編集を保存した回数である。行の key に足して、保存のたびに行を作り直す。名前を
+  // 変えずにシークレットだけを変えたワンタイムパスワードの行は、作り直さないと、前のシークレットのコードを期限まで
+  // 出し続ける。
+  const [savedCounts, setSavedCounts] = useState<Readonly<Record<string, number>>>({});
   // editDirty is whether the open edit panel has changes not saved yet; opening another or leaving drops them.
   const [editDirty, setEditDirty] = useState(false);
   const draftDiscard = useDraftDiscardConfirmation({
@@ -101,13 +107,10 @@ export function SecretsPanel({
     try {
       const vault = await api.passwordVault();
       setStatus(vault);
-      if (!vault.unlocked) {
-        setCredentialList(emptyCredentialList());
-        return;
-      }
-      setCredentialList(await api.credentials());
+      setCredentialList(vault.unlocked ? await api.credentials() : emptyCredentialList());
+      setError("");
     } catch (caught) {
-      setError(failureCode(caught) || t("secrets.failed"));
+      setError(withStorageReason(t, t("secrets.failed"), failureCode(caught)));
     }
   }, [api, t]);
 
@@ -115,18 +118,13 @@ export function SecretsPanel({
     void reload();
   }, [reload]);
 
-  async function run(action: () => Promise<unknown>, fallback: string): Promise<boolean> {
+  async function run(action: () => Promise<unknown>, fallback: MessageKey): Promise<boolean> {
     try {
       await action();
-      setError("");
       await reload();
       return true;
     } catch (caught) {
-      setError(
-        failureCode(caught) === "credential_in_use"
-          ? t("secrets.inUse")
-          : fallback,
-      );
+      setError(credentialFailure(t, caught, fallback));
       return false;
     }
   }
@@ -156,6 +154,25 @@ export function SecretsPanel({
       setStatus(next);
       if (!next.unlocked) onLock?.();
     }).catch(() => setError(t("secrets.failed")));
+  }
+
+  // 保存の API は、同じ名前があれば値を置き換える。［追加］で前の値を失わせないよう、送る前に断る。画面の一覧には、
+  // 開いたあとにほかのブラウザや CLI で追加された名前が無いので、読み直した一覧で確かめる。
+  async function storeNewCredential(name: string, secret: string): Promise<boolean> {
+    try {
+      const latest = await api.credentials();
+      setCredentialList(latest);
+      if (latest.credentials.some((credential) => credential.kind === kind && credential.name === name)) {
+        setError(t("secrets.nameExists"));
+        return false;
+      }
+    } catch (caught) {
+      setError(credentialFailure(t, caught, "secrets.storeFailed"));
+      return false;
+    }
+    const stored = await run(() => api.storeCredential(kind, name, secret), "secrets.storeFailed");
+    if (stored) setAdding(false);
+    return stored;
   }
 
   function deletionOf(row: Row): PendingDeletion {
@@ -198,11 +215,7 @@ export function SecretsPanel({
           <CredentialAddPanel
             kind={kind}
             onCancel={() => setAdding(false)}
-            onStore={async (name, secret) => {
-              const stored = await run(() => api.storeCredential(kind, name, secret), t("secrets.storeFailed"));
-              if (stored) setAdding(false);
-              return stored;
-            }}
+            onStore={storeNewCredential}
           />
         ) : null}
         {rows.length === 0 ? (adding || error !== "" ? null : (
@@ -228,7 +241,7 @@ export function SecretsPanel({
                 const panel = openPanel?.rowId === row.id ? openPanel.panel : null;
                 return (
                   <CredentialRow
-                    key={row.id}
+                    key={`${row.id}:${savedCounts[row.id] ?? 0}`}
                     row={row}
                     keyHostUsageComplete={credentialList.keyHostUsageComplete}
                     panel={panel}
@@ -240,6 +253,7 @@ export function SecretsPanel({
                         api={api}
                         onSaved={(list) => {
                           setCredentialList(list);
+                          setSavedCounts((current) => ({ ...current, [row.id]: (current[row.id] ?? 0) + 1 }));
                           setError("");
                           setOpenPanel(null);
                           showToast(t("draft.saved"), { tone: "success" });
@@ -251,7 +265,7 @@ export function SecretsPanel({
                     actions={{
                       onOpenPanel: (next) => draftDiscard.confirmBefore(() => setOpenPanel(next === null ? null : { rowId: row.id, panel: next })),
                       onDelete: () => setPendingDeletion(deletionOf(row)),
-                      onUnassignTOTP: (host) => void run(() => api.unassignCredential("totp", host), t("secrets.unassignTOTPFailed")),
+                      onUnassignTOTP: (host) => void run(() => api.unassignCredential("totp", host), "secrets.unassignTOTPFailed"),
                     }}
                   />
                 );
@@ -279,7 +293,7 @@ export function SecretsPanel({
           onConfirm={() => {
             setPendingDeletion(null);
             setOpenPanel(null);
-            void run(pendingDeletion.perform, t("secrets.deleteFailed"));
+            void run(pendingDeletion.perform, "secrets.deleteFailed");
           }}
         />
       )}

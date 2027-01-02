@@ -3,6 +3,7 @@ package application
 import (
 	"bytes"
 	"path/filepath"
+	"slices"
 
 	"sshc/internal/config"
 )
@@ -81,4 +82,13 @@ func hasGroupSettings(metadata Metadata) bool {
 		}
 	}
 	return false
+}
+
+// hasGroupDefault は、グループ name の接続先に効く keyword の既定値が、そのグループか親のグループにあるかを返す。
+func hasGroupDefault(metadata Metadata, name, keyword string) bool {
+	return slices.ContainsFunc(metadata.Groups, func(group GroupMetadata) bool {
+		return isGroupOrDescendant(name, group.Name) && slices.ContainsFunc(group.Settings, func(setting Setting) bool {
+			return config.EqualKeyword(setting.Keyword, keyword)
+		})
+	})
 }

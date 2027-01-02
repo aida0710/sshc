@@ -80,7 +80,10 @@ type planned struct {
 	// previewAliases は、plan が実効値の差分をプレビューに載せる接続名である。差分は、
 	// グループ設定の書き直しまで入れた後のグラフで作る。
 	previewAliases []previewAlias
-	keyRelocations []RelocatedKeyFile
+	// renamesConnection は、接続に使われる名前が変わる計画かである。同じ接続名のブロックが 2 つ以上あるときに、使われていない方の
+	// 名前を変えても、その名前の接続先は残る。
+	renamesConnection bool
+	keyRelocations    []RelocatedKeyFile
 	// withholdsConflictBytes は、書く直前にファイルが変わっていても、食い違いの中身を画面へ返さないことを表す。
 	// 履歴から戻すファイルは、設定のファイルとは限らない（Vault など）。
 	withholdsConflictBytes bool
@@ -168,12 +171,8 @@ var hostBlockMutations = map[EditKind]func(*config.Graph, *config.File, config.B
 		if err := refuseTakenAlias(graph, request.Alias, request.NewAlias); err != nil {
 			return err
 		}
-		if err := RenameHostAlias(file, block, request.Alias, request.NewAlias); err != nil {
-			return err
-		}
-		// 同じファイルの中の踏み台の名前も書き換える。ほかのファイルは planFileEdit が加える。
-		_, err := renameJumpHops(file, request.Alias, request.NewAlias)
-		return err
+		// この名前を踏み台に書いている接続先は、planFileEdit が書き換える。
+		return RenameHostAlias(file, block, request.Alias, request.NewAlias)
 	},
 	EditDuplicate: func(graph *config.Graph, file *config.File, _ config.Block, request EditRequest) error {
 		if err := refuseTakenAlias(graph, "", request.NewAlias); err != nil {

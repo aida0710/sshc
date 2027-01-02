@@ -31,7 +31,7 @@ const (
 	// sameShapeMetadataSchemaVersion は、今の schema と同じ形で、そのまま読める schema である。
 	// 次に保存するときに、今の schema で書く。
 	sameShapeMetadataSchemaVersion = 10
-	MetadataFileName               = "metadata.json"
+	MetadataFileName               = storage.MetadataFileName
 	DefaultGroupsFile              = "groups.sshc.conf"
 )
 

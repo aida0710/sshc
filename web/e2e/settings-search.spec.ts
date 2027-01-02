@@ -29,7 +29,7 @@ const litMilliseconds = 400;
 test("Ctrl+K で名前に無い語から設定の項目を開くと、その行が1回光り、既定に戻すのは保存まで待つ", async ({ page, installation }) => {
   await openApplication(page, installation);
   await page.goto(new URL("/settings/terminal", page.url()).href);
-  const fontSize = page.getByRole("spinbutton", { name: "Font size", exact: true });
+  const fontSize = page.getByRole("textbox", { name: "Font size", exact: true });
   await fontSize.fill("18");
   await saveSettings(page);
   await page.goto(new URL("/settings/general", page.url()).href);
@@ -60,7 +60,7 @@ test("Ctrl+K で名前に無い語から設定の項目を開くと、その行�
   await expect(saveBar(page)).toBeVisible();
   await saveSettings(page);
   await page.reload();
-  await expect(page.getByRole("spinbutton", { name: "Font size", exact: true })).toHaveValue("");
+  await expect(page.getByRole("textbox", { name: "Font size", exact: true })).toHaveValue("");
 });
 
 test("項目を指す URL で開くと、ほかのタブにある行でも、そのタブを開いて光らせる", async ({ page, installation }) => {
@@ -86,7 +86,7 @@ test("保存していない変更があると、戻るでほかのページへ�
   await openApplication(page, installation);
   await page.goto(new URL("/settings/general", page.url()).href);
   await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Terminal" }).click();
-  await page.getByRole("spinbutton", { name: "Font size", exact: true }).fill("18");
+  await page.getByRole("textbox", { name: "Font size", exact: true }).fill("18");
 
   await page.goBack();
 
@@ -99,7 +99,7 @@ test.describe("スマホでは", () => {
   test("既定から変えた行の戻すボタンは、載せなくても出ている", async ({ page, installation }) => {
     await openApplication(page, installation);
     await page.goto(new URL("/settings/terminal?setting=font-size", page.url()).href);
-    await page.getByRole("spinbutton", { name: "Font size", exact: true }).fill("18");
+    await page.getByRole("textbox", { name: "Font size", exact: true }).fill("18");
 
     await expect(revealedPart(page.getByRole("button", { name: "Reset Font size to default" }))).toHaveCSS("opacity", "1");
     await capture(page, "settings-reset-phone", { settle: litMilliseconds });

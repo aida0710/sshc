@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
@@ -13,6 +13,15 @@ function Field() {
   const [value, setValue] = useState("");
   return <CodeField label="Host block" value={value} onChange={setValue} />;
 }
+
+it("CRLFの文を文字だけの入力欄で変えても、改行コードはCRLFのまま残る", () => {
+  const onChange = vi.fn();
+  render(<CodeField label="Host block" value={"Host r100\r\n\tPort 22\r\n"} onChange={onChange} />);
+
+  fireEvent.change(screen.getByLabelText("Host block"), { target: { value: "Host r100\n\tPort 2222\n" } });
+
+  expect(onChange).toHaveBeenLastCalledWith("Host r100\r\n\tPort 2222\r\n");
+});
 
 it("goes on taking what is typed, in the same place, when Monaco cannot be loaded", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});

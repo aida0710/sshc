@@ -6,6 +6,8 @@ type GroupOperationsOptions = {
   overview: Overview | null;
   feedback: Pick<SaveFeedback, "setPreview" | "setProblem">;
   reload: () => Promise<Overview | null>;
+  // rereadOpened は、開いている接続先を読み直す。
+  rereadOpened: () => Promise<void>;
   // config は、保存する相手の sshc エンジンの API である。
   config: Pick<ConfigApi, "save">;
 };
@@ -13,10 +15,11 @@ type GroupOperationsOptions = {
 // createGroupOperations は、Connections 画面から行うグループの作成と、設定・表示順・隠すの保存を持つ。どちらも metadata の
 // グループの設定を書き換える操作で、Groups 画面と同じ sshcエンジンの保存を呼ぶ。名前の変更と削除は
 // 開いている接続先の場所も変えるので、createConnectionManagement が持つ。
-export function createGroupOperations({ config: configApi, overview, feedback, reload }: GroupOperationsOptions) {
+export function createGroupOperations({ config: configApi, overview, feedback, reload, rereadOpened }: GroupOperationsOptions) {
   const { setPreview, setProblem } = feedback;
 
   // 作成と設定の保存は、読み込んだときのグループの設定を base に送る。ほかで変わっていればサーバーが断る。
+  // 作成と並べ替えは入口のファイルの Include の並びも変えるので、そのファイルの接続先を開いていれば読み直す。
   async function saveGroups(next: (current: GroupMetadata[]) => GroupMetadata[]): Promise<boolean> {
     if (overview === null) return false;
     const base = overview.metadata.groups ?? [];
@@ -25,6 +28,7 @@ export function createGroupOperations({ config: configApi, overview, feedback, r
       setPreview(result.preview);
       setProblem(null);
       await reload();
+      await rereadOpened();
       return true;
     } catch (error) {
       setPreview(null);

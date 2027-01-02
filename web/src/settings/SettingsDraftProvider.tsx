@@ -50,10 +50,11 @@ export function SettingsDraftProvider({ library, pagePath, onNavigationBlockerCh
   const document = useMemo(() => stored === null ? null : withEdits(stored, edits), [stored, edits]);
   const inputInvalid = problems.size > 0;
   const problemOutOfSight = [...problems.values()].find((candidate) => candidate.outOfSight)?.text ?? "";
-  // ショートカットなどの宛先の下書きと、まだ設定にならない入力は、それを出している欄が持つので、ロックすると残らない。
-  const changesInFields = inputInvalid || [...parts.values()].some((part) => part.dirty);
-  const dirty = changed.length > 0 || changesInFields;
-  useDraftHeldOnLock(draftName, dirty ? edits : null, changesInFields ? "changes" : "nothing");
+  // ショートカットなどの宛先の下書きと、まだ設定にならない入力は、それを出している欄が持つので、欄が自分で残すもの
+  // （heldOnLock）のほかは、ロックすると残らない。
+  const lostOnLock = inputInvalid || [...parts.values()].some((part) => part.dirty && part.heldOnLock !== true);
+  const dirty = changed.length > 0 || inputInvalid || [...parts.values()].some((part) => part.dirty);
+  useDraftHeldOnLock(draftName, dirty ? edits : null, lostOnLock ? "changes" : "nothing");
 
   const discard = useCallback(() => {
     setEdits(noEdits);
@@ -128,6 +129,7 @@ export function SettingsDraftProvider({ library, pagePath, onNavigationBlockerCh
 
   const value = useMemo<SettingsDraft>(() => ({
     document,
+    stored,
     loadFailed,
     editGlobal: (field, change) => edit((current) => editGlobal(current, field, change)),
     editPreset: (id, field, change) => edit((current) => editPreset(current, { id, field, change })),
@@ -145,7 +147,7 @@ export function SettingsDraftProvider({ library, pagePath, onNavigationBlockerCh
     setProblem,
     setPart,
     addDescribeFailure,
-  }), [document, loadFailed, edit, discarded, confirmBeforeDiscarding, dirty, inputInvalid, problemOutOfSight, failure, saving, savedCount, discard, setProblem, setPart, addDescribeFailure]);
+  }), [document, stored, loadFailed, edit, discarded, confirmBeforeDiscarding, dirty, inputInvalid, problemOutOfSight, failure, saving, savedCount, discard, setProblem, setPart, addDescribeFailure]);
 
   return (
     <SettingsDraftContext.Provider value={value}>

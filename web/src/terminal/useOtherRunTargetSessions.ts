@@ -51,7 +51,8 @@ async function readRunTarget(runTarget: string | null, reads: ReadScope): Promis
 // いるものだけを読むので、読んでも接続を始めたりパスワードを尋ねたりしない。リモートセッションを選んでいるあいだは、
 // このマシンのセッションも読む。
 //
-// 前に読んだあとに通知を受けたエンジンには、unread で印を付ける。選ぶと印は消え、そのセッションが自分の印を出す。
+// 前に読んだあとに通知を受けたエンジンには、unread で印を付ける。選ぶと印は消え、そのセッションが自分の印を出す
+// （useTerminalNotifications が others から数える）。
 export function useOtherRunTargetSessions({ api, selected, enabled, listShown }: {
   api: RemoteEnginesApi;
   selected: string | null;
@@ -100,7 +101,7 @@ export function useOtherRunTargetSessions({ api, selected, enabled, listShown }:
     for (const list of lists) {
       const noted = noteNotificationVersions(seen.current.get(list.runTarget), list.sessions);
       seen.current.set(list.runTarget, noted.seen);
-      if (noted.notified) notified.push(list.runTarget);
+      if (noted.notified.length > 0) notified.push(list.runTarget);
     }
     setOthers(lists);
     if (notified.length > 0) setUnread((current) => new Set([...current, ...notified]));

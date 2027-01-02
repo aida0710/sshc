@@ -1,10 +1,8 @@
 import { useEngineApis } from "../shell/engineApis";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { failureCode } from "../api/client";
 import { type KeyItem, type KeysApi } from "../keys/api";
 import { ConnectionChecklist } from "../connections/ConnectionChecklist";
-import { useTranslate, type Translate } from "../i18n/context";
-import type { MessageKey } from "../i18n/messages";
+import { useTranslate } from "../i18n/context";
 import {
   type RemoteKeyInput,
   type RemoteKeyPlan,
@@ -19,6 +17,7 @@ import { PageHeader, PageSection } from "../ui/page";
 import { useRequestGeneration } from "../ui/useRequestGeneration";
 import { RemoteKeyOutcomeNotice, type RegistrationOutcome } from "./RemoteKeyOutcomeNotice";
 import { RemoteKeyPlanCard } from "./RemoteKeyPlanCard";
+import { needsManualSteps, planFailure, registrationFailure } from "./remoteKeyFailures";
 import { unavoidableDirectives } from "../diagnostics/executableDirectives";
 import { literalTextEntry } from "../ui/softKeyboard";
 
@@ -56,7 +55,8 @@ export function RemoteKeyPanel({
   const [publicKey, setPublicKey] = useState("");
   const [plannedTargets, setPlannedTargets] = useState<PlannedTarget[]>([]);
   const [acknowledged, setAcknowledged] = useState(false);
-  const [unsupportedAliases, setUnsupportedAliases] = useState<ReadonlySet<string>>(new Set());
+  // manualAliases は、登録してみて、sshc からは登録できないと分かった接続先である。手動の手順を出す。
+  const [manualAliases, setManualAliases] = useState<ReadonlySet<string>>(new Set());
   const [results, setResults] = useState<RegistrationOutcome[]>([]);
   // 確認のトークンは1回きりなので、一度登録に使った確認では、もう登録できない。
   const [confirmationUsed, setConfirmationUsed] = useState(false);
@@ -87,7 +87,7 @@ export function RemoteKeyPanel({
     setPlannedTargets([]);
     setPlanError("");
     setAcknowledged(false);
-    setUnsupportedAliases(new Set());
+    setManualAliases(new Set());
     setResults([]);
     setConfirmationUsed(false);
   }, [planGeneration]);
@@ -186,7 +186,7 @@ export function RemoteKeyPanel({
       ? [{ input: inputs[index]!, plan: outcome.value }]
       : []);
     const failures = settled.flatMap((outcome, index) => outcome.status === "rejected"
-      ? [`${inputs[index]!.alias}: ${describeFailure(outcome.reason, t, "rk.planFailed")}`]
+      ? [`${inputs[index]!.alias}: ${planFailure(t, outcome.reason)}`]
       : []);
     setPlannedTargets(planned);
     if (failures.length > 0) setPlanError(failures.join("\n"));
@@ -194,7 +194,7 @@ export function RemoteKeyPanel({
   }
 
   async function register() {
-    const registerable = plannedTargets.filter(({ plan }) => plan.supported && !unsupportedAliases.has(plan.alias));
+    const registerable = plannedTargets.filter(({ plan }) => plan.supported && !manualAliases.has(plan.alias));
     if (registerable.length === 0) return;
     setPlanError("");
     setRegistering(true);
@@ -203,14 +203,14 @@ export function RemoteKeyPanel({
         acknowledgeExecutable: acknowledged,
         actionToken: plan.actionToken,
       }));
-    const newlyUnsupported = new Set(unsupportedAliases);
+    const newlyManual = new Set(manualAliases);
     const completed = settled.map<RegistrationOutcome>((outcome, index) => {
       const alias = registerable[index]!.plan.alias;
       if (outcome.status === "fulfilled") return { alias, response: outcome.value };
-      if (failureCode(outcome.reason) === "unsupported_remote") newlyUnsupported.add(alias);
-      return { alias, error: describeFailure(outcome.reason, t, "rk.registerFailed") };
+      if (needsManualSteps(outcome.reason)) newlyManual.add(alias);
+      return { alias, error: registrationFailure(t, outcome.reason) };
     });
-    setUnsupportedAliases(newlyUnsupported);
+    setManualAliases(newlyManual);
     setResults(completed);
     setConfirmationUsed(true);
     setRegistering(false);
@@ -219,7 +219,7 @@ export function RemoteKeyPanel({
   const unavoidable = plannedTargets.flatMap(({ plan }) =>
     unavoidableDirectives(plan.executableDirectives).map((directive) => ({ alias: plan.alias, directive })),
   );
-  const registerable = plannedTargets.filter(({ plan }) => plan.supported && !unsupportedAliases.has(plan.alias));
+  const registerable = plannedTargets.filter(({ plan }) => plan.supported && !manualAliases.has(plan.alias));
   const busy = planning || registering;
   const blocked = registerable.length === 0 || busy || confirmationUsed ||
     (unavoidable.length > 0 && !acknowledged);
@@ -324,7 +324,7 @@ export function RemoteKeyPanel({
               <RemoteKeyPlanCard
                 key={plan.alias}
                 plan={plan}
-                manual={!plan.supported || unsupportedAliases.has(plan.alias)}
+                manual={!plan.supported || manualAliases.has(plan.alias)}
               />
             ))}
           </div>
@@ -347,15 +347,6 @@ export function RemoteKeyPanel({
       ) : null}
     </section>
   );
-}
-
-// failureMessages は、ユーザーが直すものがほかの失敗と違う code に、専用の文を割り当てる。
-const failureMessages: Readonly<Record<string, MessageKey>> = {
-  config_not_confirmable: "rk.configNotConfirmable",
-};
-
-function describeFailure(failure: unknown, t: Translate, fallback: MessageKey): string {
-  return t(failureMessages[failureCode(failure)] ?? fallback);
 }
 
 async function settleWithLimit<Input, Output>(

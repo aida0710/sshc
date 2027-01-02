@@ -48,6 +48,6 @@ OpenAPI 3.1 固有の機能を追加する場合は、先にジェネレータ�
 - `kind` や `algorithm` などの値は文字列として生成し、Go の API 境界で許容値を検証します。生成型だけを入力検証には使用しません。
 - `Problem.detail` には、長さを制限し、ホームディレクトリを伏せたエラーメッセージだけを格納します。鍵素材、パスフレーズ、トークン、絶対パスを含めてはいけません。
 - `KeyCertificate.validBefore` は符号付き整数と `neverExpires` の組み合わせで表します。OpenSSH の無期限値 `2^64-1` は符号付き整数に収まらないため、`neverExpires: true` と `validBefore: 0` を返します。
-- `POST /api/v1/keys/hardware-command` はディスクを変更しません。検証済みの JSON 本文を受け取り、GET 以外のリクエストと同じ CSRF 保護を適用するために POST を使用します。
+- `POST /api/v1/keys/hardware-command` は鍵を作成しません。グループを指定し、そのグループの鍵のフォルダが無いときだけ、フォルダを作成します。`ssh-keygen` は保存先のフォルダを作成しないためです。
 - `IssueActionRequest` は `kind` と `target` だけを受け取ります。確認トークンに結び付ける evidence は、秘密鍵のパス、フィンガープリント、内容のダイジェスト、またはごみ箱エントリから、サーバーが発行時と使用時に再計算します。クライアントから evidence を受け取ると、画面に表示していない状態へトークンを結び付けられるためです。
 - アクション種別は `internal/session` の定数 `private_key.reveal` と `trash.purge` を使用します。確認が必要な操作の名前は session パッケージで一元管理します。

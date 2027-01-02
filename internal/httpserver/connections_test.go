@@ -376,6 +376,30 @@ func TestUpdateConnectionEndpointCommitsAndReturnsOnlySafeData(t *testing.T) {
 	}
 }
 
+// 接続先のあるファイルの全文を送るので、鍵の要求の上限（64 KiB）を超えるファイルの接続先も保存できる。
+func TestUpdateConnectionEndpointSavesAConnectionInALargeFile(t *testing.T) {
+	harness := newConnectionHTTPHarness(t, true)
+	const note = "# a note kept by hand\n"
+	contents := connectionHTTPConfig + strings.Repeat(note, maxKeyRequestBody/len(note)+1)
+	if err := os.WriteFile(filepath.Join(harness.root, "config"), []byte(contents), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	body := connectionUpdateBody(map[string]any{"kind": "unchanged"})
+	body["base"] = contents
+
+	response := harness.call(t, http.MethodPatch, "/api/v1/connections", body, true, true)
+	if response.Code != http.StatusOK {
+		t.Fatalf("update = %d, body %s", response.Code, response.Body.String())
+	}
+	updated, err := os.ReadFile(filepath.Join(harness.root, "config"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(updated), "\tUser deploy\n") {
+		t.Fatal("the saved file does not hold the new user")
+	}
+}
+
 func TestUpdateConnectionEndpointRequiresSessionAndCSRF(t *testing.T) {
 	harness := newConnectionHTTPHarness(t, true)
 	body := connectionUpdateBody(map[string]any{"kind": "unchanged"})
@@ -521,14 +545,33 @@ func TestUpdateConnectionEndpointRejectsInvalidTOTPUnionMembers(t *testing.T) {
 	}
 }
 
+// refusedConnectionUpdate は、断られる基本設定の保存と、その理由である。
+type refusedConnectionUpdate struct {
+	name       string
+	body       map[string]any
+	prepare    func(*testing.T, *connectionHTTPHarness)
+	wantStatus int
+	wantCode   string
+}
+
+// unsettledDestination は、設定のファイルの末尾に settings があるために接続先を 1 つに決められない保存である。
+func unsettledDestination(name, settings, wantCode string) refusedConnectionUpdate {
+	contents := connectionHTTPConfig + settings
+	body := connectionUpdateBody(map[string]any{"kind": "unchanged"})
+	body["base"] = contents
+	return refusedConnectionUpdate{
+		name: name, body: body, wantStatus: 422, wantCode: wantCode,
+		prepare: func(t *testing.T, harness *connectionHTTPHarness) {
+			t.Helper()
+			if err := os.WriteFile(filepath.Join(harness.root, "config"), []byte(contents), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		},
+	}
+}
+
 func TestUpdateConnectionEndpointMapsValidationAndConflicts(t *testing.T) {
-	tests := []struct {
-		name       string
-		body       map[string]any
-		prepare    func(*testing.T, *connectionHTTPHarness)
-		wantStatus int
-		wantCode   string
-	}{
+	tests := []refusedConnectionUpdate{
 		{
 			name: "no change", body: map[string]any{
 				"identity": map[string]any{"path": "config", "alias": "existing"},
@@ -626,6 +669,8 @@ func TestUpdateConnectionEndpointMapsValidationAndConflicts(t *testing.T) {
 				}
 			}, wantStatus: 422, wantCode: "password_ineligible",
 		},
+		unsettledDestination("match exec", "\nMatch exec \"true\"\n\tUser hidden\n", "alias_unresolvable"),
+		unsettledDestination("jump loop", "\tProxyJump existing\n", "jump_depth_exceeded"),
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

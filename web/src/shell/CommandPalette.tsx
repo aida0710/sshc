@@ -21,6 +21,7 @@ import { PanelState } from "../ui/PanelState";
 import { navigateResultsFromKeyboard, revealResult } from "../ui/searchResultKeyboard";
 import { hasOnScreenKeyboard, literalTextEntry } from "../ui/softKeyboard";
 import { parseDirectDestination } from "../connections/directDestination";
+import { hostSearchTexts } from "../connections/hostSearch";
 import type { DirectDestinationActions } from "./useDirectDestinationActions";
 import { searchPalette } from "./paletteSearch";
 import { paletteSections } from "./paletteSections";
@@ -50,6 +51,7 @@ type PaletteItem = {
   label: string;
   detail: string;
   search: string;
+  fallbackSearch?: string;
   action: () => void | Promise<void>;
   host?: HostIdentity;
   keys?: readonly string[] | undefined;
@@ -82,6 +84,13 @@ function paletteItemOf(command: PaletteCommand): PaletteItem {
     keys: command.keys,
     onlyWhenSearched: command.onlyWhenSearched,
   };
+}
+
+// connectionFallbackSearch は、接続先の一覧の検索欄と同じ項目（ホスト名とポートも）で、接続先を見つけられるようにする。
+// User を書いていない接続先にもローカルのアカウント名が入っているので、1つの語で全部の接続先が見つかることがある。
+function connectionFallbackSearch({ identity, group = "", hostName, user, port, patterns }: HostEntry): string {
+  const { alias, path } = identity;
+  return hostSearchTexts({ alias, path, group, hostName, user, port, patterns }).join(" ");
 }
 
 // 同じ設定ファイルを2か所から Include すると、同じ接続先が2回並ぶ。id で選んだ項目を見つけるので、2つ目からは id に
@@ -186,6 +195,7 @@ export function CommandPalette({
       label: t("palette.connectHost", { alias: host.identity.alias }),
       detail: host.file.path ?? host.file.absolute,
       search: `${host.identity.alias} ${host.identity.path} host connect ssh 接続 ホスト`,
+      fallbackSearch: connectionFallbackSearch(host),
       action: () => onConnect(host.identity.alias),
       host: host.identity,
     })),

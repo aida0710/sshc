@@ -21,22 +21,41 @@ function useNumberedHandoff<Target>() {
   return { target, send, consume };
 }
 
+// useEngineHandoff は、渡すものを sshc エンジンごとに1つ持ち、選んでいるエンジン（runTarget）の分を返す。受け取る
+// 画面を開くまでにリモートセッションを切り替えられるので、1つだけ持つと、別のマシンの画面が受け取ってしまう。
+// 切り替えで捨てずに残すのは、元のエンジンへ戻ったときに続けられるようにするためである。
+function useEngineHandoff<Target>(runTarget: string | null) {
+  const [targets, setTargets] = useState<ReadonlyMap<string | null, Target>>(new Map());
+  const change = useCallback((next: Target | null) => {
+    setTargets((current) => {
+      if ((current.get(runTarget) ?? null) === next) return current;
+      const changed = new Map(current);
+      if (next === null) changed.delete(runTarget);
+      else changed.set(runTarget, next);
+      return changed;
+    });
+  }, [runTarget]);
+  return [targets.get(runTarget) ?? null, change] as const;
+}
+
 // Things one section hands to another as the user is sent there: a config
 // line to open, a remote path for the file browser, a key just generated for
 // a connection form or a server, and a connection draft parked while its
 // prerequisite is created. Each is consumed by the section that receives it,
 // so coming back to that section later starts from its own default view.
-export function useSectionHandoffs({ navigate, navigateLocation }: {
+export function useSectionHandoffs({ runTarget, navigate, navigateLocation }: {
+  // runTarget は、画面が使う sshc エンジン。null はこのマシン。
+  runTarget: string | null;
   navigate: (section: Section) => void;
   navigateLocation: (url: string) => void;
 }) {
   const fileHandoff = useNumberedHandoff<Omit<FileTarget, "request">>();
   const sftpHandoff = useNumberedHandoff<Omit<SFTPTarget, "request">>();
-  const [connectionDraft, setConnectionDraft] = useState<CreateConnectionDraft | null>(null);
-  const [connectionKey, setConnectionKey] = useState<GeneratedPrivateKeyHandoff | null>(null);
-  const [publicKey, setPublicKey] = useState<GeneratedPublicKeyHandoff | null>(null);
-  const consumeConnectionKey = useCallback(() => setConnectionKey(null), []);
-  const consumePublicKey = useCallback(() => setPublicKey(null), []);
+  const [connectionDraft, setConnectionDraft] = useEngineHandoff<CreateConnectionDraft>(runTarget);
+  const [connectionKey, setConnectionKey] = useEngineHandoff<GeneratedPrivateKeyHandoff>(runTarget);
+  const [publicKey, setPublicKey] = useEngineHandoff<GeneratedPublicKeyHandoff>(runTarget);
+  const consumeConnectionKey = useCallback(() => setConnectionKey(null), [setConnectionKey]);
+  const consumePublicKey = useCallback(() => setPublicKey(null), [setPublicKey]);
 
   function openFile(path: string, line: number) {
     fileHandoff.send({ path, line });

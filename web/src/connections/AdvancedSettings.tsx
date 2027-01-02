@@ -142,7 +142,9 @@ export function AdvancedSettings({
         }
         const fieldDraft = drafts[fieldKey(field)];
         if (fieldDraft === undefined || fieldDraft === formatDirectiveValues(field.keyword, field.values)) continue;
-        edits.push({ action: "set", line: field.line, values: parseDirectiveValues(field.keyword, fieldDraft) });
+        const values = parseDirectiveValues(field.keyword, fieldDraft);
+        // 値を空にした保存は、継承した値に戻す操作である。値の無い行を残すと、OpenSSH は設定全体を読まずに止まる。
+        edits.push(values.length === 0 ? { action: "remove", line: field.line } : { action: "set", line: field.line, values });
       }
       edits.push(...additions);
     } catch {
@@ -155,16 +157,23 @@ export function AdvancedSettings({
   }
 
   function addDirective() {
-    if (newKeyword.trim() === "") {
+    const keyword = newKeyword.trim();
+    if (keyword === "") {
       setLocalError(t("host.needsKeyword"));
       return;
     }
+    let values: string[];
     try {
-      setAdditions([...additions, { action: "add", keyword: newKeyword.trim(), values: parseDirectiveValues(newKeyword.trim(), newValue) }]);
+      values = parseDirectiveValues(keyword, newValue);
     } catch {
       setLocalError(t("host.unbalancedQuote"));
       return;
     }
+    if (values.length === 0) {
+      setLocalError(t("host.needsValue", { keyword }));
+      return;
+    }
+    setAdditions([...additions, { action: "add", keyword, values }]);
     setNewKeyword("");
     setNewValue("");
     setLocalError("");

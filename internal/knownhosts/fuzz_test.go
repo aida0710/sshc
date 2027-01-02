@@ -82,7 +82,7 @@ func FuzzParseKnownHostsRoundTrip(f *testing.F) {
 			t.Fatalf("Entries() = %d, more than the %d lines it came from", len(entries), len(file.Lines))
 		}
 		for _, query := range []string{"", "a", "SHA256:", "ssh-ed25519"} {
-			for _, found := range Search(file, query) {
+			for _, found := range Search(file, query, nil) {
 				if found.Entry == nil {
 					t.Fatalf("Search(%q) returned a line with no entry", query)
 				}

@@ -327,10 +327,20 @@ func tunnelReadyTimeout(profile Profile) time.Duration {
 	return readyTimeout
 }
 
+// inspectContainer は、コンテナ name について、format で選んだ項目を読む。コンテナが
+// 無ければ present を false にする。Docker が動いていなければ ErrDockerNotRunning を返す。
+func (manager *Manager) inspectContainer(ctx context.Context, name, format string) (output string, present bool, err error) {
+	output, present, err = manager.docker.probe(ctx, "コンテナ", "container", "inspect", "--format", format, name)
+	if err != nil {
+		return "", false, manager.docker.explainStoppedDaemon(ctx, err)
+	}
+	return output, present, nil
+}
+
 // containerRunning は、コンテナが動いているかを返す。コンテナが無ければ false
 // を返し、docker そのものの失敗は失敗として返す。
 func (manager *Manager) containerRunning(ctx context.Context, name string) (bool, error) {
-	output, present, err := manager.docker.probe(ctx, "コンテナ", "container", "inspect", "--format", "{{.State.Running}}", name)
+	output, present, err := manager.inspectContainer(ctx, name, "{{.State.Running}}")
 	if err != nil || !present {
 		return false, err
 	}
@@ -395,8 +405,7 @@ func (manager *Manager) stopContainer(ctx context.Context, name string) {
 // コンテナ名はプロファイル名の識別子から作るので、どのプロファイルのものかはラベルで
 // 確かめる。ラベルの値は空白を含みうるので、区切らずに JSON で読む。
 func (manager *Manager) requireOurContainer(ctx context.Context, name, profileName string) (bool, error) {
-	output, present, err := manager.docker.probe(ctx, "コンテナ", "container", "inspect",
-		"--format", "{{json .Config.Labels}}", name)
+	output, present, err := manager.inspectContainer(ctx, name, "{{json .Config.Labels}}")
 	if err != nil || !present {
 		return false, err
 	}

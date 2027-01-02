@@ -26,7 +26,8 @@ type KnownHostsHandlers struct {
 	Service *knownhosts.Service
 	Actions ActionHandlers
 	// ConnectionNames は、保存した接続先と、その鍵が known_hosts で探される名前を返す。
-	// 一覧の各エントリに、どの接続先の鍵かを添えるのに使う。nil なら添えない。
+	// 一覧の各エントリに、どの接続先の鍵かを添えるのと、添えた名前で絞り込むのに使う。
+	// nil なら添えない。
 	ConnectionNames func() ([]knownhosts.ConnectionName, error)
 }
 
@@ -82,6 +83,9 @@ func knownHostsProblem(c *echo.Context, err error) error {
 	if knownhosts.IsExternalChange(err) {
 		return problem(c, http.StatusConflict, "external_change")
 	}
+	if refusal, ok := boundaryRefusalFor(err); ok {
+		return writeProblemReply(c, refusal)
+	}
 	return unexpectedProblem(c, "known_hosts_failed", err)
 }
 
@@ -102,8 +106,8 @@ func knownHostsScanProblem(c *echo.Context, err error) error {
 }
 
 // maxKnownHostsQueryLength は、known_hosts の一覧を絞り込む検索語の上限。
-// 検索語はホスト・鍵種別・フィンガープリント・コメントのどれにも当たるので、
-// alias の上限とは別に持つ。
+// 検索語はホスト・鍵種別・フィンガープリント・コメント・接続先の alias のどれにも
+// 当たるので、alias の上限とは別に持つ。
 const maxKnownHostsQueryLength = 255
 
 // List はクエリに合致するエントリを返す。読むだけなので、
@@ -113,11 +117,11 @@ func (h KnownHostsHandlers) List(c *echo.Context) error {
 	if len(query) > maxKnownHostsQueryLength {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
-	listing, err := h.Service.Listing(query)
+	names := h.connectionNames()
+	listing, err := h.Service.Listing(query, names)
 	if err != nil {
 		return knownHostsProblem(c, err)
 	}
-	names := h.connectionNames()
 
 	response := api.KnownHostsResponse{
 		Path:    listing.Path,

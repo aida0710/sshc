@@ -79,6 +79,36 @@ it("keeps the draft and stays when editing is continued", async () => {
   expect(navigation.registered()).toBe(true);
 });
 
+it("下書きを破棄すると、行き先へ移る代わりに、問い合わせに添えた続きを行う", async () => {
+  const user = userEvent.setup();
+  const { navigation, onNavigateLocation } = renderDraftScreen();
+  const switchRunTarget = vi.fn();
+  await user.type(screen.getByLabelText("Draft"), "Host lab");
+
+  expect(navigation.askToLeave(switchRunTarget)).toBe(false);
+  expect(switchRunTarget).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Discard" }));
+
+  expect(switchRunTarget).toHaveBeenCalledOnce();
+  expect(onNavigateLocation).not.toHaveBeenCalled();
+  expect(navigation.registered()).toBe(false);
+});
+
+it("編集を続けたあとで、ほかの移動のために下書きを破棄しても、前の問い合わせの続きは行わない", async () => {
+  const user = userEvent.setup();
+  const { navigation, onNavigateLocation } = renderDraftScreen();
+  const switchRunTarget = vi.fn();
+  await user.type(screen.getByLabelText("Draft"), "Host lab");
+
+  navigation.askToLeave(switchRunTarget);
+  await user.click(screen.getByRole("button", { name: "Keep editing" }));
+  navigation.tryNavigate("/terminal");
+  await user.click(screen.getByRole("button", { name: "Discard" }));
+
+  expect(onNavigateLocation).toHaveBeenCalledWith("/terminal");
+  expect(switchRunTarget).not.toHaveBeenCalled();
+});
+
 it("lets a navigation through without asking when the screen keeps the draft there", async () => {
   const user = userEvent.setup();
   const staysOnConfig = (next: BrowserLocation) => next.pathname === "/config";
@@ -88,6 +118,40 @@ it("lets a navigation through without asking when the screen keeps the draft the
   expect(navigation.tryNavigate("/config")).toBe(true);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByLabelText("Draft")).toHaveValue("Host lab");
+});
+
+// TwoDraftScreen は、下書きを2つ持ち、片方だけを閉じられる画面である。
+function TwoDraftScreen({ onNavigationBlockerChange }: { onNavigationBlockerChange: (blocker: NavigationBlocker | null) => void }) {
+  const [kept, setKept] = useState("");
+  const [closed, setClosed] = useState("");
+  const confirmation = useDraftDiscardConfirmation({ dirty: kept !== "" || closed !== "", onNavigationBlockerChange });
+  return (
+    <>
+      <input aria-label="Kept draft" value={kept} onChange={(event) => setKept(event.target.value)} />
+      <input aria-label="Closed draft" value={closed} onChange={(event) => setClosed(event.target.value)} />
+      <button onClick={() => confirmation.confirmBefore(() => setClosed(""), { staysOnScreen: true })}>Close</button>
+      {confirmation.confirming ? (
+        <DiscardDraftDialog id="draft-discard" onConfirm={confirmation.confirmDiscard} onCancel={confirmation.keepEditing} />
+      ) : null}
+    </>
+  );
+}
+
+it.each([
+  ["残った下書きがあれば、画面を離れる前の確認を続ける", "Host lab", true],
+  ["下書きが残らなければ、確認をやめる", "", false],
+])("画面に残る操作で下書きの片方を捨てると、%s", async (_, kept, registered) => {
+  const user = userEvent.setup();
+  const navigation = captureNavigationBlocker();
+  render(<TwoDraftScreen onNavigationBlockerChange={navigation.onNavigationBlockerChange} />);
+  if (kept !== "") await user.type(screen.getByLabelText("Kept draft"), kept);
+  await user.type(screen.getByLabelText("Closed draft"), "Host nas");
+
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  await user.click(screen.getByRole("button", { name: "Discard" }));
+
+  expect(screen.getByLabelText("Closed draft")).toHaveValue("");
+  expect(navigation.registered()).toBe(registered);
 });
 
 it("has the browser ask before a reload only while the draft is unsaved", async () => {

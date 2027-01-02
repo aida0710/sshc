@@ -172,6 +172,7 @@ export function ConnectionGroupFacets({
         <h2 className="text-xs font-medium text-ink-faint">{t("tree.byGroups")}</h2>
         {onCreateGroup === undefined ? null : (
           <IconButton label={t("tree.newGroup")} size="compact" tone="faint" className="-my-1 max-xl:hidden"
+            disabled={drag.movesDisabled}
             onClick={onCreateGroup}>
             <Icon name="plus" className="size-3.5" />
           </IconButton>
@@ -179,7 +180,7 @@ export function ConnectionGroupFacets({
       </div>
       {onDeclareGroup === undefined ? null : (
         <div className="px-0.5 pb-2 max-xl:hidden">
-          <GroupFolderNotices notices={folderNotices} onDeclare={onDeclareGroup} />
+          <GroupFolderNotices notices={folderNotices} declareDisabled={drag.movesDisabled} onDeclare={onDeclareGroup} />
         </div>
       )}
       <div data-connection-facets className="flex min-h-0 min-w-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden">

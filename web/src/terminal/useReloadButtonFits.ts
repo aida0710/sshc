@@ -7,10 +7,21 @@ export type NameRoom = { name: RefObject<HTMLSpanElement | null>; rest: RefObjec
 // 入る幅で戻すと名前がまた切れ、出すのと外すのを繰り返しうる。
 const roundingSlack = 1;
 
+// pixelsIn は、計算済みのスタイルの長さ（「9px」）を数にする。長さでない値（「normal」「auto」）は 0 にする。
+function pixelsIn(computedLength: string): number {
+  const pixels = Number.parseFloat(computedLength);
+  return Number.isNaN(pixels) ? 0 : pixels;
+}
+
 // spaceTakenBy は、ヘッダーに並ぶボタンが占める幅を、隣との間も含めて返す。
 function spaceTakenBy(button: HTMLElement): number {
-  const gap = button.parentElement === null ? 0 : Number.parseFloat(getComputedStyle(button.parentElement).columnGap);
-  return button.offsetWidth + (Number.isNaN(gap) ? 0 : gap);
+  return button.offsetWidth + (button.parentElement === null ? 0 : pixelsIn(getComputedStyle(button.parentElement).columnGap));
+}
+
+// spareWidthIn は、名前が取った残りのうち、ボタンに回せる幅を返す。名前を縮めてでも行き先に残す幅（min-width。
+// TerminalHeader の keptDestinationWidth）は空きに数えない。数えると、ボタンを戻すたびに名前が切れ、出し入れを繰り返す。
+function spareWidthIn(restOfRow: HTMLElement): number {
+  return restOfRow.clientWidth - pixelsIn(getComputedStyle(restOfRow).minWidth);
 }
 
 // useReloadButtonFits は、［ターミナルを再読み込み］のボタンをターミナルのヘッダーに出しても、セッションの名前が全部見えるかを
@@ -37,7 +48,7 @@ export function useReloadButtonFits({ offered, title }: { offered: boolean; titl
       if (nameText.clientWidth === 0) return;
       const nameIsCut = nameText.scrollWidth > nameText.clientWidth;
       if (!fits) {
-        if (!nameIsCut && restOfRow.clientWidth >= buttonSpace.current + roundingSlack) setFits(true);
+        if (!nameIsCut && spareWidthIn(restOfRow) >= buttonSpace.current + roundingSlack) setFits(true);
         return;
       }
       if (button.current !== null) buttonSpace.current = spaceTakenBy(button.current);

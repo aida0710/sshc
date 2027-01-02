@@ -336,6 +336,7 @@ func serviceProblem(c *echo.Context, err error) error {
 	var groupFileCollision *application.GroupFileCollisionError
 	var ungroupedAliasCollision *application.UngroupedAliasCollisionError
 	var routesChanged *application.AuthenticationRoutesChangedError
+	var regionInclude *application.RegionIncludeExistsError
 	var repeatedForwardPort *application.RepeatedForwardPortError
 	switch {
 	case errors.As(err, &routesChanged):
@@ -414,6 +415,9 @@ func serviceProblem(c *echo.Context, err error) error {
 		// 内部の欠陥ではない。ファイルには、このアプリケーションが書く 2 種類の
 		// マーカーのどちらかがあり、自分の行がどこで終わるかを推測したりしない。
 		return problemWith(c, http.StatusConflict, problemPayload{Code: "region_damaged"})
+	case errors.As(err, &regionInclude):
+		// 何も書き込まれていない。どの行の Include が重なったかを返さないと、ユーザーは直す場所が分からない。
+		return problemWith(c, http.StatusConflict, problemPayload{Code: "region_include_exists", Path: "config", Line: regionInclude.Line})
 	case errors.Is(err, application.ErrGroupExists):
 		return problemWith(c, http.StatusConflict, problemPayload{Code: "group_exists"})
 	case errors.Is(err, application.ErrDirectoryNotEmpty):

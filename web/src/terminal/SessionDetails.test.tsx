@@ -50,9 +50,16 @@ describe("SessionDetails", () => {
     expect(part(/^Port forwarding/)).toBeNull();
   });
 
-  it("うまくいっていないポート転送は、理由を添える", () => {
-    renderDetails({ forwards: [{ id: "pf-1", kind: "local", listen: "127.0.0.1:5173", to: "localhost:5173", problem: "address already in use", temporary: true }] });
-    expect(within(part(/^Port forwarding/)!).getByText("address already in use")).toBeVisible();
+  it("開けなかったポート転送は、理由を文で添える", () => {
+    renderDetails({ forwards: [{ id: "pf-1", kind: "local", listen: "127.0.0.1:5173", to: "localhost:5173", problem: "address_in_use", temporary: true }] });
+    const forwarding = within(part(/^Port forwarding/)!);
+    expect(forwarding.getByText("The local port is already in use.")).toBeVisible();
+    expect(forwarding.queryByText(/address_in_use/)).toBeNull();
+  });
+
+  it("開けているポート転送には、理由を添えない", () => {
+    renderDetails();
+    expect(within(part(/^Port forwarding/)!).queryByText(/could not be started/)).toBeNull();
   });
 
   it("作業フォルダが分からないときは、その節を出さない", () => {

@@ -19,7 +19,7 @@ export function BasicPrivateKeyField({
   draft: BasicDraft;
   derived: BasicFormDerived;
   keySelection: KeySelection;
-  secrets: Pick<ConnectionSecretsModel, "privateKeys" | "keyOptionsStatus" | "credentialOptionsStatus" | "loading" | "unlocked">;
+  secrets: Pick<ConnectionSecretsModel, "privateKeys" | "keyOptionsStatus" | "identityFileMissing" | "credentialOptionsStatus" | "loading" | "unlocked">;
   preferredKey: GeneratedPrivateKeyHandoff | null;
   serverKeyError: string;
   serverKeyPassphraseError: string;
@@ -31,6 +31,7 @@ export function BasicPrivateKeyField({
   const t = useTranslate();
   const { keyState, customKey } = keySelection;
   const { selectedPrivateKey, identityFileChange } = derived;
+  const keyFileMissing = keyState === "custom" && secrets.identityFileMissing;
   // Whether the vault keeps a passphrase for the chosen encrypted key, said under the key, so it is known
   // without opening the editor below.
   const passphraseState = keyState !== "editable" || selectedPrivateKey === undefined || !selectedPrivateKey.encrypted ||
@@ -49,11 +50,14 @@ export function BasicPrivateKeyField({
         density="editor"
         label={t("conn.basicPrivateKey")}
         error={serverKeyError || undefined}
-        hint={keyState === "custom"
-          ? t("conn.basicCustomKey", { path: customKey })
-          : keyState === "complex"
-            ? t("conn.basicComplexKey")
-            : passphraseState}
+        hint={keyFileMissing
+          ? undefined
+          : keyState === "custom"
+            ? t("conn.basicCustomKey", { path: customKey })
+            : keyState === "complex"
+              ? t("conn.basicComplexKey")
+              : passphraseState}
+        warning={keyFileMissing ? t("conn.basicKeyFileMissing", { path: customKey }) : undefined}
       >
         <select
           aria-label={t("conn.basicPrivateKey")}

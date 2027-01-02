@@ -32,6 +32,7 @@ export function nameProblemMessage(t: Translate, kind: keyof typeof nameRules, n
     case null: return "";
     case "empty": return t(requiredKey);
     case "characters": return t("nameProblem.characters");
+    case "bidirectionalControl": return t("nameProblem.bidirectionalControl");
     case "tooLong": return tooLong(t);
     case "reserved": return t(kind === "keyFile" ? "nameProblem.reservedKeyFile" : "nameProblem.reserved", { name });
     case "publicKeyExtension": return t("nameProblem.publicKeyExtension");

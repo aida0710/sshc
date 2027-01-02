@@ -72,6 +72,10 @@ function validateFileContents(value: unknown): FileContents {
   return validateOpenAPISchema<FileContents>("FileContents", value);
 }
 
+function validateUnincludedFiles(value: unknown): string[] {
+  return validateOpenAPISchema<components["schemas"]["UnincludedConfigFiles"]>("UnincludedConfigFiles", value).paths;
+}
+
 function validateSavePreview(value: unknown): SavePreview {
   return validateOpenAPISchema<SavePreview>("SavePreview", value);
 }
@@ -110,6 +114,10 @@ export function createConfigApi(base: string, reads?: ReadScope) {
     async file(path: string): Promise<FileContents> {
       const query = new URLSearchParams({ path });
       return validateFileContents(await apiClient.read(`${base}/config/file?${query.toString()}`));
+    },
+    // unincludedFiles は、どの Include からも読まれない設定ファイルのパスを読む。この操作より古い sshc エンジンは404を返す。
+    async unincludedFiles(): Promise<string[]> {
+      return validateUnincludedFiles(await apiClient.read(`${base}/config/unincluded-files`, readOptions(reads)));
     },
     async preview(request: EditRequest): Promise<SavePreview> {
       return validateSavePreview(await postJSON<unknown>(`${base}/config/preview`, request));

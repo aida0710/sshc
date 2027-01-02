@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -25,6 +27,7 @@ import (
 	"sshc/internal/secret"
 	"sshc/internal/secret/secrettest"
 	"sshc/internal/session"
+	"sshc/internal/sshclient"
 	"sshc/internal/storage"
 )
 
@@ -368,6 +371,10 @@ func TestInvalidTOTPCredentialIsRejectedWithoutPersistence(t *testing.T) {
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("invalid TOTP = %d: %s", response.Code, response.Body.String())
 	}
+	// 画面は、この語のときだけ、セットアップキーが誤っていることを伝える。
+	if code := problemCode(t, response.Body.Bytes()); code != "invalid_totp" {
+		t.Errorf("problem code = %q, want invalid_totp", code)
+	}
 	listed, err := service.Credentials()
 	if err != nil || len(listed[secret.KindTOTP]) != 0 {
 		t.Fatalf("invalid TOTP was persisted: %#v, %v", listed, err)
@@ -414,6 +421,70 @@ func TestEligibilityIsReadableAndCarriesTheWarnings(t *testing.T) {
 	}
 	if report.TotpBinding == nil || *report.TotpBinding != api.PasswordEligibilityTotpBindingNone {
 		t.Errorf("TOTP binding = %#v, want none", report.TotpBinding)
+	}
+}
+
+// Match exec のように sshc が評価しない設定や、踏み台の循環があると、接続先を 1 つに決められない。接続先の画面が開くたびに読む
+// 適否は、結び付けの状態だけを省いて答え、割り当ては理由を付けて断る。
+func TestADestinationTheConfigurationDoesNotSettleHasNoBindingToReport(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		err  error
+		code string
+	}{
+		{"match exec", &application.ErrUnresolvable{Alias: "bastion", Codes: []string{"match_exec"}}, "alias_unresolvable"},
+		{"no host name", sshclient.ErrNoHostName, "alias_unresolvable"},
+		{"jump loop", fmt.Errorf("bastion: %w", sshclient.ErrJumpDepth), "jump_depth_exceeded"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			service := newPasswordFixture(t).service
+			if err := service.Initialise(testPassphrase); err != nil {
+				t.Fatal(err)
+			}
+			if err := service.SetCredential(secret.KindPassword, "office", "shared"); err != nil {
+				t.Fatal(err)
+			}
+			engine := echo.New()
+			registerVaultRoutes(engine, VaultHandlers{
+				Service: service,
+				Binding: func(string) (string, error) { return "", test.err },
+			})
+
+			read := send(t, engine, http.MethodGet, "/api/v1/passwords/bastion/eligibility", "", nil)
+			if read.Code != http.StatusOK {
+				t.Fatalf("GET = %d: %s", read.Code, read.Body.String())
+			}
+			var report api.PasswordEligibility
+			if err := json.Unmarshal(read.Body.Bytes(), &report); err != nil {
+				t.Fatal(err)
+			}
+			if !report.Storable || report.PasswordBinding != nil || report.TotpBinding != nil {
+				t.Errorf("report = %#v, want it storable without binding states", report)
+			}
+
+			assigned := send(t, engine, http.MethodPut, credentialPath("password", "/assign"), `{"subject":"bastion","name":"office"}`, nil)
+			if code := problemCode(t, assigned.Body.Bytes()); assigned.Code != http.StatusConflict || code != test.code {
+				t.Errorf("assignment = %d %q, want 409 %q", assigned.Code, code, test.code)
+			}
+		})
+	}
+}
+
+// 設定のファイルを読めないときは、適否も答えられない。
+func TestEligibilityFailsWhenTheConfigurationCannotBeRead(t *testing.T) {
+	service := newPasswordFixture(t).service
+	if err := service.Initialise(testPassphrase); err != nil {
+		t.Fatal(err)
+	}
+	engine := echo.New()
+	registerVaultRoutes(engine, VaultHandlers{
+		Service: service,
+		Binding: func(string) (string, error) { return "", fs.ErrPermission },
+	})
+
+	response := send(t, engine, http.MethodGet, "/api/v1/passwords/bastion/eligibility", "", nil)
+	if code := problemCode(t, response.Body.Bytes()); response.Code != http.StatusInternalServerError || code != "config_unreadable" {
+		t.Errorf("GET = %d %q, want 500 config_unreadable", response.Code, code)
 	}
 }
 
@@ -586,6 +657,143 @@ func TestCredentialEditUpdatesNameAndValueWithoutReturningTheSecret(t *testing.T
 	}
 	if got := service.BoundFor(secret.KindPassword, "web-1", testPasswordBinding); got != "rotated-password" {
 		t.Fatalf("assigned password = %q", got)
+	}
+}
+
+// clientPathEncodings は、名前をパスに入れる書き方を、送り手ごとに並べたものである。
+var clientPathEncodings = []struct {
+	client string
+	encode func(name string) string
+}{
+	{client: "画面", encode: browserEncoded},
+	{client: "CLI", encode: url.PathEscape},
+}
+
+// 記号を含む名前の認証情報も、画面と CLI のどちらの書き方で送ったパスからも、その名前のまま
+// 保存・表示・編集・削除できる。名前に含まれる %41 は、文字に戻さない。
+func TestACredentialNamedWithSymbolsIsManagedFromEitherClient(t *testing.T) {
+	for _, name := range []string{"ops@r100", "GitHub (work)", "AWS/prod", "r100%41"} {
+		for _, from := range clientPathEncodings {
+			t.Run(from.client+"から"+name, func(t *testing.T) {
+				manageCredentialAt(t, name, credentialPath("password", "/"+from.encode(name)))
+			})
+		}
+	}
+}
+
+// manageCredentialAt は、path へ送った保存・表示・編集・削除が、どれも name の認証情報に届くことを確かめる。
+func manageCredentialAt(t *testing.T, name, path string) {
+	t.Helper()
+	engine, service, credentials := credentialServer(t)
+
+	stored := sendKeyRequest(t, engine, credentials, http.MethodPut, path, []byte(`{"secret":"saved-password"}`), "")
+	if stored.Code != http.StatusOK {
+		t.Fatalf("保存 = %d: %s", stored.Code, stored.Body.String())
+	}
+	if got, err := service.Credential(secret.KindPassword, name); err != nil || got != "saved-password" {
+		t.Fatalf("保存した %q の値 = %q, %v", name, got, err)
+	}
+
+	token := issueToken(t, engine, credentials, session.ActionRevealCredential, credentialActionTarget(secret.KindPassword, name))
+	shown := sendKeyRequest(t, engine, credentials, http.MethodPost, path+"/reveal", nil, token)
+	if shown.Code != http.StatusOK {
+		t.Fatalf("表示 = %d: %s", shown.Code, shown.Body.String())
+	}
+	var revealed api.RevealCredentialResponse
+	if err := json.Unmarshal(shown.Body.Bytes(), &revealed); err != nil {
+		t.Fatal(err)
+	}
+	if revealed.Name != name || revealed.Secret != "saved-password" {
+		t.Fatalf("表示した認証情報 = %#v", revealed)
+	}
+
+	change, err := json.Marshal(api.UpdateCredentialRequest{Name: name, Secret: "rotated-password"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := sendKeyRequest(t, engine, credentials, http.MethodPatch, path, change, "")
+	if edited.Code != http.StatusOK {
+		t.Fatalf("編集 = %d: %s", edited.Code, edited.Body.String())
+	}
+	if got, err := service.Credential(secret.KindPassword, name); err != nil || got != "rotated-password" {
+		t.Fatalf("編集した %q の値 = %q, %v", name, got, err)
+	}
+
+	removed := sendKeyRequest(t, engine, credentials, http.MethodDelete, path, nil, "")
+	if removed.Code != http.StatusOK {
+		t.Fatalf("削除 = %d: %s", removed.Code, removed.Body.String())
+	}
+	if _, err := service.Credential(secret.KindPassword, name); !errors.Is(err, secret.ErrUnknownCredential) {
+		t.Fatalf("削除したあとの %q = %v", name, err)
+	}
+}
+
+// 割り当て先のある認証情報は、記号を含む名前でも、使っている接続先を添えて削除を断る。
+func TestDeletingACredentialNamedWithSymbolsInUseIsRefusedWithItsUses(t *testing.T) {
+	const name = "ops@r100"
+	engine, service, credentials := credentialServer(t)
+	if err := service.SetCredential(secret.KindPassword, name, "saved-password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.AssignBoundCredential(secret.BoundAssignment{Kind: secret.KindPassword, Subject: "mirage", Name: name, Binding: testPasswordBinding}); err != nil {
+		t.Fatal(err)
+	}
+	response := sendKeyRequest(t, engine, credentials, http.MethodDelete, credentialPath("password", "/"+browserEncoded(name)), nil, "")
+	if response.Code != http.StatusConflict {
+		t.Fatalf("delete = %d: %s", response.Code, response.Body.String())
+	}
+	if refused := decodeProblem(t, response.Body.Bytes()); refused.Code != "credential_in_use" || !slices.Equal(refused.Blockers, []string{"mirage"}) {
+		t.Fatalf("problem = %#v", refused)
+	}
+}
+
+func TestTOTPCodesAreGeneratedForANameWithSymbolsFromEitherClient(t *testing.T) {
+	const name = "GitHub (work)"
+	engine, service, credentials := credentialServer(t)
+	if err := service.SetCredential(secret.KindTOTP, name, "JBSWY3DPEHPK3PXP"); err != nil {
+		t.Fatal(err)
+	}
+	for _, from := range clientPathEncodings {
+		token := issueToken(t, engine, credentials, session.ActionRevealCredential, credentialActionTarget(secret.KindTOTP, name))
+		response := sendKeyRequest(t, engine, credentials, http.MethodPost, credentialPath("totp", "/"+from.encode(name)+"/codes"), nil, token)
+		if response.Code != http.StatusOK {
+			t.Errorf("%sからのコード = %d: %s", from.client, response.Code, response.Body.String())
+		}
+	}
+}
+
+// 鍵のパスは下のフォルダの区切りを含む。画面が区切りも逃がして送っても、共有のパスフレーズの割り当てと、
+// その鍵専用のパスフレーズの両方が消える。
+func TestUnassigningAKeyInAFolderForgetsItsPassphrase(t *testing.T) {
+	const sharedKey, dedicatedKey = "keys/work/id_work", "keys/work/id_release"
+	fixture := newPasswordFixture(t)
+	if err := fixture.service.Initialise(testPassphrase); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.service.SetCredential(secret.KindKeyPassphrase, "build", "shared-phrase"); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.service.AssignCredential(secret.KindKeyPassphrase, sharedKey, "build"); err != nil {
+		t.Fatal(err)
+	}
+	storeDedicatedKeyPassphrase(t, fixture.service, fixture.home, dedicatedKey, "dedicated-phrase")
+
+	for _, key := range []string{sharedKey, dedicatedKey} {
+		response := send(t, fixture.engine, http.MethodDelete, credentialPath("key_passphrase", "/assign/"+browserEncoded(key)), "", nil)
+		if response.Code != http.StatusOK {
+			t.Fatalf("%s の割り当ての解除 = %d: %s", key, response.Code, response.Body.String())
+		}
+	}
+
+	listed, err := fixture.service.Credentials()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if uses := listed[secret.KindKeyPassphrase]["build"]; len(uses) != 0 {
+		t.Errorf("共有のパスフレーズの割り当てが残った: %v", uses)
+	}
+	if dedicated := fixture.service.DedicatedKeyPassphrases(); len(dedicated) != 0 {
+		t.Errorf("鍵専用のパスフレーズが残った: %v", dedicated)
 	}
 }
 

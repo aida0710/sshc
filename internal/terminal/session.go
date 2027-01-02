@@ -740,8 +740,8 @@ func (s *Session) pump(now func() time.Time) {
 				break
 			}
 		}
-		// このプロセスはもう出力しない。次のシェルの出力より前にモードを戻す。
-		s.publish([]byte(leftoverModeReset))
+		// このプロセスはもう出力しない。次のシェルの出力より前に、モードを戻し、実行中だったコマンドの終了を伝える。
+		s.publish(endOfProcessOutput(now()))
 		info := process.Wait()
 		// 終わり方の文は、戻したあとの通常の画面へ書く。
 		if info.Notice != "" {

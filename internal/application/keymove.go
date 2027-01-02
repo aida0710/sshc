@@ -216,6 +216,9 @@ func (s *Service) planKeyRelocation(inventory *keys.Inventory, request KeyReloca
 			return planned{}, KeyRelocateResult{}, err
 		}
 	}
+	if err := s.stageGroupKeyDefaults(&prepared); err != nil {
+		return planned{}, KeyRelocateResult{}, err
+	}
 	result.Preview = prepared.preview
 	return prepared, result, nil
 }
@@ -355,9 +358,6 @@ func reachedByInclude(graph *config.Graph, absolute string) bool {
 }
 
 func unresolvedKeyRisk(unresolved keys.UnresolvedReference, members []keys.Item) string {
-	if unresolved.Directive == "IdentityAgent" {
-		return ""
-	}
 	switch unresolved.Reason {
 	case keys.ReasonOutsideWorkspace:
 		return ""

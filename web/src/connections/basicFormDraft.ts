@@ -194,11 +194,11 @@ export const clearedPasswordChoice: Pick<BasicDraft, "passwordAction" | "confirm
 
 type FieldChange = { action: "inherit" } | { action: "set"; value: string } | undefined;
 
-function stringChange(field: DraftField, allowEmpty: boolean): FieldChange {
+// 継承した値に戻す変更は、欄を空にしたか戻したことを表す inherit だけで決める。値の無い行は開いたときから空なので、
+// 空かどうかで決めると、開いただけで変更したことになる。
+function stringChange(field: DraftField): FieldChange {
   if (!field.state.editable || field.state.origin === "complex") return undefined;
-  if (field.inherit || (allowEmpty && field.value === "" && field.state.origin === "direct")) {
-    return field.state.origin === "direct" ? { action: "inherit" } : undefined;
-  }
+  if (field.inherit) return field.state.origin === "direct" ? { action: "inherit" } : undefined;
   if (field.value === field.state.value) return undefined;
   return { action: "set", value: field.value };
 }
@@ -224,14 +224,14 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
     ? draft.savedTOTP
     : credentials.totps[0]?.name ?? "";
 
-  const hostNameChange = stringChange(hostName, false);
-  const userChange = stringChange(user, true);
+  const hostNameChange = stringChange(hostName);
+  const userChange = stringChange(user);
   const portChange = port.inherit
     ? port.state.origin === "direct" ? { action: "inherit" as const } : undefined
     : port.value === port.state.value
       ? undefined
       : { action: "set" as const, value: Number(port.value) };
-  const jumpChange = stringChange(draft.jump, true);
+  const jumpChange = stringChange(draft.jump);
   const vpnChange = draft.vpn === (detail.metadata.vpn ?? "") ? undefined : draft.vpn;
   const identityFileChange = keyState !== "editable" || selectedKey === initialKey
     ? undefined
@@ -262,16 +262,17 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
     ? []
     : namedKeyPassphrase.uses.filter((subject) => subject !== selectedPrivateKey.relativePath);
 
-  const hostError = hostName.inherit
+  // 誤りを見るのは、今回書く値だけにする。sshc エンジンも要求に入れた欄だけを確かめる。触っていない値（「%h」を含む
+  // HostName や、2回書いてある項目など）まで見ると、この欄では直せない値のために、ほかの欄も保存できなくなる。
+  const hostError = hostNameChange?.action !== "set"
     ? ""
-    : hostName.value === ""
+    : hostNameChange.value === ""
       ? t("conn.createHostRequired")
-      : isValidHostName(hostName.value)
+      : isValidHostName(hostNameChange.value)
         ? ""
         : t("conn.createHostInvalid");
-  const userError = user.value !== "" && /[\s\p{Cc}]/u.test(user.value) ? t("conn.createUserInvalid") : "";
-  const parsedPort = Number(port.value);
-  const portError = port.inherit || (/^\d+$/.test(port.value) && parsedPort >= 1 && parsedPort <= 65535)
+  const userError = userChange?.action === "set" && /[\s\p{Cc}]/u.test(userChange.value) ? t("conn.createUserInvalid") : "";
+  const portError = portChange?.action !== "set" || (/^\d+$/.test(port.value) && portChange.value >= 1 && portChange.value <= 65535)
     ? ""
     : t("conn.createPortInvalid");
 
@@ -317,10 +318,11 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
   const passwordAllowed = passwordChange.kind === "remove" || passwordChange.kind === "unchanged" ||
     (!draftHasExplicitKey && nonIdentityBlockers.length === 0);
   // edited は、ユーザーが欄を変えたか。停止中の割り当てを使えるように戻すだけの保存（confirmPasswordRoute・
-  // confirmTOTPRoute）は、開いただけで保存できる状態になるが、変えてはいないので数えない。
+  // confirmTOTPRoute）と、鍵を指定した接続先に残っているパスワードの割り当てを外すだけの保存（passwordCleanup）は、
+  // 開いただけで保存できる状態になるが、変えてはいないので数えない。
   const edited = hostNameChange !== undefined || userChange !== undefined || portChange !== undefined ||
     jumpChange !== undefined || vpnChange !== undefined || identityFileChange !== undefined || hasKeyPassphraseDraft ||
-    (changesPassword && !confirmPasswordRoute) || (changesTOTP && !confirmTOTPRoute);
+    (changesPassword && !confirmPasswordRoute && !passwordCleanup) || (changesTOTP && !confirmTOTPRoute);
   const dirty = edited || changesPassword || changesTOTP;
   const vaultOpen = vault?.unlocked === true && credentialOptionsStatus === "ready";
   const passwordResourcesReady = vaultOpen && eligibility !== null;

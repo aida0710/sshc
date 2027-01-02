@@ -81,6 +81,23 @@ func TestEveryOperationDeclaresTheProblemsItsHandlerWrites(t *testing.T) {
 	}
 }
 
+// ハンドラを包む関数が、パスの引数を読む処理を別の関数に任せても、そこで書く拒否を上の検査が数えることを
+// 確かめる。例のルートは、ハンドラ自身が 400 を書かないので、400 は包む関数からしか読めない。
+func TestProblemsWrittenByTheFunctionAnAdapterDelegatesToAreCounted(t *testing.T) {
+	const operation = "DELETE /api/v1/vpn/profiles/{name}"
+	source := readPackageSource(t)
+	for _, route := range source.apiRoutes(t) {
+		if route.Operation != operation {
+			continue
+		}
+		if !source.handlerErrorStatuses(t, route)[http.StatusBadRequest] {
+			t.Errorf("%s: 包む関数 %s が返す 400 を数えていない", operation, route.Adapter)
+		}
+		return
+	}
+	t.Errorf("%s: ソースから経路の登録を読めなかった", operation)
+}
+
 // problem+json を書く関数が増えたら problemConstructors にも足す。足さないと、その関数で
 // 書く状態コードを上の検査が読まない。
 func TestProblemConstructorsListEveryFunctionThatWritesAProblem(t *testing.T) {

@@ -80,7 +80,7 @@ func TestSavingIntoANewOrAnExistingFolder(t *testing.T) {
 			if err := temporary.file.Close(); err != nil {
 				t.Fatal(err)
 			}
-			if err := temporary.publish(test.file); err != nil {
+			if err := temporary.publish(); err != nil {
 				t.Fatal(err)
 			}
 			contents, err := os.ReadFile(test.file)

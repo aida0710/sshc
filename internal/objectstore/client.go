@@ -35,6 +35,9 @@ var (
 	ErrPreconditionFailed = errors.New("the object changed since it was last read")
 	// ErrNotFound は、そのキーの下にオブジェクトが存在しないことを報告する。
 	ErrNotFound = errors.New("no object under that key")
+	// ErrBucketNotFound は、バケットそのものが存在しないことを報告する。バケット名か
+	// エンドポイントの間違いなので、オブジェクトが無いだけの ErrNotFound とは分ける。
+	ErrBucketNotFound = errors.New("no bucket under that name")
 	// ErrRefused は、下の4つ（認証、アクセス、要求頻度、5xx）のどれにも当たらない
 	// 拒否を報告する。4つはこれを包まないので、呼び出し側は並べる順序に頼らずに
 	// 拒否の種類を見分けられる。本文は持ち回らない。S3 のエラードキュメントには
@@ -310,7 +313,7 @@ func (c Client) ListNewest(ctx context.Context, prefix string, limit int) ([]Obj
 	for paginator.HasMorePages() {
 		page, err := paginator.NextPage(ctx)
 		if err != nil {
-			return nil, false, classify(err)
+			return nil, false, classifyForBucket(err)
 		}
 		for _, item := range page.Contents {
 			total++
@@ -382,7 +385,11 @@ func (c Client) Put(ctx context.Context, key string, body []byte, ifMatch, ifNon
 	}
 	output, err := api.PutObject(ctx, input)
 	if err != nil {
-		return "", classify(err)
+		if ifMatch != "" && errors.Is(classify(err), ErrNotFound) {
+			// If-Match の相手が消えていると、412 ではなく 404 を返すストアがある。
+			return "", ErrPreconditionFailed
+		}
+		return "", classifyForBucket(err)
 	}
 	return aws.ToString(output.ETag), nil
 }
@@ -402,6 +409,16 @@ func (c Client) Delete(ctx context.Context, key string) error {
 		return classify(err)
 	}
 	return nil
+}
+
+// classifyForBucket は、オブジェクトがあることを前提にしない要求（一覧と、新しい
+// オブジェクトの PUT）の失敗を分類する。そこでの 404 は、バケットが無いことを表す。
+func classifyForBucket(err error) error {
+	classified := classify(err)
+	if errors.Is(classified, ErrNotFound) {
+		return ErrBucketNotFound
+	}
+	return classified
 }
 
 // classify は、ストアの結果をこのアプリケーションの用語に分類する。

@@ -7,6 +7,7 @@ import { PathText } from "../ui/PathText";
 import { VPNRoute } from "../vpn/VPNRoute";
 import type { ChangedFile } from "./changedFiles";
 import { forwardAddress } from "./forwardAddress";
+import { describeForwardProblem } from "./forwardProblem";
 import type { SessionDestination } from "./sessionDestination";
 
 const line = "flex min-h-7 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left";
@@ -42,7 +43,7 @@ export function SessionDetails({ content }: { content: SessionDetailsContent }) 
       {forwards === null ? null : (
         <Part title={t("terminal.portForwarding")} count={forwards.length}>
           {forwards.map((forward) => (
-            <Fact key={forward.id || `${forward.kind}-${forward.listen}-${forward.to}`} icon="arrowLeftRight" problem={forward.problem}>{forwardAddress(forward, t)}</Fact>
+            <Fact key={forward.id || `${forward.kind}-${forward.listen}-${forward.to}`} icon="arrowLeftRight" problem={forward.problem === "" ? "" : describeForwardProblem(t, forward.problem)}>{forwardAddress(forward, t)}</Fact>
           ))}
           <button type="button" onClick={content.onManageForwards} className={`${pressable} text-xs text-ink-muted`}>
             <Icon name="settings" className={lineIcon} />{t("sessionDetails.manageForwards")}

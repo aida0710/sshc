@@ -1,6 +1,7 @@
 package remotesync
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -71,7 +72,7 @@ func sameSetupInspection(left, right SetupInspection) bool {
 func verifySetupKey(ctx context.Context, client *objectstore.Client, config Config, expectedETag, syncKey string) error {
 	object, err := client.Get(ctx, ObjectKeyFor(config))
 	if err != nil {
-		return err
+		return explainMissingObject(err, ErrSetupTargetChanged)
 	}
 	if object.ETag != expectedETag {
 		return ErrSetupTargetChanged
@@ -192,23 +193,31 @@ func (s *Service) placeSetupSnapshot(ctx context.Context, client *objectstore.Cl
 		return nil, err
 	}
 	objectKey := ObjectKeyFor(config)
-	etag, err := client.Put(ctx, objectKey, sealed, "", "*")
+	// removeSnapshot は、同期先にあるのがここで置いたスナップショットなら消す。キーはまだ誰にも
+	// 見せていないので、確かめてから消すまでに、ほかのマシンがこの世代の上に何かを置くことは無い。
+	removeSnapshot := func() error {
+		removeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), setupRollbackTimeout)
+		defer cancel()
+		stored, err := client.Get(removeCtx, objectKey)
+		if errors.Is(err, objectstore.ErrNotFound) || (err == nil && !bytes.Equal(stored.Body, sealed)) {
+			return nil
+		}
+		if err == nil {
+			err = client.Delete(removeCtx, objectKey)
+		}
+		if err != nil {
+			return fmt.Errorf("remove the setup snapshot: %w", err)
+		}
+		return nil
+	}
+	etag, err := putConditionally(ctx, client, conditionalPut{objectKey: objectKey, body: sealed, ifNoneMatch: "*"})
 	if errors.Is(err, objectstore.ErrPreconditionFailed) {
 		// 確かめてから置くまでのあいだに、別のマシンがこの同期先を設定した。
 		return nil, ErrSetupTargetChanged
 	}
 	if err != nil {
-		return nil, err
-	}
-	// キーはまだ誰にも見せていないので、ほかのマシンがこの世代の上に何かを置いていることは無い。
-	// 条件を付けずに消してよい。
-	removeSnapshot := func() error {
-		removeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), setupRollbackTimeout)
-		defer cancel()
-		if err := client.Delete(removeCtx, objectKey); err != nil {
-			return fmt.Errorf("remove the setup snapshot: %w", err)
-		}
-		return nil
+		// 応答だけが失われて、書き込めていることがある。残すと、誰も知らないキーを次の設定で求める。
+		return nil, errors.Join(err, removeSnapshot())
 	}
 	if err := s.writeState(state{
 		ETag: etag, Key: objectKey, Target: targetID(config), Base: &manifest, Origin: origin,

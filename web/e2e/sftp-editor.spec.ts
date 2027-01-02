@@ -288,6 +288,25 @@ test("keeps every key typed in quick succession where it was typed", async ({ pa
   expect(problems).toEqual(noPageProblems);
 });
 
+test("改行コードが混在するBOM付きのファイルは、開いただけでは未保存にならず、打った行のほかを変えずに保存する", async ({ page, installation }) => {
+  const opened = "\uFEFFfirst line\nsecond line\r\nthird line\n";
+  const remote = remoteFile(opened);
+  await openSFTPOnBastion(page, installation, { "/srv/notes.txt": remote });
+
+  const editor = await openInEditor(page, "/srv/notes.txt", englishLabels);
+  await expect(editor.locator(".view-lines")).toContainText("third line");
+  await expect(editor.getByText(englishLabels.unsaved, { exact: true })).toHaveCount(0);
+  await expect(editor.getByRole("button", { name: englishLabels.save, exact: true })).toBeDisabled();
+
+  await editorContent(editor).focus();
+  await page.keyboard.press(endOfFileKey);
+  await page.keyboard.insertText("fourth line");
+  await expect(editor.getByText(englishLabels.unsaved, { exact: true })).toBeVisible();
+  await editor.getByRole("button", { name: englishLabels.save, exact: true }).click();
+  await expect(editor.getByText(englishLabels.unsaved, { exact: true })).toHaveCount(0);
+  expect(remote.contents).toBe(`${opened}fourth line`);
+});
+
 // The part of MonacoEnvironment a script on the page could call to ask for a
 // Trusted Types policy.
 type PolicySource = { createTrustedTypesPolicy?(name: string, options: object): unknown };

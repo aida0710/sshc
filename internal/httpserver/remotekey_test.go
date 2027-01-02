@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,6 +40,8 @@ type sequencedRunner struct {
 	outputs   []sshclient.Output
 	resolved  []string
 	beforeRun func(remoteCall)
+	// failure があれば、接続できなかったものとして、どのコマンドもこの失敗で終える。
+	failure error
 }
 
 func (runner *sequencedRunner) run(
@@ -48,6 +52,9 @@ func (runner *sequencedRunner) run(
 		runner.beforeRun(call)
 	}
 	runner.commands = append(runner.commands, call)
+	if runner.failure != nil {
+		return sshclient.Output{}, runner.failure
+	}
 	if len(runner.outputs) == 0 {
 		return sshclient.Output{}, nil
 	}
@@ -257,6 +264,68 @@ func TestRemoteKeyRegisterRefusesAnUnacknowledgedExecutableDirective(t *testing.
 	}
 	if len(runner.commands) != 0 {
 		t.Fatal("a refused registration started a process")
+	}
+}
+
+// registerRemoteKey は、登録内容を確認してから bastion に鍵を登録し、応答を返す。
+func registerRemoteKey(t *testing.T, engine *echo.Echo, credentials session.Credentials) *httptest.ResponseRecorder {
+	t.Helper()
+	token := remoteKeyPlanToken(t, engine, credentials, api.RemoteKeyPlanRequest{
+		Alias: "bastion", KeyPath: "x", PublicKey: remoteKeyLine,
+	})
+	return sendKeyRequest(t, engine, credentials, http.MethodPost, "/api/v1/remote-keys/register",
+		mustMarshal(t, api.RemoteKeyRegisterRequest{
+			Alias: "bastion", KeyPath: "x", PublicKey: remoteKeyLine, AcknowledgeExecutable: true,
+		}), token)
+}
+
+// 登録の画面には接続ログが無いので、接続できなかった理由は応答の語でしか伝わらない。
+func TestRemoteKeyRegisterSaysWhyItCouldNotConnect(t *testing.T) {
+	for _, test := range []struct {
+		failure error
+		code    string
+	}{
+		{sshclient.ErrHostKeyUnknown, "host_key_unknown"},
+		{sshclient.ErrAuthenticationRejected, "authentication_rejected"},
+		// 保存したパスワードを拒否された失敗は、入力を求められない失敗でもある。保存していない場合と区別する。
+		{errors.Join(sshclient.ErrAuthenticationRejected, sshclient.ErrPromptUnavailable), "authentication_rejected"},
+		{sshclient.ErrPromptUnavailable, "prompt_unavailable"},
+		{&net.DNSError{Err: "no such host", Name: "r100", IsNotFound: true}, "connect_host_not_found"},
+		{context.DeadlineExceeded, "connect_timed_out"},
+	} {
+		t.Run(test.code, func(t *testing.T) {
+			engine, credentials, runner, _ := newRemoteKeyServer(t, nil)
+			runner.failure = test.failure
+
+			response := registerRemoteKey(t, engine, credentials)
+
+			if response.Code != http.StatusUnprocessableEntity {
+				t.Fatalf("register = %d, want 422: %s", response.Code, response.Body.String())
+			}
+			if code := problemCode(t, response.Body.Bytes()); code != test.code {
+				t.Errorf("problem code = %q, want %q", code, test.code)
+			}
+		})
+	}
+}
+
+func TestRemoteKeyRegisterPassesOnWhatTheHostReportedWhenTheRoutineStops(t *testing.T) {
+	engine, credentials, _, _ := newRemoteKeyServer(t, []sshclient.Output{
+		{Stdout: []byte(remotekey.ProbeMarker + "\n")},
+		{Stderr: []byte("touch: authorized_keys: Permission denied\n"), ExitCode: 1},
+	})
+
+	response := registerRemoteKey(t, engine, credentials)
+
+	var refused api.Problem
+	if err := json.Unmarshal(response.Body.Bytes(), &refused); err != nil {
+		t.Fatal(err)
+	}
+	if response.Code != http.StatusUnprocessableEntity || refused.Code != "registration_incomplete" {
+		t.Fatalf("register = %d: %s", response.Code, response.Body.String())
+	}
+	if refused.Detail == nil || !strings.Contains(*refused.Detail, "Permission denied") {
+		t.Errorf("detail = %v, want what the host reported", refused.Detail)
 	}
 }
 

@@ -43,6 +43,7 @@ import { diagnosticMarkersOf } from "./diagnosticMarkers";
 import { ConfigFileHead } from "./ConfigFileHead";
 import { ConfigPathForm, type ConfigPathTask } from "./ConfigPathForm";
 import { pathTaskProblem } from "./pathTaskProblem";
+import { UnincludedFileList } from "./UnincludedFileList";
 import { undoableDeletionOf } from "../undo/undoableDeletion";
 import { useDeletionUndone } from "../undo/useDeletionUndone";
 import { useTellDeleted } from "../undo/useTellDeleted";
@@ -74,6 +75,7 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
   const t = useTranslate();
   const compact = useMediaQuery(mobileViewportQuery);
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [unincludedFiles, setUnincludedFiles] = useState<string[]>([]);
   const held = useHeldDraft<FileDraft>(fileDraftName);
   const [file, setFile] = useState<FileContents | null>(held?.file ?? null);
   const [draft, setDraft] = useState(held?.draft ?? "");
@@ -120,7 +122,14 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
 
   const reload = useCallback(async () => {
     try {
-      setOverview(await configApi.overview());
+      // 2つの節がずれて出ないよう、そろってから出す。Includeされていないファイルは、この操作より古いリモートセッションの
+      // sshc エンジンでは読めない。読めなければその節だけを出さない。
+      const [currentOverview, currentUnincludedFiles] = await Promise.all([
+        configApi.overview(),
+        configApi.unincludedFiles().catch(() => []),
+      ]);
+      setOverview(currentOverview);
+      setUnincludedFiles(currentUnincludedFiles);
     } catch (error) {
       setProblem(toProblem(error));
     }
@@ -503,6 +512,7 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
             <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-2 pt-3.5">
               <h3 id="explorer-heading" className="px-2.5 pb-1 pt-2.5 text-xs text-ink-faint">{t("explorer.hierarchy")}</h3>
               <ConfigFileList files={overview.files} openPath={openPath} onOpen={openFromList} />
+              <UnincludedFileList paths={unincludedFiles} openPath={openPath} onOpen={openFromList} />
             </div>
             <ConfigDiagnostics diagnostics={overview.diagnostics} />
           </section>

@@ -69,3 +69,22 @@ func TestATransportThatAnswersIsLeftAlone(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 	}
 }
+
+// 回線を切り替えたあとも転送や長い出力が続いていれば、keepalive の応答が遅れていても、接続は生きている。
+func TestATransportThatKeepsReceivingIsLeftAloneWhileItsKeepAliveGoesUnanswered(t *testing.T) {
+	_, dialer, target := streamSetup(t, writingWithoutAnsweringKeepAlives(t))
+	process, err := dialer.Open(context.Background(), target, terminal.Size{Cols: 80, Rows: 24})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = process.Close() })
+	readUntil(t, process, "still here")
+
+	checked := make(chan bool, 1)
+	go func() { checked <- process.(terminal.TransportChecking).CheckTransport(200 * time.Millisecond) }()
+	// 出力を読み続ける。読むのをやめると、届いたものを数えるところまで来なくなる。
+	drain(process)
+	if !<-checked {
+		t.Error("CheckTransport said a transport that keeps receiving did not answer")
+	}
+}

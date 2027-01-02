@@ -432,6 +432,21 @@ describe("SessionList", () => {
     expect(field).toHaveAttribute("aria-invalid", "true");
   });
 
+  it("双方向制御文字のある名前は送らず、欄に残したまま理由を出す", async () => {
+    const user = userEvent.setup();
+    const props = renderList();
+    await openRowMenu(user, "bastion");
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const field = screen.getByRole("textbox", { name: "New name for bastion" });
+    fireEvent.change(field, { target: { value: "ops\u202edunlin" } });
+    await user.keyboard("{Enter}");
+
+    expect(props.onRename).not.toHaveBeenCalled();
+    expect(screen.getByText(/bidirectional control characters/u)).toBeVisible();
+    expect(field).toHaveValue("ops\u202edunlin");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("keeps the old name when a rename is abandoned", async () => {
     const user = userEvent.setup();
     const props = renderList();

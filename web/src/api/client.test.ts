@@ -292,6 +292,22 @@ describe("apiClient", () => {
     });
   });
 
+  it("says nothing about a mutation its caller cancelled while it was being sent", async () => {
+    const diagnostic = vi.fn();
+    whenRequestFailed(diagnostic);
+    vi.stubGlobal("fetch", vi.fn((_path: string, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(new DOMException("The operation was aborted.", "AbortError")));
+    })));
+    apiClient.setCSRF("c".repeat(43));
+    const controller = new AbortController();
+
+    const sending = apiClient.mutate("/api/v1/example", { method: "POST", signal: controller.signal });
+    controller.abort();
+
+    await expect(sending).rejects.toMatchObject({ name: "AbortError" });
+    expect(diagnostic).not.toHaveBeenCalled();
+  });
+
   it("leaves a network failure to the screen that declares it handles one", async () => {
     const diagnostic = vi.fn();
     whenRequestFailed(diagnostic);

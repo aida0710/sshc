@@ -61,7 +61,7 @@ var routePathHelpers = map[string]bool{"cliRoute": true}
 
 // handlerAdapters は、ルートの登録でハンドラを包む関数である。包む関数が自分で書く拒否も、
 // そのルートの拒否として数える。
-var handlerAdapters = map[string]bool{"profileNamed": true}
+var handlerAdapters = map[string]bool{"profileNamed": true, "credentialNamed": true, "subjectNamed": true}
 
 // echoPathParameter は、echo のルートの `:id` を、openapi.yaml の `{id}` に書き直すために探す。
 var echoPathParameter = regexp.MustCompile(`:([A-Za-z][A-Za-z0-9]*)`)
@@ -363,8 +363,13 @@ func (collector errorStatusCollector) collect(method string) {
 	})
 }
 
-// collectAdapter は、handlerAdapters の関数が自分で書く状態コードを集める。
+// collectAdapter は、ハンドラを包む関数が自分で書く状態コードを集める。包む処理を別の関数に任せていれば
+// （profileNamed が呼ぶ withDecodedPathParam など）、任せた先が書く状態コードも集める。
 func (collector errorStatusCollector) collectAdapter(name string) {
+	if collector.visited[name] {
+		return
+	}
+	collector.visited[name] = true
 	declaration := collector.source.functions[name]
 	if declaration == nil || declaration.Body == nil {
 		collector.t.Errorf("ソースに %s が無い", name)
@@ -375,11 +380,25 @@ func (collector errorStatusCollector) collectAdapter(name string) {
 		if !ok {
 			return true
 		}
-		if function, ok := call.Fun.(*ast.Ident); ok {
-			collector.recordProblem(call, function)
+		function, ok := call.Fun.(*ast.Ident)
+		if !ok {
+			return true
+		}
+		collector.recordProblem(call, function)
+		if returnsHandler(collector.source.functions[function.Name]) {
+			collector.collectAdapter(function.Name)
 		}
 		return true
 	})
+}
+
+// returnsHandler は、declaration が echo.HandlerFunc だけを返す関数かどうかを返す。
+func returnsHandler(declaration *ast.FuncDecl) bool {
+	if declaration == nil || declaration.Type.Results == nil || len(declaration.Type.Results.List) != 1 {
+		return false
+	}
+	returned, ok := declaration.Type.Results.List[0].Type.(*ast.SelectorExpr)
+	return ok && returned.Sel.Name == "HandlerFunc"
 }
 
 // recordProblem は、呼び出しが problemConstructors なら、その状態コードを記録する。

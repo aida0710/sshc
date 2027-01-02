@@ -78,15 +78,37 @@ func findDocker(ctx context.Context, variables []string) (dockerCommand, error) 
 		return dockerCommand{}, fmt.Errorf("%w: %w", ErrDockerMissing, err)
 	}
 	command := dockerCommand{path: path, environment: variables}
+	summary, err := command.daemonSummary(ctx)
+	if err != nil {
+		return dockerCommand{}, fmt.Errorf("%w: %s: %w", ErrDockerNotRunning, path, err)
+	}
+	command.summary = summary
+	return command, nil
+}
+
+// daemonSummary は、docker info で Docker の様子（dockerCommand.summary）を読む。Docker が
+// 動いていなければ失敗する。
+func (command dockerCommand) daemonSummary(ctx context.Context) (string, error) {
 	asking, cancel := context.WithTimeout(ctx, dockerInfoTimeout)
 	defer cancel()
 	summary, err := command.output(asking, "info", "--format",
 		"{{.OSType}}/{{.Architecture}}、Docker {{.ServerVersion}}、{{.OperatingSystem}}")
-	if err != nil {
-		return dockerCommand{}, fmt.Errorf("%w: %s: %w", ErrDockerNotRunning, path, err)
+	return strings.TrimSpace(summary), err
+}
+
+// explainStoppedDaemon は、docker の失敗 err が Docker の停止によるものなら、
+// ErrDockerNotRunning を重ねて返す。そうでなければ err をそのまま返す。
+//
+// docker は一度見つけると探し直さないので、そのあとで Docker を終了すると、失敗は docker の
+// 生の文だけになる。その文は docker のバージョンと接続先で変わるので、文からは見分けず、
+// docker info も失敗するかで確かめる。
+func (command dockerCommand) explainStoppedDaemon(ctx context.Context, err error) error {
+	_, daemonErr := command.daemonSummary(ctx)
+	// ctx が終わって止めた docker の失敗からは、Docker が動いているかは分からない。
+	if daemonErr == nil || ctx.Err() != nil {
+		return err
 	}
-	command.summary = strings.TrimSpace(summary)
-	return command, nil
+	return fmt.Errorf("%w: %w", ErrDockerNotRunning, err)
 }
 
 // lookPathIn は、path に並ぶディレクトリから name の実行ファイルを探す。

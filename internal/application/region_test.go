@@ -106,11 +106,23 @@ func TestPlanRegionMovesARegionThatSitsInsideAHostBlock(t *testing.T) {
 }
 
 func TestPlanRegionRefusesWhenAnExistingIncludeAlreadyReachesTheConnectionsTree(t *testing.T) {
-	source := "Include connections/work/*.conf\nHost *\n\tUser ops\n"
-	file := config.Parse([]byte(source))
-
-	if _, err := PlanRegion(file, []string{"work"}, DefaultGroupsFile); !errors.Is(err, ErrRegionIncludeAlreadyPresent) {
-		t.Fatalf("PlanRegion error = %v, want ErrRegionIncludeAlreadyPresent", err)
+	regionInHost := "Host bastion\n" + RegionStartMarker + "\nInclude connections/work/*.conf\n" + RegionEndMarker + "\n"
+	for _, test := range []struct {
+		name   string
+		source string
+		line   int
+	}{
+		{"a connections folder", "# by hand\nInclude connections/work/*.conf\nHost *\n\tUser ops\n", 2},
+		{"the group settings", "Include conf.d/*.conf\nInclude groups.sshc.conf\nHost *\n\tUser ops\n", 2},
+		{"a region that has to move", "Include connections/home/*.conf\n" + regionInHost, 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var exists *RegionIncludeExistsError
+			_, err := PlanRegion(config.Parse([]byte(test.source)), []string{"work"}, DefaultGroupsFile)
+			if !errors.As(err, &exists) || exists.Line != test.line {
+				t.Fatalf("PlanRegion error = %v, want the Include on line %d", err, test.line)
+			}
+		})
 	}
 }
 

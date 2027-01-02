@@ -8,6 +8,7 @@ import {
 } from "react";
 import type { RemoteEntry } from "./api";
 import { isImeComposing } from "../ui/imeComposition";
+import { isDismissibleLayerOpen } from "../ui/useDismissibleLayer";
 
 // The parent row keeps its own key so that arrow navigation can land on it
 // without pretending that ".." is a listed entry.
@@ -100,7 +101,9 @@ export function useSFTPEntryList({
     const node = rowNodes.current.get(key);
     if (node === undefined) return;
     setFocusedKey(key);
-    node.focus();
+    // バックグラウンドの削除は、あとから開いたエディタやダイアログに入力しているあいだに終わることがある。行へ
+    // フォーカスを移すと、入力した文字が届かなくなる。
+    if (!isDismissibleLayerOpen()) node.focus();
   }, [loadedEntries]);
 
   function activate(entry: RemoteEntry) {

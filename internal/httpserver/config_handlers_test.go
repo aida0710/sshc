@@ -186,6 +186,7 @@ func TestEveryConfigMutationRequiresCSRFAndEveryResponseIsUncacheable(t *testing
 		"/api/v1/config/overview",
 		"/api/v1/config/host?path=config&alias=bastion",
 		"/api/v1/config/file?path=config",
+		"/api/v1/config/unincluded-files",
 		"/api/v1/metadata",
 		"/api/v1/history",
 	}
@@ -235,6 +236,27 @@ func TestOverviewAndHostResponsesMatchTheServedTypes(t *testing.T) {
 	}
 }
 
+func TestIncludeされていないファイルが無ければ空の一覧をあればそのパスを答える(t *testing.T) {
+	harness := newConfigHarness(t)
+	ask := func() string {
+		response := harness.call(t, http.MethodGet, "/api/v1/config/unincluded-files", nil, true, true)
+		if response.Code != http.StatusOK {
+			t.Fatalf("unincluded files = %d, body %s", response.Code, response.Body.String())
+		}
+		return strings.TrimSpace(response.Body.String())
+	}
+
+	if got, want := ask(), `{"paths":[]}`; got != want {
+		t.Errorf("without such a file = %s, want %s", got, want)
+	}
+	if err := os.WriteFile(filepath.Join(harness.root, "draft.conf"), []byte("Host dunlin\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := ask(), `{"paths":["draft.conf"]}`; got != want {
+		t.Errorf("with draft.conf = %s, want %s", got, want)
+	}
+}
+
 func TestHostEndpointRejectsTraversalAndUnknownAliases(t *testing.T) {
 	harness := newConfigHarness(t)
 
@@ -270,6 +292,36 @@ func TestSaveReportsSyntaxErrorsWithoutLeakingFileContents(t *testing.T) {
 	}
 	if got := response.Result().Header.Get(echo.HeaderContentType); !strings.HasPrefix(got, "application/problem+json") {
 		t.Fatalf("content type = %q", got)
+	}
+}
+
+// 生成領域に入る Include を手で書いてあると、グループを保存できない。内部の欠陥の 500 ではなく、消す行を返す。
+func TestSavingAGroupNamesTheHandWrittenIncludeItOverlaps(t *testing.T) {
+	harness := newConfigHarness(t)
+	const config = "# by hand\nInclude connections/work/*.conf\n\nHost bastion\n\tUser ops\n"
+	if err := os.WriteFile(filepath.Join(harness.root, "config"), []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	response := harness.call(t, http.MethodPost, "/api/v1/config/save", application.EditRequest{
+		Kind: application.EditGroups, Groups: []application.GroupMetadata{{Name: "work"}},
+	}, true, true)
+	if response.Code != http.StatusConflict {
+		t.Fatalf("status = %d, body %s", response.Code, response.Body.String())
+	}
+	var payload problemPayload
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Code != "region_include_exists" || payload.Path != "config" || payload.Line != 2 {
+		t.Fatalf("payload = %#v", payload)
+	}
+	contents, err := os.ReadFile(filepath.Join(harness.root, "config"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(contents) != config {
+		t.Fatalf("the refused save changed the config: %q", contents)
 	}
 }
 

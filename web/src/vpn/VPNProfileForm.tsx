@@ -5,6 +5,7 @@ import { ActionArea } from "../ui/ActionArea";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
 import { control, hintText, sectionHeading } from "../ui/form";
 import { FieldRow } from "../ui/FieldRow";
+import { InlinePanel } from "../ui/InlinePanel";
 import { PageSection } from "../ui/page";
 import { PasswordInput } from "../ui/PasswordField";
 import { Button, Notice } from "../ui/surface";
@@ -46,9 +47,9 @@ import { PanelState } from "../ui/PanelState";
 // そのまま使う。取り出した値はこのフォームの中だけに持ち、閉じるときに消す。作成で保存できれば
 // フォームごと空に戻す。断られたときは、入れ直さずに直せるようシークレットも残す。
 
-// VPNProfileSaveResult は、保存を頼んだ結果である。断られた項目が分かれば、
-// その項目の横に理由を出す。
-export type VPNProfileSaveResult = { saved: true } | { saved: false; fieldError: VPNFieldError | null };
+// VPNProfileSaveResult は、保存を頼んだ結果である。断られたときは、理由の文（failure）を押した［保存］のそばに出す。
+// 断られた項目が分かれば、その項目の横にも理由を出す。
+export type VPNProfileSaveResult = { saved: true } | { saved: false; fieldError: VPNFieldError | null; failure: string };
 
 const noStoredSecrets: ReadonlySet<VPNSecretKey> = new Set();
 
@@ -80,6 +81,9 @@ export function VPNProfileForm({
   const [openedDraft] = useState<VPNProfileDraft>(() => (editing === undefined ? emptyDraft : draftOf(editing)));
   const [draft, setDraft] = useState<VPNProfileDraft>(openedDraft);
   const [refusal, setRefusal] = useState<VPNFieldError | null>(null);
+  // saveFailure は、保存できなかった理由の文である。項目の多い方式では、断られた項目も画面の上の知らせも［保存］から
+  // 離れて見えないので、［保存］のそばに出す。
+  const [saveFailure, setSaveFailure] = useState("");
   // saving は、このフォームが頼んだ保存を待つ。busy は画面のどこで始めた操作でも立つので、
   // 回転の印はこちらで出す。
   const saving = usePendingResult();
@@ -122,16 +126,21 @@ export function VPNProfileForm({
     ? { servers: editing.wireguard?.servers ?? [], resolvers: (editing.dns ?? []).join(", ") }
     : { servers: [], resolvers: "" };
 
+  function clearRefusal() {
+    setRefusal(null);
+    setSaveFailure("");
+  }
+
   function edit<K extends keyof VPNProfileDraft>(key: K) {
     return (value: VPNProfileDraft[K]) => {
-      setRefusal(null);
+      clearRefusal();
       setDraft((current) => ({ ...current, [key]: value }));
     };
   }
 
   function editSecret(key: VPNSecretKey) {
     return (value: string) => {
-      setRefusal(null);
+      clearRefusal();
       setDraft((current) => ({ ...current, secrets: { ...current.secrets, [key]: value } }));
     };
   }
@@ -140,7 +149,7 @@ export function VPNProfileForm({
   // 消す。保存済みのプロファイルの方式へ戻したときは、保存済みのサーバーと DNS と、取り出した
   // シークレットに戻す。
   function chooseBackend(backend: VPNBackend) {
-    setRefusal(null);
+    clearRefusal();
     setDraft((current) => {
       const cleared: VPNProfileDraft = {
         ...current, backend, secrets: emptySecrets, servers: [], resolvers: resolversAfterChoosing(current, backend),
@@ -153,7 +162,7 @@ export function VPNProfileForm({
   }
 
   function discard() {
-    setRefusal(null);
+    clearRefusal();
     setDraft(untouchedDraft);
   }
 
@@ -204,18 +213,20 @@ export function VPNProfileForm({
       });
     if (refused !== null) {
       setRefusal(refused);
+      setSaveFailure(t("vpn.fieldRefused"));
       return;
     }
+    clearRefusal();
     const request = onSave(profile, secretsOf(draft));
     saving.watch(request);
     const result = await request;
     if (!result.saved) {
       setRefusal(result.fieldError);
+      setSaveFailure(result.failure);
       return;
     }
     if (editing === undefined) {
       setDraft(emptyDraft);
-      setRefusal(null);
       return;
     }
     // 保存した編集のフォームは閉じる。取り出したシークレットを残さない。
@@ -271,7 +282,7 @@ export function VPNProfileForm({
           keepsConfig={stored.has("wireguardConfig")}
           errorFor={errorFor}
           onConfig={(config) => {
-            setRefusal(null);
+            clearRefusal();
             setDraft((current) => withWireGuardConfig(current, config, storedConfigFacts));
           }}
         />
@@ -334,7 +345,7 @@ export function VPNProfileForm({
           keepsPassword={stored.has("openvpnPassword")}
           errorFor={errorFor}
           onConfig={(config) => {
-            setRefusal(null);
+            clearRefusal();
             setDraft((current) => withOpenVPNConfig(current, config, editing?.openvpn?.servers ?? []));
           }}
           onUsername={edit("username")}
@@ -370,6 +381,8 @@ export function VPNProfileForm({
       <PageSection heading={heading} hint={t("vpn.addHint")}>
         {/* 最初の行の上に線を引かないよう、行だけを1つの箱に入れる。 */}
         <div>{fields}</div>
+        {/* ［保存］はページの最後にあるので、その下に出すと画面の外になる。 */}
+        {saveFailure === "" ? null : <InlinePanel className="mt-4"><Notice tone="danger">{saveFailure}</Notice></InlinePanel>}
         <ActionArea>
           <Button
             kind="primary"
@@ -402,6 +415,7 @@ export function VPNProfileForm({
           saveDisabled={waiting}
           inputInvalid={missingValues}
           discardDisabled={busy}
+          failure={saveFailure}
           onDiscard={discard}
           onSave={() => void save()}
         />

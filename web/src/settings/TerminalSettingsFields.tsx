@@ -4,25 +4,23 @@ import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { BackgroundPicker } from "../terminal/BackgroundPicker";
 import { OptionalColorField } from "./OptionalColorField";
-import {
-  defaultBrowserScrollbackLines,
-  maxBrowserScrollbackLines,
-  minBrowserScrollbackLines,
-} from "../terminal/browserScrollback";
-import { defaultRetainedTerminals, maxRetainedTerminals, minRetainedTerminals } from "../splitView/retainedSessions";
+import { defaultBrowserScrollbackLines } from "../terminal/browserScrollback";
+import { defaultRetainedTerminals } from "../splitView/retainedSessions";
 import type { DescribableControlProps } from "../ui/describeControl";
 import { useFieldError } from "../ui/fieldError";
 import { FieldRow } from "../ui/FieldRow";
 import { CheckboxField, control, sizedControl } from "../ui/form";
+import { wholeNumberEntry } from "../ui/wholeNumberEntry";
 import { SettingAnchor, SettingRow } from "./SettingRow";
 import { useSettingAnchor } from "./settingSpotlight";
 import { ChoiceSelect } from "./ChoiceSelect";
 import type { ProgramBackgroundFill } from "../terminal/programBackground";
-import { defaultMaxSessions, defaultReplayBufferKiB, maxSessionsRange, replayBufferKiBRange, backgroundNameChanged, type TerminalDraft } from "./terminalSettingsDraft";
+import { defaultMaxSessions, defaultReplayBufferKiB, backgroundNameChanged, type TerminalDraft } from "./terminalSettingsDraft";
 import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
 import { BackgroundPlacementField } from "./TerminalLayoutFields";
 import { LightPaletteField } from "./LightPaletteField";
 import { TerminalFontField } from "./TerminalFontField";
+import { usePaletteOnScreen } from "./usePaletteOnScreen";
 
 // The rows of Settings > Terminal, in the groups the page shows together: on a computer each group (or two)
 // is a tab, on a phone each is a card. All of them edit the one draft.
@@ -34,6 +32,7 @@ const unitText = "text-xs text-ink-muted";
 export function TerminalLookFields(props: TerminalGroupProps) {
   const t = useTranslate();
   const { draft, edit } = props;
+  const palette = usePaletteOnScreen(draft);
   return (
     <>
       <LightPaletteField {...props} />
@@ -47,6 +46,7 @@ export function TerminalLookFields(props: TerminalGroupProps) {
           onTintChange={(next) => edit({ tint: next })}
           unchosen={t("terminal.backgroundNone")}
           onNameChange={(previous, next) => edit(backgroundNameChanged(draft, previous, next))}
+          imageLibrary="thisMachine"
         />
       </SettingRow>
       <BackgroundPlacementField {...props} />
@@ -58,7 +58,7 @@ export function TerminalLookFields(props: TerminalGroupProps) {
           startFrom={{ variable: "--ui-term-bg", withoutStyles: "#14141a" }} // palette-exempt
           // 地の色は、その上に載る文字と見分けられないと困る。文字の色は、選んでいる配色のものと比べる。
           contrastAgainst="--ui-term-fg"
-          contrastPalette={draft.palette}
+          palette={palette}
           labels={{ picker: t("terminal.backgroundColor.picker"), code: t("terminal.backgroundColor.code"), lowContrast: t("terminal.backgroundColorLowContrast") }}
           onChange={(next) => edit({ backgroundColor: next ?? "" })}
         />
@@ -94,19 +94,16 @@ function ProgramBackgroundField(props: TerminalGroupProps) {
 
 // FontSizeInput は、フォントサイズの欄と単位である。FieldRow は渡した部品に説明を結び付けるので、説明を欄へ渡す。
 // 単位を名前の一部として読ませないよう、欄は自分の名前（label）を持つ。placeholder は、空欄のときに使う大きさである。
-export function FontSizeInput({ value, onChange, label, range, placeholder, ...description }: {
+export function FontSizeInput({ value, onChange, label, placeholder, ...description }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
-  range: { readonly min: number; readonly max: number };
   placeholder: string;
 } & DescribableControlProps) {
   return (
     <span className="flex items-center gap-2">
       <input
-        type="number"
-        min={range.min}
-        max={range.max}
+        {...wholeNumberEntry}
         aria-label={label}
         {...description}
         className={`${sizedControl("w-[110px]")} font-mono`}
@@ -158,9 +155,7 @@ function EngineLimitInputs({ draft, edit, problems, ...description }: TerminalGr
       <label {...maxSessionsAnchor} className={limitLabel}>
         {t("terminal.maxSessionsShort")}
         <input
-          type="number"
-          min={maxSessionsRange.min}
-          max={maxSessionsRange.max}
+          {...wholeNumberEntry}
           aria-label={t("terminal.maxSessionsLabel")}
           {...maxSessions}
           className={`${sizedControl("w-[72px]")} font-mono`}
@@ -172,9 +167,7 @@ function EngineLimitInputs({ draft, edit, problems, ...description }: TerminalGr
       <label {...scrollbackAnchor} className={limitLabel}>
         {t("terminal.scrollbackShort")}
         <input
-          type="number"
-          min={replayBufferKiBRange.min}
-          max={replayBufferKiBRange.max}
+          {...wholeNumberEntry}
           aria-label={t("terminal.scrollbackLabel")}
           {...scrollback}
           className={`${sizedControl("w-[84px]")} font-mono`}
@@ -199,9 +192,7 @@ function ScreenLimitInputs({ draft, edit, problems, ...description }: TerminalGr
       <label {...browserScrollbackAnchor} className={limitLabel}>
         {t("terminal.browserScrollbackShort")}
         <input
-          type="number"
-          min={minBrowserScrollbackLines}
-          max={maxBrowserScrollbackLines}
+          {...wholeNumberEntry}
           aria-label={t("terminal.browserScrollbackLabel")}
           {...browserScrollback}
           className={`${sizedControl("w-[84px]")} font-mono`}
@@ -214,9 +205,7 @@ function ScreenLimitInputs({ draft, edit, problems, ...description }: TerminalGr
       <label {...retainedTerminalsAnchor} className={limitLabel}>
         {t("terminal.retainedTerminalsShort")}
         <input
-          type="number"
-          min={minRetainedTerminals}
-          max={maxRetainedTerminals}
+          {...wholeNumberEntry}
           aria-label={t("terminal.retainedTerminalsLabel")}
           {...retainedTerminals}
           className={`${sizedControl("w-[64px]")} font-mono`}
@@ -339,7 +328,8 @@ export function ConversationBackgroundField(props: TerminalGroupProps) {
                 value={draft.conversationBackgroundImage}
                 onChange={(next) => edit({ conversationBackgroundImage: next })}
                 unchosen={t("terminal.conversationImageSameAsTerminal")}
-              onNameChange={(previous, next) => edit(backgroundNameChanged(draft, previous, next))}
+                onNameChange={(previous, next) => edit(backgroundNameChanged(draft, previous, next))}
+                imageLibrary="thisMachine"
               />
             </div>
             <label className="flex flex-col gap-1">

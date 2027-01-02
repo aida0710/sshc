@@ -1406,6 +1406,28 @@ describe("App", () => {
     expect(screen.queryByText("$ sshc")).toBeNull();
   });
 
+  it("Androidのアプリで、ロック画面のあいだは「戻る」をAndroidに任せ、解除するとページが受け取る", async () => {
+    const user = userEvent.setup();
+    const bridge = fakeAndroidBridge();
+    vi.stubGlobal("sshcAndroid", bridge);
+    window.history.replaceState(null, "", "/keys");
+    render(
+      <App
+        bootstrap={vi.fn().mockResolvedValue({ csrfToken })}
+        health={vi.fn().mockResolvedValue({ status: "ok", version: "0.1.0" })}
+        vault={vi.fn().mockResolvedValue(vaultStatus({ unlocked: false }))}
+      />,
+    );
+
+    expect(await screen.findByText("existing vault fixture")).toBeInTheDocument();
+    expect(bridge.setBackTakenByPage).toHaveBeenLastCalledWith(false);
+
+    await user.click(screen.getByRole("button", { name: "unlock fixture" }));
+
+    expect(await screen.findByText("keys panel")).toBeInTheDocument();
+    expect(bridge.setBackTakenByPage).toHaveBeenLastCalledWith(true);
+  });
+
   it("replaces the ready shell with the session-ended screen after an API reports invalid_session", async () => {
     render(
       <App

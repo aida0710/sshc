@@ -130,6 +130,11 @@ func (m *TransferManager) startSequentialUpload(
 	if err != nil {
 		return ResumableUpload{}, err
 	}
+	if expected != AbsentRevision {
+		if err := hideUnfinishedFile(temporaryFile{remote: remote, path: part}); err != nil {
+			return ResumableUpload{}, err
+		}
+	}
 	if info.Size() > options.Size {
 		return ResumableUpload{}, ErrOffsetMismatch
 	}

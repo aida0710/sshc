@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { failureCode } from "../api/client";
 import type { CredentialKind, CredentialList, CredentialsApi } from "../api/credentials";
 import { useTranslate } from "../i18n/context";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
@@ -10,6 +9,7 @@ import { Button, Notice } from "../ui/surface";
 import { useAsyncOperation } from "../ui/useAsyncOperation";
 import { useLoad } from "../ui/useLoad";
 import { PanelState } from "../ui/PanelState";
+import { credentialFailure } from "./credentialFailure";
 
 type CredentialEditPanelProps = {
   kind: CredentialKind;
@@ -55,7 +55,7 @@ export function CredentialEditPanel({ kind, name, api, onSaved, onClose, onDirty
           name={name}
           initialName={revealed.state === "loaded" ? revealed.value.name : name}
           initialSecret={revealed.state === "loaded" ? revealed.value.secret : ""}
-          revealFailure={revealed.state === "failed" ? failureCode(revealed.error) || t("secrets.revealFailed") : ""}
+          revealFailure={revealed.state === "failed" ? credentialFailure(t, revealed.error, "secrets.revealFailed") : ""}
           api={api}
           onSaved={onSaved}
           onClose={onClose}
@@ -100,10 +100,7 @@ function CredentialEditForm({ kind, name, initialName, initialSecret, revealFail
       apply: (list) => {
         onSaved(list);
       },
-      describe: (caught) => {
-        const code = failureCode(caught);
-        return code === "credential_already_exists" ? t("secrets.nameExists") : code || t("secrets.updateFailed");
-      },
+      describe: (caught) => credentialFailure(t, caught, "secrets.updateFailed"),
     });
   }
 

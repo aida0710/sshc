@@ -1,10 +1,10 @@
 import type { ConfigApi, EditRequest, HostDetail, Overview, SaveResult } from "../api/config";
-import { groupBaseName, isGroupOrDescendant } from "../rules/groupPath";
+import { isGroupOrDescendant } from "../rules/groupPath";
 import { toProblem } from "../api/guards";
 import type { NavigateLocationOptions } from "../routing/useSectionRoute";
 import type { HostSelection } from "./ConnectionTree";
 import { groupAfterRename, movedHostIdentity } from "./connectionMoves";
-import type { DraggedConnection, DragPayload } from "./dragdrop";
+import { groupAfterDrop, type DraggedConnection, type DragPayload } from "./dragdrop";
 import type { SaveFeedback } from "./pageState";
 import type { SaveAttempt } from "./useConnectionSave";
 import { duplicateAliasOf } from "./duplicateAlias";
@@ -28,6 +28,9 @@ type ConnectionManagementOptions = {
   feedback: Pick<SaveFeedback, "setPreview" | "setProblem" | "setLocalError">;
   submit: (request: EditRequest, reselect?: boolean) => Promise<SaveAttempt>;
   reload: () => Promise<Overview | null>;
+  // rereadOpened は、開いている接続先を読み直す。ほかの接続先やグループを動かすと、開いている接続先の識別子は
+  // そのままでもファイルの中身が変わることがあり、前に読んだ中身を base にした保存を sshc エンジンが断る。
+  rereadOpened: () => Promise<void>;
   followCommittedIdentity: (identity: HostSelection) => void;
   leaveCommittedIdentityUnknown: () => void;
   clearSelection: () => void;
@@ -45,6 +48,7 @@ export function createConnectionManagement({
   feedback,
   submit,
   reload,
+  rereadOpened,
   followCommittedIdentity,
   leaveCommittedIdentityUnknown,
   clearSelection,
@@ -91,9 +95,10 @@ export function createConnectionManagement({
   // group is "" (a host without a group lives there). When follow is set,
   // the selection follows the host to wherever the engine put it. Resolves to
   // whether the move was saved.
+  // 開いていない接続先を動かしたときは、選択を追わせずに、開いている接続先を読み直す。
   async function moveHostToGroup(source: MoveSource, group: string, follow: boolean): Promise<boolean> {
     if (group !== "") {
-      const attempt = await submit({ kind: "move", ...source, destinationGroup: group }, false);
+      const attempt = await submit({ kind: "move", ...source, destinationGroup: group }, !follow);
       if (!attempt.saved || !follow) return attempt.saved;
       const moved = movedHostIdentity(attempt.overview, source.alias, group);
       if (moved !== undefined) followCommittedIdentity(moved);
@@ -103,7 +108,7 @@ export function createConnectionManagement({
     const destination = await configApi.file(entryPath);
     const attempt = await submit({
       kind: "move", ...source, destinationPath: entryPath, destinationBase: destination.contents,
-    }, false);
+    }, !follow);
     if (!attempt.saved || !follow) return attempt.saved;
     followCommittedIdentity({ path: entryPath, alias: source.alias });
     return true;
@@ -135,7 +140,7 @@ export function createConnectionManagement({
   }
 
   // renameGroupFollowingSelection は、グループ（と、その下のグループ）の名前を変え、開いていた接続先が
-  // その中にあれば選択も新しい場所へ追わせる。
+  // その中にあれば選択も新しい場所へ追わせ、無ければ読み直す。
   async function renameGroupFollowingSelection(from: string, to: string) {
     const selectedDestinationGroup = groupAfterRename(selectedHostGroup(), from, to);
     const result = await configApi.renameGroup(from, to);
@@ -143,11 +148,7 @@ export function createConnectionManagement({
     setProblem(null);
     const nextOverview = await reload();
     if (selectedDestinationGroup !== null) followSelectionInto(nextOverview, selectedDestinationGroup);
-  }
-
-  async function renameGroupByDrop(name: string, target: string) {
-    const base = groupBaseName(name);
-    await renameGroupFollowingSelection(name, target === "" ? base : `${target}/${base}`);
+    else await rereadOpened();
   }
 
   // renameGroup と deleteGroup は、グループの「…」から呼ぶ。保存できたか（deleteGroup は削除の結果）を返し、
@@ -172,6 +173,7 @@ export function createConnectionManagement({
       setProblem(null);
       const nextOverview = await reload();
       if (selectionMoves) followSelectionInto(nextOverview, destination);
+      else await rereadOpened();
       return { deleted: true, undoable: undoableBy(result) };
     } catch (error) {
       setPreview(null);
@@ -276,7 +278,7 @@ export function createConnectionManagement({
     if (payload.kind === "connections") return moveConnections(payload.items, target);
     try {
       if (payload.kind === "group") {
-        await renameGroupByDrop(payload.name, target);
+        await renameGroupFollowingSelection(payload.name, groupAfterDrop(payload.name, target));
         return true;
       }
       const file = await configApi.file(payload.path);

@@ -331,10 +331,12 @@ func (c *localCopy) put(ctx context.Context, source, target string, info fs.File
 		return err
 	}
 	defer input.Close()
-	if _, err := c.remote.Lstat(target); err == nil {
+	hidden := false
+	if existing, err := c.remote.Lstat(target); err == nil {
 		if err := c.published.existingEntryError(target, c.overwrite); err != nil {
 			return err
 		}
+		hidden = existing.Mode().IsRegular() && needsHidingUntilPublished(existing.Mode())
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -353,10 +355,24 @@ func (c *localCopy) put(ctx context.Context, source, target string, info fs.File
 			resultErr = errors.Join(resultErr, unpublished.remove(ctx))
 		}
 	}()
+	unfinished := temporaryFile{remote: c.remote, path: temporary, writer: output}
+	if hidden {
+		if err := hideUnfinishedFile(unfinished); err != nil {
+			return errors.Join(err, output.Close())
+		}
+	}
 	written, copyErr := copyContext(ctx, &progressWriter{Writer: c.service.transferWriter(ctx, output), report: c.report}, input, info.Size())
+	var inheritErr error
+	if copyErr == nil && c.overwrite {
+		// 権限は開いているハンドルで付けるので（temporaryFile.setPermissions）、閉じる前に引き継ぐ。
+		inheritErr = inheritReplacedAttributes(unfinished, target)
+	}
 	closeErr := output.Close()
 	if copyErr != nil {
 		return copyErr
+	}
+	if inheritErr != nil {
+		return inheritErr
 	}
 	if closeErr != nil {
 		return closeErr
@@ -368,12 +384,7 @@ func (c *localCopy) put(ctx context.Context, source, target string, info fs.File
 	if err != nil || metadataRevision(info) != metadataRevision(after) {
 		return ErrConflict
 	}
-	if c.overwrite {
-		err = c.remote.Replace(temporary, target)
-	} else {
-		err = c.remote.Rename(temporary, target)
-	}
-	if err != nil {
+	if err := c.publishRemote(temporary, target); err != nil {
 		return err
 	}
 	published = true
@@ -382,6 +393,14 @@ func (c *localCopy) put(ctx context.Context, source, target string, info fs.File
 	// temporary must keep the time of its last write, or a delete or move
 	// of the folder would take it for an abandoned one (isAbandonedTemporary).
 	return c.remote.Chtimes(target, info.ModTime())
+}
+
+// publishRemote は、書き終えた一時ファイルを target の名前にする。
+func (c *localCopy) publishRemote(temporary, target string) error {
+	if !c.overwrite {
+		return c.remote.Rename(temporary, target)
+	}
+	return c.remote.Replace(temporary, target)
 }
 
 func (c *localCopy) get(ctx context.Context, source, target string, info fs.FileInfo) error {
@@ -488,6 +507,10 @@ func (c *localCopy) get(ctx context.Context, source, target string, info fs.File
 		}
 		if !current.Mode().IsRegular() {
 			return differentKindError(target)
+		}
+		// 既存のファイルの権限を残す。0600 は、新しく作るファイルの権限である。
+		if err := inheritLocalPermissions(c.root, temporary, current); err != nil {
+			return err
 		}
 	}
 	if !c.overwrite {

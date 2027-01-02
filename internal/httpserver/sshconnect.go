@@ -104,19 +104,28 @@ func knownConnectFailure(err error) (string, bool) {
 	return "", false
 }
 
+// unresolvedConnectionProblem は、設定から接続先を 1 つに決められない失敗（sshc が評価しない Match exec など、踏み台の階層の
+// 上限、ホスト名が無い）を通信形式に変える。設定のファイルを読めない失敗は含まない。
+func unresolvedConnectionProblem(err error) (string, bool) {
+	var unresolvable *application.ErrUnresolvable
+	switch {
+	case errors.As(err, &unresolvable), errors.Is(err, sshclient.ErrNoHostName):
+		return "alias_unresolvable", true
+	case errors.Is(err, sshclient.ErrJumpDepth):
+		return "jump_depth_exceeded", true
+	}
+	return "", false
+}
+
 // connectProblem は、接続を組み立てられなかった理由を通信形式に変える。
 func connectProblem(err error) (string, bool) {
 	if code, ok := hostKeyProblem(err); ok {
 		return code, true
 	}
-	var unresolvable *application.ErrUnresolvable
+	if code, ok := unresolvedConnectionProblem(err); ok {
+		return code, true
+	}
 	switch {
-	case errors.As(err, &unresolvable):
-		return "alias_unresolvable", true
-	case errors.Is(err, sshclient.ErrJumpDepth):
-		return "jump_depth_exceeded", true
-	case errors.Is(err, sshclient.ErrNoHostName):
-		return "alias_unresolvable", true
 	case errors.Is(err, sshclient.ErrNoAuthMethod):
 		return "authentication_unavailable", true
 	case errors.Is(err, sshclient.ErrAuthenticationRejected):

@@ -236,6 +236,28 @@ func TestFieldEditLineNumbersAreOneBasedAcrossTheServiceBoundary(t *testing.T) {
 	}
 }
 
+func TestSave編集欄の文をそのまま保存してもファイルは変わらない(t *testing.T) {
+	service, workspace := newTestService(t)
+	const source = "# 踏み台\nHost bastion\n\tUser ops\n\n# 書斎のNAS\nHost nas-2\n\tUser aida\n\n# Host old\n"
+	if err := os.WriteFile(filepath.Join(workspace.Root(), "config"), []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, alias := range []string{"bastion", "nas-2"} {
+		detail, err := service.HostDetail("config", alias)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := service.Save(EditRequest{
+			Kind: EditBlockRaw, Path: "config", Base: source, Alias: alias, Raw: detail.Form.Raw,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := readFile(t, workspace, "config"); got != source {
+			t.Errorf("config after saving %s =\n%q\nwant\n%q", alias, got, source)
+		}
+	}
+}
+
 func TestSaveRejectsAStaleBaseWithAThreeWayReport(t *testing.T) {
 	service, workspace := newTestService(t)
 	externallyChanged := serviceMainConfig + "\nHost added-elsewhere\n\tUser other\n"

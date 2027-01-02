@@ -19,6 +19,7 @@
 package envelope
 
 import (
+	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hkdf"
@@ -130,6 +131,13 @@ var productionDerivationCost = Limits{Time: defaultTime, MemoryKiB: defaultMemor
 var DerivationCost = productionDerivationCost
 
 var magic = [magicLength]byte{'s', 's', 'h', '-', 'u', 'i', '-', 'e', 'n', 'v', 'e', 'l', 'o', 'p', 'e', 0}
+
+// MagicLength は、HasMagic が見る先頭の長さ。中身の全体を読まずに見分けるとき、この長さだけを読めばよい。
+const MagicLength = magicLength
+
+// HasMagic は、contents が envelope の magic で始まるかを返す。開けるかどうかは確かめない。
+// 暗号化していないファイルと、壊れて開けない envelope を見分けるためにある。
+func HasMagic(contents []byte) bool { return bytes.HasPrefix(contents, magic[:]) }
 
 // Params は、暗号化したブロブひとつ分の鍵導出パラメータ。
 type Params struct {

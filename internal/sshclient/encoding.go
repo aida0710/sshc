@@ -48,3 +48,16 @@ func encodeStreams(streams Streams, name textencoding.Name) (Streams, func() err
 		return joined
 	}, nil
 }
+
+// encodeTerminalStreams は、人が入力するターミナルのストリームを変換する。文字コードに無い文字の
+// 入力は置き換えて送る。エラーにすると、SSH の入力がそこで終わり、以後のキーが何も届かなくなる。
+func encodeTerminalStreams(streams Streams, name textencoding.Name) (Streams, error) {
+	typed := streams.In
+	streams.In = nil
+	converted, _, err := encodeStreams(streams, name)
+	if err != nil || typed == nil {
+		return converted, err
+	}
+	converted.In, err = textencoding.EncodeInteractiveReader(typed, name)
+	return converted, err
+}

@@ -1,13 +1,15 @@
 package application
 
 import (
+	"sshc/internal/effective"
 	"sshc/internal/secret"
 	"sshc/internal/snippets"
 	"sshc/internal/storage"
 )
 
 // SaveWithSecrets は、設定の保存と、それに伴う Vault と起動スニペットの変更を 1 つのトランザクションにする。
-// 改名は割り当てを新しい alias へ移し、Host の宣言を消す保存は、その alias の起動スニペットを消す。
+// 改名は割り当てを新しい alias へ移し、Host の宣言を消す保存は、その alias の起動スニペットを消す。同じ alias の接続先が
+// ほかのブロックに残る保存では、どちらもしない。
 // 行き先が変わる割り当ては、使い続けると確認したものだけを新しい行き先へ結び直す。
 //
 // Vault がロック中なら、設定と公開の metadata だけを保存する。
@@ -16,15 +18,10 @@ func (s *Service) SaveWithSecrets(request EditRequest) (SaveResult, error) {
 	if vault == nil || !vault.Unlocked() {
 		return s.Save(request)
 	}
-	transition, err := s.aliasTransition(request)
+	transition, confirmed, err := s.reviewedTransition(request)
 	if err != nil {
 		return SaveResult{}, err
 	}
-	confirmed, err := s.confirmedRoutesOf(request, transition.secrets.Rename)
-	if err != nil {
-		return SaveResult{}, err
-	}
-	transition.confirmRoutes(confirmed)
 	if transition.isEmpty() {
 		return s.Save(request)
 	}
@@ -37,7 +34,8 @@ func (s *Service) SaveWithSecrets(request EditRequest) (SaveResult, error) {
 	return saved, err
 }
 
-// aliasTransition は、保存で名前が変わる alias と消える alias の、割り当ての変更を返す。
+// aliasTransition は、request が名前を変えるブロックと消すブロックの alias の、割り当ての変更を返す。同じ alias を宣言する
+// ブロックがほかのファイルに残るかは、ここでは見ない（keepDeclaredAliases）。
 func (s *Service) aliasTransition(request EditRequest) (sealedTransition, error) {
 	if request.Kind == EditRename {
 		if s.startupSnippets == nil {
@@ -58,18 +56,59 @@ func (s *Service) aliasTransition(request EditRequest) (sealedTransition, error)
 	return sealedTransition{startup: snippets.StartupTransition{Removed: removed}}, err
 }
 
-func (s *Service) confirmedRoutesOf(request EditRequest, renamed *secret.AliasRename) ([]AuthenticationRouteChange, error) {
+// reviewedTransition は、保存で名前が変わる alias と消える alias の割り当ての変更に、行き先が変わっても使い続けると確認した
+// 割り当ての結び直しを足して返す。確認した割り当ても返す。
+func (s *Service) reviewedTransition(request EditRequest) (sealedTransition, []AuthenticationRouteChange, error) {
+	transition, err := s.aliasTransition(request)
+	if err != nil {
+		return sealedTransition{}, nil, err
+	}
 	assignments, err := s.routeAssignments()
-	if err != nil || len(assignments) == 0 {
-		return nil, err
+	if err != nil {
+		return sealedTransition{}, nil, err
+	}
+	if len(assignments) == 0 && transition.isEmpty() {
+		return transition, nil, nil
 	}
 	s.saveMutex.Lock()
 	defer s.saveMutex.Unlock()
 	prepared, err := s.plan(request)
 	if err != nil {
-		return nil, err
+		return sealedTransition{}, nil, err
 	}
-	return routeReview{assignments: assignments, renamed: renamed, answer: request.AuthenticationRoutes}.confirmed(s, prepared)
+	if err := s.keepDeclaredAliases(&transition, prepared); err != nil {
+		return sealedTransition{}, nil, err
+	}
+	review := routeReview{assignments: assignments, renamed: transition.secrets.Rename, answer: request.AuthenticationRoutes}
+	confirmed, err := review.confirmed(s, prepared)
+	if err != nil {
+		return sealedTransition{}, nil, err
+	}
+	transition.confirmRoutes(confirmed)
+	return transition, confirmed, nil
+}
+
+// keepDeclaredAliases は、保存のあとも同じ名前の接続先が残る alias の変更を、transition から外す。割り当ては alias で
+// 引くので、使われていないブロックの名前を変えても消しても、割り当ては残る接続先のものである。
+func (s *Service) keepDeclaredAliases(transition *sealedTransition, prepared planned) error {
+	if !prepared.renamesConnection {
+		transition.secrets.Rename, transition.startup.Rename = nil, nil
+	}
+	if len(transition.startup.Removed) == 0 {
+		return nil
+	}
+	after, err := s.plannedGraph(prepared)
+	if err != nil {
+		return err
+	}
+	var removed []string
+	for _, alias := range transition.startup.Removed {
+		if effective.FirstDeclaringFile(after, alias) == "" {
+			removed = append(removed, alias)
+		}
+	}
+	transition.startup.Removed = removed
+	return nil
 }
 
 // commitWithSealedChanges は、request を計画し、暗号化済みの Vault と起動スニペットの文書と一緒に、途中で失敗すれば

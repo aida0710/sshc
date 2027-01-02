@@ -52,6 +52,9 @@ type remoteHost struct {
 	link   *hostLink
 	relay  *relay
 	engine *remoteEngine
+	// adding は、この接続先を足している途中の AddEngine の数である。並んで走る追加のうち先に失敗したものが、
+	// ほかの追加の使っている SSH の接続を閉じないために数える。
+	adding int
 }
 
 // Manager は、接続先のエンジンへの中継と取り次ぎを持つ。寿命はこのマシンのエンジンと同じである。
@@ -165,15 +168,47 @@ func (m *Manager) DialRunTargetLoopback(ctx context.Context, alias string, port 
 // 接続先のエンジンが動いていることを確かめる。互換でないエンジンも足す。
 // 画面から更新できるのは、実行先に足したエンジンだけだからである。
 func (m *Manager) AddEngine(ctx context.Context, alias string) error {
-	engine, err := m.hostEngine(alias)
+	target, engine, err := m.startAdding(alias)
 	if err != nil {
 		return err
 	}
+	defer m.finishAdding(alias, target)
 	var incompatible *IncompatibleEngineError
 	if _, err := engine.current(ctx); err != nil && !errors.As(err, &incompatible) {
 		return err
 	}
 	return m.options.Store.AddEngine(alias)
+}
+
+// startAdding は、alias を足し始め、使う remoteHost と remoteEngine を返す。終わったら finishAdding を呼ぶ。
+func (m *Manager) startAdding(alias string) (*remoteHost, *remoteEngine, error) {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+	target, err := m.hostWithEngine(alias)
+	if err != nil {
+		return nil, nil, err
+	}
+	target.adding++
+	return target, target.engine, nil
+}
+
+// finishAdding は、足せなかった接続先の SSH の接続を閉じる。持ち続けると、ユーザーが接続先の設定を直して足し直しても、
+// 直す前の設定で開いた接続を使い、同じ失敗を繰り返す。
+//
+// 前から足してある接続先は、足し直しに失敗しても閉じない。その接続の上のセッションを切らないためである。足してあるかを
+// 読めないときも閉じない。
+func (m *Manager) finishAdding(alias string, target *remoteHost) {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+	target.adding--
+	if target.adding > 0 || m.hosts[alias] != target {
+		return
+	}
+	engines, err := m.options.Store.Engines()
+	if err != nil || slices.Contains(engines, alias) {
+		return
+	}
+	m.releaseEngine(alias, target)
 }
 
 // RemoveEngine は、実行先からエンジンを外す。接続先のエンジンとそのターミナルは止めない。
@@ -184,9 +219,17 @@ func (m *Manager) RemoveEngine(alias string) error {
 	}
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
-	target := m.hosts[alias]
-	if target == nil || target.engine == nil {
-		return nil
+	if target := m.hosts[alias]; target != nil {
+		m.releaseEngine(alias, target)
+	}
+	return nil
+}
+
+// releaseEngine は、実行先としての取り次ぎをやめる。別タブの中継が使っていなければ、SSH の接続も閉じる。
+// mutex を持って呼ぶ。
+func (m *Manager) releaseEngine(alias string, target *remoteHost) {
+	if target.engine == nil {
+		return
 	}
 	target.engine.close()
 	target.engine = nil
@@ -194,7 +237,6 @@ func (m *Manager) RemoveEngine(alias string) error {
 		target.link.close()
 		delete(m.hosts, alias)
 	}
-	return nil
 }
 
 // EngineStatus は、実行先に足したエンジンの状態を尋ねる。
@@ -218,11 +260,20 @@ func (m *Manager) engine(alias string) (*remoteEngine, error) {
 	return m.hostEngine(alias)
 }
 
-// hostEngine は、alias の remoteEngine を返す。無ければ作る。このマシンのエンジンが
-// 起動し直したあとは、保存した一覧の alias から作り直す。
+// hostEngine は、alias の remoteEngine を返す。無ければ作る。
 func (m *Manager) hostEngine(alias string) (*remoteEngine, error) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
+	target, err := m.hostWithEngine(alias)
+	if err != nil {
+		return nil, err
+	}
+	return target.engine, nil
+}
+
+// hostWithEngine は、remoteEngine を持つ alias の remoteHost を返す。無ければ作る。このマシンのエンジンが
+// 起動し直したあとは、保存した一覧の alias から作り直す。mutex を持って呼ぶ。
+func (m *Manager) hostWithEngine(alias string) (*remoteHost, error) {
 	if m.closed {
 		return nil, ErrClosed
 	}
@@ -234,7 +285,7 @@ func (m *Manager) hostEngine(alias string) (*remoteEngine, error) {
 		}
 		target.engine = engine
 	}
-	return target.engine, nil
+	return target, nil
 }
 
 // Open は、alias で動いているエンジンの入口の URL を 1 件発行させ、このマシンの中継を

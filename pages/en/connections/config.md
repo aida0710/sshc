@@ -22,11 +22,15 @@ The editor shows loaded files and their Include relationships. A changed file is
 
 ### Files and directories
 
-**Create file** in the heading creates a new configuration file inside `~/.ssh`. A path such as `conf.d/30-lab.conf` also creates the directories that do not exist yet. To have OpenSSH read it, reference it from an `Include` in `~/.ssh/config`. The "…" menu in the heading of an open file offers:
+**Create file** in the heading creates a new configuration file inside `~/.ssh`. A path such as `conf.d/30-lab.conf` also creates the directories that do not exist yet. To have OpenSSH read it, reference it from an `Include` in `~/.ssh/config`.
+
+Files that no `Include` reads are listed under **Files not included** in the file list, and open for editing like any other configuration file. Only files whose names end in `.conf` are listed. When sshc cannot follow an `Include`, such as one with `%h` in its path, a file that OpenSSH does read can appear here too. Check your `Include` lines before you rename or delete it.
+
+The "…" menu in the heading of an open file offers:
 
 - **Rename file**: also rewrites the `Include` lines that name this file directly. Wildcard patterns are left alone, with a warning when the new path no longer matches them.
 - **Create directory**: creates a directory inside `~/.ssh`. Manage group folders from the group list in Connections.
-- **Delete file**: also removes the `Include` lines that name this file directly and the sshc settings (tags, colour and so on) of the connections in the file. A backup is kept, so the file can be restored from History together with those settings. Right after the deletion, **Undo** in the notice also brings it back ([Undo a deletion](/en/connections/manage#undo-a-deletion)).
+- **Delete file**: also removes this file from the `Include` lines that name it directly, and the sshc settings (tags, colour and so on) of the connections in the file. A backup is kept, so the file can be restored from History together with those settings. Right after the deletion, **Undo** in the notice also brings it back ([Undo a deletion](/en/connections/manage#undo-a-deletion)).
 - **Delete directory**: only an empty directory can be deleted.
 
 Renaming and deleting wait until unsaved edits are saved. Paths outside `~/.ssh` are refused.

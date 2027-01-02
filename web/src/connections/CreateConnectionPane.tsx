@@ -176,11 +176,10 @@ export function CreateConnectionPane({
             </div>
             <div>
               <Field label={t("conn.createPort")}>
-                <input
+                <input {...asciiTextEntry}
                   id="create-connection-port"
-                  type="number"
-                  min={1}
-                  max={65535}
+                  // type="number" にすると、数字でない字が混ざった値が空で届き、ポートを指定しないのと見分けられない。
+                  inputMode="numeric"
                   value={values.port}
                   placeholder={defaultPort === "" ? "22" : defaultPort}
                   onChange={(event) => form.setPort(event.target.value)}

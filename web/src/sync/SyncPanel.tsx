@@ -34,7 +34,6 @@ import { SyncTransferCard } from "./SyncTransferCard";
 import { SyncUnlockCard } from "./SyncUnlockCard";
 import { syncAutoRemoteMovedKeys, syncRemoteDivergedKeys, syncRemoteMovedKeys } from "./syncMessageKeys";
 import { remoteHeadStoppedSync } from "./syncOverviewActions";
-import { syncPathRefusals, syncRefusals } from "./syncRefusals";
 
 // Setting the shared key needs the vault open; everything else is sync.
 export type SyncPanelApi = SyncApi & Pick<VaultApi, "unlockVault">;
@@ -90,6 +89,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
     selectedHistoryKey,
     bucketHistoryExpanded,
     pushDraft,
+    pushDraftFailure,
     pushMessage,
     refreshBucket,
     refreshHistory,
@@ -105,7 +105,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
   const [historyDiff, setHistoryDiff] = useState<SyncHistoryDiff | null>(null);
   const [forcePushOpen, setForcePushOpen] = useState(false);
   const [directionOpen, setDirectionOpen] = useState(false);
-  const operation = useSyncOperation(t, syncRefusals, syncPathRefusals);
+  const operation = useSyncOperation(t);
   const {
     resultView,
     currentFailure,
@@ -300,6 +300,11 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
     adoptAndRefresh(next.status);
   }
 
+  // 自動同期も同じ理由で失敗しているときは、同じ知らせを2か所に出さない。概要の知らせにファイルを示し、送信のボタンの下には
+  // 重ねない。
+  const failureSharedWithAuto =
+    pushDraftFailure !== null && status.auto.phase === "failed" && status.auto.detail === pushDraftFailure.code ? pushDraftFailure : null;
+
   return (
     <SyncPageFrame>
       {status.configured ? null : <SyncFlowSteps />}
@@ -312,6 +317,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
           busy={busy}
           failure={failureAt("overview")}
           autoSyncFailure={failureAt("autoSync")}
+          autoFailureWithPath={failureSharedWithAuto?.message}
           onToggleAuto={(checked) =>
             void run(() => api.setAutoSync(checked), {
               place: "autoSync",
@@ -367,6 +373,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
       {status.configured ? (
         <SyncExclusionsPanel
           api={api}
+          lastSyncedAt={status.lastSyncedAt}
           onSaved={() => {
             void refreshPushDraft();
           }}
@@ -483,6 +490,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
           status={status}
           busy={busy}
           pushDraft={pushDraft}
+          pushDraftFailure={failureSharedWithAuto === null ? pushDraftFailure : null}
           pushMessage={pushMessage}
           failure={failureAt("transfer")}
           onMessageChange={editPushMessage}

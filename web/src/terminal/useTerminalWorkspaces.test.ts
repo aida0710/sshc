@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { TerminalWorkspacesApi } from "../api/terminalWorkspaces";
-import { useTerminalWorkspaces } from "./useTerminalWorkspaces";
+import { useTerminalWorkspaces, type TerminalWorkspacesState } from "./useTerminalWorkspaces";
 
 const translate = ((key: string) => key) as never;
 const main = { id: "default", name: "", hidden: false, builtIn: true };
@@ -134,4 +134,37 @@ it("says nothing when the read it was waiting for ended because the screen left 
   await waitFor(() => expect(api.list).toHaveBeenCalled());
   await act(async () => { await Promise.resolve(); });
   expect(result.current.problem).toBe("");
+});
+
+it.each<[string, (state: TerminalWorkspacesState) => Promise<unknown>]>([
+  ["作る", (state) => state.create("dev")],
+  ["名前を変える", (state) => state.update(main.id, { name: "mirage" })],
+  ["削除する", (state) => state.remove(dev.id)],
+  ["並べ替える", (state) => state.move(dev.id, main.id)],
+])("ワークスペースを%s答えを待つあいだに別のエンジンへ替えても、替えた先のワークスペースはそのまま残る", async (_operation, start) => {
+  let answer: () => void = () => {};
+  const answered = new Promise<void>((resolve) => { answer = resolve; });
+  const mirage: TerminalWorkspacesApi = {
+    list: vi.fn().mockResolvedValue({ workspaces: [main, dev], maxWorkspaces: 50 }),
+    create: async () => { await answered; return dev; },
+    update: async () => { await answered; return { ...main, name: "mirage" }; },
+    remove: async () => { await answered; return { workspaces: [main], maxWorkspaces: 50 }; },
+    move: async () => { await answered; return { workspaces: [dev, main], maxWorkspaces: 50 }; },
+  };
+  const build = { id: "w2", name: "build", hidden: false, builtIn: false };
+  const pelican: TerminalWorkspacesApi = {
+    list: vi.fn().mockResolvedValue({ workspaces: [main, build], maxWorkspaces: 50 }),
+    create: vi.fn(), update: vi.fn(), remove: vi.fn(), move: vi.fn(),
+  };
+  const { result, rerender } = renderHook(({ api }: { api: TerminalWorkspacesApi }) => useTerminalWorkspaces({
+    sessions: noSessions, api, translate, enabled: true, onSessionsMoved,
+  }), { initialProps: { api: mirage } });
+  await waitFor(() => expect(result.current.workspaces).toEqual([main, dev]));
+  let operation: Promise<unknown> = Promise.resolve();
+  act(() => { operation = start(result.current); });
+  rerender({ api: pelican });
+  await waitFor(() => expect(result.current.workspaces).toEqual([main, build]));
+
+  await act(async () => { answer(); await operation; });
+  expect(result.current.workspaces).toEqual([main, build]);
 });

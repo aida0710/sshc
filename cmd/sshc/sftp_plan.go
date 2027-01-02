@@ -115,6 +115,7 @@ func (listings *remoteListings) list(ctx context.Context, directory string) (htt
 	}
 	listing, err := sftpList(ctx, listings.engine, listings.alias, directory)
 	if err != nil {
+		err = stoppedAtRemote(listings.alias, directory, err)
 		listings.failures[directory] = err
 		return httpserver.SFTPListing{}, err
 	}
@@ -122,12 +123,20 @@ func (listings *remoteListings) list(ctx context.Context, directory string) (htt
 	return listing, nil
 }
 
+// stat は、親フォルダの一覧から remotePath を探す。親の一覧を権限が無いと断られたとき（/home が
+// 0711 のサーバーのホームなど）は、remotePath をフォルダとして開けるかで決める。開けなければ、
+// 親を一覧できなかった失敗を返す。
 func (listings *remoteListings) stat(ctx context.Context, remotePath string) (api.SFTPEntry, error) {
 	cleaned := path.Clean(remotePath)
 	if cleaned == "/" {
 		return api.SFTPEntry{Name: "/", Path: "/", Type: api.Directory}, nil
 	}
 	listing, err := listings.list(ctx, path.Dir(cleaned))
+	if sftpIsPermissionDenied(err) {
+		if _, openErr := listings.list(ctx, cleaned); openErr == nil {
+			return api.SFTPEntry{Name: path.Base(cleaned), Path: cleaned, Type: api.Directory}, nil
+		}
+	}
 	if err != nil {
 		return api.SFTPEntry{}, err
 	}
@@ -198,7 +207,8 @@ func buildSFTPGetPlan(ctx context.Context, engine *engineAPI, called sftpInvocat
 	if err != nil {
 		return sftpCLIPlan{}, err
 	}
-	source, err := sftpRemoteStat(ctx, engine, called.Alias, remoteSource)
+	listings := newRemoteListings(engine, called.Alias)
+	source, err := listings.stat(ctx, remoteSource)
 	if err != nil {
 		return sftpCLIPlan{}, err
 	}
@@ -210,7 +220,7 @@ func buildSFTPGetPlan(ctx context.Context, engine *engineAPI, called sftpInvocat
 	info, localErr := os.Lstat(destination)
 	localExists := localErr == nil
 	if localErr != nil && !errors.Is(localErr, fs.ErrNotExist) {
-		return plan, localErr
+		return plan, localFileFailure(destination, localErr)
 	}
 	if sftpEntryOpensAs(source) == api.File {
 		if localExists && info.IsDir() {
@@ -247,7 +257,6 @@ func buildSFTPGetPlan(ctx context.Context, engine *engineAPI, called sftpInvocat
 	plan.Destination = root
 	plan.Directories = append(plan.Directories, root)
 	budget := recursiveSFTPCLIBudget(called)
-	listings := newRemoteListings(engine, called.Alias)
 	if err := walkRemoteGetPlan(ctx, listings, source.Path, root, 0, &budget, &plan); err != nil {
 		return plan, err
 	}
@@ -314,7 +323,7 @@ func walkRemoteGetPlan(
 			if info, err := os.Lstat(target); err == nil && !info.IsDir() {
 				return errSFTPTypeMismatch
 			} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return err
+				return localFileFailure(target, err)
 			}
 			plan.Directories = append(plan.Directories, target)
 			if err := walkRemoteGetPlan(ctx, listings, entry.Path, target, depth+1, budget, plan); err != nil {
@@ -360,7 +369,7 @@ func buildSFTPPutPlan(ctx context.Context, engine *engineAPI, called sftpInvocat
 	// A symlink given on the command line is followed, as WinSCP and scp do.
 	info, err := os.Stat(source)
 	if err != nil {
-		return sftpCLIPlan{}, markLocalSourceMissing(err)
+		return sftpCLIPlan{}, localSourceFailure(source, err)
 	}
 	if !info.Mode().IsRegular() && !info.IsDir() {
 		return sftpCLIPlan{}, fmt.Errorf("%w: %s", errSFTPUnsupportedLocal, source)
@@ -434,7 +443,7 @@ func (walk *localPutWalk) directory(localDirectory, remoteDirectory string, dept
 	}
 	resolved, err := filepath.EvalSymlinks(localDirectory)
 	if err != nil {
-		return markLocalSourceMissing(err)
+		return localSourceFailure(localDirectory, err)
 	}
 	if walk.ancestors[resolved] {
 		walk.plan.skip(localDirectory, "a link back into a directory being uploaded")
@@ -444,7 +453,7 @@ func (walk *localPutWalk) directory(localDirectory, remoteDirectory string, dept
 	defer delete(walk.ancestors, resolved)
 	entries, err := os.ReadDir(localDirectory)
 	if err != nil {
-		return markLocalSourceMissing(err)
+		return localSourceFailure(localDirectory, err)
 	}
 	for _, entry := range entries {
 		localPath := filepath.Join(localDirectory, entry.Name())
@@ -463,7 +472,7 @@ func (walk *localPutWalk) directory(localDirectory, remoteDirectory string, dept
 				walk.plan.skip(localPath, "the link target does not exist")
 				continue
 			}
-			return markLocalSourceMissing(err)
+			return localSourceFailure(localPath, err)
 		}
 		remoteEntry, statErr := walk.listings.stat(walk.ctx, remotePath)
 		exists := statErr == nil
@@ -528,42 +537,35 @@ func resolveSFTPRemotePath(ctx context.Context, engine *engineAPI, alias, typed 
 func resolveSFTPLocalPath(typed string) (string, error) {
 	expanded, err := platform.ExpandTypedHome(typed)
 	if err != nil {
-		return "", err
+		return "", localFileFailure(typed, err)
 	}
-	return filepath.Abs(expanded)
+	absolute, err := filepath.Abs(expanded)
+	return absolute, localFileFailure(typed, err)
 }
+
+// maxSFTPListingResponse は、リモートのフォルダ 1 つの一覧の応答の上限である。sshc エンジンは
+// 10万項目まで返し、項目ごとに名前、フォルダのパスを含むパス、revision などを繰り返す。すべての
+// 項目が 255 バイトの名前を持ち、フォルダのパスが 1 KiB あっても（1項目およそ 1.8 KiB）収まる
+// 大きさにする。
+const maxSFTPListingResponse = 256 << 20
 
 func sftpList(ctx context.Context, engine *engineAPI, alias, remotePath string) (httpserver.SFTPListing, error) {
 	var listing httpserver.SFTPListing
 	requestPath := "/api/v1/sftp/" + url.PathEscape(alias) + "/entries?" + url.Values{"path": {remotePath}}.Encode()
-	err := engine.getJSON(ctx, requestPath, &listing)
+	err := engine.exchange(ctx, engineCall{
+		method: http.MethodGet, path: requestPath, into: &listing, limit: maxSFTPListingResponse,
+	})
 	return listing, err
-}
-
-func sftpRemoteStat(ctx context.Context, engine *engineAPI, alias, remotePath string) (api.SFTPEntry, error) {
-	cleaned := path.Clean(remotePath)
-	if cleaned == "/" {
-		return api.SFTPEntry{Name: "/", Path: "/", Type: api.Directory}, nil
-	}
-	listing, err := sftpList(ctx, engine, alias, path.Dir(cleaned))
-	if err != nil {
-		return api.SFTPEntry{}, err
-	}
-	for _, entry := range listing.Entries {
-		if entry.Path == cleaned {
-			return entry, nil
-		}
-	}
-	return api.SFTPEntry{}, engineProblem{Status: http.StatusNotFound, Code: "sftp_not_found"}
 }
 
 func sftpEnsureRemoteDirectory(ctx context.Context, engine *engineAPI, alias, remotePath string) error {
 	if remotePath == "/" {
 		return nil
 	}
-	entry, err := sftpRemoteStat(ctx, engine, alias, remotePath)
+	// 作ったばかりのフォルダも見えるよう、前に取った一覧は使わない。
+	entry, err := newRemoteListings(engine, alias).stat(ctx, remotePath)
 	if err == nil {
-		if entry.Type != api.Directory {
+		if sftpEntryOpensAs(entry) != api.Directory {
 			return errSFTPTypeMismatch
 		}
 		return nil
@@ -588,22 +590,13 @@ func sftpEnsureRemoteDirectory(ctx context.Context, engine *engineAPI, alias, re
 	return nil
 }
 
-// markLocalSourceMissing tags a vanished local source with errSFTPLocalMissing;
-// other errors pass through unchanged.
-func markLocalSourceMissing(err error) error {
-	if errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("%w: %w", errSFTPLocalMissing, err)
-	}
-	return err
-}
-
 func localFileConflict(localPath string) (bool, error) {
 	info, err := os.Lstat(localPath)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
 	if err != nil {
-		return false, err
+		return false, localFileFailure(localPath, err)
 	}
 	if !info.Mode().IsRegular() {
 		return false, errSFTPTypeMismatch

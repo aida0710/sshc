@@ -73,6 +73,12 @@ func TestResolveMatchesInstalledOpenSSH(t *testing.T) {
 			keywords: []string{"hostname", "user", "port"},
 		},
 		{
+			name:     "canonicalisation turned off before it is turned on",
+			contents: "Host web-01\n\tCanonicalizeHostname no\n\tUser deploy\n\nHost *\n\tCanonicalizeHostname yes\n\tPort 2022\n",
+			alias:    "web-01",
+			keywords: []string{"hostname", "user", "port"},
+		},
+		{
 			name:     "negated pattern",
 			contents: "Host !legacy *.internal\n\tUser ops\n\tPort 2202\n",
 			alias:    "app.internal",
