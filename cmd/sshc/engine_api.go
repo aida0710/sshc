@@ -40,8 +40,8 @@ type engineProblem struct {
 	Code           string
 	Retryable      bool
 	OutcomeUnknown bool
-	// Field・Reason・Limit は、engine が決まった語で返す、断った項目と理由である。
-	// ユーザーの入力やシークレットは含まない。
+	// Field・Reason・Limit は、engine が決まった語で返す、断った項目と理由である。スニペットの変数の名前のほかに、
+	// ユーザーの入力は含まない。シークレットも含まない。
 	Field  string
 	Reason string
 	Limit  int

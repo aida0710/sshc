@@ -72,3 +72,21 @@ func TestTheSnippetListNamesTheVariablesEachSnippetTakes(t *testing.T) {
 		t.Fatalf("code = %d, stdout = %q", run.code, run.stdout)
 	}
 }
+
+func TestAVariableTheEngineRefusesIsNamedWithTheReason(t *testing.T) {
+	for reason, want := range map[snippets.RefusalReason]string{
+		snippets.ReasonVariableMissing:    "needs a value for branch",
+		snippets.ReasonVariableUnknown:    "has no variable branch",
+		snippets.ReasonVariableNotInteger: "branch takes a whole number",
+	} {
+		engine := engineWithSnippets()
+		field, word := snippets.InputFieldPrefix+"branch", string(reason)
+		engine.answers["POST /api/v1/terminal/commands/preview"] = api.Problem{
+			Code: "invalid_terminal_command", Message: "request rejected", Field: &field, Reason: &word,
+		}
+		run := engine.run(t, "terminal", "send", "self", "--snippet", "deploy")
+		if run.code == 0 || !strings.Contains(run.stderr, want) {
+			t.Errorf("%s: code = %d, stderr = %q; want %q", reason, run.code, run.stderr, want)
+		}
+	}
+}

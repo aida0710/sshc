@@ -35,8 +35,3 @@ export function snippetSummary(t: Translate, snippet: Pick<Snippet, "command" | 
 export function newStep(send = ""): SnippetStep {
   return { wait: "", send, enter: true };
 }
-
-// stepsCanBeSaved reports whether the engine takes these steps: at least one, and each types something.
-export function stepsCanBeSaved(steps: readonly SnippetStep[]): boolean {
-  return steps.length > 0 && steps.every((step) => step.send !== "" || step.enter);
-}

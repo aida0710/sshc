@@ -99,3 +99,20 @@ it("ロックの前から残した下書きを破棄したあとは、ほかの�
 
   expect(screen.getByRole("textbox", { name: "Command" })).toHaveValue("free -h");
 });
+
+it.each([
+  { type: "secret", lost: "secrets" },
+  { type: "string", lost: "changes" },
+] as const)("変数の値（$type）を入力したままロックすると、値が消えることを伝える", async ({ type, lost }) => {
+  vi.mocked(snippetsApi.library).mockResolvedValue({
+    snippets: [{ id: "login", name: "Log in", command: "login {{account}}", variables: [{ name: "account", type, required: true }] }],
+    startup: [],
+  } as never);
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["r100"]} />);
+  await user.click(await screen.findByRole("button", { name: /Log in/ }));
+  expect(holdDraftsForLock()).toBe("nothing");
+
+  await user.type(screen.getByLabelText("account · Value"), "pelican");
+  expect(holdDraftsForLock()).toBe(lost);
+});

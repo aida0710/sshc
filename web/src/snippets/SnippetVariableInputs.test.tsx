@@ -7,7 +7,7 @@ describe("SnippetVariableInputs", () => {
   it("names a field by the variable, without the snippet's {{ }} around it", () => {
     render(
       <LanguageProvider initial="ja">
-        <SnippetVariableInputs variables={[{ name: "lines", type: "integer", required: true, description: "表示する行数" }]} inputs={{}} onChange={vi.fn()} />
+        <SnippetVariableInputs variables={[{ name: "lines", type: "integer", required: true, description: "表示する行数" }]} inputs={{}} inputErrors={new Map()} onChange={vi.fn()} />
       </LanguageProvider>,
     );
 
@@ -25,6 +25,7 @@ describe("SnippetVariableInputs", () => {
             { name: "verbose", type: "boolean", required: false, default: "false" },
           ]}
           inputs={{}}
+          inputErrors={new Map()}
           onChange={onChange}
         />
       </LanguageProvider>,
@@ -35,5 +36,21 @@ describe("SnippetVariableInputs", () => {
 
     fireEvent.change(screen.getByRole("combobox", { name: "verbose" }), { target: { value: "true" } });
     expect(onChange).toHaveBeenCalledWith({ verbose: "true" });
+  });
+
+  it("値の誤りを、その変数の欄の説明にする", () => {
+    render(
+      <LanguageProvider initial="ja">
+        <SnippetVariableInputs
+          variables={[{ name: "lines", type: "integer", required: true }, { name: "unit", type: "string", required: true }]}
+          inputs={{}}
+          inputErrors={new Map([["lines", "変数linesの値を入力してください。"]])}
+          onChange={vi.fn()}
+        />
+      </LanguageProvider>,
+    );
+
+    expect(screen.getByRole("spinbutton", { name: "lines" })).toHaveAccessibleDescription("変数linesの値を入力してください。");
+    expect(screen.getByRole("textbox", { name: "unit" })).toBeValid();
   });
 });

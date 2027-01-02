@@ -251,6 +251,7 @@ function SectionPage({
       <SnippetsPanel
         key={shell.runTarget ?? ""}
         aliases={declared.knownAliases}
+        aliasesRead={declared.read}
         location={navigation.location}
         onNavigationBlockerChange={navigation.onNavigationBlockerChange}
         onNavigateLocation={onNavigateLocation}

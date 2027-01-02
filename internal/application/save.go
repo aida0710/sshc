@@ -156,6 +156,9 @@ func (s *Service) savedResult(result storage.Result, prepared planned) SaveResul
 // hostBlockMutations は、Host ブロックひとつを書き換える種別である。
 var hostBlockMutations = map[EditKind]func(*config.Graph, *config.File, config.Block, EditRequest) error{
 	EditHostFields: func(_ *config.Graph, file *config.File, block config.Block, request EditRequest) error {
+		if err := refuseRepeatedForwardPort(file, block, request.Fields); err != nil {
+			return err
+		}
 		return ApplyFieldEdits(file, block, request.Fields)
 	},
 	EditBlockRaw: func(_ *config.Graph, file *config.File, block config.Block, request EditRequest) error {

@@ -269,7 +269,7 @@ describe("TerminalQuickCommands", () => {
 
   it("keeps the typed name and command and says why when the engine refuses the snippet", async () => {
     mocks.create.mockRejectedValue(new ApiError("invalid_snippet", 400, null));
-    render(<LanguageProvider><TerminalQuickCommands session={session} initialCommand="deploy {{" onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
+    render(<LanguageProvider><TerminalQuickCommands session={session} initialCommand="deploy --now" onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
     await screen.findByRole("option", { name: "Status" });
     await userEvent.click(screen.getByRole("button", { name: "Add snippet" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Snippet name" }), "Deploy");
@@ -277,7 +277,27 @@ describe("TerminalQuickCommands", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("The snippet or its variables have values that cannot be used.");
     expect(screen.getByRole("textbox", { name: "Snippet name" })).toHaveValue("Deploy");
-    expect(screen.getByRole("textbox", { name: "Command" })).toHaveValue("deploy {{");
+    expect(screen.getByRole("textbox", { name: "Command" })).toHaveValue("deploy --now");
+  });
+
+  it("変数の指定として読めない {{ のあるコマンドは、保存を止めて理由をコマンドの欄の下に出す", async () => {
+    render(<LanguageProvider><TerminalQuickCommands session={session} initialCommand="docker ps --format '{{.Names}}'" onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
+    await screen.findByRole("option", { name: "Status" });
+    await userEvent.click(screen.getByRole("button", { name: "Add snippet" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Snippet name" }), "Containers");
+
+    expect(screen.getByRole("textbox", { name: "Command" })).toHaveAccessibleDescription(/can only mark a variable/);
+    expect(screen.getByRole("button", { name: "Save snippet" })).toBeDisabled();
+  });
+
+  it("値の無い変数があると、確認せずに、その変数の欄へ移って理由を出す", async () => {
+    render(<LanguageProvider><TerminalQuickCommands session={session} onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
+    const unit = await screen.findByRole("textbox", { name: "unit" });
+    await userEvent.click(screen.getByRole("button", { name: "Preview execution" }));
+
+    expect(mocks.preview).not.toHaveBeenCalled();
+    expect(unit).toHaveFocus();
+    expect(unit).toHaveAccessibleDescription("Enter a value for unit.");
   });
 
   it("長すぎるスニペット名は、保存を止めて理由を名前の欄の下に出す", async () => {

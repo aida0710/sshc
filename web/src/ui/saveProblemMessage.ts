@@ -78,6 +78,10 @@ export function saveProblemMessage(problem: Problem, t: Translate): string {
         line: problem.line ?? 0,
         column: problem.column ?? 0,
       });
+    case "forward_port_repeated":
+      return problem.line === undefined
+        ? t("refusal.forward_port_repeated", { port: problem.detail ?? "" })
+        : t("refusal.forward_port_repeated_at", { port: problem.detail ?? "", line: problem.line, keyword: problem.directive ?? "" });
     case "group_blocked":
       return t("refusal.group_blocked", { reasons: describeBlockers(problem.blockers ?? [], t) });
     case "invalid_edit":

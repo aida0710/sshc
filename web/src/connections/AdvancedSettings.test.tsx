@@ -242,6 +242,46 @@ describe("AdvancedSettings", () => {
     ]);
   });
 
+  // OpenSSH も sshc も、同じポートの2つ目の待ち受けを開けない。
+  it("同じローカルポートの転送を足すと、どの2つが重なるかを出して、片方を削除するまで保存を止める", async () => {
+    const saved: HostDetail = { ...detail, form: { ...detail.form, fields: [
+      ...detail.form.fields,
+      { line: 4, keyword: "LocalForward", values: ["8080", "127.0.0.1:80"], category: "advanced", editable: true },
+    ] } };
+    const user = userEvent.setup();
+    const harness = renderAdvanced("Settings", saved);
+    await user.selectOptions(screen.getByLabelText("Type"), "dynamic");
+    await user.type(screen.getByLabelText("Local port"), "8080");
+    await user.click(screen.getAllByRole("button", { name: "Add" })[0]!);
+
+    const repeated = /local port 8080 \(Local tunnel 127\.0\.0\.1:80, SOCKS proxy\)/;
+    expect(screen.getByText(repeated)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Remove LocalForward" }));
+    expect(screen.queryByText(repeated)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(harness.props.onFieldEdits).toHaveBeenCalledWith([
+      { action: "remove", line: 4 },
+      { action: "add", keyword: "DynamicForward", values: ["8080"] },
+    ]);
+  });
+
+  it("前から重なっている転送は知らせるが、ほかの設定の保存は止めない", async () => {
+    const repeated: HostDetail = { ...detail, form: { ...detail.form, fields: [
+      ...detail.form.fields,
+      { line: 4, keyword: "RemoteForward", values: ["9080", "127.0.0.1:3000"], category: "advanced", editable: true },
+      { line: 5, keyword: "RemoteForward", values: ["9080", "127.0.0.1:3001"], category: "advanced", editable: true },
+    ] } };
+    const user = userEvent.setup();
+    renderAdvanced("Settings", repeated);
+    expect(screen.getByText(/port 9080 of the SSH server \(Remote tunnel 127\.0\.0\.1:3000, Remote tunnel 127\.0\.0\.1:3001\)/)).toBeVisible();
+
+    await user.clear(screen.getByLabelText("Compression"));
+    await user.type(screen.getByLabelText("Compression"), "no");
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
   it("hides the fixed destination for a Dynamic SOCKS proxy", async () => {
     const user = userEvent.setup();
     renderAdvanced("Settings");

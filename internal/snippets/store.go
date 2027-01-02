@@ -299,9 +299,15 @@ func validateLibrary(library Library) error {
 
 func validateSnippet(snippet Snippet) error {
 	if !snippetIDPattern.MatchString(snippet.ID) || strings.TrimSpace(snippet.Name) != snippet.Name || snippet.Name == "" ||
-		len(snippet.Name) > MaxNameBytes || len(snippet.Description) > MaxDescriptionBytes || strings.IndexByte(snippet.Description, 0) >= 0 ||
-		snippet.CreatedAt.IsZero() || snippet.UpdatedAt.IsZero() || snippet.UpdatedAt.Before(snippet.CreatedAt) || len(snippet.Variables) > MaxVariables {
+		len(snippet.Name) > MaxNameBytes || strings.IndexByte(snippet.Description, 0) >= 0 ||
+		snippet.CreatedAt.IsZero() || snippet.UpdatedAt.IsZero() || snippet.UpdatedAt.Before(snippet.CreatedAt) {
 		return ErrInvalidSnippet
+	}
+	if len(snippet.Description) > MaxDescriptionBytes {
+		return &Refusal{Reason: ReasonDescriptionTooLong, Limit: MaxDescriptionBytes, kind: ErrInvalidSnippet}
+	}
+	if len(snippet.Variables) > MaxVariables {
+		return &Refusal{Reason: ReasonTooManyVariables, Limit: MaxVariables, kind: ErrInvalidSnippet}
 	}
 	_, err := prepareStartup(snippet, defaultsForValidation(snippet.Variables))
 	if errors.Is(err, ErrMissingVariable) {

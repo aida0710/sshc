@@ -9,6 +9,8 @@ import { Button, Notice, Segmented } from "../../ui/surface";
 import { ModalShell } from "../../ui/ModalShell";
 import { codeBlock, control, hintText } from "../../ui/form";
 import { SnippetVariableInputs } from "../../snippets/SnippetVariableInputs";
+import { useSnippetInputCheck } from "../../snippets/useSnippetInputCheck";
+import { useSnippetInputsLostOnLock } from "../../snippets/useSnippetInputsLostOnLock";
 import {
   terminalCommandApi,
   type TerminalCommandApi,
@@ -68,6 +70,9 @@ export function WorkspaceCommandCenter({
     () => snippets.find((item) => item.id === snippetId) ?? null,
     [snippetId, snippets],
   );
+  const sourcePane = useRef<HTMLDivElement>(null);
+  const { inputErrors, stopForInputs } = useSnippetInputCheck({ snippetId, variables: selectedSnippet?.variables ?? [], inputs, containerRef: sourcePane });
+  useSnippetInputsLostOnLock(selectedSnippet?.variables ?? [], inputs);
   const targets = useMemo(
     () =>
       paneTargets.filter(
@@ -127,9 +132,10 @@ export function WorkspaceCommandCenter({
   async function makePreview() {
     const next = request();
     if (next === null) return;
+    setProblem("");
+    if (source === "snippet" && stopForInputs(selectedSnippet?.variables ?? [])) return;
     const operation = ++operationSequence.current;
     setRunning("preview");
-    setProblem("");
     setDispatch(null);
     try {
       const nextPreview = await api.preview(next);
@@ -195,7 +201,7 @@ export function WorkspaceCommandCenter({
       <DialogScrollBody className="gap-3">
         {problem === "" ? null : <Notice tone="danger" compact>{problem}</Notice>}
         <div className="grid gap-3 lg:grid-cols-[minmax(18rem,0.9fr)_minmax(20rem,1.1fr)]">
-          <div className="flex min-w-0 flex-col gap-3">
+          <div ref={sourcePane} className="flex min-w-0 flex-col gap-3">
             <Segmented
               label={t("workspace.commandSource")}
               value={source}
@@ -254,6 +260,7 @@ export function WorkspaceCommandCenter({
                   <SnippetVariableInputs
                     variables={selectedSnippet.variables}
                     inputs={inputs}
+                    inputErrors={inputErrors}
                     onChange={(next) => {
                       setInputs(next);
                       invalidate();

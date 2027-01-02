@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ConnectionChecklist } from "../connections/ConnectionChecklist";
 import { useTranslate } from "../i18n/context";
 import { PageSection } from "../ui/page";
 import { Button } from "../ui/surface";
 import type { Job, Preview } from "./api";
 import { snippetProblemLabelKey, snippetStatusLabelKey } from "./snippetLabels";
-import { codeBlock, fieldErrorText } from "../ui/form";
+import { codeBlock, fieldErrorText, fieldNoticeText } from "../ui/form";
 
 // maxRunTargets は、1回の実行で選べる接続先の数。sshcエンジンの上限（internal/snippets の MaxTargets）と同じ。
 const maxRunTargets = 64;
@@ -21,6 +21,8 @@ export function SnippetRunSection({
   running,
   cancelling,
   busy,
+  startFailure = null,
+  cancelFailure = null,
   onTargetsChange,
   onPreview,
   onRun,
@@ -35,6 +37,10 @@ export function SnippetRunSection({
   cancelling: boolean;
   // busy は、このページのどれかの操作を待っている間である。終わるまでボタンを止める。
   busy: boolean;
+  // startFailure は、確認か実行を断られた理由の知らせである。断られた確認は消えるので、どちらも［実行内容を確認］の下に出す。
+  startFailure?: ReactNode;
+  // cancelFailure は、中止できなかった理由の知らせで、［中止］の下に出す。
+  cancelFailure?: ReactNode;
   onTargetsChange: (targets: string[]) => void;
   onPreview: () => void;
   onRun: () => void;
@@ -60,6 +66,7 @@ export function SnippetRunSection({
       <Button className="mt-3" busy={previewing} busyLabel={t("busy.checking")} disabled={busy || targets.length === 0 || tooMany} onClick={onPreview}>
         {t("snippets.preview")}
       </Button>
+      {startFailure}
       {preview === null ? null : (
         <section className="mt-4 min-w-0 rounded-inset bg-notice p-4">
           <h4 className="text-sm font-semibold">{t("snippets.confirm")}</h4>
@@ -95,6 +102,7 @@ export function SnippetRunSection({
               </Button>
             ) : null}
           </div>
+          {cancelFailure}
           {job.results.map((result) => {
             const problemKey = result.status === "failed" ? snippetProblemLabelKey(result.problem) : undefined;
             return (
@@ -110,6 +118,7 @@ export function SnippetRunSection({
                 {result.stderr ? (
                   <pre className="mt-1 max-h-40 overflow-auto rounded-md bg-danger/10 p-2 text-xs text-danger">{result.stderr}</pre>
                 ) : null}
+                {result.truncated ? <p className={`mt-1 ${fieldNoticeText}`}>{t("snippets.outputTruncated")}</p> : null}
               </div>
             );
           })}

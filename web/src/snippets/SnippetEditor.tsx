@@ -1,13 +1,13 @@
+import type { ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
-import { snippetNameProblem } from "../rules/rules";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
 import { FieldRow } from "../ui/FieldRow";
 import { control } from "../ui/form";
-import { nameProblemMessage } from "../ui/nameProblemMessage";
 import { PageSection } from "../ui/page";
 import { Button, Segmented } from "../ui/surface";
 import type { SnippetDraft, SnippetVariable } from "./api";
-import { editsSteps, newStep, stepsCanBeSaved } from "./snippetKind";
+import { fieldsAreValid, maxWaitSeconds, snippetDraftProblems } from "./snippetDraftProblems";
+import { editsSteps, newStep } from "./snippetKind";
 import { snippetVariableTypeLabelKey } from "./snippetLabels";
 import { SnippetStepsEditor } from "./SnippetStepsEditor";
 import { SnippetVariableValue } from "./SnippetVariableValue";
@@ -18,32 +18,28 @@ const variableTypes = ["string", "integer", "boolean", "secret"] as const;
 
 // defaultWaitSeconds is how long a step waits when the snippet says nothing (internal/snippets DefaultWaitSeconds).
 const defaultWaitSeconds = 10;
-// maxWaitSeconds is the longest a step may wait (internal/snippets MaxWaitSeconds).
-const maxWaitSeconds = 300;
 
 type SnippetKind = "command" | "steps";
 
-// asKind turns a draft into the other kind and carries over what it says: a command becomes the first step, and the
-// steps become a command of their lines, which a shell types one by one.
+const trailingEmptyLines = /(\r?\n)+$/;
+
+// asKind は、下書きをもう一方の種類に替え、書いた内容を引き継ぐ。コマンドの1行が1つの手順になる。手順の欄は1行なので、
+// 改行を含む文字列を入れると、編集したときに行がつながる。途中の空の行は、ヒアドキュメントなどの内容なので残す。
 function asKind(draft: SnippetDraft, kind: SnippetKind): SnippetDraft {
   if (kind === "steps") {
     const { waitSeconds: _waitSeconds, ...rest } = draft;
-    return { ...rest, command: "", steps: [newStep(draft.command)] };
+    const lines = draft.command.replace(trailingEmptyLines, "").split(/\r?\n/);
+    return { ...rest, command: "", steps: lines.map((line) => newStep(line)) };
   }
   const { steps = [], waitSeconds: _waitSeconds, ...rest } = draft;
-  return { ...rest, command: steps.map((step) => step.send).filter((send) => send !== "").join("\n") };
+  return { ...rest, command: steps.map((step) => step.send).join("\n").replace(trailingEmptyLines, "") };
 }
 
-// validWaitSeconds accepts a whole number of seconds the engine takes; none is the default.
-function validWaitSeconds(seconds: number | undefined): boolean {
-  return seconds === undefined || (Number.isInteger(seconds) && seconds >= 0 && seconds <= maxWaitSeconds);
+// shownError は、欄の下に出す誤りである。誤りの無い欄には、行（FieldRow）に何も渡さない。
+function shownError(message: string): string | undefined {
+  return message === "" ? undefined : message;
 }
 
-// canBeSaved reports whether the engine takes the draft: a name, and a command or steps that each type something.
-function canBeSaved(draft: SnippetDraft): boolean {
-  if (snippetNameProblem(draft.name.trim()) !== null) return false;
-  return editsSteps(draft) ? stepsCanBeSaved(draft.steps ?? []) && validWaitSeconds(draft.waitSeconds) : draft.command !== "";
-}
 // SnippetEditor は、開いているスニペットの名前・説明・コマンド（または手順）と、そこに書いた変数を編集する節である。
 // 変数の行では型と、確認・実行・自動実行に渡す値を入れる。
 export function SnippetEditor({
@@ -51,8 +47,10 @@ export function SnippetEditor({
   draft,
   variables,
   inputs,
+  inputErrors,
   changed,
   saveFailure,
+  deleteFailure,
   deletable,
   saving,
   deleting,
@@ -69,9 +67,13 @@ export function SnippetEditor({
   // variables は、コマンドに書いた変数の定義（variablesFor で今のコマンドに合わせたもの）である。
   variables: SnippetVariable[];
   inputs: Record<string, string>;
+  // inputErrors は、値の誤りを、変数の名前ごとに持つ（useSnippetInputCheck）。
+  inputErrors: ReadonlyMap<string, string>;
   // changed は、保存した内容から変えたか。変えたあいだ、保存の帯を出す。saveFailure は、保存できなかった理由。
   changed: boolean;
   saveFailure: string;
+  // deleteFailure は、削除できなかった理由の知らせで、［削除］の下に出す。
+  deleteFailure: ReactNode;
   // deletable は、保存済みのスニペットを開いているかである。新しいスニペットには削除が無い。
   deletable: boolean;
   saving: boolean;
@@ -87,15 +89,16 @@ export function SnippetEditor({
 }) {
   const t = useTranslate();
   const steps = editsSteps(draft);
+  const problems = snippetDraftProblems(t, draft);
+  const fieldsValid = fieldsAreValid(problems);
   return (
     <PageSection heading={heading}>
       {/* The rows sit in their own block, so the first one has no line above it under the heading. */}
       <div>
-        {/* 新しいスニペットの名前は空で始まる。まだ何も入力していない欄を、誤りと言わない。 */}
-        <FieldRow label={t("snippets.name")} error={draft.name === "" ? undefined : nameProblemMessage(t, "snippet", draft.name.trim())}>
+        <FieldRow label={t("snippets.name")} error={shownError(problems.name)}>
           <input value={draft.name} onChange={(event) => onDraftChange({ ...draft, name: event.target.value })} className={control} />
         </FieldRow>
-        <FieldRow label={t("snippets.description")}>
+        <FieldRow label={t("snippets.description")} error={shownError(problems.description)}>
           <input value={draft.description} onChange={(event) => onDraftChange({ ...draft, description: event.target.value })} className={control} />
         </FieldRow>
         <FieldRow label={t("snippets.kind")} hint={steps ? t("snippets.kindStepsHint") : undefined} interactiveChildren>
@@ -113,13 +116,13 @@ export function SnippetEditor({
         </FieldRow>
         {steps ? (
           <>
-            <FieldRow label={t("snippets.steps")} hint={t("snippets.stepsVariableHint")} interactiveChildren>
-              <SnippetStepsEditor steps={draft.steps ?? []} onChange={(next) => onDraftChange({ ...draft, steps: next })} />
+            <FieldRow label={t("snippets.steps")} hint={t("snippets.stepsVariableHint")} error={problems.steps?.message} interactiveChildren>
+              <SnippetStepsEditor steps={draft.steps ?? []} problem={problems.steps} onChange={(next) => onDraftChange({ ...draft, steps: next })} />
             </FieldRow>
             <FieldRow
               label={t("snippets.waitSeconds")}
               hint={t("snippets.waitSecondsHint")}
-              error={validWaitSeconds(draft.waitSeconds) ? undefined : t("snippets.waitSecondsRange", { max: maxWaitSeconds })}
+              error={shownError(problems.waitSeconds)}
             >
               <span className="flex items-center gap-2">
                 {/* An empty field is 0, which the engine takes for the default, shown as the placeholder. */}
@@ -141,7 +144,7 @@ export function SnippetEditor({
             </FieldRow>
           </>
         ) : (
-          <FieldRow label={t("snippets.command")} hint={t("snippets.variableHint")} interactiveChildren>
+          <FieldRow label={t("snippets.command")} hint={t("snippets.variableHint")} error={shownError(problems.command)} interactiveChildren>
             <CodeField
               label={t("snippets.command")}
               language="shell"
@@ -167,11 +170,12 @@ export function SnippetEditor({
                   <option key={type} value={type}>{t(snippetVariableTypeLabelKey(type))}</option>
                 ))}
               </select>
-              <div className="flex min-w-0 flex-[999_1_13rem] flex-col">
+              <div data-snippet-input className="flex min-w-0 flex-[999_1_13rem] flex-col">
                 <SnippetVariableValue
                   variable={variable}
                   value={inputs[variable.name] ?? ""}
                   label={`${variable.name} · ${t("snippets.value")}`}
+                  error={inputErrors.get(variable.name) ?? ""}
                   className={control}
                   onChange={(value) => onInputsChange(withSnippetInput(inputs, variable.name, value))}
                 />
@@ -185,13 +189,15 @@ export function SnippetEditor({
           <Button kind="dangerText" busy={deleting} busyLabel={t("busy.deleting")} disabled={busy} onClick={onDelete}>
             {t("snippets.delete")}
           </Button>
+          {deleteFailure}
         </div>
       ) : null}
       {changed ? (
         <DraftSaveBar
           saving={saving}
           saveDisabled={busy}
-          inputInvalid={!canBeSaved(draft)}
+          inputInvalid={!fieldsValid || problems.unfilled !== ""}
+          note={fieldsValid ? problems.unfilled : ""}
           discardDisabled={busy}
           failure={saveFailure}
           onDiscard={onDiscard}

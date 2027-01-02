@@ -944,6 +944,27 @@ export const ja = {
   "snippets.jobsFull": "実行中のスニペットが多すぎます。いずれかの完了後に、もう一度実行してください。",
   "snippets.jobFinished": "中止する前に実行が終了しました。",
   "snippets.invalid": "スニペットか変数に使用できない値があります。",
+  "snippets.limitReached": "保存できるスニペットの数の上限に達しています。使用していないスニペットを削除してから追加してください。",
+  "snippets.targetUnresolvable": "{alias}の設定を読み込めませんでした。理由は［Connections］の［最終的な値］タブで確認できます。",
+  "snippets.targetJumpDepthExceeded": "{alias}のProxyJumpの階層が上限を超えています。",
+  "snippets.startupLimitReached": "自動実行を割り当てられる接続先の数の上限に達しています。ほかの接続先の自動実行を解除してください。",
+  "snippets.needsName": "名前を入力すると保存できます",
+  "snippets.needsCommand": "コマンドを入力すると保存できます",
+  "snippets.needsStep": "手順を追加すると保存できます",
+  "snippets.refusal.descriptionTooLong": "説明が長すぎます。英数字は{count}文字、日本語は{japaneseCount}文字までです。",
+  "snippets.refusal.commandTooLong": "コマンドが長すぎます。英数字は{count}文字、日本語は{japaneseCount}文字までです。",
+  "snippets.refusal.placeholderMalformed":
+    "「{{」と「}}」は、変数を{{name}}の形で指定するときだけ使用できます。変数の名前には英数字と_を使用し、数字以外で始めてください。",
+  "snippets.refusal.tooManyVariables": "変数は{limit}個までです。",
+  "snippets.refusal.expansionTooLong": "変数の値を含めたコマンドが長すぎます。英数字は{count}文字、日本語は{japaneseCount}文字までです。",
+  "snippets.refusal.variableUnknown": "変数{variable}は、保存済みのスニペットにありません。スニペットの変更を保存してから、もう一度実行してください。",
+  "snippets.refusal.variableMissing": "変数{variable}の値を入力してください。",
+  "snippets.refusal.variableTooLong": "変数{variable}の値が長すぎます。英数字は{count}文字、日本語は{japaneseCount}文字までです。",
+  "snippets.refusal.variableNotInteger": "変数{variable}には整数を入力してください。",
+  "snippets.refusal.variableOutOfRange": "変数{variable}には、-9223372036854775808〜9223372036854775807の整数を入力してください。",
+  "snippets.refusal.variableNotBoolean": "変数{variable}にはtrueかfalseを選択してください。",
+  "snippets.refusal.startupInput":
+    "接続先{alias}の自動実行に登録した値が、変数{variable}に合わないため保存できません。自動実行を解除して保存してから、もう一度割り当ててください。",
   "snippets.name": "名前",
   "snippets.description": "説明",
   "snippets.command": "コマンド",
@@ -968,6 +989,12 @@ export const ja = {
   "snippets.moveStepDown": "下へ移動",
   "snippets.removeStep": "削除",
   "snippets.addStep": "手順を追加",
+  "snippets.stepProblem": "手順{number}：{problem}",
+  "snippets.stepWaitTooLong": "待機する文字列が長すぎます。英数字は{count}文字、日本語は{japaneseCount}文字までです。",
+  "snippets.stepWaitUnusable": "待機する文字列には、空白以外の文字を入力してください。タブなどの制御文字は使用できません。",
+  "snippets.stepSendTooLong": "送信する文字列が長すぎます。英数字は{count}文字、日本語は{japaneseCount}文字までです。",
+  "snippets.stepTypesNothing": "送信する文字列を入力するか、［Enterを押す］をオンにしてください。",
+  "snippets.tooManySteps": "手順は{limit}件までです。",
   "snippets.waitSeconds": "タイムアウト",
   "snippets.waitSecondsHint": "この時間内に待機する文字列が出力されない場合は停止します。",
   "snippets.waitSecondsUnit": "秒",
@@ -1007,6 +1034,7 @@ export const ja = {
   "snippets.problem.timedOut": "タイムアウトしました",
   "snippets.problem.cancelled": "キャンセルで停止しました",
   "snippets.problem.runFailed": "コマンドを実行できませんでした",
+  "snippets.outputTruncated": "出力が長いため、途中までを表示しています。",
   "snippets.cancel": "中止",
   "snippets.startup": "接続時の自動実行",
   "snippets.startupTarget": "接続先",
@@ -1016,6 +1044,8 @@ export const ja = {
     "シェルの準備ができるたびに送信します（自動再接続を含む）。シークレット変数の値は、リモートのシェル履歴や画面に残ることがあります。接続先や認証の設定を変更すると停止します。",
   "snippets.startupAssigned": "割り当て済み",
   "snippets.startupAssignedHosts": "このスニペットを自動実行する接続先",
+  "snippets.startupUnlisted": "一覧にない接続先",
+  "snippets.startupUnlistedHint": "接続先を削除するか名前を変更したあとも、割り当てが残っています。不要なら解除してください。",
   "snippets.startupOther":
     "「{name}」を割り当て済みです。自動実行できるスニペットは接続先ごとに1つなので、置き換えると「{name}」は自動実行されなくなります。",
   "snippets.startupStale":
@@ -1028,6 +1058,7 @@ export const ja = {
   "snippets.updateStartup": "割り当てを更新",
   "snippets.replaceStartup": "このスニペットに置き換え",
   "snippets.clearStartup": "解除",
+  "snippets.clearStartupOf": "{alias}の割り当てを解除",
   "host.duplicateKeyword":
     "このブロックより前に同じキーワードがあります。OpenSSHは最初に出てきた値を使用します。",
 
@@ -1511,6 +1542,7 @@ export const ja = {
   "terminal.forwardInvalid": "転送の種類、ポート、転送先を確認してください。",
   "terminal.forwardSaveFailed":
     "転送は開始しましたが、接続設定へ保存できませんでした。",
+  "terminal.forwardSaveRefused": "転送は開始しましたが、接続設定へ保存できませんでした。{reason}",
   "terminal.forwardFailed": "ポート転送の操作を完了できませんでした。",
   "terminal.forwardProblem.addressInUse": "ローカルのポートはすでに使われています。",
   "terminal.forwardProblem.permissionDenied": "ローカルのポートを開く権限がありません。",
@@ -2693,6 +2725,8 @@ export const ja = {
     "保存する変更がありません。",
   "refusal.file_too_large":
     "ファイルが大きすぎるため保存できません。",
+  "refusal.forward_port_repeated": "ポート{port}で待ち受ける転送が重なるため、保存していません。1つだけ残し、ほかを削除してください。",
+  "refusal.forward_port_repeated_at": "ポート{port}で待ち受ける転送が、設定ファイルの{line}行目（{keyword}）にもあるため、保存していません。どちらかを削除するか、ポートを変更してください。",
   "refusal.group_blocked":
     "グループの鍵を移せないため、何も書き込んでいません。{reasons}",
   "refusal.group_exists":
@@ -3931,6 +3965,9 @@ export const ja = {
   "forwardRoute.connectsFrom": "{machine}から接続",
   "forwardRoute.chosenByApp": "アプリが指定する宛先",
   "conn.forwardInvalidPort": "1〜65535のポートを入力してください。",
+  "conn.forwardLocalPortRepeated": "ローカルポート{port}で待ち受ける転送が重なっています（{forwards}）。1つだけ残し、ほかを削除してください。",
+  "conn.forwardServerPortRepeated": "SSH接続先のポート{port}で待ち受ける転送が重なっています（{forwards}）。1つだけ残し、ほかを削除してください。",
+  "conn.forwardSeparator": "、",
   "conn.forwardInvalidDestination":
     "転送先をhost:portの形式で入力してください。",
   "conn.advancedRawBlocksFields":

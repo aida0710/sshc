@@ -2,6 +2,8 @@ package snippets
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
 	"errors"
 	"time"
 )
@@ -241,6 +243,14 @@ func (p Preview) ActionTarget() string {
 		return p.SnippetID
 	}
 	return "command:" + p.Evidence
+}
+
+// Matches は、evidence が、この展開結果を画面で確認したときのものかを返す。
+func (p Preview) Matches(evidence string) bool {
+	if len(evidence) != sha256.Size*2 || len(p.Evidence) != sha256.Size*2 {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(evidence), []byte(p.Evidence)) == 1
 }
 
 type ExecuteRequest struct {

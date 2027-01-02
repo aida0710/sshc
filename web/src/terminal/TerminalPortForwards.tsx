@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { configApi } from "../api/config";
+import { ApiError } from "../api/client";
 import { terminalSessionsApi, type TerminalForward, type TerminalSession, type TerminalSessionsApi } from "../api/terminalSessions";
-import { useTranslate } from "../i18n/context";
+import { useTranslate, type Translate } from "../i18n/context";
 import { forwardAddress } from "./forwardAddress";
 import { forwardDirective, validForwardDestination, validForwardPort, type PortForwardKind } from "../forwarding/portForwarding";
 import { describeForwardFailure, describeForwardProblem, specificForwardProblem } from "./forwardProblem";
@@ -11,6 +12,7 @@ import { CopyButton } from "../ui/CopyButton";
 import { CheckboxField, control, Field, hintText, sectionHeading } from "../ui/form";
 import { Button, Card, Notice } from "../ui/surface";
 import { ModalShell } from "../ui/ModalShell";
+import { saveProblemMessage } from "../ui/saveProblemMessage";
 import { useToast } from "../ui/useToast";
 import { asciiTextEntry, hasOnScreenKeyboard } from "../ui/softKeyboard";
 import { ActionArea } from "../ui/ActionArea";
@@ -78,8 +80,8 @@ export function TerminalPortForwards({
       if (save) {
         try {
           await saveToConnection({ kind, listenPort, destination, session, api: saveApi });
-        } catch {
-          setError(t("terminal.forwardSaveFailed"));
+        } catch (caught) {
+          setError(describeSaveFailure(t, caught));
           showToast(t("terminal.forwardStarted"), { tone: "success" });
           setListenPort("");
           setDestination("");
@@ -243,6 +245,14 @@ async function saveToConnection({ kind, listenPort, destination, session, api }:
       ...forwardDirective(kind, listenPort, destination),
     }],
   });
+}
+
+// describeSaveFailure は、始めた転送を接続先の設定へ保存できなかったことを、エンジンが断った理由と一緒に伝える文である。
+function describeSaveFailure(t: Translate, caught: unknown): string {
+  const problem = caught instanceof ApiError ? caught.problem : null;
+  return problem === null
+    ? t("terminal.forwardSaveFailed")
+    : t("terminal.forwardSaveRefused", { reason: saveProblemMessage(problem, t) });
 }
 
 function forwardLabel(t: ReturnType<typeof useTranslate>, forward: TerminalForward) {

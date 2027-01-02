@@ -31,7 +31,7 @@ Choosing **Steps** as a Snippet's **Kind** lists steps that wait for the shell's
 - If a step's text does not appear within **Wait at most** (10 seconds by default, at most 300), the steps stop there and the terminal says so in an `[sshc]` line. An optional step is passed over instead.
 - Every automatic reconnection starts the steps again from the first.
 
-An assignment is bound to the destination and authentication settings it resolved to at that time: host name, user, port, jump hosts, ProxyCommand, ForwardAgent, the VPN profile attached to the connection, and so on. If any of these change after the assignment, sshc stops sending the Snippet to that host so that secret values do not reach a different machine. The terminal says that the Snippet was not sent, and "Connection startup" on the Snippets screen lists the hosts whose assignment stopped. Check the destination and assign it again.
+An assignment is bound to the destination and authentication settings it resolved to at that time: host name, user, port, jump hosts, ProxyCommand, ForwardAgent, the VPN profile attached to the connection, and so on. If any of these change after the assignment, sshc stops sending the Snippet to that host so that secret values do not reach a different machine. The terminal says that the Snippet was not sent, and "Connection startup" on the Snippets screen lists the hosts whose assignment stopped. Check the destination and assign it again. If you delete or rename a host by editing the configuration file directly, its assignment appears under "Hosts not in the list", where Clear removes it.
 
 For the VPN profile, the assignment stops in these cases, because the same address can be a different machine on the network of another VPN:
 

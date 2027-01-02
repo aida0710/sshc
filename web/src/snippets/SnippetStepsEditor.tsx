@@ -4,7 +4,9 @@ import { control } from "../ui/form";
 import { Icon } from "../ui/icons";
 import { literalTextEntry } from "../ui/softKeyboard";
 import { Button } from "../ui/surface";
+import type { DescribableControlProps } from "../ui/describeControl";
 import type { SnippetStep } from "./api";
+import type { StepsProblem } from "./snippetDraftProblems";
 import { newStep } from "./snippetKind";
 
 // stepColumns lays a step out on one line once the steps have the room: what to wait for, what to send, then its
@@ -15,8 +17,15 @@ const fieldCaption = "text-xs text-ink-faint @xl/steps:sr-only";
 
 // SnippetStepsEditor は、手順のスニペットの手順を並べて編集する。1行が1つの手順で、待機する文字列・送信する文字列・
 // Enter・省略可と、並べ替えと削除の「…」を持つ。
-export function SnippetStepsEditor({ steps, onChange }: { steps: SnippetStep[]; onChange: (next: SnippetStep[]) => void }) {
+export function SnippetStepsEditor({ steps, problem, onChange, "aria-describedby": describedBy }: {
+  steps: SnippetStep[];
+  // problem は、保存できない理由である。文は行（FieldRow）が手順の下に出し、その id を aria-describedby で渡す。
+  problem: StepsProblem | null;
+  onChange: (next: SnippetStep[]) => void;
+} & DescribableControlProps) {
   const t = useTranslate();
+  const descriptionOf = (index: number, name: "wait" | "send"): DescribableControlProps =>
+    problem?.field?.index === index && problem.field.name === name ? { "aria-invalid": true, "aria-describedby": describedBy } : {};
   const change = (index: number, update: Partial<SnippetStep>) =>
     onChange(steps.map((step, at) => (at === index ? { ...step, ...update } : step)));
   const move = (index: number, to: number) => {
@@ -41,6 +50,7 @@ export function SnippetStepsEditor({ steps, onChange }: { steps: SnippetStep[]; 
                 <span aria-hidden="true" className={fieldCaption}>{t("snippets.stepWait")}</span>
                 <input
                   {...literalTextEntry}
+                  {...descriptionOf(index, "wait")}
                   value={step.wait ?? ""}
                   placeholder={t("snippets.stepNoWait")}
                   aria-label={t("snippets.stepWaitOf", { number })}
@@ -52,6 +62,7 @@ export function SnippetStepsEditor({ steps, onChange }: { steps: SnippetStep[]; 
                 <span aria-hidden="true" className={fieldCaption}>{t("snippets.stepSend")}</span>
                 <input
                   {...literalTextEntry}
+                  {...descriptionOf(index, "send")}
                   value={step.send}
                   aria-label={t("snippets.stepSendOf", { number })}
                   onChange={(event) => change(index, { send: event.target.value })}

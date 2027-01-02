@@ -17,7 +17,8 @@ import {
 } from "./generated";
 import { hasBidirectionalControl } from "../ui/unicodeFormatCharacters";
 
-function byteLength(value: string): number {
+// byteLength は、UTF-8 でのバイト数である。エンジン（Go）は、長さの上限の多くをバイト数で数える。
+export function byteLength(value: string): number {
   return new TextEncoder().encode(value).length;
 }
 

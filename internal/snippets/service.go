@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -121,7 +120,7 @@ func (s *Service) Update(id string, draft Draft) (Snippet, error) {
 		for _, startup := range library.Startup {
 			if startup.SnippetID == id {
 				if err := validateStartup(updated, startup.Inputs); err != nil {
-					return err
+					return refusedByStartup(startup.Alias, err)
 				}
 			}
 		}
@@ -206,7 +205,7 @@ func (s *Service) SetStartup(alias, snippetID string, inputs map[string]string) 
 		}
 		resolution, err := s.resolve(alias)
 		if err != nil {
-			return err
+			return &UnresolvedTarget{Alias: alias, cause: err}
 		}
 		binding = resolution.Binding
 	}
@@ -372,7 +371,7 @@ func (s *Service) planExpanded(request PreviewRequest, source planSource, expand
 		}
 		resolution, err := s.resolve(alias)
 		if err != nil {
-			return Preview{}, nil, err
+			return Preview{}, nil, &UnresolvedTarget{Alias: alias, cause: err}
 		}
 		target := resolution.Target
 		if target.Alias == "" {
@@ -490,13 +489,6 @@ func planEvidence(source planSource, planned []plannedTarget, actual bool) (stri
 	}
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:]), nil
-}
-
-func evidenceMatches(want, got string) bool {
-	if len(want) != sha256.Size*2 || len(got) != sha256.Size*2 {
-		return false
-	}
-	return subtle.ConstantTimeCompare([]byte(want), []byte(got)) == 1
 }
 
 func secretValues(variables []Variable, inputs map[string]string) []string {

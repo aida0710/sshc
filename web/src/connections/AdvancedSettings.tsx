@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { FieldEdit, FormField, HostDetail } from "../api/config";
-import { useTranslate } from "../i18n/context";
+import { useTranslate, type Translate } from "../i18n/context";
 import { forwardDirective, forwardLabelKeys, forwardKindForKeyword, validForwardDestination, validForwardPort, type PortForwardKind } from "../forwarding/portForwarding";
 import type { AdvancedArea } from "../routing/connectionRoute";
-import { control, hintText } from "../ui/form";
+import { control, fieldErrorText, fieldNoticeText, hintText } from "../ui/form";
 import { Icon } from "../ui/icons";
 import { Button, Notice } from "../ui/surface";
 import { formatDirectiveValues, parseDirectiveValues } from "../rules/rules";
 import { ForwardRoute } from "../forwarding/ForwardRoute";
+import { repeatedForwardPorts } from "../forwarding/repeatedForwardPorts";
 import { fieldsIn, forwardEnds, isForwardAddition } from "./advancedFields";
 import { draftResetKey } from "./draftResetKey";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
@@ -99,7 +100,7 @@ export function AdvancedSettings({
     setLocalError("");
   }, [detail.form.raw]);
 
-  useRestartOnChange(resetKey, discard);
+  const restarting = useRestartOnChange(resetKey, discard);
 
   const forwardFields = fieldsIn(detail.form.fields, "forwards");
   const otherFields = fieldsIn(detail.form.fields, "other");
@@ -214,6 +215,14 @@ export function AdvancedSettings({
   );
   const pendingForwards = additions.filter(isForwardAddition);
   const pendingOthers = additions.filter((edit) => !isForwardAddition(edit));
+  // 保存した直後は、読み直した値に、保存した転送がもう入っている。下書きをやり直すまでは、同じ転送を2つと数えない。
+  const repeatedPorts = restarting ? [] : repeatedForwardPorts([
+    ...forwardFields.filter((field) => !removed.includes(field.line)).map(({ keyword, values }) => ({ keyword, values, pending: false })),
+    ...pendingForwards.map(({ keyword = "", values = [] }) => ({ keyword, values, pending: true })),
+  ]);
+  // addsRepeatedPort は、保存前の転送が、ほかの転送と重なるかである。前から重なっている転送は知らせるだけにして、ほかの
+  // 変更の保存を止めない。
+  const addsRepeatedPort = repeatedPorts.some(({ forwards }) => forwards.some((forward) => forward.pending));
 
   return (
     <section aria-label={t("conn.advancedLabel")} className="flex flex-col">
@@ -245,6 +254,13 @@ export function AdvancedSettings({
             </tbody>
           </table>
         )}
+        {repeatedPorts.map(({ port, onServer, forwards }) => (
+          <p key={`${onServer}-${port}`} aria-live="polite" className={`mt-1 ${forwards.some((forward) => forward.pending) ? fieldErrorText : fieldNoticeText}`}>
+            {t(onServer ? "conn.forwardServerPortRepeated" : "conn.forwardLocalPortRepeated", {
+              port, forwards: forwards.map((forward) => forwardName(t, forward)).join(t("conn.forwardSeparator")),
+            })}
+          </p>
+        ))}
         <div className={`mb-2.5 mt-2 grid gap-2 ${forwardColumns}`}>
           <select aria-label={t("conn.forwardType")} value={newForwardKind} disabled={fieldsDisabled} onChange={(event) => setNewForwardKind(event.currentTarget.value as PortForwardKind)} className={compactControl}>
             <option value="local">{t("conn.forwardLocal")}</option>
@@ -306,12 +322,18 @@ export function AdvancedSettings({
         <DraftSaveBar
           saving={saving}
           saveDisabled={fieldsDisabled}
+          inputInvalid={addsRepeatedPort}
           onDiscard={discard}
           onSave={submitFieldEdits}
         />
       ) : null}
     </section>
   );
+}
+
+// forwardName は、文の中で転送を指す、種類と転送先である（SOCKS プロキシには転送先が無い）。
+function forwardName(t: Translate, { keyword, values }: { keyword: string; values: readonly string[] }): string {
+  return `${t(forwardLabelKeys[forwardKindForKeyword(keyword) ?? "local"])} ${forwardEnds(values).target}`.trim();
 }
 
 // ForwardRow は、ポート転送の表の1行である。狭い入れ物（スマホ、細い右の欄）では、待ち受けを種類の下に重ね、転送先に

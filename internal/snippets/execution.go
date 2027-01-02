@@ -22,7 +22,7 @@ func (s *Service) Start(parent context.Context, request ExecuteRequest) (Job, er
 	if err != nil {
 		return Job{}, err
 	}
-	if !evidenceMatches(request.Evidence, preview.Evidence) {
+	if !preview.Matches(request.Evidence) {
 		return Job{}, ErrPreviewChanged
 	}
 	for _, target := range planned {

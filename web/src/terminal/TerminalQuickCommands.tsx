@@ -9,10 +9,12 @@ import { commandSnippets } from "../snippets/snippetKind";
 import { variablesFor } from "../snippets/snippetVariables";
 import { clipboard } from "../ui/clipboard";
 import { terminalCommandApi, type TerminalCommandApi, type TerminalCommandPreview, type TerminalCommandRequest } from "./commands/commandApi";
-import { describeTerminalCommandFailure, terminalCommandProblemText } from "./commands/terminalCommandProblem";
+import { describeTerminalCommandFailure } from "./commands/terminalCommandProblem";
 import { describeSnippetFailure } from "../snippets/snippetFailure";
 import { useDismissibleLayer } from "../ui/useDismissibleLayer";
 import { SnippetVariableInputs } from "../snippets/SnippetVariableInputs";
+import { useSnippetInputCheck } from "../snippets/useSnippetInputCheck";
+import { useSnippetInputsLostOnLock } from "../snippets/useSnippetInputsLostOnLock";
 import { Button, Notice } from "../ui/surface";
 import { codeBlock, control, hintText } from "../ui/form";
 import { QuickCommandSnippetForm } from "./QuickCommandSnippetForm";
@@ -69,6 +71,8 @@ export function TerminalQuickCommands({
     () => snippets.find((snippet) => snippet.id === selectedId) ?? null,
     [selectedId, snippets],
   );
+  const { inputErrors, stopForInputs } = useSnippetInputCheck({ snippetId: selectedId, variables: selected?.variables ?? [], inputs, containerRef: panel });
+  useSnippetInputsLostOnLock(selected?.variables ?? [], inputs);
 
   // 表示の言語を変えると読み直すので、選んでいたスニペットは残す。
   useEffect(() => {
@@ -187,8 +191,9 @@ export function TerminalQuickCommands({
 
   async function prepare() {
     if (selected === null || busy) return;
-    setRunning("prepare");
     setProblem("");
+    if (stopForInputs(selected.variables)) return;
+    setRunning("prepare");
     try {
       const request = requestFor(selected);
       const preview = await api.preview({
@@ -279,7 +284,7 @@ export function TerminalQuickCommands({
   async function handleActionFailure(error: unknown, current: Prepared) {
     const code = failureCode(error);
     if (code !== "terminal_command_preview_changed") {
-      setProblem(terminalCommandProblemText(t, code));
+      setProblem(describeTerminalCommandFailure(t, error));
       return;
     }
     try {
@@ -375,6 +380,7 @@ export function TerminalQuickCommands({
             <SnippetVariableInputs
               variables={selected.variables}
               inputs={inputs}
+              inputErrors={inputErrors}
               onChange={invalidate}
             />
           )}

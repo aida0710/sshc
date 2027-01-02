@@ -57,6 +57,9 @@ func registerSnippetRoutes(engine *echo.Echo, handlers SnippetHandlers) {
 }
 
 func snippetProblem(c *echo.Context, err error) error {
+	if refusal, refused := unresolvedTargetRefusal(err); refused {
+		return problemWith(c, http.StatusConflict, refusal)
+	}
 	switch {
 	case errors.Is(err, snippets.ErrUnknownSnippet), errors.Is(err, snippets.ErrUnknownJob), errors.Is(err, snippets.ErrNoStartup):
 		return problem(c, http.StatusNotFound, "snippet_not_found")
@@ -75,8 +78,11 @@ func snippetProblem(c *echo.Context, err error) error {
 	case errors.Is(err, snippets.ErrInvalidSnippet), errors.Is(err, snippets.ErrInvalidVariable), errors.Is(err, snippets.ErrUnknownVariable),
 		errors.Is(err, snippets.ErrMissingVariable), errors.Is(err, snippets.ErrMalformedTemplate), errors.Is(err, snippets.ErrInvalidTarget),
 		errors.Is(err, snippets.ErrDuplicateTarget):
-		return problem(c, http.StatusBadRequest, "invalid_snippet")
+		return problemWith(c, http.StatusBadRequest, snippetRefusal("invalid_snippet", err))
 	default:
+		if refusal, refused := boundaryRefusalFor(err); refused {
+			return writeProblemReply(c, refusal)
+		}
 		return unexpectedProblem(c, "snippet_failed", err)
 	}
 }
@@ -178,6 +184,10 @@ func (h SnippetHandlers) Start(c *echo.Context) error {
 	preview, err := h.Service.Preview(request.PreviewRequest)
 	if err != nil {
 		return snippetProblem(c, err)
+	}
+	// 確認のあとに変わったことは、トークンの検査より先に答える。トークンの検査も同じ変更を断るが、何が変わったかを言えない。
+	if !preview.Matches(request.Evidence) {
+		return snippetProblem(c, snippets.ErrPreviewChanged)
 	}
 	if allowed, response := h.Actions.consumeEvidence(c, session.ActionSnippetExecute, preview.ActionTarget(), preview.ActionEvidence); !allowed {
 		return response

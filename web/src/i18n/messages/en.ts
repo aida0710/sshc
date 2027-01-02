@@ -940,6 +940,27 @@ export const en = {
   "snippets.jobsFull": "Too many snippets are running. Wait for one to finish, then run it again.",
   "snippets.jobFinished": "The run finished before it could be cancelled.",
   "snippets.invalid": "The snippet or its variables have values that cannot be used.",
+  "snippets.limitReached": "No more snippets can be saved. Delete one you no longer use, then add this one.",
+  "snippets.targetUnresolvable": "The settings for {alias} could not be resolved. Open the Resolved values tab in Connections to see why.",
+  "snippets.targetJumpDepthExceeded": "The ProxyJump chain of {alias} exceeds the supported depth.",
+  "snippets.startupLimitReached": "No more hosts can have a startup snippet. Clear the startup snippet of another host.",
+  "snippets.needsName": "Enter a name to save",
+  "snippets.needsCommand": "Enter a command to save",
+  "snippets.needsStep": "Add a step to save",
+  "snippets.refusal.descriptionTooLong": "The description is too long. It can be up to {count} characters, or {japaneseCount} in Japanese.",
+  "snippets.refusal.commandTooLong": "The command is too long. It can be up to {count} characters, or {japaneseCount} in Japanese.",
+  "snippets.refusal.placeholderMalformed":
+    "{{ and }} can only mark a variable, as in {{name}}. A variable name has letters, digits and _, and does not start with a digit.",
+  "snippets.refusal.tooManyVariables": "A snippet can have up to {limit} variables.",
+  "snippets.refusal.expansionTooLong": "The command is too long once the values are filled in. It can be up to {count} characters, or {japaneseCount} in Japanese.",
+  "snippets.refusal.variableUnknown": "The saved snippet has no variable {variable}. Save your changes to the snippet, then try again.",
+  "snippets.refusal.variableMissing": "Enter a value for {variable}.",
+  "snippets.refusal.variableTooLong": "The value for {variable} is too long. It can be up to {count} characters, or {japaneseCount} in Japanese.",
+  "snippets.refusal.variableNotInteger": "Enter a whole number for {variable}.",
+  "snippets.refusal.variableOutOfRange": "Enter a whole number from -9223372036854775808 to 9223372036854775807 for {variable}.",
+  "snippets.refusal.variableNotBoolean": "Choose true or false for {variable}.",
+  "snippets.refusal.startupInput":
+    "Not saved: the values kept for the startup snippet of {alias} do not fit the variable {variable}. Clear that startup snippet, save, then set it again.",
   "snippets.name": "Name",
   "snippets.description": "Description",
   "snippets.command": "Command",
@@ -964,6 +985,12 @@ export const en = {
   "snippets.moveStepDown": "Move down",
   "snippets.removeStep": "Delete",
   "snippets.addStep": "Add step",
+  "snippets.stepProblem": "Step {number}: {problem}",
+  "snippets.stepWaitTooLong": "The text to wait for is too long. It can be up to {count} characters, or {japaneseCount} in Japanese.",
+  "snippets.stepWaitUnusable": "The text to wait for needs a character other than a space, and cannot have tabs or other control characters.",
+  "snippets.stepSendTooLong": "The text to send is too long. It can be up to {count} characters, or {japaneseCount} in Japanese.",
+  "snippets.stepTypesNothing": "Enter a text to send, or turn on Enter.",
+  "snippets.tooManySteps": "A snippet can have up to {limit} steps.",
   "snippets.waitSeconds": "Wait at most",
   "snippets.waitSecondsHint": "If a step's text does not appear within this time, the steps stop there.",
   "snippets.waitSecondsUnit": "seconds",
@@ -1003,6 +1030,7 @@ export const en = {
   "snippets.problem.timedOut": "Timed out",
   "snippets.problem.cancelled": "Stopped by cancellation",
   "snippets.problem.runFailed": "Could not run the command",
+  "snippets.outputTruncated": "The output is long, so only its beginning is shown.",
   "snippets.cancel": "Cancel",
   "snippets.startup": "Connection startup",
   "snippets.startupTarget": "Host",
@@ -1012,6 +1040,8 @@ export const en = {
     "Sent every time the shell is ready, including automatic reconnections. Secret variable values may remain in the remote shell history or on screen. Changing the destination or authentication settings stops it.",
   "snippets.startupAssigned": "Assigned to",
   "snippets.startupAssignedHosts": "Hosts that run this snippet on connection",
+  "snippets.startupUnlisted": "Hosts not in the list",
+  "snippets.startupUnlistedHint": "The assignment remains after the connection was deleted or renamed. Clear it if you no longer need it.",
   "snippets.startupOther":
     "{name} is assigned to this host. A host runs one startup snippet, so replacing it stops {name} from running.",
   "snippets.startupStale":
@@ -1024,6 +1054,7 @@ export const en = {
   "snippets.updateStartup": "Update startup snippet",
   "snippets.replaceStartup": "Replace with this snippet",
   "snippets.clearStartup": "Clear",
+  "snippets.clearStartupOf": "Clear the startup snippet of {alias}",
   "host.duplicateKeyword":
     "A previous line in this block uses the same keyword. OpenSSH keeps the first one.",
 
@@ -1510,6 +1541,7 @@ export const en = {
     "Check the forwarding type, port, and destination.",
   "terminal.forwardSaveFailed":
     "The forwarding started, but it could not be saved to the connection.",
+  "terminal.forwardSaveRefused": "The forwarding started, but it could not be saved to the connection. {reason}",
   "terminal.forwardFailed": "The forwarding operation could not be completed.",
   "terminal.forwardProblem.addressInUse": "The local port is already in use.",
   "terminal.forwardProblem.permissionDenied": "Opening the local port is not permitted.",
@@ -2695,6 +2727,8 @@ export const en = {
     "There is nothing to save.",
   "refusal.file_too_large":
     "The file is too large to save.",
+  "refusal.forward_port_repeated": "Nothing was saved, because more than one forward would listen on port {port}. Keep one and remove the rest.",
+  "refusal.forward_port_repeated_at": "Nothing was saved, because line {line} of the configuration file ({keyword}) already listens on port {port}. Remove one of the two, or change the port.",
   "refusal.group_blocked":
     "The keys of the group cannot move, so nothing was written. {reasons}",
   "refusal.group_exists":
@@ -3944,6 +3978,9 @@ export const en = {
   "forwardRoute.connectsFrom": "Connects from {machine}",
   "forwardRoute.chosenByApp": "Address chosen by the application",
   "conn.forwardInvalidPort": "Enter a port from 1 to 65535.",
+  "conn.forwardLocalPortRepeated": "More than one forward listens on local port {port} ({forwards}). Keep one and remove the rest.",
+  "conn.forwardServerPortRepeated": "More than one forward listens on port {port} of the SSH server ({forwards}). Keep one and remove the rest.",
+  "conn.forwardSeparator": ", ",
   "conn.forwardInvalidDestination": "Enter the destination as host:port.",
   "conn.advancedRawBlocksFields":
     "Raw has unsaved changes. Discard or save it before editing directives.",

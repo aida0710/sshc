@@ -75,8 +75,8 @@ type problemPayload struct {
 	Limit  int    `json:"limit,omitempty"`
 	// WaitedSeconds は、remote_engine_connect_failed のときの、接続を試し始めてから失敗するまでの秒数である。
 	WaitedSeconds int `json:"waitedSeconds,omitempty"`
-	// Directive は、設定ファイル（OpenVPN の .ovpn）の中で断った指示の名前である。行番号は
-	// Line に入る。どちらも Go が決めた語と数だけで、設定ファイルの中身は載せない。
+	// Directive は、設定ファイルの中で断った指示（OpenVPN の .ovpn）か、断った理由の指示（SSH の設定）の名前である。
+	// 行番号は Line に入る。指示の名前と数だけで、設定ファイルの値は載せない。
 	Directive string `json:"directive,omitempty"`
 	// AuthenticationRoutes は、保存すると行き先が変わる接続先の一覧である。
 	AuthenticationRoutes *application.AuthenticationRouteChanges `json:"authenticationRoutes,omitempty"`
@@ -337,11 +337,18 @@ func serviceProblem(c *echo.Context, err error) error {
 	var ungroupedAliasCollision *application.UngroupedAliasCollisionError
 	var routesChanged *application.AuthenticationRoutesChangedError
 	var regionInclude *application.RegionIncludeExistsError
+	var repeatedForwardPort *application.RepeatedForwardPortError
 	switch {
 	case errors.As(err, &routesChanged):
 		// 何も書き込まれていない。画面は一覧を見せ、答えを付けて同じ要求を送り直す。
 		return problemWith(c, http.StatusConflict, problemPayload{
 			Code: "authentication_routes_changed", AuthenticationRoutes: &routesChanged.Changes,
+		})
+	case errors.As(err, &repeatedForwardPort):
+		// 何も書き込まれていない。どの行の転送と重なるかを返さないと、ユーザーは直す場所が分からない。
+		return problemWith(c, http.StatusUnprocessableEntity, problemPayload{
+			Code: "forward_port_repeated", Detail: repeatedForwardPort.Port,
+			Directive: repeatedForwardPort.Keyword, Line: repeatedForwardPort.Line,
 		})
 	case errors.As(err, &groupFileCollision):
 		// 何も書き込まれていない。どのファイルが重なったかを返さないと、ユーザーは直す場所が分からない。

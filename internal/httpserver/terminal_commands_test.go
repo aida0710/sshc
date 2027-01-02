@@ -3,14 +3,17 @@ package httpserver
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/labstack/echo/v5"
 
+	"sshc/internal/application"
 	"sshc/internal/session"
 	"sshc/internal/snippets"
 	"sshc/internal/terminal"
@@ -343,5 +346,39 @@ func TestTerminalCommandPreviewIncludesASessionOnADestinationThatWasNotSaved(t *
 	}
 	if len(preview.Targets) != 1 || preview.Targets[0].Alias != "deploy@10.0.0.5:2222" {
 		t.Fatalf("preview = %#v", preview)
+	}
+}
+
+// unavailableSnippets は、保存先を使えないスニペットの Repository である。
+type unavailableSnippets struct{ failure error }
+
+func (r unavailableSnippets) Load() (snippets.Library, error) { return snippets.Library{}, r.failure }
+
+func (r unavailableSnippets) Save(snippets.Library) error { return r.failure }
+
+func (r unavailableSnippets) Mutate(func(*snippets.Library) error) error { return r.failure }
+
+func TestCommandsSayThatAnInterruptedChangeKeepsSnippetsFromBeingRead(t *testing.T) {
+	handlers := TerminalHandlers{Snippets: snippets.NewService(snippets.Options{
+		Repository: unavailableSnippets{failure: application.ErrPendingTransaction},
+	})}
+	targets := []terminalCommandTargetRequest{{TargetId: "pane-a", SessionId: "session-a"}}
+	engine := echo.New()
+	engine.POST("/preview", handlers.PreviewCommand)
+	engine.POST("/dispatch", handlers.DispatchCommand)
+	for path, request := range map[string]any{
+		"/preview": terminalCommandPreviewRequest{
+			SnippetId: stringPointer("uptime"), Inputs: map[string]string{}, Targets: targets,
+		},
+		"/dispatch": terminalCommandDispatchRequest{
+			SnippetId: stringPointer("uptime"), Inputs: map[string]string{}, Targets: targets,
+			Evidence: strings.Repeat("0", sha256.Size*2),
+		},
+	} {
+		recorder := httptest.NewRecorder()
+		engine.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, path, bytes.NewReader(mustMarshal(t, request))))
+		if recorder.Code != http.StatusConflict || problemCode(t, recorder.Body.Bytes()) != "workspace_pending_transaction" {
+			t.Errorf("%s = %d: %s", path, recorder.Code, recorder.Body.String())
+		}
 	}
 }

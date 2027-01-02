@@ -49,6 +49,30 @@ func (s ForwardSpec) Bound() bool {
 // Address は、待ち受けを要求する場所である。
 func (s ForwardSpec) Address() string { return net.JoinHostPort(LoopbackHost, s.ListenPort) }
 
+// SharesListener は、2つの転送が同じマシンの同じポートで待ち受けるかを返す。待ち受けは LoopbackHost だけなので、設定に
+// 書いたアドレスが違っても重なる。リモート転送はSSH接続先で待ち受けるので、ほかの種類とは重ならない。
+func (s ForwardSpec) SharesListener(other ForwardSpec) bool {
+	sameMachine := (s.Kind == terminal.ForwardRemote) == (other.Kind == terminal.ForwardRemote)
+	return sameMachine && s.ListenPort == other.ListenPort
+}
+
+// forwardParsers は、転送を書くキーワード（小文字）ごとの、値の読み方である。
+var forwardParsers = map[string]func(string) (ForwardSpec, error){
+	"localforward":   ParseLocalForward,
+	"remoteforward":  ParseRemoteForward,
+	"dynamicforward": ParseDynamicForward,
+}
+
+// ParseForward は、設定の1行に書いた転送を読む。転送のキーワードでないときと、値を読めないときは ErrInvalidForward を
+// 返す。
+func ParseForward(keyword, value string) (ForwardSpec, error) {
+	parse, isForward := forwardParsers[strings.ToLower(keyword)]
+	if !isForward {
+		return ForwardSpec{}, ErrInvalidForward
+	}
+	return parse(value)
+}
+
 // ParseLocalForward は `LocalForward` の値を読む。
 //
 //	8080 10.0.0.5:80

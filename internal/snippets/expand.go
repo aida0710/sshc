@@ -30,8 +30,11 @@ type resolvedPlaceholder struct {
 
 // expand expands the placeholders of one command. Every variable must be used in it.
 func expand(command string, variables []Variable, inputs map[string]string) (expansion, error) {
-	if len(command) == 0 || len(command) > MaxCommandBytes || strings.IndexByte(command, 0) >= 0 {
+	if len(command) == 0 || strings.IndexByte(command, 0) >= 0 {
 		return expansion{}, ErrInvalidSnippet
+	}
+	if len(command) > MaxCommandBytes {
+		return expansion{}, &Refusal{Reason: ReasonCommandTooLong, Limit: MaxCommandBytes, kind: ErrInvalidSnippet}
 	}
 	expanded, err := expandTexts([]string{command}, MaxCommandBytes, variables, inputs)
 	if err != nil {
@@ -77,9 +80,12 @@ func variableDefinitions(variables []Variable, inputs map[string]string) (map[st
 	}
 	for name, value := range inputs {
 		if _, exists := definitions[name]; !exists {
-			return nil, fmt.Errorf("%w: %s", ErrUnknownVariable, name)
+			return nil, &Refusal{Reason: ReasonVariableUnknown, Variable: name, kind: ErrUnknownVariable}
 		}
-		if len(value) > MaxVariableValueBytes || strings.IndexByte(value, 0) >= 0 {
+		if len(value) > MaxVariableValueBytes {
+			return nil, &Refusal{Reason: ReasonVariableTooLong, Variable: name, Limit: MaxVariableValueBytes, kind: ErrInvalidVariable}
+		}
+		if strings.IndexByte(value, 0) >= 0 {
 			return nil, fmt.Errorf("%w: %s", ErrInvalidVariable, name)
 		}
 	}
@@ -91,7 +97,7 @@ func variableDefinitions(variables []Variable, inputs map[string]string) (map[st
 func expandText(text string, limit int, definitions map[string]Variable, inputs map[string]string, used map[string]bool) (expansion, error) {
 	matches := placeholderPattern.FindAllStringSubmatchIndex(text, -1)
 	if malformedPlaceholders(text, matches) {
-		return expansion{}, ErrMalformedTemplate
+		return expansion{}, &Refusal{Reason: ReasonPlaceholderMalformed, kind: ErrMalformedTemplate}
 	}
 	resolved := make([]resolvedPlaceholder, 0, len(matches))
 	realLength, displayLength := 0, 0
@@ -114,14 +120,14 @@ func expandText(text string, limit int, definitions map[string]Variable, inputs 
 		literalLength := match[0] - last
 		if !boundedExpansionLength(&realLength, limit, literalLength, len(value)) ||
 			!boundedExpansionLength(&displayLength, limit, literalLength, len(shown)) {
-			return expansion{}, ErrInvalidSnippet
+			return expansion{}, refuseExpansionLength(limit)
 		}
 		resolved = append(resolved, resolvedPlaceholder{start: match[0], end: match[1], value: value, display: shown})
 		last = match[1]
 	}
 	if !boundedExpansionLength(&realLength, limit, len(text)-last) ||
 		!boundedExpansionLength(&displayLength, limit, len(text)-last) {
-		return expansion{}, ErrInvalidSnippet
+		return expansion{}, refuseExpansionLength(limit)
 	}
 	var real, display strings.Builder
 	real.Grow(realLength)
@@ -137,6 +143,10 @@ func expandText(text string, limit int, definitions map[string]Variable, inputs 
 	real.WriteString(text[last:])
 	display.WriteString(text[last:])
 	return expansion{command: real.String(), display: display.String()}, nil
+}
+
+func refuseExpansionLength(limit int) error {
+	return &Refusal{Reason: ReasonExpansionTooLong, Limit: limit, kind: ErrInvalidSnippet}
 }
 
 func boundedExpansionLength(total *int, limit int, lengths ...int) bool {
@@ -179,15 +189,27 @@ func variableValue(variable Variable, inputs map[string]string) (string, error) 
 	}
 	if !present {
 		if variable.Required {
-			return "", fmt.Errorf("%w: %s", ErrMissingVariable, variable.Name)
+			return "", &Refusal{Reason: ReasonVariableMissing, Variable: variable.Name, kind: ErrMissingVariable}
 		}
 		return "", nil
 	}
 	normalised, err := normaliseValue(variable.Type, value)
 	if err != nil {
-		return "", fmt.Errorf("%w: %s", ErrInvalidVariable, variable.Name)
+		return "", &Refusal{Reason: unusableValueReason(variable.Type, err), Variable: variable.Name, kind: ErrInvalidVariable}
 	}
 	return normalised, nil
+}
+
+// unusableValueReason は、normaliseValue が型の値として読めなかった理由を返す。
+func unusableValueReason(kind VariableType, err error) RefusalReason {
+	switch {
+	case kind == VariableBoolean:
+		return ReasonVariableNotBoolean
+	case errors.Is(err, strconv.ErrRange):
+		return ReasonVariableOutOfRange
+	default:
+		return ReasonVariableNotInteger
+	}
 }
 
 func normaliseValue(kind VariableType, value string) (string, error) {

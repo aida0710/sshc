@@ -270,6 +270,8 @@ func TestStartupStoresEncryptedSecretInputsAndAnEditCannotBreakAnAssignment(t *t
 		Variables: []Variable{{Name: "name", Type: VariableString, Required: true}},
 	}); !errors.Is(err, ErrMissingVariable) {
 		t.Fatalf("Update = %v, want ErrMissingVariable", err)
+	} else if refusal := refusalOf(t, err); refusal.StartupAlias != "bastion" || refusal.Variable != "name" {
+		t.Fatalf("Update = %#v, want the assignment of bastion and the variable name", refusal)
 	}
 	prepared, err := service.PrepareStartup("bastion")
 	if err != nil || prepared.Steps[0].Send != "echo ok" {
@@ -743,5 +745,66 @@ func TestOutputThatWasNotCutKeepsATailThatOnlyStartsLikeASecret(t *testing.T) {
 	shown, _ := publicOutput([]byte("token=top-se"), []string{"top-secret"}, false)
 	if shown != "token=top-se" {
 		t.Fatalf("stdout = %q", shown)
+	}
+}
+
+// refusalOf は、err が持つ、受け取れない理由を返す。
+func refusalOf(t *testing.T, err error) Refusal {
+	t.Helper()
+	var refusal *Refusal
+	if !errors.As(err, &refusal) {
+		t.Fatalf("%v names no reason", err)
+	}
+	return *refusal
+}
+
+func TestARefusedValueNamesItsVariableAndTheReason(t *testing.T) {
+	service := testService(&memoryRepository{}, nil)
+	snippet := createSnippet(t, service, Draft{
+		Name: "Tail", Command: "tail -n {{lines}} --follow={{follow}}",
+		Variables: []Variable{
+			{Name: "lines", Type: VariableInteger, Required: true},
+			{Name: "follow", Type: VariableBoolean, Required: true},
+		},
+	})
+	for name, test := range map[string]struct {
+		inputs       map[string]string
+		wantVariable string
+		wantReason   RefusalReason
+	}{
+		"missing":      {map[string]string{"follow": "true"}, "lines", ReasonVariableMissing},
+		"not integer":  {map[string]string{"lines": "1.5", "follow": "true"}, "lines", ReasonVariableNotInteger},
+		"out of range": {map[string]string{"lines": "99999999999999999999", "follow": "true"}, "lines", ReasonVariableOutOfRange},
+		"not boolean":  {map[string]string{"lines": "5", "follow": "yes"}, "follow", ReasonVariableNotBoolean},
+		"unknown":      {map[string]string{"lines": "5", "follow": "true", "file": "app.log"}, "file", ReasonVariableUnknown},
+		"too long":     {map[string]string{"lines": strings.Repeat("1", MaxVariableValueBytes+1), "follow": "true"}, "lines", ReasonVariableTooLong},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := service.Preview(PreviewRequest{SnippetID: snippet.ID, Aliases: []string{"bastion"}, Inputs: test.inputs})
+			if refusal := refusalOf(t, err); refusal.Variable != test.wantVariable || refusal.Reason != test.wantReason || refusal.StartupAlias != "" {
+				t.Fatalf("Preview = %#v, want %s for %s", refusal, test.wantReason, test.wantVariable)
+			}
+		})
+	}
+}
+
+func TestARefusedDraftNamesWhatIsTooLongOrMalformed(t *testing.T) {
+	service := testService(&memoryRepository{}, nil)
+	for name, test := range map[string]struct {
+		draft      Draft
+		wantReason RefusalReason
+		wantLimit  int
+	}{
+		"description": {Draft{Name: "Uptime", Command: "uptime", Description: strings.Repeat("x", MaxDescriptionBytes+1)}, ReasonDescriptionTooLong, MaxDescriptionBytes},
+		"command":     {Draft{Name: "Uptime", Command: strings.Repeat("x", MaxCommandBytes+1)}, ReasonCommandTooLong, MaxCommandBytes},
+		"placeholder": {Draft{Name: "Containers", Command: "docker ps --format '{{.Names}}'"}, ReasonPlaceholderMalformed, 0},
+		"variables":   {Draft{Name: "Uptime", Command: "uptime", Variables: make([]Variable, MaxVariables+1)}, ReasonTooManyVariables, MaxVariables},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := service.Create(test.draft)
+			if refusal := refusalOf(t, err); refusal.Reason != test.wantReason || refusal.Limit != test.wantLimit {
+				t.Fatalf("Create = %#v, want %s with the limit %d", refusal, test.wantReason, test.wantLimit)
+			}
+		})
 	}
 }

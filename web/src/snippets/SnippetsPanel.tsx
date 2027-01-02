@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslate } from "../i18n/context";
 import { EmptyState } from "../ui/EmptyState";
 import { Icon } from "../ui/icons";
+import { InlinePanel } from "../ui/InlinePanel";
 import { PageBoard } from "../ui/PageBoard";
 import { PageHeader } from "../ui/page";
 import { Button, Notice } from "../ui/surface";
@@ -24,9 +25,13 @@ import { useDraftDiscardConfirmation } from "../routing/useDraftDiscardConfirmat
 import { useStayingCheck } from "../routing/useStayingCheck";
 import { saveBarSlotClass, SaveBarSlotContext, useSaveBarSlot } from "../ui/saveBarSlot";
 import { usePolling } from "../ui/usePolling";
+import { useRequestGeneration } from "../ui/useRequestGeneration";
 import { useToast } from "../ui/useToast";
 import { describeSnippetFailure } from "./snippetFailure";
+import { inputsOfVariables } from "./snippetInputs";
 import { variablesFor } from "./snippetVariables";
+import { useSnippetInputCheck } from "./useSnippetInputCheck";
+import { useSnippetInputsLostOnLock } from "./useSnippetInputsLostOnLock";
 import { hasSteps, templateText } from "./snippetKind";
 import { startupAliasesOf, startupAssignmentOf } from "./startupAssignment";
 import { SnippetList, type SnippetLibraryState } from "./SnippetList";
@@ -80,11 +85,14 @@ function draftOf(snippet: Snippet | null): SnippetDraft {
 
 export function SnippetsPanel({
   aliases,
+  aliasesRead = true,
   location,
   onNavigationBlockerChange,
   onNavigateLocation,
 }: {
   aliases: string[];
+  // aliasesRead は、aliases を設定から読み終えたかである。読み終えるまで、割り当ての接続先が一覧にないとは判断しない。
+  aliasesRead?: boolean;
   location: BrowserLocation;
   onNavigationBlockerChange?: ((blocker: NavigationBlocker | null) => void) | undefined;
   onNavigateLocation: (url: string, options?: NavigateLocationOptions) => void;
@@ -112,13 +120,24 @@ export function SnippetsPanel({
   const operation = useAsyncOperation();
   const { clearError, touch } = operation;
   const pending = usePendingAction<SnippetAction>();
+  // 応答を待つあいだに確認の前提が変わったら、届いた確認を出さない。
+  const previewGeneration = useRequestGeneration();
+  // 応答を待つあいだにほかのスニペットを開いたら、前のスニペットのジョブと失敗を出さない。値を変えただけでは捨てない。
+  // 捨てると、始まったジョブを中止できなくなる。
+  const openedGeneration = useRequestGeneration();
   const busy = pending.running !== null;
-  // 保存できなかった理由は、保存の帯に出す。operation.error はどの操作の失敗でも立つので、最後に始めたのが保存だった
-  // かを覚えておく。
+  // 失敗した理由は、押したボタンの所に出す。operation.error はどの操作の失敗でも立つので、最後に始めた操作を覚えておく。
   const [lastStarted, setLastStarted] = useState<SnippetAction | null>(null);
   const saveFailure = lastStarted === "save" ? operation.error : "";
+  // failureBelow は、actions のどれかが失敗したときに、そのボタンの下に出す理由である。保存の失敗は、保存の帯に出す。
+  const failureBelow = (...actions: SnippetAction[]) => (
+    operation.error === "" || lastStarted === null || !actions.includes(lastStarted) ? null : (
+      <InlinePanel className="mt-3"><Notice tone="danger" onDismiss={clearError}>{operation.error}</Notice></InlinePanel>
+    )
+  );
   const describeFailure = (error: unknown) => describeSnippetFailure(t, error);
   const selected = opened.kind === "saved" ? opened.id : null;
+  const isUnlisted = (alias: string) => aliasesRead && !aliases.includes(alias);
   const assignedAliases = selected === null ? [] : startupAliasesOf(startupAssignments, selected);
   // ホストの一覧は後から届くので、選んだホストが一覧に無いあいだは、割り当ててあるホスト、無ければ先頭を選んでいると
   // みなす。select が表示するホストと、ボタンで送るホストを同じ値にする。
@@ -130,9 +149,15 @@ export function SnippetsPanel({
     [snippets, selected],
   );
   const staleStartupAliases = startupAssignments
-    .filter((assignment) => assignment.stale)
+    .filter((assignment) => assignment.stale && !isUnlisted(assignment.alias))
     .map((assignment) => assignment.alias);
   const draftVariables = variablesFor(templateText(draft), draft.variables);
+  const detailPane = useRef<HTMLDivElement>(null);
+  const { inputErrors, stopForInputs } = useSnippetInputCheck({ snippetId: selected ?? "", variables: draftVariables, inputs, containerRef: detailPane });
+  // savedVariables は、確認と割り当てに使う保存済みのスニペットの変数である。
+  const savedVariables = current?.variables ?? [];
+  // sentInputs は、エンジンへ送る変数の値である。コマンドから消して保存した変数の値は、知らない変数として断られるので除く。
+  const sentInputs = inputsOfVariables([...savedVariables, ...draftVariables], inputs);
   const draftChanged = JSON.stringify(draft) !== JSON.stringify(draftOf(current));
   function discardDraft() {
     setDraft(draftOf(current));
@@ -155,6 +180,7 @@ export function SnippetsPanel({
   });
 
   useDraftHeldOnLock(snippetDraftName, draftChanged ? { opened, draft } satisfies OpenedDraft : null);
+  useSnippetInputsLostOnLock(draftVariables, inputs);
 
   const reload = useCallback(async () => {
     const library = await snippetsApi.library();
@@ -178,15 +204,22 @@ export function SnippetsPanel({
     void loadLibrary();
   }, [loadLibrary]);
 
+  // forgetPreview は、出している確認を消し、待っている確認も届いたら捨てるようにする。
+  const forgetPreview = useCallback(() => {
+    previewGeneration.retire();
+    setPreview(null);
+  }, [previewGeneration]);
+
   // forgetRunState は、開くものを替えたときに、前のスニペットに入れた値・確認・実行の結果を捨てる。
   const forgetRunState = useCallback(() => {
+    openedGeneration.retire();
+    forgetPreview();
     setInputs({});
-    setPreview(null);
     setJob(null);
     setChosenStartupAlias("");
     clearError();
     touch();
-  }, [clearError, touch]);
+  }, [clearError, forgetPreview, openedGeneration, touch]);
 
   const openSnippet = useCallback((snippet: Snippet) => {
     setOpened({ kind: "saved", id: snippet.id });
@@ -209,16 +242,17 @@ export function SnippetsPanel({
   // changeDraft は、編集欄の入力を変える。変えた時点で、前の保存の成功はもう今の入力を指さない。
   // コマンドが変われば、確認した展開結果ももう今のコマンドではない。
   function changeDraft(next: SnippetDraft) {
-    if (templateText(next) !== templateText(draft)) setPreview(null);
+    if (templateText(next) !== templateText(draft)) forgetPreview();
     setDraft(next);
     touch();
   }
 
-  // 失敗は operation が文にして編集欄の上に出すので、pending.start は断られても reject しない。
-  function perform<T>(action: SnippetAction, work: () => Promise<T>, options: RunOptions<T> = {}) {
+  // 失敗は operation が文にし、押したボタンの所に出すので、pending.start は断られても reject しない。
+  function perform<T>(action: SnippetAction, work: () => Promise<T>, options: Pick<RunOptions<T>, "apply"> = {}) {
     return pending.start(action, () => {
       setLastStarted(action);
-      return operation.run(work, { describe: describeFailure, ...options });
+      const stillOpened = openedGeneration.observe();
+      return operation.run(work, { ...options, describe: (error) => (stillOpened() ? describeFailure(error) : "") });
     });
   }
 
@@ -265,6 +299,7 @@ export function SnippetsPanel({
   async function save() {
     await perform("save", async () => {
       const staysHere = watchStaying();
+      const stillOpened = openedGeneration.observe();
       const value = { ...draft, name: draft.name.trim(), variables: draftVariables };
       const saved =
         selected === null
@@ -273,8 +308,18 @@ export function SnippetsPanel({
       await reload();
       showToast(t("draft.saved"), { tone: "success" });
       if (!staysHere()) return;
-      openSnippet(saved);
-      // 新しいスニペットは、いまの項目を保存したものに替える。下書きは保存したので、破棄を確かめない。
+      if (!stillOpened()) {
+        // 待つあいだに離れて戻ったときは、保存する前の内容を開いているので、開き直す。
+        if (selected !== null) openSnippet(saved);
+        return;
+      }
+      // 開いているものは替わらないので、変数の値、ジョブ、選んだ接続先は残す。待つあいだに入力した変更も残す。
+      setDraft((latest) => (latest === draft ? draftOf(saved) : latest));
+      // 保存で更新日時が変わると、保存する前の確認では実行できない。
+      forgetPreview();
+      if (selected !== null) return;
+      setOpened({ kind: "saved", id: saved.id });
+      // 新しいスニペットは、いまの項目を保存したものに替える。開いているものは同じなので、破棄を確かめない。
       onNavigationBlockerChange?.(null);
       onNavigateLocation(snippetLocation({ kind: "saved", id: saved.id }), { replace: true });
     });
@@ -282,21 +327,42 @@ export function SnippetsPanel({
 
   async function makePreview() {
     if (selected === null || targets.length === 0) return;
+    clearError();
+    if (stopForInputs(savedVariables)) return;
     setJob(null);
-    await perform("preview", () => snippetsApi.preview(selected, targets, inputs), { apply: setPreview });
+    const isCurrent = previewGeneration.begin();
+    await perform("preview", () => snippetsApi.preview(selected, targets, sentInputs), {
+      apply: (shown) => {
+        if (isCurrent()) setPreview(shown);
+      },
+    });
   }
 
   async function run() {
     if (preview === null) return;
+    const stillOpened = openedGeneration.observe();
     await perform("run", async () => {
-      setJob(await snippetsApi.start(preview, targets, inputs));
-      setPreview(null);
+      try {
+        return await snippetsApi.start(preview, targets, sentInputs);
+      } finally {
+        // 確認は1回の実行にしか使えないので、断られたときも消して、もう一度確認するところから始める。
+        forgetPreview();
+      }
+    }, {
+      apply: (started) => {
+        if (stillOpened()) setJob(started);
+      },
     });
   }
 
   // 取り消しの前にジョブが終わると、サーバーは 409 snippet_job_finished で断る。
   async function cancelJob(jobId: string) {
-    await perform("cancel", () => snippetsApi.cancel(jobId), { apply: setJob });
+    const stillOpened = openedGeneration.observe();
+    await perform("cancel", () => snippetsApi.cancel(jobId), {
+      apply: (cancelled) => {
+        if (stillOpened()) setJob(cancelled);
+      },
+    });
   }
 
   function updateVariable(name: string, update: Partial<SnippetVariable>) {
@@ -306,12 +372,12 @@ export function SnippetsPanel({
         variable.name === name ? { ...variable, ...update } : variable,
       ),
     });
-    setPreview(null);
+    forgetPreview();
   }
 
   function updateInputs(next: Record<string, string>) {
     setInputs(next);
-    setPreview(null);
+    forgetPreview();
   }
 
   async function removeCurrent() {
@@ -327,16 +393,23 @@ export function SnippetsPanel({
     });
   }
 
-  async function updateStartup(snippetId: string) {
+  async function assignStartup(snippetId: string) {
     if (startupAlias === "") return;
+    clearError();
+    if (stopForInputs(savedVariables)) return;
     // 割り当てが変わっても、操作した接続先を選んだままにする。
     setChosenStartupAlias(startupAlias);
-    await perform(snippetId === "" ? "clearStartup" : "setStartup", async () => {
-      await snippetsApi.setStartup(
-        startupAlias,
-        snippetId,
-        snippetId === "" ? {} : inputs,
-      );
+    await perform("setStartup", async () => {
+      await snippetsApi.setStartup(startupAlias, snippetId, sentInputs);
+      await reload();
+    });
+  }
+
+  async function clearStartup(alias: string) {
+    // 一覧にない接続先は選択肢にないので、選んである接続先を変えない。
+    if (!isUnlisted(alias)) setChosenStartupAlias(alias);
+    await perform("clearStartup", async () => {
+      await snippetsApi.setStartup(alias, "", {});
       await reload();
     });
   }
@@ -349,8 +422,8 @@ export function SnippetsPanel({
   );
   const emptyLibrary = <EmptyState icon="snippets" title={t("snippets.emptyHeading")} action={addButton} />;
   const detailOpen = opened.kind !== "none";
-  // 広い画面で何も開いておらず知らせることも無いあいだは、一覧に全幅を渡し、右側が「選択」だけで大きく空くのを避ける。
-  const listAlone = !compact && !detailOpen && libraryState === "ready" && snippets.length > 0 && operation.error === "";
+  // 広い画面で何も開いていないあいだは、一覧に全幅を渡し、右側が「選択」だけで大きく空くのを避ける。
+  const listAlone = !compact && !detailOpen && libraryState === "ready" && snippets.length > 0;
 
   return (
     <>
@@ -378,14 +451,13 @@ export function SnippetsPanel({
               phoneCard={compact}
             />
           </div>
-          <div className={listAlone ? "hidden" : workspaceDetailPane(compact, detailOpen)}>
+          <div ref={detailPane} className={listAlone ? "hidden" : workspaceDetailPane(compact, detailOpen)}>
             <SaveBarSlotContext.Provider value={saveBar.slot}>
             {compact ? (
               <Button className="mb-3 w-fit" onClick={() => show(nothingOpened, { stepBack: true })}>
                 {t("snippets.allSnippets")}
               </Button>
             ) : null}
-            {operation.error === "" || saveFailure !== "" ? null : <div className="mb-4"><Notice tone="danger">{operation.error}</Notice></div>}
             {opened.kind === "none" ? (
               // スマホでは何も開いていないあいだ一覧だけを見せるので、空の状態は一覧の側に出す。
               compact || libraryState !== "ready" ? null : snippets.length === 0 ? emptyLibrary : (
@@ -398,8 +470,10 @@ export function SnippetsPanel({
                   draft={draft}
                   variables={draftVariables}
                   inputs={inputs}
+                  inputErrors={inputErrors}
                   changed={draftChanged}
                   saveFailure={saveFailure}
+                  deleteFailure={failureBelow("remove")}
                   deletable={current !== null}
                   saving={pending.running === "save"}
                   deleting={pending.running === "remove"}
@@ -423,9 +497,11 @@ export function SnippetsPanel({
                       running={pending.running === "run"}
                       cancelling={pending.running === "cancel"}
                       busy={busy}
+                      startFailure={failureBelow("preview", "run")}
+                      cancelFailure={failureBelow("cancel")}
                       onTargetsChange={(next) => {
                         setTargets(next);
-                        setPreview(null);
+                        forgetPreview();
                       }}
                       onPreview={() => void makePreview()}
                       onRun={() => void run()}
@@ -435,14 +511,16 @@ export function SnippetsPanel({
                       aliases={aliases}
                       alias={startupAlias}
                       assignment={startupAssignmentOf({ snippets, startup: startupAssignments }, startupAlias, current.id)}
-                      assignedAliases={assignedAliases}
+                      assignedAliases={assignedAliases.filter((alias) => !isUnlisted(alias))}
+                      unlistedAliases={assignedAliases.filter(isUnlisted)}
                       staleAliases={staleStartupAliases}
                       sendsSecrets={draftVariables.some((variable) => variable.type === "secret")}
                       assigning={pending.running === "setStartup"}
                       busy={busy}
+                      failure={failureBelow("setStartup", "clearStartup")}
                       onAliasChange={setChosenStartupAlias}
-                      onAssign={() => void updateStartup(current.id)}
-                      onClear={() => void updateStartup("")}
+                      onAssign={() => void assignStartup(current.id)}
+                      onClear={(alias) => void clearStartup(alias)}
                     />
                   </>
                 )}
