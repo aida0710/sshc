@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectionsPage } from "./ConnectionsPage";
 import { ApiError } from "../api/client";
 import { configApi } from "../api/config";
@@ -15,6 +15,7 @@ import { vaultStatus } from "../testing/vaultStatus";
 import { ToastProvider } from "../ui/ToastProvider";
 import { WithDeletionUndo } from "../testing/deletionUndo";
 import { captureNavigationBlocker } from "../testing/navigationBlocker";
+import { resetMouseDesktopForTests, showPhoneLayout } from "../testing/mouseDesktop";
 import { withRoute } from "../testing/withRoute";
 
 vi.mock("../api/config", async () => {
@@ -784,6 +785,50 @@ describe("ConnectionsPage", () => {
     expect(await screen.findByText(/Another block declares the same alias/)).toBeInTheDocument();
     expect(screen.queryByText(/catch-all block can override/)).not.toBeInTheDocument();
     expect(screen.queryByText(/no concrete alias/)).not.toBeInTheDocument();
+  });
+
+  describe("on a phone, where the list and what is open from it take turns", () => {
+    beforeEach(showPhoneLayout);
+    afterEach(resetMouseDesktopForTests);
+
+    const withEveryNotice = {
+      ...overview,
+      metadata: { ...overview.metadata, hosts: [{ identity: { path: "config", alias: "retired" }, tags: ["old"], orphan: true }] },
+      notices: [
+        { code: "group_not_declared", path: "connections/old", detail: "old" },
+        { code: "duplicate_alias", path: "config", line: 1 },
+      ],
+    };
+    const everyFold = ["Folder checks: 1", "Warnings (1)", "Settings without a connection: 1"];
+
+    it("puts every notice over the list, folded to its count, and nowhere else", async () => {
+      vi.mocked(configApi.overview).mockResolvedValue(withEveryNotice);
+      render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+
+      const list = within(await screen.findByRole("navigation", { name: "Connections" }));
+      for (const fold of everyFold) {
+        expect(list.getByText(fold)).toBeVisible();
+        expect(screen.getAllByText(fold)).toHaveLength(1);
+      }
+      expect(list.getByText("retired in config")).not.toBeVisible();
+    });
+
+    it("says once why an operation from over the list was refused, until that is dismissed", async () => {
+      const user = userEvent.setup();
+      vi.mocked(configApi.overview).mockResolvedValue(withEveryNotice);
+      vi.mocked(configApi.save).mockRejectedValue(new ApiError("metadata_changed", 409, {
+        code: "metadata_changed",
+        message: "metadata changed since it was loaded; reload before saving",
+      }));
+      render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+
+      await user.click(await screen.findByText("Settings without a connection: 1"));
+      await user.click(screen.getByRole("button", { name: "Discard retired settings" }));
+      const refusal = await screen.findByRole("alert");
+      expect(refusal).toHaveTextContent("sshc settings changed in another window, the CLI or sync");
+      await user.click(within(refusal).getByRole("button", { name: "Hide this notice" }));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
   });
 
   it("shows only the warnings about the open connection beside it", async () => {

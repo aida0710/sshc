@@ -28,6 +28,7 @@ import { configurationNoticesOf } from "./noticeKinds";
 import { saveProblemMessage } from "../ui/saveProblemMessage";
 import { groupDefaultValue } from "./groupDefaults";
 import { OrphanPanel } from "./OrphanPanel";
+import { GroupFolderNotices } from "./GroupFolderNotices";
 import { useTranslate } from "../i18n/context";
 import type { InspectorContent } from "../ui/Inspector";
 import { Button, Notice } from "../ui/surface";
@@ -304,6 +305,9 @@ export function ConnectionsPage({
     },
   });
   const detailOpen = selection !== null || creating || ((phone || narrow) && listActions.editingGroup !== null);
+  // phoneList は、スマホの組み方で一覧だけが出ているかである。右側の枠とグループの列は隠れているので、そこに出す注意と、
+  // 保存を断られた理由は、一覧の上に出す。右側には出さない（同じ部品を2つ置くと、欄の id が重なる）。
+  const phoneList = phone && !detailOpen;
   // oneColumn は、一覧と右側の、開いているほうだけを出すかである。狭い PC の画面でも、何も開いていないあいだに右側が
   // 知らせること（下の paneHasNews）は、一覧の横に出す。
   const oneColumn = phone || (narrow && detailOpen);
@@ -591,6 +595,20 @@ export function ConnectionsPage({
 
   const nothingToList = hasNothingToList(overview);
   const savedAliases = overview.hosts.map((host) => host.identity.alias).filter((alias) => alias !== "");
+  const declareGroup = (name: string) => void groups.createGroup(name);
+  const configurationNotices = (
+    <>
+      <NoticeList collapsible notices={paneNotices} />
+      <OrphanPanel
+        collapsible={phone}
+        metadata={overview.metadata}
+        hosts={overview.hosts}
+        draftOpen={editorDirty}
+        onSave={(base, next) => void save.submit(hostMetadataEditRequest(base, next))}
+      />
+    </>
+  );
+  const problemNotice = problem === null ? null : <Notice tone="danger" onDismiss={dismissProblem}>{saveProblemMessage(problem, t)}</Notice>;
 
   return (
     <>
@@ -606,7 +624,7 @@ export function ConnectionsPage({
           groupActions={(name) => listActions.groupActionItems(name)}
           onCreateGroup={() => listActions.openCreateGroup("")}
           folderNotices={folderNotices}
-          onDeclareGroup={(name) => void groups.createGroup(name)}
+          onDeclareGroup={declareGroup}
         />
       )}
     >
@@ -620,6 +638,8 @@ export function ConnectionsPage({
           className={workspaceHeaderLayout}
         />
       )}
+      {/* 長い注意を開いた下の操作を断られたときも見えるよう、一覧と一緒にスクロールさせない。 */}
+      {phoneList && problemNotice !== null ? <div className="shrink-0 p-3.5">{problemNotice}</div> : null}
       <div ref={columnsRef} style={{ "--list-width": `${listWidth}px` } as CSSProperties} className={workspaceColumnsLayout(oneColumn, { listAlone })}>
         <ConnectionListPane
           compact={phone}
@@ -641,6 +661,12 @@ export function ConnectionsPage({
           onSelect={onSelect}
           drag={drag}
           detailOpen={detailOpen}
+          notices={!phoneList ? null : (
+            <>
+              <GroupFolderNotices notices={folderNotices} declareDisabled={movesDisabled} onDeclare={declareGroup} />
+              {configurationNotices}
+            </>
+          )}
           startTiles={!nothingToList || detailOpen || invalidLocation ? null : (
             <ConnectionStartTiles
               onAddConnection={beginCreation}
@@ -662,8 +688,7 @@ export function ConnectionsPage({
             groupActions: (name) => listActions.groupActionItems(name),
             connectionActions: listActions.connectionActionItems,
             onCreateGroup: () => listActions.openCreateGroup(""),
-            folderNotices,
-            onDeclareGroup: (name: string) => void groups.createGroup(name),
+            ...(phone ? {} : { folderNotices, onDeclareGroup: declareGroup }),
             topBar: !phone && checked.keys.size >= 2 ? selectionBar("top") : null,
             bottomBar: phone && selectionMode ? selectionBar("bottom") : null,
             focusRef: listFocusRef,
@@ -678,13 +703,7 @@ export function ConnectionsPage({
 
         {creating ? null : (
           <>
-            <NoticeList collapsible notices={paneNotices} />
-            <OrphanPanel
-              metadata={overview.metadata}
-              hosts={overview.hosts}
-              draftOpen={editorDirty}
-              onSave={(base, next) => void save.submit(hostMetadataEditRequest(base, next))}
-            />
+            {phoneList ? null : configurationNotices}
             {/* 読み直しの失敗は、［読み直す］が通るまで接続と編集が止まっている理由なので、消せない。 */}
             {localError === "" ? null : (
               <Notice tone="danger" onDismiss={refreshState === "failed" ? undefined : () => setLocalError("")}>{localError}</Notice>
@@ -706,7 +725,7 @@ export function ConnectionsPage({
           />
         ) : editedGroup !== null && selection === null ? (
           <>
-            {problem === null ? null : <Notice tone="danger" onDismiss={dismissProblem}>{saveProblemMessage(problem, t)}</Notice>}
+            {problemNotice}
             {/* 保存して読み直した設定で下書きを作り直すため、key に保存済みの設定を含める。 */}
             <GroupEditor
               key={`group:${JSON.stringify(editedGroup)}`}
@@ -728,7 +747,7 @@ export function ConnectionsPage({
           <>
             {/* 接続を開いていないと、保存の結果を出す HostDetailPanel が無い。接続先が存在しない
                 設定の関連付け直しや破棄を断られたときは、その理由をここに出す。 */}
-            {problem === null ? null : <Notice tone="danger" onDismiss={dismissProblem}>{saveProblemMessage(problem, t)}</Notice>}
+            {phoneList ? null : problemNotice}
             <NoConnectionSelected preferredKey={preferredKey} onBeginCreation={beginCreation} />
           </>
         ) : (

@@ -37,6 +37,8 @@ Below them, Home shows **Needs attention** only when something needs fixing. It 
 | 〈count〉 notice(s) about connections or group folders need fixing. | **Open Connections** |
 | 〈count〉 change(s) stopped partway. | **Recover changes** |
 
+On the page that **Open Connections** opens, the notices are folded into **Warnings (N)** and **Folder checks: N**. On a computer, Warnings is on the right and Folder checks is above the group column. On a phone, both are above the list of connections.
+
 The **Sync** line under it sums up synchronization in one line ("Remote sync is not configured.", "Last synced 〈time〉 · 〈count〉 files", and so on). **Open sync** opens [Sync](/en/features/sync).
 
 ## Groups
@@ -49,7 +51,7 @@ Selecting a group while no connection is open shows the group's editor on the ri
 
 When a folder under `~/.ssh/connections/` has no `Include` line, or a group's folder is missing, Folder checks appears above the group column. Make it a group turns a folder without an `Include` line into a group.
 
-In a window narrower than 1280px and on a phone, the group button above the list opens the group list with the same … menus and Folder checks.
+In a window narrower than 1280px and on a phone, the group button above the list opens the group list with the same … menus. On a computer Folder checks appears above that group list; on a phone it appears above the list of connections.
 
 In a window narrower than 1280px, the group list appears while you drag a connection or a group's heading in the list. It appears over the navigation, or at the right edge of the window when the navigation is hidden; drop on a group there to move what you are dragging. A group with no connections has no heading in the list, so drag it onto another group inside the list that the group button opens. A phone has no dragging, so use Move to group… to move a connection there.
 
@@ -97,7 +99,7 @@ When other connections go through a connection with `ProxyJump`, renaming and de
 
 ## Settings without a connection
 
-Deleting a Host block in SSH Config or with another tool leaves behind sshc's own settings for that connection, such as tags or a colour. Deleting a connection from Connections deletes its settings with it, so nothing is left. When **Settings without a connection** appears on the right of Connections, choose one of these:
+Deleting a Host block in SSH Config or with another tool leaves behind sshc's own settings for that connection, such as tags or a colour. Deleting a connection from Connections deletes its settings with it, so nothing is left. When **Settings without a connection** appears on the right of Connections, choose one of these. On a phone, press **Settings without a connection: N** above the list of connections to choose:
 
 - **Re-associate 〈name〉**: attach the settings to another connection, such as the one you renamed it to. If that connection already has settings of its own, remove those first or discard these.
 - **Discard 〈name〉 settings**: remove the settings left behind.

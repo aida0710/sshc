@@ -51,9 +51,12 @@ export type ConnectionTreeProps = {
   groupActions?: (name: string) => ActionMenuItem[];
   connectionActions?: (host: HostEntry) => ActionMenuItem[];
   onCreateGroup?: () => void;
-  // スマホのグループのシートに出す、フォルダとグループの食い違い（folderNoticesOf）。
+  // グループのシートに出す、フォルダとグループの食い違い（folderNoticesOf）。スマホでは一覧の上に出すので渡さない。
   folderNotices?: readonly Notice[];
   onDeclareGroup?: (name: string) => void;
+  // listTop は、最初の行の上に置き、行と一緒にスクロールさせるもの。開くと画面より長くなるものを topBar に置くと、一覧の
+  // 場所が無くなる。
+  listTop?: ReactNode;
   topBar?: ReactNode;
   bottomBar?: ReactNode;
   // focusRef は、フォーカスを一覧に置くための ref（useFocusBackInList）。
@@ -90,6 +93,7 @@ export function ConnectionTree({
   onCreateGroup,
   folderNotices = [],
   onDeclareGroup,
+  listTop = null,
   topBar = null,
   bottomBar = null,
   focusRef,
@@ -294,7 +298,12 @@ export function ConnectionTree({
           {!compact && !drag.movesDisabled ? <p className="sr-only">{t("tree.dragGroupHint")}</p> : null}
         </header>}
         {topBar}
-        {visible.length === 0 ? <p role="status" className="p-5 text-sm text-ink-muted">{t(nothingToList ? "tree.nothingYet" : "tree.noMatch")}</p> : <div data-connection-results className={`min-h-0 flex-1 overflow-y-auto ${bottomBar === null ? "pb-[calc(0.5rem+var(--mobile-navigation-inset))] scroll-pb-(--mobile-navigation-inset)" : "pb-2"}`}>{resultSections.map(renderResultSection)}</div>}
+        <div data-connection-results className={`min-h-0 flex-1 overflow-y-auto ${bottomBar === null ? "pb-[calc(0.5rem+var(--mobile-navigation-inset))] scroll-pb-(--mobile-navigation-inset)" : "pb-2"}`}>
+          {listTop}
+          {visible.length === 0
+            ? <p role="status" className="p-5 text-sm text-ink-muted">{t(nothingToList ? "tree.nothingYet" : "tree.noMatch")}</p>
+            : resultSections.map(renderResultSection)}
+        </div>
         {bottomBar}
       </section>
       {groupSheetOpen ? (

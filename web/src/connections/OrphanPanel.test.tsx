@@ -103,6 +103,18 @@ describe("OrphanPanel", () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ identity: { path: "config", alias: "old-build" } }), null);
   });
 
+  it("folds into one line with the count, and opens to the same fields", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<OrphanPanel collapsible metadata={metadataWithOrphan()} hosts={hosts} draftOpen={false} onSave={onSave} />);
+    expect(screen.getByText("old-build in config")).not.toBeVisible();
+
+    await user.click(screen.getByText("Settings without a connection: 1"));
+    expect(screen.getByText("old-build in config")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Discard old-build settings" }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ identity: { path: "config", alias: "old-build" } }), null);
+  });
+
   it("waits for the open connection's draft, and says so, because saving reads that connection again", () => {
     render(<OrphanPanel metadata={metadataWithOrphan()} hosts={hosts} draftOpen onSave={vi.fn()} />);
 

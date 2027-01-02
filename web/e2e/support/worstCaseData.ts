@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import type { Installation } from "./environment";
+import { metadataSchemaVersion } from "./settings";
 
 // The data a screen is least likely to have been drawn for: names far longer than the column, names with nowhere to
 // break, Japanese names, and lists long enough to scroll. The layout audit walks every page over it.
@@ -91,6 +92,16 @@ export async function writeWorstCaseHome(installation: Installation): Promise<vo
     await installation.write(groupFolder(`fleet-${region}`), blocks.join("\n"));
   }
   await installation.write(unincludedFile, hostBlock(longConnectionName, ["HostName 192.0.2.6", "User admin"]));
+  // どの Include 行も読まないフォルダと、接続先が無くなって残った設定。Connections はどちらにも注意を出す。
+  await installation.write(groupFolder(`${longGroupName}-retired`), hostBlock("retired-01", ["HostName 192.0.2.8"]));
+  await installation.write("sshc/metadata.json", JSON.stringify({
+    schemaVersion: metadataSchemaVersion,
+    presets: [{ id: "default" }],
+    hosts: [
+      { identity: { path: groupFolder(longGroupName), alias: `${longConnectionName}-retired` }, tags: ["customer-acme-corporation", "本番環境", "production"], colour: "#f97316" },
+      { identity: { path: "config", alias: "b".repeat(96) }, tags: ["ci"] },
+    ],
+  }));
   await installation.write("known_hosts", worstCaseKnownHosts());
   const keyFiles = [longKeyFileName, ...Array.from({ length: 8 }, (_, index) => `id_ed25519_automation_${String(index + 1).padStart(2, "0")}`)];
   for (const file of keyFiles) {

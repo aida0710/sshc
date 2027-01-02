@@ -228,6 +228,14 @@ async function lookAtConnectionForms(page: Page, walk: Walk, size: WindowSize): 
   await page.getByRole("button", { name: ja("conn.cancelCreate"), exact: true }).click();
 }
 
+// lookAtConnectionNotices は、何も開いていない Connections に折りたたまれている注意を、全部開いて見る。
+async function lookAtConnectionNotices(page: Page, walk: Walk): Promise<void> {
+  await goTo(page, "/connections");
+  await settle(page);
+  for (const fold of await page.getByRole("main").locator("summary").filter({ visible: true }).all()) await fold.click();
+  await walk.look("connection-notices");
+}
+
 async function lookAtGroups(page: Page, walk: Walk, size: WindowSize): Promise<void> {
   await goTo(page, "/connections");
   await settle(page);
@@ -415,6 +423,7 @@ for (const size of windowSizes) {
       await lookAtEveryPage(page, walk);
       await lookAtConnectionEditor(page, walk);
       await lookAtConnectionForms(page, walk, size);
+      await lookAtConnectionNotices(page, walk);
       await lookAtGroups(page, walk, size);
       await lookAtConfigFiles(page, walk);
       await lookAtPageForms(page, walk);
