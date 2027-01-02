@@ -43,7 +43,7 @@ test("keeps transfer states visible while settings are folded and identifies bot
     await expect(manager.getByText(label, { exact: true })).toBeVisible();
   }
   await manager.getByRole("button", { name: "Expand Transfer Manager", exact: true }).click();
-  const speed = manager.getByRole("spinbutton", { name: "Speed limit", exact: true });
+  const speed = manager.getByRole("textbox", { name: "Speed limit", exact: true });
   await expect(speed).toBeHidden();
   await manager.getByRole("button", { name: "Show details for get.txt", exact: true }).click();
   await expect(manager.getByText("bastion:/srv/get.txt → Local:/home/engine/get.txt", { exact: true })).toBeVisible();
@@ -55,7 +55,7 @@ test("keeps transfer states visible while settings are folded and identifies bot
   await settings.focus();
   await settings.press("Enter");
   await expect(page).toHaveURL(/\/settings\/sftp$/);
-  await expect(page.getByRole("spinbutton", { name: "Speed limit", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Speed limit", exact: true })).toBeVisible();
 });
 
 // Compact navigation and file controls must remain easy to tap on a phone.

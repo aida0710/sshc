@@ -2,14 +2,15 @@ import { useTranslate } from "../i18n/context";
 import type { DescribableControlProps } from "../ui/describeControl";
 import { sizedControl } from "../ui/form";
 import { useFieldError } from "../ui/fieldError";
+import { wholeNumberEntry, wholeNumberOf } from "../ui/wholeNumberEntry";
 import { useTypedSetting, type ParsedSetting } from "./useTypedSetting";
 
-// A whole number typed into a settings page, shown in `scale` units (a MiB setting has a scale of 1 MiB) and kept in
-// the draft in the setting's own unit. A value outside min and max, counted in the shown unit, is kept as typed and
-// said to be wrong under the row, and nothing can be saved until it is put right.
+// IntegerSetting は、設定のページで打って入れる整数の欄。scale の単位で表示し（MiB の設定なら scale は 1 MiB）、下書きには
+// 設定そのものの単位で渡す。空欄、整数でない字、表示の単位で数えて min〜max を外れる数は、打ったまま残して行の下に理由を
+// 出し、直すまで保存させない。
 //
-// It is one input with an optional unit after it, so a form row can show one alone or several inside a sentence. label
-// names the input for screen readers; the row shows the visible name. A row's description is passed on to the input.
+// 欄の後ろに単位を付けられる。1つの行に1つだけ置くことも、文の中にいくつか並べることもできる。label は読み上げで使う欄の
+// 名前で、目に見える名前は行が出す。行の説明は欄へ渡す。
 export function IntegerSetting({ label, value, min, max, scale = 1, unit, widthClass, onChange, ...description }: {
   label: string;
   value: number;
@@ -25,10 +26,10 @@ export function IntegerSetting({ label, value, min, max, scale = 1, unit, widthC
   const typed = useTypedSetting<number>({
     text: String(value / scale),
     parse: (text): ParsedSetting<number> => {
-      const parsed = Number(text);
-      return text.trim() === "" || !Number.isInteger(parsed) || parsed < min || parsed > max
-        ? { problem: t("settings.integerOutOfRange", { name: label, min, max }) }
-        : { value: parsed * scale };
+      const wholeNumber = wholeNumberOf(text);
+      return wholeNumber >= min && wholeNumber <= max
+        ? { value: wholeNumber * scale }
+        : { problem: t("settings.integerOutOfRange", { name: label, min, max }) };
     },
     onChange,
   });
@@ -36,13 +37,9 @@ export function IntegerSetting({ label, value, min, max, scale = 1, unit, widthC
   return (
     <span className="inline-flex items-center gap-2">
       <input
-        type="number"
-        inputMode="numeric"
+        {...wholeNumberEntry}
         aria-label={label}
         {...described}
-        min={min}
-        max={max}
-        step={1}
         value={typed.shown}
         onChange={(event) => typed.type(event.target.value)}
         onBlur={typed.leave}

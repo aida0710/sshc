@@ -15,7 +15,7 @@ export type ChmodResult = components["schemas"]["SFTPChmodResult"];
 export const chmodRefusalCodes = [
   "invalid_request", "sftp_failed", "sftp_conflict", "sftp_not_found", "sftp_wrong_type",
   "sftp_permission_denied", "sftp_unsupported_operation", "sftp_metadata_unavailable",
-  "sftp_unsupported_entry", "sftp_traversal_limit", "action_token_required",
+  "sftp_unsupported_entry", "sftp_path_through_link", "sftp_traversal_limit", "action_token_required",
   "action_token_invalid", "action_token_expired", "too_many_confirmations", ...vpnProblemCodes,
   "session_required", "invalid_session", "invalid_csrf", "vault_locked",
 ];

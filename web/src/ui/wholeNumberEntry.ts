@@ -1,8 +1,9 @@
 import { literalTextEntry } from "./softKeyboard";
 
-// wholeNumberEntry は、空欄にも意味（既定の値、自動など）がある整数の欄に付ける属性。打った字は wholeNumberOf で読む。
-// type="number" にしないのは、数として読めない字が混ざる（「120-」「1024e」）と、ブラウザが欄の値を空文字で答えるため
-// である。字が見えている欄を空欄と取り違え、誤りを出さずに保存済みの値を消してしまう。
+// wholeNumberEntry は、整数の欄に付ける属性。打った字は wholeNumberOf で読む。type="number" にしない理由は2つある。
+// - 数として読めない字が混ざる（「120-」「1024e」）と、ブラウザが欄の値を空文字で答える。空欄にも意味（既定の値、自動
+//   など）がある欄では、字が見えている欄を空欄と取り違え、誤りを出さずに保存済みの値を消してしまう。
+// - フォーカスのある欄の上でホイールを回すと、ページがスクロールせずに値が変わる。
 export const wholeNumberEntry = { ...literalTextEntry, type: "text", inputMode: "numeric" } as const;
 
 // wholeNumberOf は、打った字を整数として読む。整数でなければ NaN。Number() だけで読むと「1e2」や「0x10」も数になるので、

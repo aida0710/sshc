@@ -173,6 +173,19 @@ describe("WorkspaceCommandCenter", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Send to 1 terminals" })).toBeNull());
   });
 
+  it("確認したあとに送信先のタイトルだけが変わっても、確認した内容のまま送信できる", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<WorkspaceCommandCenter paneTargets={[edge]} onClose={() => undefined} />);
+    await user.type(screen.getByLabelText("Command"), "uptime");
+    await user.click(screen.getByRole("button", { name: "Preview execution" }));
+    await screen.findByRole("button", { name: "Send to 1 terminals" });
+
+    rerender(<WorkspaceCommandCenter paneTargets={[{ ...edge, title: "⠐ task" }]} onClose={() => undefined} />);
+    await user.click(screen.getByRole("button", { name: "Send to 1 terminals" }));
+
+    expect(commands.dispatch).toHaveBeenCalledTimes(1);
+  });
+
   it("discards a preview response that arrives after a pane is rebound", async () => {
     let resolvePreview: ((value: typeof preview) => void) | undefined;
     commands.preview.mockReturnValue(new Promise((resolve) => { resolvePreview = resolve; }));

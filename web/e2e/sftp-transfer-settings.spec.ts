@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect, openApplication, openSection, test } from "./support/environment";
-import { saveSettings } from "./support/saveBar";
+import { saveBar, saveSettings } from "./support/saveBar";
 
 // The speed limit belongs to the preset, so each machine can choose its own; recovery after a lost connection
 // is a global setting, the same on every machine.
@@ -13,7 +13,7 @@ test("saves the aggregate speed limit in the preset and bounded recovery in the 
   await expect(page).toHaveURL(/\/settings\/sftp$/);
   await expect(page.getByRole("heading", { name: "SFTP", exact: true })).toBeVisible();
 
-  const speed = page.getByRole("spinbutton", { name: "Speed limit", exact: true });
+  const speed = page.getByRole("textbox", { name: "Speed limit", exact: true });
   await expect(speed).toHaveValue("0");
   const speedSaved = page.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/v1/settings/presets/default" && response.request().method() === "PUT");
@@ -26,7 +26,7 @@ test("saves the aggregate speed limit in the preset and bounded recovery in the 
   const recovery = page.getByRole("checkbox", { name: "Resume automatically", exact: true });
   await recovery.click();
   await expect(recovery).toBeChecked();
-  const attempts = page.getByRole("spinbutton", { name: "Reconnect limit", exact: true });
+  const attempts = page.getByRole("textbox", { name: "Reconnect limit", exact: true });
   await expect(attempts).toHaveValue("3");
   await attempts.fill("2");
   await saveSettings(page, "global");
@@ -42,4 +42,26 @@ test("saves the aggregate speed limit in the preset and bounded recovery in the 
   await expect(attempts).toHaveValue("2");
   if (process.env.SSHC_VISUAL_DIR) await page.screenshot({ path: join(process.env.SSHC_VISUAL_DIR, "transfer-recovery-settings-en.png"), fullPage: true });
   await expect(speed).toHaveValue("128");
+});
+
+// 欄の上でホイールを回すのは、ページをスクロールするつもりの操作なので、値を変えない。
+test("keeps the typed number when the wheel turns over a focused number field", async ({ page, installation }) => {
+  // ページが画面より長くなり、ホイールでスクロールできる高さにする。
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await openApplication(page, installation);
+  await page.goto(new URL("/settings/sftp", page.url()).href);
+  const speed = page.getByRole("textbox", { name: "Speed limit", exact: true });
+  await speed.fill("500");
+  await speed.press("Enter");
+  await expect(saveBar(page)).toHaveCount(0);
+
+  await speed.hover();
+  const before = await speed.boundingBox();
+  if (before === null) throw new Error("the speed limit field is not on the screen");
+  await page.mouse.wheel(0, 120);
+
+  // ページが動いたら、ホイールは処理し終わっている。
+  await expect.poll(async () => (await speed.boundingBox())?.y).toBeLessThan(before.y);
+  await expect(speed).toHaveValue("500");
+  await expect(saveBar(page)).toHaveCount(0);
 });

@@ -15,7 +15,7 @@ test("saves folder exclusion rules and preserves them while changing other trans
   await saveSettings(page);
 
   const speedSaved = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/settings/presets/default" && response.request().method() === "PUT");
-  const speed = page.getByRole("spinbutton", { name: "Speed limit", exact: true });
+  const speed = page.getByRole("textbox", { name: "Speed limit", exact: true });
   await speed.fill("128");
   // Enter in a one-line field saves as the button does.
   await speed.press("Enter");
