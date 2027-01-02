@@ -62,7 +62,7 @@ describe("DiagnosticsPanel", () => {
     expect(await screen.findByText("nc -X connect %h %p")).toBeInTheDocument();
     expect(api.authentication).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Acknowledge and check authentication" }));
-    await waitFor(() => expect(api.authentication).toHaveBeenCalledWith("bastion", true));
+    await waitFor(() => expect(api.authentication).toHaveBeenCalledWith("bastion", true, expect.any(AbortSignal)));
     expect(screen.queryByText("nc -X connect %h %p")).not.toBeInTheDocument();
   });
 
@@ -76,7 +76,7 @@ describe("DiagnosticsPanel", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Test authentication" }));
 
-    await waitFor(() => expect(api.authentication).toHaveBeenCalledWith("bastion", false));
+    await waitFor(() => expect(api.authentication).toHaveBeenCalledWith("bastion", false, expect.any(AbortSignal)));
   });
 
   it("gives its buttons a height for touch below the desktop width", () => {

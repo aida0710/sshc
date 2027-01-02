@@ -15,9 +15,11 @@ export type DiagnosticsApi = {
   configCheck(): Promise<ConfigCheckResponse>;
   effective(alias: string): Promise<EffectiveResponse>;
   reachability(alias: string): Promise<ReachabilityResponse>;
+  // signal を中断すると、sshcエンジンは VPN ルートの起動と承認を待っている途中でもやめ、起動の途中のルートを片付ける。
   authentication(
     alias: string,
     acknowledgeExecutable: boolean,
+    signal: AbortSignal,
   ): Promise<AuthenticationResponse>;
 };
 
@@ -63,13 +65,13 @@ export function createDiagnosticsApi(base: string): DiagnosticsApi {
         ),
       );
     },
-    async authentication(alias, acknowledgeExecutable) {
+    async authentication(alias, acknowledgeExecutable, signal) {
       const token = await issueAction(AUTHENTICATION_ACTION_KIND, alias, base);
       return validateAuthentication(
         await postJSON<unknown>(
           `${base}/diagnostics/authentication`,
           { alias, acknowledgeExecutable },
-          { actionToken: token },
+          { actionToken: token, signal },
         ),
       );
     },

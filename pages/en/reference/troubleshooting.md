@@ -55,7 +55,7 @@ A session that failed to connect shows a short reason on the second line of its 
 | Connection refused | The connection was refused. Check that the SSH server is running and that the port is right. | The host's SSH server, `Port` |
 | No answer | The connection does not answer. Check its power, its network and any firewall. | The host's power, network and firewall, `ConnectTimeout` |
 | Name not found | The connection's name has no IP address. Check HostName. | `HostName`. After renaming or deleting a jump host, also `ProxyJump` ([Connections used as jump hosts](/en/connections/manage#connections-used-as-jump-hosts)) |
-| No network | Cannot reach the network. Check the client's network connection. | The network of the client (the machine that shows the screen) |
+| Name or network failure | The connection's name has no IP address, or the network cannot be reached. Check HostName and the client's network connection. | `HostName`, and the network of the client (the machine that shows the screen). On Linux, a mistyped `HostName` without a dot can also end here |
 | Not reachable | The connection cannot be reached. Check the network and its power. | The network route, VPN |
 | Closed by the other side | The other side closed the connection. Check its SSH server. | The host's SSH server log |
 | No SSH answer | The connection closed before an SSH server answered. Check the port number and the host's SSH server. | Whether `Port` is the SSH server's port. If it is, the host's SSH server log (for example the `MaxStartups` limit) |

@@ -50,15 +50,17 @@ type fakeRemoteEngine struct {
 	statusStalled atomic.Bool
 	// waiting は、待っているプログラムの一覧への答えである。
 	waiting fakeWaitingPrograms
-	mutex   sync.Mutex
-	cookie  string
-	csrf    string
-	seen    []string
+	// held は、取り次いだ要求をやめるまで答えない操作（認証テストなど）である。
+	held   heldAnswer
+	mutex  sync.Mutex
+	cookie string
+	csrf   string
+	seen   []string
 }
 
 func newFakeRemoteEngine(t *testing.T) *fakeRemoteEngine {
 	t.Helper()
-	engine := &fakeRemoteEngine{}
+	engine := &fakeRemoteEngine{held: newHeldAnswer()}
 	engine.server = httptest.NewServer(http.HandlerFunc(engine.serve))
 	t.Cleanup(engine.server.Close)
 	return engine
@@ -231,6 +233,8 @@ func (f *fakeRemoteEngine) serve(w http.ResponseWriter, r *http.Request) {
 	case "/api/v1/answers/any-type":
 		w.Header().Set("Content-Type", "*/*")
 		fmt.Fprint(w, "<script>steal()</script>")
+	case "/api/v1/answers/held":
+		f.held.serve(r)
 	case "/api/v1/answers/cut-halfway":
 		answerCutHalfway(w, "application/json")
 	case "/api/v1/sftp/media/a-video-cut-halfway":

@@ -6,7 +6,8 @@ import (
 	"time"
 )
 
-// connectDeadline は、ひとつのホップの ConnectTimeout を数える時計である。
+// connectDeadline は、ひとつのホップの ConnectTimeout を数える時計である。VPN を通る認証テストの上限も、ルートを
+// 待つあいだ止められるように、これで数える（limitingProbe）。
 //
 // OpenSSH の ConnectTimeout は接続と鍵交換に掛かり、認証には掛からない。認証中は
 // ユーザーの入力のほか、サーバーの側（Duo のプッシュ承認、PAM の失敗時の遅延）や

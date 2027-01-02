@@ -65,8 +65,7 @@ func (systemPasswordTerminal) IsTerminal(fd int) bool { return term.IsTerminal(f
 // のは、CLI の補助コマンドが engine の持ち主にならないためである。engine は
 // `sshc engine` か service が起動し、終了まで持ち続ける。
 func runVault(ctx context.Context, action string, environment commandEnvironment) int {
-	stateDir, client, stdin, stdout, stderr, terminal :=
-		environment.stateDir, environment.client, environment.stdin, environment.stdout, environment.stderr, environment.terminal
+	stateDir, client, stdout, stderr := environment.stateDir, environment.client, environment.stdout, environment.stderr
 	if err := ctx.Err(); err != nil {
 		return exitInterrupted
 	}
@@ -77,7 +76,7 @@ func runVault(ctx context.Context, action string, environment commandEnvironment
 	}
 
 	needsPassword := action == "create" || action == "change-password"
-	if needsPassword && (stdin == nil || terminal == nil || !terminal.IsTerminal(int(stdin.Fd()))) {
+	if needsPassword && !environment.stdinIsTerminal() {
 		fmt.Fprintln(stderr, "sshc: vault passwords require an interactive terminal")
 		return exitFailure
 	}
@@ -123,7 +122,7 @@ func runVault(ctx context.Context, action string, environment commandEnvironment
 		if status.Passwordless {
 			return finishVaultMutation(ctx, environment, vaultMutation{found: found, path: httpserver.VaultUnlockPath, payload: []byte(`{"passphrase":""}`), success: "vault unlocked"})
 		}
-		if stdin == nil || terminal == nil || !terminal.IsTerminal(int(stdin.Fd())) {
+		if !environment.stdinIsTerminal() {
 			fmt.Fprintln(stderr, "sshc: vault passwords require an interactive terminal")
 			return exitFailure
 		}

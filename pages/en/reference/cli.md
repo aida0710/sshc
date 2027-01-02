@@ -170,12 +170,16 @@ sshc ssh bastion --non-interactive -- uname -a
 
 Non-interactive SSH fails when it would need a question, such as an unknown host key, 2FA, or an unsaved password.
 
+The remote command receives standard input. To run a script file, use `sshc ssh bastion --non-interactive -- sh < script.sh`.
+
+Without `--non-interactive`, `sshc ssh <alias>` takes input only from a terminal. With a pipe or a file on standard input (`echo uptime | sshc ssh bastion`), it exits without connecting.
+
 ### Exit status
 
 `sshc ssh <alias>`, and an interactive connection started from the `sshc ssh` picker, exit with:
 
 - the remote shell's exit status once connected
-- 2 for invalid arguments
+- 2 for invalid arguments, or when standard input is not a terminal
 - 1 when sshc fails before it starts the SSH connection, for example because the engine is unreachable, the vault is not unlocked, the engine refused the request, or the SSH configuration cannot be read
 - 255, like OpenSSH's `ssh`, when the SSH connection fails (VPN route, name resolution, TCP connection, handshake, or authentication). Pressing `Ctrl+C` at a question during the connection (host key, password) also returns 255
 - 130 when `Ctrl+C` is pressed while sshc checks that the engine is running and the vault is unlocked, or in the picker. Once connected, `Ctrl+C` goes to the remote host

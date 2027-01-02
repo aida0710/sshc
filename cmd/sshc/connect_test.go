@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 
@@ -38,6 +39,46 @@ func TestRequestConnectionSendsTheAliasWithTheHandoffSecretAndReadsTheAnswer(t *
 	}
 	if answer.Alias != "web" || answer.Passwords["web"] != "pw" {
 		t.Fatalf("answer = %#v", answer)
+	}
+}
+
+// パイプやファイルの中身は、対話のシェルには届かない。つながる前に捨てられ、入力の終わりも伝わらないので、断らないと
+// 接続したまま終わらない。
+func TestSSHWithInputThatIsNotATerminalIsRefusedBeforeAskingTheEngine(t *testing.T) {
+	server := engineTestServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		t.Errorf("the engine was asked for %s", request.URL.Path)
+		response.WriteHeader(http.StatusNotFound)
+	}))
+	defer server.Close()
+	stateDir := t.TempDir()
+	writeTestHandoff(t, stateDir, server.URL)
+	holdTestEngineLock(t, stateDir)
+	input, typed, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = input.Close() }()
+	if _, err := io.WriteString(typed, "uptime\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := typed.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := runConnect(context.Background(), "mirage", commandEnvironment{
+		home: t.TempDir(), stateDir: stateDir, client: server.Client(),
+		stdin: input, stdout: &stdout, stderr: &stderr, terminal: systemPasswordTerminal{},
+	})
+
+	if code != exitUsage {
+		t.Errorf("code = %d, want %d", code, exitUsage)
+	}
+	if !strings.Contains(stderr.String(), "sshc ssh mirage --non-interactive -- <command>") {
+		t.Errorf("stderr = %q, want it to name the form that takes piped input", stderr.String())
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("stdout = %q, want nothing", stdout.String())
 	}
 }
 

@@ -13,12 +13,8 @@ import (
 	"sshc/internal/validate"
 )
 
-const (
-	// MaxReportedOutput は、表示用に返す文字列の量に上限を設ける。
-	MaxReportedOutput = 8 << 10
-	// DefaultAuthenticationTimeout は、認証テスト一回に上限を設ける。
-	DefaultAuthenticationTimeout = 20 * time.Second
-)
+// MaxReportedOutput は、表示用に返す文字列の量に上限を設ける。
+const MaxReportedOutput = 8 << 10
 
 // 認証テストの結果。
 const (
@@ -56,10 +52,10 @@ type AuthenticationResult struct {
 
 // Authentication は、外部プログラムを起動せずに SSH 認証を一度試行する。
 type Authentication struct {
-	// Dial は、接続ひとつ分を組み立てて認証だけを試す。
+	// Dial は、接続ひとつ分を組み立てて認証だけを試す。テスト1回の上限は Dial が持つ
+	// （sshclient.Dialer.ProbeTimeout）。VPN ルートの起動と承認を待つ時間を上限から除けるのは、
+	// 接続を組み立てる側だけだからである。
 	Dial func(ctx context.Context, alias string) (sshclient.Probe, error)
-	// Timeout は、テスト一回の上限である。
-	Timeout time.Duration
 }
 
 // ErrNoAuthenticator は、認証を試す手段が配線されていないことを報告する。
@@ -71,6 +67,8 @@ var ErrNoAuthenticator = errors.New("no authentication probe is available")
 // されたアクショントークンから来なければならない。
 //
 // プロセス内クライアントが実行しない機能は、個別に無効化する必要がない。
+//
+// ctx を取り消すと、VPN ルートの起動を待っていても終わり、ctx.Err() を返す。
 func (a Authentication) Test(
 	ctx context.Context, report effective.Report, alias string, acknowledged bool,
 ) (AuthenticationResult, error) {
@@ -84,14 +82,11 @@ func (a Authentication) Test(
 		return AuthenticationResult{}, ErrNoAuthenticator
 	}
 
-	timeout := a.Timeout
-	if timeout <= 0 {
-		timeout = DefaultAuthenticationTimeout
-	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
 	probe, err := a.Dial(ctx, alias)
+	// 呼び出し側が取り消したテストには結果が無い。接続先の失敗として返さない。
+	if err != nil && ctx.Err() != nil {
+		return AuthenticationResult{}, ctx.Err()
+	}
 	result := AuthenticationResult{Method: probe.Method, Elapsed: probe.Elapsed}
 	if err == nil {
 		result.Outcome, result.Authenticated = OutcomeAuthenticated, true

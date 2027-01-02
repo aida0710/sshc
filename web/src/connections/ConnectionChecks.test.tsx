@@ -83,7 +83,7 @@ describe("ConnectionChecks", () => {
 
     expect(await screen.findByText("Authentication: Authentication succeeded.")).toBeInTheDocument();
     expect(integrations.effective).toHaveBeenCalledWith("bastion");
-    expect(integrations.authentication).toHaveBeenCalledWith("bastion", false);
+    expect(integrations.authentication).toHaveBeenCalledWith("bastion", false, expect.any(AbortSignal));
   });
 
   it("requires a second explicit acknowledgement when authentication can execute a directive", async () => {
@@ -109,7 +109,7 @@ describe("ConnectionChecks", () => {
     expect(integrations.authentication).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Acknowledge and check authentication" }));
     expect(await screen.findByText("Authentication: Authentication succeeded.")).toBeInTheDocument();
-    expect(integrations.authentication).toHaveBeenCalledWith("bastion", true);
+    expect(integrations.authentication).toHaveBeenCalledWith("bastion", true, expect.any(AbortSignal));
   });
 
   it("checks authentication without asking when the directive can be turned off for the check", async () => {
@@ -126,7 +126,7 @@ describe("ConnectionChecks", () => {
     await userEvent.click(screen.getByRole("button", { name: "Check authentication with saved settings" }));
 
     expect(await screen.findByText("Authentication: Authentication succeeded.")).toBeInTheDocument();
-    expect(integrations.authentication).toHaveBeenCalledWith("bastion", false);
+    expect(integrations.authentication).toHaveBeenCalledWith("bastion", false, expect.any(AbortSignal));
   });
 
   it("clears results when the connection or saved revision changes", async () => {

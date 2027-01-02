@@ -73,7 +73,7 @@ export function sendJSON<T>(path: string, request: JSONRequest): Promise<T> {
 export function postJSON<T>(
   path: string,
   body: unknown,
-  options: Pick<JSONRequest, "actionToken" | "locallyHandledCodes" | "browserToken"> = {},
+  options: Pick<JSONRequest, "actionToken" | "locallyHandledCodes" | "browserToken" | "signal"> = {},
 ): Promise<T> {
   return sendJSON<T>(path, { method: "POST", body, ...options });
 }

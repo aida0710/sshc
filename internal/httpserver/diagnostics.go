@@ -187,6 +187,10 @@ func (h DiagnosticsHandlers) Authentication(c *echo.Context) error {
 	switch {
 	case errors.As(err, &directiveError):
 		return problem(c, http.StatusConflict, "executable_directive_not_acknowledged")
+	case err != nil && c.Request().Context().Err() != nil:
+		// 画面の［停止］で中断された（応答を読む相手はいない）か、sshcエンジンが終了する。想定外の失敗ではないので、
+		// ログには記録しない。
+		return problem(c, http.StatusInternalServerError, "authentication_test_failed")
 	case err != nil:
 		return unexpectedProblem(c, "authentication_test_failed", err)
 	}

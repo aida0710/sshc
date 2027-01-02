@@ -20,12 +20,11 @@ type otpListEntry struct {
 }
 
 func runOTP(ctx context.Context, called otpInvocation, environment commandEnvironment) int {
-	stdin, stdout, stderr, terminal := environment.stdin, environment.stdout, environment.stderr, environment.terminal
+	stdout, stderr := environment.stdout, environment.stderr
 	if err := ctx.Err(); err != nil {
 		return finishOTPFailure(called.JSON, err, stdout, stderr)
 	}
-	if (called.Action == otpAdd || called.Action == otpEdit) &&
-		(stdin == nil || terminal == nil || !terminal.IsTerminal(int(stdin.Fd()))) {
+	if (called.Action == otpAdd || called.Action == otpEdit) && !environment.stdinIsTerminal() {
 		fmt.Fprintln(stderr, "sshc: TOTP setup keys require an interactive terminal")
 		return exitFailure
 	}

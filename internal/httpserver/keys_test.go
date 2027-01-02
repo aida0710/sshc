@@ -177,6 +177,14 @@ func newKeyServer(t *testing.T, service KeyService) (*echo.Echo, *session.Manage
 func sendKeyRequest(t *testing.T, engine *echo.Echo, credentials session.Credentials, method, target string, body []byte, actionToken string) *httptest.ResponseRecorder {
 	t.Helper()
 	request := httptest.NewRequest(method, target, bytes.NewReader(body))
+	signAsScreen(request, credentials, actionToken)
+	response := httptest.NewRecorder()
+	engine.ServeHTTP(response, request)
+	return response
+}
+
+// signAsScreen は、サインインした画面が送る要求のヘッダーと cookie を request に付ける。
+func signAsScreen(request *http.Request, credentials session.Credentials, actionToken string) {
 	request.Host = keyTestHost
 	request.Header.Set(echo.HeaderContentType, "application/json")
 	request.AddCookie(&http.Cookie{Name: SessionCookie, Value: credentials.SessionID})
@@ -184,15 +192,12 @@ func sendKeyRequest(t *testing.T, engine *echo.Echo, credentials session.Credent
 	// リクエストに伴う。cookie はポートで区切られないが、トークンは区切られるからだ。
 	request.Header.Set("Sec-Fetch-Site", "same-origin")
 	request.Header.Set(CSRFHeader, credentials.CSRFToken)
-	if method != http.MethodGet && method != http.MethodHead {
+	if request.Method != http.MethodGet && request.Method != http.MethodHead {
 		request.Header.Set(echo.HeaderOrigin, "http://"+keyTestHost)
 	}
 	if actionToken != "" {
 		request.Header.Set(ActionHeader, actionToken)
 	}
-	response := httptest.NewRecorder()
-	engine.ServeHTTP(response, request)
-	return response
 }
 
 // issueToken は、UI と全く同じ方法でサーバーに確認を求める。
