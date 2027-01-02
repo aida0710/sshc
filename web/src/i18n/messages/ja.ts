@@ -3510,6 +3510,8 @@ export const ja = {
     "未保存の編集があります。この操作の前に保存するか、ファイルをもう一度開いてください。",
   "explorer.addToInclude": "Includeに追加",
   "explorer.addToIncludePending": "保存すると、~/.ssh/configにIncludeの行を追加します。",
+  "explorer.addToIncludeSyntaxError":
+    "{path}の{line}行{column}列に構文エラーがあるため、Includeに追加できません。修正して保存してから、もう一度実行してください。",
   "explorer.addedToInclude": "{path}をIncludeに追加しました。",
   "explorer.renameFile": "ファイル名を変更",
   "explorer.deleteFile": "ファイルを削除",

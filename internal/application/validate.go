@@ -127,6 +127,19 @@ func diagnosticBaseline(graph *config.Graph) map[string]bool {
 	return baseline
 }
 
+// checkConfigurationSyntax は、path の設定ファイルの中身を contents にしてよいかを確かめ、構造を読み取れない行が増えるなら
+// SyntaxError を返す。base は前の中身で、そこに前からある読み取れない行では断らない。nil なら、読み取れない行をすべて断る。
+func checkConfigurationSyntax(path string, contents []byte, base *config.File) error {
+	parsed := config.Parse(contents)
+	if !bytes.Equal(parsed.Render(), contents) {
+		return &SyntaxError{Path: path, Line: 1, Column: 1, Detail: "parsed file does not render back to the same bytes"}
+	}
+	if line, column, found := newUnstructuredLine(base, parsed); found {
+		return &SyntaxError{Path: path, Line: line, Column: column, Detail: "unbalanced quoting"}
+	}
+	return nil
+}
+
 // newUnstructuredLine は、編集が parse 不能にしてしまった行を見つける。
 func newUnstructuredLine(before, after *config.File) (line, column int, found bool) {
 	known := map[string]int{}
@@ -210,16 +223,12 @@ func (s *Service) validate(request storage.Request) error {
 			if nativepath.Contains(stateDir, cleaned) {
 				continue
 			}
-			parsed := config.Parse(change.Contents)
-			if !bytes.Equal(parsed.Render(), change.Contents) {
-				return &SyntaxError{Path: s.displayPath(cleaned), Line: 1, Column: 1, Detail: "parsed file does not render back to the same bytes"}
-			}
 			var base *config.File
 			if contents, ok := edit.base[cleaned]; ok {
 				base = config.Parse(contents)
 			}
-			if line, column, found := newUnstructuredLine(base, parsed); found {
-				return &SyntaxError{Path: s.displayPath(cleaned), Line: line, Column: column, Detail: "unbalanced quoting"}
+			if err := checkConfigurationSyntax(s.displayPath(cleaned), change.Contents, base); err != nil {
+				return err
 			}
 		}
 	}

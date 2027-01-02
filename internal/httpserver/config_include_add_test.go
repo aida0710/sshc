@@ -60,6 +60,7 @@ func TestIncludeに追加できないファイルは理由の分かるcodeで断
 	harness := newConfigHarness(t)
 	harness.writeUnincluded(t, "50%.conf", "Host dunlin\n")
 	harness.writeUnincluded(t, "connections/old/mirage.conf", "Host mirage\n")
+	harness.writeUnincluded(t, "broken.conf", "Host dunlin\n\tHostName \"192.0.2.6\n")
 
 	for _, testCase := range []struct {
 		path   string
@@ -70,6 +71,7 @@ func TestIncludeに追加できないファイルは理由の分かるcodeで断
 		{"config", http.StatusConflict, "unincluded_file_not_found"},
 		{"50%.conf", http.StatusUnprocessableEntity, "include_path_not_literal"},
 		{"connections/old/mirage.conf", http.StatusUnprocessableEntity, "include_path_in_connections"},
+		{"broken.conf", http.StatusUnprocessableEntity, "config_syntax_error"},
 		{"../outside.conf", http.StatusBadRequest, "invalid_request"},
 	} {
 		response := harness.call(t, http.MethodPost, "/api/v1/config/preview",

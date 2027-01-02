@@ -3525,6 +3525,8 @@ export const en = {
     "There are unsaved edits. Save them or reopen the file first.",
   "explorer.addToInclude": "Add to Include",
   "explorer.addToIncludePending": "Saving adds an Include line to ~/.ssh/config.",
+  "explorer.addToIncludeSyntaxError":
+    "{path} has a syntax error at line {line}, column {column}, so it cannot be added to Include. Fix and save it, then try again.",
   "explorer.addedToInclude": "Added {path} to Include.",
   "explorer.renameFile": "Rename file",
   "explorer.deleteFile": "Delete file",

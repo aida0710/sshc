@@ -34,6 +34,10 @@ func (s *Service) planIncludeAdd(graph *config.Graph, request EditRequest) (plan
 	if err != nil {
 		return planned{}, err
 	}
+	// 保存で検査するのは書き換える ~/.ssh/config だけなので、追加するファイルはここで検査する。
+	if err := checkConfigurationSyntax(request.Path, []byte(includedFile.Contents), nil); err != nil {
+		return planned{}, err
+	}
 	entryContents, _, err := s.readConfigurationFile(s.entryPath)
 	if err != nil {
 		return planned{}, err

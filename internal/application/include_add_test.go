@@ -218,6 +218,35 @@ func TestグループのファイルのIncludeへの追加は断る(t *testing.T
 	}
 }
 
+func Test引用符が閉じていないファイルのIncludeへの追加はその行を示してプレビューの前に断る(t *testing.T) {
+	service, root := newIncludeAddService(t, "Host r100\n")
+	writeUnder(t, root, map[string]string{includeAddFile: "Host dunlin\n\tHostName \"192.0.2.6\n"})
+
+	_, err := service.Preview(includeAddRequest(includeAddFile))
+
+	var syntaxError *SyntaxError
+	if !errors.As(err, &syntaxError) {
+		t.Fatalf("Preview = %v, want SyntaxError", err)
+	}
+	if syntaxError.Path != includeAddFile || syntaxError.Line != 2 {
+		t.Errorf("syntax error at %s:%d, want %s:2", syntaxError.Path, syntaxError.Line, includeAddFile)
+	}
+}
+
+// ファイルを保存するときと同じ基準にそろえる。OpenSSH が知らないディレクティブは、保存も断らず、設定の問題として知らせる。
+func TestOpenSSHが知らないディレクティブのあるファイルは保存と同じくIncludeにも追加できる(t *testing.T) {
+	const contents = "Host dunlin\n\tHostNmae 192.0.2.6\n"
+	service, root := newIncludeAddService(t, "Host r100\n")
+	base := readWorkspace(t, root, includeAddFile)
+	if _, err := service.Save(EditRequest{Kind: EditFileRaw, Path: includeAddFile, Base: base, Raw: contents}); err != nil {
+		t.Fatalf("saving the file itself = %v", err)
+	}
+
+	if _, err := service.Save(includeAddRequest(includeAddFile)); err != nil {
+		t.Errorf("Save = %v", err)
+	}
+}
+
 func Test生成領域のマーカーが片方しか無ければIncludeへの追加は断る(t *testing.T) {
 	service, _ := newIncludeAddService(t, RegionStartMarker+"\nHost r100\n")
 

@@ -293,6 +293,20 @@ describe("ConfigExplorer", () => {
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
+  it("構文エラーのあるファイルは、直す行を示してIncludeに追加しない", async () => {
+    const user = userEvent.setup();
+    await openUnincludedFile(user);
+    vi.mocked(configApi.preview).mockRejectedValue(new ApiError("config_syntax_error", 422, {
+      code: "config_syntax_error", message: "request rejected", path: "drafts/30-lab.conf", line: 2, column: 11,
+    }));
+
+    await chooseFileAction(user, "drafts/30-lab.conf", "Add to Include");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "drafts/30-lab.conf has a syntax error at line 2, column 11, so it cannot be added to Include.",
+    );
+  });
+
   it("connections/の中のファイルの操作に、Includeへの追加を出さない", async () => {
     const user = userEvent.setup();
     vi.mocked(configApi.unincludedFiles).mockResolvedValue(["connections/old/mirage.conf"]);

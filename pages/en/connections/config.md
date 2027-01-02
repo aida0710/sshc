@@ -30,6 +30,7 @@ The "…" menu in the heading of an open file offers:
 
 - **Add to Include**: shown for an open file that no `Include` reads. Check the change to `~/.ssh/config`, then press **Save** to add an `Include` line that reads this file.
   - The line goes below the existing `Include` lines and above the first `Host` or `Match`. If this file has a connection with the same name as one written in `~/.ssh/config`, or a `Host *`, the values in this file take precedence.
+  - A file with a syntax error, such as an unclosed quotation mark, cannot be added until it is fixed and saved.
   - Files under `connections/` are not offered this, because the `Include` lines of the groups read them: use **Make it a group** in **Folder checks** on the Connections screen ([Groups](/en/connections/manage#groups)).
 - **Rename file**: also rewrites the `Include` lines that name this file directly. Wildcard patterns are left alone, with a warning when the new path no longer matches them.
 - **Create directory**: creates a directory inside `~/.ssh`. Manage group folders from the group list in Connections.

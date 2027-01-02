@@ -87,6 +87,8 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
   const [undoneOverDraft, setUndoneOverDraft] = useState(false);
   const [preview, setPreview] = useState<SavePreview | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
+  // refusedOperation は、最後に断られた操作である。同じ code でも、操作によって出す文が違う。
+  const [refusedOperation, setRefusedOperation] = useState<ConfigOperation | null>(null);
   const [fileMenuTask, setFileMenuTask] = useState<FileMenuTask | null>(null);
   const [pathInput, setPathInput] = useState("");
   const [pathProblem, setPathProblem] = useState("");
@@ -256,6 +258,7 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
         await work();
       } catch (error) {
         setPreview(null);
+        setRefusedOperation(operation);
         const refused = toProblem(error);
         const underPath = operation === pathTask ? pathTaskProblem(t, operation, refused) : null;
         if (underPath === null) setProblem(refused);
@@ -532,6 +535,16 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
     },
     { label: t("explorer.deleteDirectory"), tone: "danger", onSelect: () => beginFileMenuTask("deleteDirectory"), disabled: busy },
   ];
+  // screenProblemMessage は、断られた理由のうち、この画面のほうがよく知っているものの文である。
+  function screenProblemMessage(): string | undefined {
+    if (undoneOverDraft && problem?.code === "config_conflict") return t("explorer.undoneOverDraft");
+    // 保存を断る文は「編集内容は画面上に残っています」と言う。Include への追加では、何も編集していない。
+    if (refusedOperation === "previewIncludeAdd" && problem?.code === "config_syntax_error") {
+      return t("explorer.addToIncludeSyntaxError", { path: problem.path ?? openPath, line: problem.line ?? 0, column: problem.column ?? 0 });
+    }
+    return undefined;
+  }
+  const problemMessage = screenProblemMessage();
   // 削除の確認ダイアログは、同じ失敗を自分の中に出す。背面にも出すと、スクリーンリーダーが同じ文を 2 回読み上げる。
   const shownProblem = confirmingDelete ? null : problem;
   const hasResult = preview !== null || (problem?.conflict ?? null) !== null || shownProblem !== null;
@@ -596,7 +609,7 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
                   preview={preview}
                   conflict={problem?.conflict ?? null}
                   problem={shownProblem}
-                  {...(undoneOverDraft && problem?.code === "config_conflict" ? { problemMessage: t("explorer.undoneOverDraft") } : {})}
+                  {...(problemMessage === undefined ? {} : { problemMessage })}
                 />
               </div>
             ) : null}
