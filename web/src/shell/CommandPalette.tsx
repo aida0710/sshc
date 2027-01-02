@@ -13,6 +13,7 @@ import type { TerminalSession } from "../api/terminalSessions";
 import { SessionEngineContext } from "../terminal/sessionDestination";
 import { sessionRowStatusText } from "../terminal/sessionStatus";
 import { terminalDisplayTitle, terminalSubtitle } from "../terminal/terminalPresentation";
+import { useNumberedDisplayTitle } from "../terminal/sessionNumbersContext";
 import { SessionTitle } from "../terminal/SessionTitle";
 import type { UnreadSessions } from "../terminal/terminalNotifications";
 import { ModalShell } from "../ui/ModalShell";
@@ -152,6 +153,7 @@ export function CommandPalette({
   // 検索するスニペットは、選んでいる sshc エンジン（リモートセッション）のもの。
   const { snippets: snippetsApi } = useEngineApis();
   const sessionEngine = useContext(SessionEngineContext);
+  const numberedDisplayTitle = useNumberedDisplayTitle();
   const compact = useMediaQuery(mobileViewportQuery);
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -209,7 +211,7 @@ export function CommandPalette({
       return {
         id: `session:${session.id}`,
         kind: "session" as const,
-        label: terminalDisplayTitle(session),
+        label: numberedDisplayTitle(session),
         detail: t("terminal.rowDetail", { status, destination }),
         search: `session terminal console pane セッション ターミナル ${unread ? "@unread unread notification 未読 通知" : ""}`,
         action: () => onOpenSession(session.id),
@@ -241,7 +243,7 @@ export function CommandPalette({
       action: () => onNavigate(section),
     })),
     ...laterCommands.map(paletteItemOf),
-  ]), [commands, laterCommands, duplicateAliases, files, hosts, onConnect, onNavigate, onOpenFile, onOpenSession, onOpenSnippet, sectionLabels, sessionEngine, sessions, snippets, t, unreadBySession]);
+  ]), [commands, laterCommands, duplicateAliases, files, hosts, numberedDisplayTitle, onConnect, onNavigate, onOpenFile, onOpenSession, onOpenSnippet, sectionLabels, sessionEngine, sessions, snippets, t, unreadBySession]);
 
   // A destination leads the results whatever else it finds: it is only offered when it was typed whole.
   const directItems = useMemo<PaletteItem[]>(() => {

@@ -2,11 +2,14 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
+import type { TerminalSession } from "../api/terminalSessions";
 import { LanguageProvider } from "../i18n/context";
 import { snippetsApi } from "../snippets/api";
 import { fakeAndroidBridge } from "../android/fakeAndroidBridge";
 import { en } from "../i18n/messages";
 import { interpolate } from "../i18n/interpolate";
+import { sessionNumbers } from "../terminal/sessionNumbers";
+import { SessionNumbersContext } from "../terminal/sessionNumbersContext";
 import { CommandPalette, type PaletteCommand } from "./CommandPalette";
 import { paletteSettingsItems } from "./paletteSettingsItems";
 import { paletteSettingsPages } from "./paletteSettingsPages";
@@ -607,6 +610,28 @@ describe("CommandPalette", () => {
       }],
     });
     expect(screen.getByText("checking the host key · mirage")).toBeVisible();
+  });
+
+  it("同じ名前のセッションは番号を付けて並べ、番号まで打つとそのセッションを開く", async () => {
+    const shellAtHome = (id: string, startedAt: string): TerminalSession => ({
+      id, kind: "shell", workspaceId: "default", title: "bash", startedAt, state: "connected", problem: "",
+      presentation: { displayTitle: "bash ~", titleSource: "program", titlePinned: false, program: "bash", directory: "~" },
+    });
+    const sessions = [shellAtHome("first", "2027-01-02T09:00:00Z"), shellAtHome("second", "2027-01-02T09:01:00Z")];
+    const props = paletteProps({ sessions });
+    render(
+      <LanguageProvider>
+        <SessionNumbersContext.Provider value={sessionNumbers([{ runTarget: null, sessions }])}><CommandPalette {...props} /></SessionNumbersContext.Provider>
+      </LanguageProvider>,
+    );
+
+    await userEvent.type(screen.getByRole("searchbox"), "bash ~");
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      expect.stringMatching(/^Sessionbash ~connected/), expect.stringMatching(/^Sessionbash ~ 2connected/),
+    ]);
+
+    await userEvent.type(screen.getByRole("searchbox"), " 2{Enter}");
+    expect(props.onOpenSession).toHaveBeenCalledWith("second");
   });
 
   it("jumps to a live session and filters unread notifications without changing its order", async () => {

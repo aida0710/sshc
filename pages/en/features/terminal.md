@@ -748,6 +748,11 @@ Install-Module PSReadLine -Scope CurrentUser -Force -SkipPublisherCheck
 | Notifications through OSC 9/99/777 | Unread marks, and browser notifications with a sound while the sshc tab is in the background |
 | Progress through OSC 9;4 | A line along the bottom edge of the pane header, and a ring at the start of its session list row, even while you are viewing another session |
 
+When two or more sessions have the same name and the same destination, the second and later ones get a number after the name (`bash ~ 2`). This tells apart several local shells opened in the same folder, both in the list and in the header.
+
+- The numbers follow the order in which the shells started. A number goes away or changes when you move to another folder, or close a session opened earlier.
+- [Names you gave yourself](./workspace#actions) and titles sent by programs are not numbered.
+
 See [Titles and notifications](/en/terminal/notifications) for details, including the Claude Code and Codex settings.
 
 sshc never infers program state from ordinary shell output or reruns arbitrary commands on its own.

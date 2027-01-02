@@ -3,6 +3,8 @@ import { useTranslate } from "../i18n/context";
 import { programStateLabel, programStatusTone, unfinishedProgramStatus } from "./programStatus";
 import { useSessionDestination } from "./sessionDestination";
 import { SessionMarker } from "./SessionMarker";
+import { SessionNumber } from "./SessionNumber";
+import { useNumberedDisplayTitle } from "./sessionNumbersContext";
 import { sessionNameFont, terminalDisplayTitle } from "./terminalPresentation";
 
 // SessionNamesList は、本数で言ったセッションがどれかを、状態と名前と行き先で示す。プログラムが作業中かユーザーを待って
@@ -19,6 +21,7 @@ export function SessionNamesList({ sessions, label }: { sessions: TerminalSessio
 function SessionNameRow({ session }: { session: TerminalSession }) {
   const t = useTranslate();
   const destination = useSessionDestination(session);
+  const numberedDisplayTitle = useNumberedDisplayTitle();
   const program = unfinishedProgramStatus(session);
   return (
     <li className="flex items-center gap-2 border-line px-2.5 py-1.5 text-sm [&+&]:border-t">
@@ -27,7 +30,10 @@ function SessionNameRow({ session }: { session: TerminalSession }) {
       {/* 幅が足りないときは、長いほうから縮める。行き先の長いアドレスが、短い名前を押しつぶさないようにするためである。
           flex では縮む量が元の幅に比例し、短い名前も「…」になる。 */}
       <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,max-content)_minmax(0,max-content)] items-center justify-between gap-x-2">
-        <span title={terminalDisplayTitle(session)} className={`truncate text-ink ${sessionNameFont(session)}`}>{terminalDisplayTitle(session)}</span>
+        <span className="flex min-w-0 items-center gap-1.5 text-ink">
+          <span title={numberedDisplayTitle(session)} className={`min-w-0 truncate ${sessionNameFont(session)}`}>{terminalDisplayTitle(session)}</span>
+          <SessionNumber session={session} />
+        </span>
         <span className="flex min-w-0 items-baseline gap-2 text-xs">
           {program === null ? null : <span className={`shrink-0 ${programStatusTone(program)}`}>{programStateLabel(t, program)}</span>}
           <span title={destination.text} className={`min-w-0 truncate text-ink-muted ${destination.font}`}>{destination.text}</span>
