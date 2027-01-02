@@ -5,6 +5,7 @@ import type { MessageKey } from "../i18n/messages";
 import { Icon, type IconName } from "../ui/icons";
 import { formatBytes, formatDuration } from "../ui/format";
 import { type ManagedTransferJob } from "./transferManager";
+import { getDisplayedTransferOperation, type DisplayedTransferOperation } from "./displayedTransferOperation";
 import { getDisplayedTransferStatus, type DisplayedTransferStatus } from "./transferQueueSummaryModel";
 import { TransferJobRoute } from "./TransferJobRoute";
 import { TransferExclusionSummary } from "./TransferExclusionSummary";
@@ -39,12 +40,9 @@ function progressLineColor(status: DisplayedTransferStatus): string {
   return "text-accent";
 }
 
-function operationIcon(job: ManagedTransferJob): IconName {
-  if (job.operation === "delete") return "delete";
-  if (job.operation === "put" || job.direction === "upload") return "upload";
-  if (job.operation === "get" || job.direction === "download") return "download";
-  return "arrowLeftRight";
-}
+const operationIcons: Record<DisplayedTransferOperation, IconName> = {
+  upload: "upload", download: "download", copy: "arrowLeftRight", move: "arrowLeftRight", delete: "delete",
+};
 
 // 行の右の操作の並びが使う幅。
 // - スマホ: 44pxのアイコン3つか、［Overwrite］とアイコン2つが1段に収まり、アイコン4つは2段に折れて、ファイル名の幅を残す。
@@ -98,7 +96,7 @@ export function TransferJobRow({ job, waiting, processingStopped, maxReconnectAt
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 md:grid-cols-[minmax(10rem,1.3fr)_minmax(8rem,1fr)_auto]">
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-2">
-          <Icon name={operationIcon(job)} className="size-3.5 text-ink-muted" />
+          <Icon name={operationIcons[getDisplayedTransferOperation(job)]} className="size-3.5 text-ink-muted" />
           <span className="truncate text-sm font-medium" title={job.name}>{job.name}</span>
         </div>
         <TransferJobRoute job={job} compact />

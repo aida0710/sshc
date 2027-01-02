@@ -1,5 +1,6 @@
 import { useTranslate } from "../i18n/context";
 import { connectionName } from "./connectionName";
+import { getDisplayedTransferOperation, transferOperationLabelKeys } from "./displayedTransferOperation";
 import type { ManagedTransferJob } from "./transferManager";
 import { getTransferJobRoute, type TransferEndpoint } from "./transferJobRouteModel";
 
@@ -12,10 +13,7 @@ export function TransferJobRoute({ job, compact = false }: { job: ManagedTransfe
       : connectionName(t, endpoint.alias);
     return compact || endpoint.path === "" ? alias : `${alias}:${endpoint.path}`;
   }
-  const operation = job.operation === "delete" ? t("sftp.delete")
-    : job.operation === "move" ? t("sftp.manager.operation.move")
-    : job.operation === "copy" ? t("sftp.manager.operation.copy")
-    : job.operation === "put" || job.direction === "upload" ? t("sftp.manager.upload") : t("sftp.manager.download");
+  const operation = t(transferOperationLabelKeys[getDisplayedTransferOperation(job)]);
   return (
     <span title={compact ? `${endpointLabel(source)}${destination === null ? "" : ` → ${endpointLabel(destination)}`}` : undefined} className={`block min-w-0 text-xs text-ink-muted ${compact ? "truncate" : "break-all"}`}>
       {compact ? <span className="mr-2">{operation}</span> : null}
