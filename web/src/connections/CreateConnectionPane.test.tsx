@@ -561,6 +561,16 @@ describe("CreateConnectionPane", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Check how the jump host is written.");
   });
 
+  it("says that the configuration does not settle one destination", async () => {
+    const user = userEvent.setup();
+    const refusal = new ApiError("alias_unresolvable", 422, { code: "alias_unresolvable", message: "refused" });
+    renderPane({ createConnection: vi.fn().mockRejectedValue(refusal) });
+    await chooseAuthentication(user, "SSH private key");
+    await user.type(screen.getByLabelText("Host name or IP address"), "web.example.com");
+    await user.click(screen.getByRole("button", { name: "Create connection" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("such as Match exec");
+  });
+
   it("行き先の確認をキャンセルすると、作っていないことを伝え、入力を残す", async () => {
     const user = userEvent.setup();
     const refusal = new ApiError("authentication_routes_changed", 409, { code: "authentication_routes_changed", message: "refused" });

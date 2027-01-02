@@ -65,6 +65,39 @@ func TestSetHostCommentKeepsTheHostLineIndent(t *testing.T) {
 	}
 }
 
+// 生成領域は最初の接続先のすぐ上に入る。領域の終わりの行を接続先のコメントに数えると、書いた覚えのない文がコメントの欄に
+// 出て、それを変えた保存が region_damaged で断られる。
+func TestTheConnectionUnderTheGeneratedRegionHasItsOwnComment(t *testing.T) {
+	service, workspace := newTestService(t)
+	declareGroup(t, service, "work")
+
+	commentOf := func() (string, int) {
+		t.Helper()
+		detail, err := service.HostDetail("config", "bastion")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return detail.Form.Comment, detail.Form.CommentLines
+	}
+	if comment, lines := commentOf(); comment != "" || lines != 0 {
+		t.Fatalf("comment = %q on %d lines, want none", comment, lines)
+	}
+
+	for _, comment := range []string{"the production bastion", "ask infra first", ""} {
+		if _, err := service.Save(EditRequest{
+			Kind: EditComment, Path: "config", Base: readFile(t, workspace, "config"), Alias: "bastion", Comment: comment,
+		}); err != nil {
+			t.Fatalf("saving the comment %q = %v", comment, err)
+		}
+		if saved, _ := commentOf(); saved != comment {
+			t.Errorf("comment = %q, want %q", saved, comment)
+		}
+	}
+	if config := readFile(t, workspace, "config"); !strings.Contains(config, RegionEndMarker+"\nHost bastion\n") {
+		t.Errorf("the generated region was changed:\n%s", config)
+	}
+}
+
 func TestExtractHostBlockTakesTheAttachedCommentWithIt(t *testing.T) {
 	file := config.Parse([]byte(
 		"# the production bastion\n" +

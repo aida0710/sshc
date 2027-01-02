@@ -262,6 +262,8 @@ export function useCreateConnectionForm({
         case "connection_destination_exists": setError(t("conn.createDestinationExists")); break;
         case "proxy_jump_invalid": setError(t("conn.basicJumpInvalid")); break;
         case "authentication_routes_changed": setError(t("refusal.authentication_routes_changed")); break;
+        case "alias_unresolvable": setError(t("refusal.alias_unresolvable")); break;
+        case "jump_depth_exceeded": setError(t("refusal.jump_depth_exceeded")); break;
         default: setError(t("conn.createFailed"));
       }
     } finally {

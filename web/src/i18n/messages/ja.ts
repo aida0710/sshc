@@ -2667,7 +2667,7 @@ export const ja = {
   "notice.group_member_missing":
     "このグループのメンバーに対応するHostブロックが設定にありません。",
   "refusal.directory_not_empty":
-    "フォルダが空ではありません。先に中のファイルを削除してください。ファイルを削除すると、そのファイルを直接参照するInclude行も削除されます。",
+    "フォルダが空ではありません。先に中のファイルを削除してください。ファイルを削除すると、そのファイルを直接参照するIncludeの指定も削除されます。",
   "refusal.not_a_directory": "指定したパスはフォルダではなくファイルです。",
   "refusal.group_is_declared":
     "{detail}は宣言済みのグループです。Connectionsのグループの「…」から名前の変更や削除をしてください。中の接続先、接続先の既定値、鍵も一緒に移動します。",
@@ -2736,6 +2736,12 @@ export const ja = {
     "設定ファイルに記述できない値があります。改行や、閉じていない引用符がないかを確認してください。",
   "refusal.region_damaged":
     "~/.ssh/configにあるsshc生成ブロックのマーカーが片方しかありません。生成範囲を特定できないため、何も書き込んでいません。",
+  "refusal.alias_unresolvable":
+    "Match execやCanonicalizeHostnameのように、sshcが評価しない設定があり、接続先を1つに決められないため、何も書き込んでいません。既存の接続先では、［最終的な値］タブで理由を確認できます。変更するときは、SSH Configの画面でファイルを編集してください。",
+  "refusal.jump_depth_exceeded":
+    "踏み台（ProxyJump）の階層が上限を超えているため、何も書き込んでいません。踏み台が自分自身を経由していないかを確認し、SSH Configの画面でファイルを編集してください。",
+  "refusal.region_include_exists":
+    "~/.ssh/configの{line}行目のIncludeが、グループを保存するとsshcが生成するIncludeと重なるため、何も書き込んでいません。最初のHost行より上にある、connections/の中とグループの設定ファイルを読み込むInclude行をすべて削除してから、もう一度保存してください。",
   "notice.group_not_declared":
     "このフォルダはconnections/の下にありますが、参照するInclude行がないため読み込まれません。グループとして宣言するか、中のファイルを移動してください。",
   "notice.group_directory_missing":
@@ -3463,7 +3469,7 @@ export const ja = {
   "explorer.confirmDelete": "削除する",
   "explorer.cancelDelete": "キャンセル",
   "explorer.deleteIsRecoverable":
-    "削除すると、このファイルを直接参照するInclude行も削除します。バックアップは保存されるため、履歴から復元できます。",
+    "削除すると、このファイルを直接参照するIncludeの指定も削除します。バックアップは保存されるため、履歴から復元できます。",
   "explorer.newFileNote":
     "新しいファイルをOpenSSHに読み込ませるには、~/.ssh/configのIncludeから参照してください。接続をグループ間で移動するには、［Connections］を使用します。",
   "configDiagnostic.includeNoMatch": "Includeに一致するファイルがありません：{detail}（{where}）",
@@ -3967,7 +3973,7 @@ export const ja = {
   "host.primaryGroup": "所属グループ",
   "host.groupNone": "なし",
   "host.groupNoneMeans":
-    "「なし」を選ぶと接続は~/.ssh/configの末尾へ戻ります。",
+    "「なし」を選ぶと、接続先は~/.ssh/configへ戻ります。",
   "host.moveToGroup": "このグループへ移動",
   "host.comment": "コメント",
   "host.commentNote":

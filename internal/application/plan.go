@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 
 	"sshc/internal/config"
+	"sshc/internal/effective"
 	"sshc/internal/storage"
 )
 
@@ -54,6 +55,12 @@ func (s *Service) planFileEdit(graph *config.Graph, request EditRequest) (planne
 			renameTo = HostIdentity{Path: request.Path, Alias: request.NewAlias}
 		}
 	}
+	renamesConnection := request.Kind == EditRename && effective.FirstDeclaringFile(graph, request.Alias) == absolute
+	if renamesConnection {
+		if _, err := renameJumpHops(file, request.Alias, request.NewAlias); err != nil {
+			return planned{}, err
+		}
+	}
 	updated := file.Render()
 
 	if !bytes.Equal(base, disk) {
@@ -74,12 +81,15 @@ func (s *Service) planFileEdit(graph *config.Graph, request EditRequest) (planne
 			Operation: "config." + string(request.Kind),
 			Diffs:     []FileDiff{BuildFileDiff(request.Path, diskOrNil(disk, exists), updated)},
 		},
+		renamesConnection: renamesConnection,
 	}
 
-	if !renameFrom.IsZero() {
+	if renamesConnection {
 		if err := s.addJumpRenames(graph, &prepared, absolute, request.Alias, request.NewAlias); err != nil {
 			return planned{}, err
 		}
+	}
+	if !renameFrom.IsZero() {
 		stored, precondition, err := s.metadata.Load()
 		if err != nil {
 			return planned{}, err
@@ -104,6 +114,9 @@ func (s *Service) planFileEdit(graph *config.Graph, request EditRequest) (planne
 	}
 
 	switch {
+	case request.Kind == EditRename && !renamesConnection:
+		// 使われていなかったブロックは、新しい名前の接続先になる。元の名前の接続先は、ほかのブロックの値で残る。
+		prepared.previewAliases = appendUnrenamed(nil, request.Alias, request.NewAlias)
 	case request.Kind == EditRename || request.Kind == EditDuplicate:
 		// 名前を変える・写すのは request.Alias だけで、ブロックのほかの接続名の値は変わらない。
 		prepared.previewAliases = []previewAlias{{before: request.Alias, after: request.NewAlias}}

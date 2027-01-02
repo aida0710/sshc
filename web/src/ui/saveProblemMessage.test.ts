@@ -41,6 +41,15 @@ describe("saveProblemMessage", () => {
     expect(said({ code: "path_not_editable" })).toContain("outside ~/.ssh or to symbolic links");
   });
 
+  it("names the hand-written Include line that keeps a group from being saved", () => {
+    expect(said({ code: "region_include_exists", path: "config", line: 12 })).toContain("line 12 of ~/.ssh/config");
+  });
+
+  it("says that the destination is not settled, and where to edit the file instead", () => {
+    expect(said({ code: "alias_unresolvable" })).toContain("Match exec");
+    expect(said({ code: "jump_depth_exceeded" })).toContain("edit the file in Config");
+  });
+
   it("points at the field of a value the Basic tab explains under it", () => {
     expect(said({ code: "connection_hostname_invalid" })).toContain("See the reason shown with the field below.");
   });

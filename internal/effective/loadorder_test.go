@@ -57,6 +57,30 @@ func TestResolveCarriesTheIncludingBlockIntoAndOutOfAnInclude(t *testing.T) {
 	}
 }
 
+// 同じ接続名のブロックが 2 つ以上あると、先に読んだ方が接続に使われる。一致しない Host の中から読まれたファイルの Host は
+// どれも効かないので、宣言に数えない。
+func TestFirstDeclaringFileIsWhereOpenSSHReadsTheAliasFirst(t *testing.T) {
+	lab := filepath.Join(testRoot, "lab.conf")
+	for _, test := range []struct {
+		name     string
+		contents string
+		alias    string
+		want     string
+	}{
+		{"an Include above the block", "Include lab.conf\nHost r100\n\tUser aida\n", "r100", lab},
+		{"an Include below the block", "Host r100\n\tUser aida\nMatch all\n\tInclude lab.conf\n", "r100", testConfig},
+		{"an Include inside another Host", "Host mirage\n\tInclude lab.conf\nHost r100\n\tUser aida\n", "r100", testConfig},
+		{"only a wildcard", "Include lab.conf\nHost pelican*\n\tUser aida\n", "pelican", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			graph := graphFor(t, map[string]string{testConfig: test.contents, lab: "Host r100\n\tUser ops\n"})
+			if got := effective.FirstDeclaringFile(graph, test.alias); got != test.want {
+				t.Errorf("FirstDeclaringFile = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
 // 最後が Host ブロックで終わるファイルを取り込んでも、戻ったあとの見出しのない行は
 // すべての alias に効く。
 func TestResolveReturnsToTheGlobalBlockAfterAnInclude(t *testing.T) {

@@ -41,6 +41,17 @@ func TestExtractHostBlockLeavesTheGeneratedRegionBehind(t *testing.T) {
 	}
 }
 
+func TestDuplicateHostBlock生成領域が元のブロックの中にあれば領域の下に複製する(t *testing.T) {
+	file := config.Parse([]byte(regionSource))
+	if err := DuplicateHostBlock(file, "bastion", "r100"); err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(regionSource, "Host *", "Host r100\n\tUser ops\n\nHost *", 1)
+	if got := string(file.Render()); got != want {
+		t.Errorf("render =\n%q\nwant\n%q", got, want)
+	}
+}
+
 const moveSource = `# the comment attached to bastion
 Host bastion
 	User ops	# inline

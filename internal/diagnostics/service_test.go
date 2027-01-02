@@ -130,6 +130,37 @@ func TestServiceDestinationUsesTheEngineSoABlockedEvaluationStillWorks(t *testin
 	}
 }
 
+// 診断の画面、認証の確認、公開鍵の登録は、同じ一覧を見せる。1 つでも踏み台の ProxyCommand を欠くと、確認を出さずにコマンドを
+// 実行するか、画面が出していない確認をエンジンが求める。
+func TestEveryCheckNamesTheProxyCommandOfTheJumpHost(t *testing.T) {
+	probe := &scriptedProbe{}
+	workspace := newServiceWorkspace(t, "Host r100\n\tProxyJump pelican\n\nHost pelican\n\tProxyCommand reach pelican\n")
+	service := diagnostics.NewService(workspace, probe.dial, effective.LocalFacts{})
+
+	inspection, err := service.Inspect("r100")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := service.ConnectionSnapshot("r100")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var unconfirmed *diagnostics.ExecutableDirectiveError
+	if _, err := service.Authenticate(context.Background(), "r100", false); !errors.As(err, &unconfirmed) {
+		t.Fatalf("Authenticate = %v, want it to ask before running the command", err)
+	}
+	if len(probe.calls) != 0 {
+		t.Fatal("the connection was tried before the command was confirmed")
+	}
+	for name, directives := range map[string][]effective.Executable{
+		"inspection": inspection.Report.Unavoidable(), "registration": snapshot.Report.Unavoidable(), "authentication": unconfirmed.Directives,
+	} {
+		if len(directives) != 1 || directives[0].Command != "reach pelican" {
+			t.Errorf("%s = %#v, want the ProxyCommand of pelican", name, directives)
+		}
+	}
+}
+
 func TestServiceConfigCheckSummarisesTheIncludeGraph(t *testing.T) {
 	report, err := newTestService(t, &scriptedProbe{}).ConfigCheck()
 	if err != nil {

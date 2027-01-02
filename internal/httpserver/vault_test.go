@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -26,6 +27,7 @@ import (
 	"sshc/internal/secret"
 	"sshc/internal/secret/secrettest"
 	"sshc/internal/session"
+	"sshc/internal/sshclient"
 	"sshc/internal/storage"
 )
 
@@ -419,6 +421,70 @@ func TestEligibilityIsReadableAndCarriesTheWarnings(t *testing.T) {
 	}
 	if report.TotpBinding == nil || *report.TotpBinding != api.PasswordEligibilityTotpBindingNone {
 		t.Errorf("TOTP binding = %#v, want none", report.TotpBinding)
+	}
+}
+
+// Match exec のように sshc が評価しない設定や、踏み台の循環があると、接続先を 1 つに決められない。接続先の画面が開くたびに読む
+// 適否は、結び付けの状態だけを省いて答え、割り当ては理由を付けて断る。
+func TestADestinationTheConfigurationDoesNotSettleHasNoBindingToReport(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		err  error
+		code string
+	}{
+		{"match exec", &application.ErrUnresolvable{Alias: "bastion", Codes: []string{"match_exec"}}, "alias_unresolvable"},
+		{"no host name", sshclient.ErrNoHostName, "alias_unresolvable"},
+		{"jump loop", fmt.Errorf("bastion: %w", sshclient.ErrJumpDepth), "jump_depth_exceeded"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			service := newPasswordFixture(t).service
+			if err := service.Initialise(testPassphrase); err != nil {
+				t.Fatal(err)
+			}
+			if err := service.SetCredential(secret.KindPassword, "office", "shared"); err != nil {
+				t.Fatal(err)
+			}
+			engine := echo.New()
+			registerVaultRoutes(engine, VaultHandlers{
+				Service: service,
+				Binding: func(string) (string, error) { return "", test.err },
+			})
+
+			read := send(t, engine, http.MethodGet, "/api/v1/passwords/bastion/eligibility", "", nil)
+			if read.Code != http.StatusOK {
+				t.Fatalf("GET = %d: %s", read.Code, read.Body.String())
+			}
+			var report api.PasswordEligibility
+			if err := json.Unmarshal(read.Body.Bytes(), &report); err != nil {
+				t.Fatal(err)
+			}
+			if !report.Storable || report.PasswordBinding != nil || report.TotpBinding != nil {
+				t.Errorf("report = %#v, want it storable without binding states", report)
+			}
+
+			assigned := send(t, engine, http.MethodPut, credentialPath("password", "/assign"), `{"subject":"bastion","name":"office"}`, nil)
+			if code := problemCode(t, assigned.Body.Bytes()); assigned.Code != http.StatusConflict || code != test.code {
+				t.Errorf("assignment = %d %q, want 409 %q", assigned.Code, code, test.code)
+			}
+		})
+	}
+}
+
+// 設定のファイルを読めないときは、適否も答えられない。
+func TestEligibilityFailsWhenTheConfigurationCannotBeRead(t *testing.T) {
+	service := newPasswordFixture(t).service
+	if err := service.Initialise(testPassphrase); err != nil {
+		t.Fatal(err)
+	}
+	engine := echo.New()
+	registerVaultRoutes(engine, VaultHandlers{
+		Service: service,
+		Binding: func(string) (string, error) { return "", fs.ErrPermission },
+	})
+
+	response := send(t, engine, http.MethodGet, "/api/v1/passwords/bastion/eligibility", "", nil)
+	if code := problemCode(t, response.Body.Bytes()); response.Code != http.StatusInternalServerError || code != "config_unreadable" {
+		t.Errorf("GET = %d %q, want 500 config_unreadable", response.Code, code)
 	}
 }
 

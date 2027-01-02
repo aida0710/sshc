@@ -139,6 +139,22 @@ func (h ConfigHandlers) RenameBackground(c *echo.Context) error {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
 	background, err := h.Service.RenameBackground(c.Param("name"), request.Name)
+	if err != nil {
+		return backgroundChangeProblem(c, "background_not_renamed", err)
+	}
+	return c.JSON(http.StatusOK, terminalBackground(background))
+}
+
+func (h ConfigHandlers) DeleteBackground(c *echo.Context) error {
+	if err := h.Service.RemoveBackground(c.Param("name")); err != nil {
+		return backgroundChangeProblem(c, "background_not_removed", err)
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
+// backgroundChangeProblem は、置いてある背景画像の名前の変更と削除の失敗を応答に変える。どれにも当たらない失敗は、500 と
+// unexpectedCode で返す。
+func backgroundChangeProblem(c *echo.Context, unexpectedCode string, err error) error {
 	switch {
 	case errors.Is(err, application.ErrUnknownBackground):
 		return problem(c, http.StatusNotFound, "unknown_background")
@@ -146,19 +162,11 @@ func (h ConfigHandlers) RenameBackground(c *echo.Context) error {
 		return problem(c, http.StatusConflict, "background_already_exists")
 	case errors.Is(err, application.ErrNotAnImage):
 		return problem(c, http.StatusBadRequest, "not_an_image")
-	case err != nil:
-		return unexpectedProblem(c, "background_not_renamed", err)
+	case application.IsExternalChange(err):
+		return problem(c, http.StatusConflict, "external_change")
 	}
-	return c.JSON(http.StatusOK, terminalBackground(background))
-}
-
-func (h ConfigHandlers) DeleteBackground(c *echo.Context) error {
-	err := h.Service.RemoveBackground(c.Param("name"))
-	if errors.Is(err, application.ErrUnknownBackground) {
-		return problem(c, http.StatusNotFound, "unknown_background")
+	if refusal, ok := boundaryRefusalFor(err); ok {
+		return writeProblemReply(c, refusal)
 	}
-	if err != nil {
-		return unexpectedProblem(c, "background_not_removed", err)
-	}
-	return c.NoContent(http.StatusNoContent)
+	return unexpectedProblem(c, unexpectedCode, err)
 }

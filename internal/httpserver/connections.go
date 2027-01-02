@@ -84,7 +84,8 @@ func (h ConnectionHandlers) Create(c *echo.Context) error {
 
 func (h ConnectionHandlers) Update(c *echo.Context) error {
 	var wire api.UpdateConnectionRequest
-	if err := decodeJSONWithin(c, maxKeyRequestBody, &wire); err != nil {
+	// base は接続先のあるファイルの全文なので、鍵の要求の上限（maxKeyRequestBody）では足りない。
+	if err := decodeJSON(c, &wire); err != nil {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
 	defer clear(wire.Password)
@@ -493,6 +494,10 @@ func decodeConnectionAuthentication(value api.CreateConnectionAuthentication, ta
 }
 
 func connectionProblem(c *echo.Context, err error) error {
+	// 保存は、パスワードを結び付ける接続先を求める。設定から 1 つに決められなければ、何も書かずに断る。
+	if code, unresolved := unresolvedConnectionProblem(err); unresolved {
+		return problem(c, http.StatusUnprocessableEntity, code)
+	}
 	switch {
 	case errors.Is(err, errInvalidBody), errors.Is(err, errInvalidEdit),
 		errors.Is(err, application.ErrUnknownCreateAuthentication),

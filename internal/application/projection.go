@@ -231,6 +231,7 @@ func ProjectHostForm(graph *config.Graph, root string, identity HostIdentity) (H
 		return HostForm{}, ErrHostNotFound
 	}
 
+	comment := commentStart(node.File, block.Header)
 	form := HostForm{
 		Entry: HostEntry{
 			Identity: identity,
@@ -240,8 +241,8 @@ func ProjectHostForm(graph *config.Graph, root string, identity HostIdentity) (H
 			Editable: node.Editable,
 		},
 		Fields:       []FormField{},
-		Comment:      node.File.CommentText(block.Header),
-		CommentLines: block.Header - node.File.CommentRun(block.Header),
+		Comment:      node.File.CommentText(comment, block.Header),
+		CommentLines: block.Header - comment,
 	}
 	form.Entry.Group, _ = GroupOfPath(form.Entry.File.Path)
 	for _, pattern := range block.Patterns {
@@ -253,8 +254,7 @@ func ProjectHostForm(graph *config.Graph, root string, identity HostIdentity) (H
 	keywordSeen := map[string]bool{}
 	var raw strings.Builder
 	raw.WriteString(node.File.Lines[block.Header].Render())
-	end := node.File.CommentRun(block.End)
-	_, end = ClampToRegion(node.File, block.Header, end)
+	_, end := blockExtent(node.File, block)
 	for index := block.Start; index < end; index++ {
 		line := node.File.Lines[index]
 		raw.WriteString(line.Render())

@@ -45,7 +45,7 @@ func (h SyncHandlers) SetAuto(c *echo.Context) error {
 		if vaultUnavailable(err) {
 			return problem(c, http.StatusConflict, "vault_locked")
 		}
-		return unexpectedProblem(c, "vault_failed", err)
+		return syncProblem(c, err)
 	}
 	if request.Enabled && h.Auto != nil {
 		h.restore()

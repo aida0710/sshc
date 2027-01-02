@@ -10,6 +10,7 @@ import { describeBlockers } from "./blockerMessage";
 const refusalKeys: Record<string, MessageKey> = {
   ...workspaceRefusalMessages,
   alias_already_declared: "refusal.alias_already_declared",
+  alias_unresolvable: "refusal.alias_unresolvable",
   authentication_routes_changed: "refusal.authentication_routes_changed",
   changed_after_deletion: "deletionUndo.changedAfterDeletion",
   config_conflict: "preview.conflictError",
@@ -28,6 +29,7 @@ const refusalKeys: Record<string, MessageKey> = {
   group_is_declared: "refusal.group_is_declared",
   group_not_declared: "refusal.group_not_declared",
   internal_error: "refusal.internal_error",
+  jump_depth_exceeded: "refusal.jump_depth_exceeded",
   metadata_changed: "refusal.metadata_changed",
   not_a_directory: "refusal.not_a_directory",
   not_found: "refusal.not_found",
@@ -82,6 +84,8 @@ export function saveProblemMessage(problem: Problem, t: Translate): string {
     case "invalid_request":
       // count を入れるのは、接続名を使用できない文（refusal.alias_invalid）だけである。
       return t(reasonKeys[problem.reason ?? ""] ?? "refusal.invalid_edit", { count: maxAliasLength });
+    case "region_include_exists":
+      return t("refusal.region_include_exists", { line: problem.line ?? 0 });
     case "path_not_editable":
       return t(reasonKeys[problem.reason ?? ""] ?? "refusal.path_not_editable");
     default:

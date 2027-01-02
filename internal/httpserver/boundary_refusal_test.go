@@ -13,7 +13,7 @@ import (
 	"sshc/internal/storage"
 )
 
-// 同じ境界のエラーは、設定、接続、鍵、Vault のどの handler の系統から返っても
+// 同じ境界のエラーは、設定、接続、鍵、Vault、known_hosts、背景画像のどの handler の系統から返っても
 // 同じ status と code になる。どれかが 500 に落ちると、画面は待てば済む拒否と
 // 内部の欠陥を見分けられない。
 func TestEveryProblemMappingAnswersBoundaryRefusalsTheSameWay(t *testing.T) {
@@ -22,6 +22,11 @@ func TestEveryProblemMappingAnswersBoundaryRefusalsTheSameWay(t *testing.T) {
 		"connection": connectionProblem,
 		"key":        keyProblem,
 		"vault":      vaultProblem,
+		"credential": func(c *echo.Context, err error) error { return credentialProblem(c, err, nil) },
+		"knownHosts": knownHostsProblem,
+		"background": func(c *echo.Context, err error) error {
+			return backgroundChangeProblem(c, "background_not_renamed", err)
+		},
 	}
 	refusals := []struct {
 		name   string

@@ -129,7 +129,7 @@ func (s *Service) ConnectionSnapshot(alias string) (ConnectionSnapshot, error) {
 		Hostname: resolution.Values.First("hostname"),
 		Port:     resolution.Values.First("port"),
 		User:     resolution.Values.First("user"),
-		Report:   effective.ScanForAlias(graph, alias),
+		Report:   effective.ScanForConnection(graph, alias, s.Facts),
 		Config:   flattened,
 	}, nil
 }
@@ -172,7 +172,7 @@ func (s *Service) Inspect(alias string) (Inspection, error) {
 		return Inspection{}, err
 	}
 
-	inspection := Inspection{Alias: alias, Report: effective.ScanForAlias(graph, alias)}
+	inspection := Inspection{Alias: alias, Report: effective.ScanForConnection(graph, alias, s.Facts)}
 	inspection.Projection = effective.Project(graph, alias)
 	inspection.Route, inspection.RouteComplexities = effective.ExpandRoute(graph, alias, s.Facts)
 	return inspection, nil
@@ -265,7 +265,7 @@ func (s *Service) Authenticate(ctx context.Context, alias string, acknowledged b
 	if err != nil {
 		return AuthenticationResult{}, err
 	}
-	report := effective.ScanForAlias(graph, alias)
+	report := effective.ScanForConnection(graph, alias, s.Facts)
 	result, err := s.Authentication.Test(ctx, report, alias, acknowledged)
 	if err != nil {
 		return AuthenticationResult{}, err

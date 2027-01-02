@@ -268,7 +268,7 @@ func (s *Service) planCreateConnection(
 		if err != nil {
 			return planned{}, HostIdentity{}, err
 		}
-		AppendHostBlock(file, block.Lines)
+		insertConnectionBlock(file, block.Lines)
 		block = file
 	}
 	updated := block.Render()
@@ -304,9 +304,9 @@ func (s *Service) planCreateConnection(
 	return prepared, identity, nil
 }
 
-// portForCreate は、作る接続先の Host ブロックに書くポートを返す。ポートが空欄で、グループか親のグループに
-// 既定のポートがあれば、空を返す。接続先のファイルは groups.sshc.conf より先に読まれるので、22 を書くと
-// 既定のポートが効かない。
+// portForCreate は、作る接続先の Host ブロックに書くポートを返す。ポートが空欄で、グループか親のグループに既定のポートが
+// あるか、`Host *` や Match に書いた Port が接続先に効くなら、空を返す。接続先のファイルは groups.sshc.conf より先に読まれ、
+// 作るブロックは `Host *` や Match の上に入る（insertConnectionBlock）ので、22 を書くと、どちらの Port も効かない。
 func (s *Service) portForCreate(request CreateConnectionRequest) (string, error) {
 	if request.Port != nil {
 		return strconv.Itoa(*request.Port), nil
@@ -316,6 +316,28 @@ func (s *Service) portForCreate(request CreateConnectionRequest) (string, error)
 		return "", err
 	}
 	if hasGroupDefault(metadata, request.Group, "Port") {
+		return "", nil
+	}
+	entry, _, err := s.readFile(s.entryPath)
+	if err != nil {
+		return "", err
+	}
+	// `Match host` は HostName で決まるので、ポートのほかを書いたブロックを入れた設定で確かめる。
+	file := config.Parse(entry)
+	block, err := createHostBlock(hostBlockValues{
+		alias: request.Alias, hostName: request.HostName, user: request.User,
+	}, dominantEnding(file))
+	if err != nil {
+		return "", err
+	}
+	insertConnectionBlock(file, block.Lines)
+	graph, err := s.resolveOverlay(map[string][]byte{filepath.Clean(s.entryPath): file.Render()}, nil)
+	if err != nil {
+		return "", err
+	}
+	resolution := effective.Resolve(graph, request.Alias, s.localFacts())
+	writesPort := func(accepted effective.Accepted) bool { return config.EqualKeyword(accepted.Keyword, "Port") }
+	if slices.ContainsFunc(resolution.Accepted, writesPort) {
 		return "", nil
 	}
 	return effective.DefaultPort, nil
