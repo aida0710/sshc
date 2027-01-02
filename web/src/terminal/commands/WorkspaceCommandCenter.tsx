@@ -81,10 +81,11 @@ export function WorkspaceCommandCenter({
       ),
     [paneTargets],
   );
+  // タイトルは含めない。プログラムが書き換え続けるので、送信先が変わっていなくても確認した内容が消えるためである。
   const targetFingerprint = paneTargets
     .map(
       (target) =>
-        `${target.targetId}\u0000${target.sessionId ?? ""}\u0000${target.alias}\u0000${target.title}\u0000${target.connected}\u0000${target.state}`,
+        `${target.targetId}\u0000${target.sessionId ?? ""}\u0000${target.alias}\u0000${target.connected}\u0000${target.state}`,
     )
     .join("\u0001");
 

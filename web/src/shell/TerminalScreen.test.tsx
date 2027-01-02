@@ -449,7 +449,8 @@ describe("TerminalScreen が出す、名前と接続先が同じセッション�
     render(<Screen api={sessionsApi(vi.fn().mockResolvedValue(listing))} targets={runTargets(null)} selectedSessionId="second" />);
 
     expect(await screen.findByRole("region", { name: "Terminal for second" })).toHaveTextContent("2");
-    expect(document.title).toBe("bash ~ 2 · sshc");
+    // タブの名前は描画のあとの effect が付けるので、ターミナルが出た時点では、まだ付いていないことがある。
+    await waitFor(() => expect(document.title).toBe("bash ~ 2 · sshc"));
   });
 
   it("一覧を読み直しているあいだも、残したターミナルの番号は消えない", async () => {

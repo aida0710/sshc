@@ -102,6 +102,8 @@ export function trackCommandBlocks(view: BlockTerminal, { directory }: { directo
   let blocks: CommandBlock[] = [];
   let prompt: IMarker | null = null;
   let typedFrom: { marker: IMarker; x: number } | null = null;
+  // awaitingEndTime は、直前の D で終わり、エンジンが D の直後に書く時刻をまだ受け取っていないコマンドである。
+  let awaitingEndTime: CommandBlock | null = null;
   const listeners = new Set<() => void>();
   const changed = () => {
     for (const listener of listeners) listener();
@@ -109,6 +111,14 @@ export function trackCommandBlocks(view: BlockTerminal, { directory }: { directo
   const live = () => {
     blocks = blocks.filter((block) => !block.start.isDisposed);
     return blocks;
+  };
+  // finishAtCursor は、block の出力が、今のカーソルの位置で終わったことにする。
+  const finishAtCursor = (block: CommandBlock, exitCode: number | null) => {
+    block.exitCode = exitCode;
+    block.status = statusOf(exitCode);
+    block.end = view.registerMarker(0) ?? null;
+    block.unterminatedLine = unterminatedLineAt(view, block.output.line);
+    changed();
   };
 
   const marks = view.parser.registerOscHandler(133, (data) => {
@@ -122,6 +132,10 @@ export function trackCommandBlocks(view: BlockTerminal, { directory }: { directo
       const previous = live().at(-1);
       // The previous command ends where this prompt begins, if its D came without one.
       if (previous !== undefined && previous.end === null && previous.status !== "running") previous.end = marker;
+      // 実行中のままプロンプトが来るのは、コマンドの中でシェルが動き始めたとき（ssh の接続先のシェルなど）である。
+      // 中のシェルも D を送るので、外側のコマンドの本当の終わりは見分けられない。ここで、終了コードの分からない
+      // 終わりにする。そうしないと、外側のコマンドが終わったあとも実行中のまま残る。
+      for (const block of live()) if (block.status === "running") finishAtCursor(block, null);
       prompt?.dispose();
       prompt = marker;
     } else if (kind === "B") {
@@ -139,13 +153,10 @@ export function trackCommandBlocks(view: BlockTerminal, { directory }: { directo
       blocks.push({ start, output, end: null, unterminatedLine: null, command, directory: directory(), status: "running", exitCode: null, startedAt: null, finishedAt: null });
       changed();
     } else if (kind === "D") {
-      const running = live().at(-1);
-      if (running === undefined || running.status !== "running") return false;
-      running.exitCode = exitCodeOf(detail);
-      running.status = statusOf(running.exitCode);
-      running.end = view.registerMarker(0) ?? null;
-      running.unterminatedLine = unterminatedLineAt(view, running.output.line);
-      changed();
+      const latest = live().at(-1);
+      const running = latest?.status === "running" ? latest : null;
+      awaitingEndTime = running;
+      if (running !== null) finishAtCursor(running, exitCodeOf(detail));
     }
     return false;
   });
@@ -154,12 +165,16 @@ export function trackCommandBlocks(view: BlockTerminal, { directory }: { directo
     const [kind, time] = data.split(";");
     const at = Number(time);
     if (!Number.isSafeInteger(at)) return true;
-    // Each time belongs to the latest command still waiting for one of its kind.
-    const waiting = (candidate: CommandBlock) => kind === "C" ? candidate.startedAt === null : candidate.status !== "running" && candidate.finishedAt === null;
-    const block = [...live()].reverse().find(waiting);
-    if (block === undefined) return true;
-    if (kind === "C") block.startedAt = at;
-    else block.finishedAt = at;
+    // 開始の時刻は、まだ持っていないコマンドのうち、いちばん新しいもののものである。終了の時刻は、直前の D が終わらせた
+    // コマンドのものである。何も終わらせなかった D（外側のシェルが伝えた ssh の終わりなど）の時刻は、どれにも付けない。
+    const block = kind === "C" ? [...live()].reverse().find((candidate) => candidate.startedAt === null) ?? null : awaitingEndTime;
+    if (block === null) return true;
+    if (kind === "C") {
+      block.startedAt = at;
+    } else {
+      block.finishedAt = at;
+      awaitingEndTime = null;
+    }
     changed();
     return true;
   });

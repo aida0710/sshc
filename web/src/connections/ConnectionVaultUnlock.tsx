@@ -1,6 +1,8 @@
+import type { KeyboardEvent } from "react";
 import type { PasswordVaultStatus } from "../api/vault";
 import { useTranslate } from "../i18n/context";
 import { newMasterPasswordProblems } from "../secrets/newMasterPasswordProblems";
+import { isImeComposing } from "../ui/imeComposition";
 import { PasswordField } from "../ui/PasswordField";
 import { Button } from "../ui/surface";
 
@@ -30,8 +32,17 @@ export function ConnectionVaultUnlock({
   const problems = vault.exists ? {} : newMasterPasswordProblems(t, {
     password: masterPassword, confirmation: masterConfirmation, minimum: vault.minPassphraseLength,
   });
+
+  // この欄は接続先を作成・編集するフォームの中にあり、フォームは入れ子にできない。Enter で外側のフォームを送らず、
+  // 下のボタンと同じことをする。
+  function openOnEnter(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "Enter" || isImeComposing(event) || !(event.target instanceof HTMLInputElement)) return;
+    event.preventDefault();
+    if (canOpen && !busy) onOpen();
+  }
+
   return (
-    <div className="flex flex-col gap-2.5 rounded-inset bg-notice p-3">
+    <div onKeyDown={openOnEnter} className="flex flex-col gap-2.5 rounded-inset bg-notice p-3">
       <p className="text-xs leading-[18px] text-ink">
         {t(vault.exists ? "conn.vaultLockedBeforeSave" : "conn.vaultMissingBeforeSave")}
       </p>
