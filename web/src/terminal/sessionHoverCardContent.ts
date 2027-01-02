@@ -4,6 +4,7 @@ import { programProgressName, rowProgramProgress, type ProgramProgress } from ".
 import { programName, programStateLabel, programStatusTone, type ProgramStatus } from "./programStatus";
 import type { ActivitySession } from "./sessionActivity";
 import { sessionShowsDestination, sessionStatusText, sessionStatusTone } from "./sessionStatus";
+import { numberedTitle } from "./sessionNumbers";
 import { notificationText } from "./terminalNotifications";
 import { sessionNameFont, terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
 import { settledProgramStatus } from "./settledProgramStatus";
@@ -41,6 +42,7 @@ export type HoverCardChild = {
 };
 
 export type SessionHoverCardContent = {
+  // title は、セッションの名前。名前と接続先が同じセッションの番号も入る。
   title: string;
   titleFont: string;
   // place は、接続名とワークスペース（ほかのリモートセッションのセッションなら、その接続名も）。
@@ -66,10 +68,11 @@ const progressTones: Record<ProgramProgress["state"], string> = {
 
 // sessionHoverCardContent は、カードに書くことを決める。records は、セッションの OSC 7501 の記録のすべて（読めて
 // いなければ空）で、ここからプログラムそのものの記録と子の記録を取る。conversationId は、読めた Claude Code の
-// 会話の番号（読めていなければ null）。
-export function sessionHoverCardContent({ t, entry, records, conversationId }: {
+// 会話の番号（読めていなければ null）。sessionNumber は、名前と接続先が同じセッションを見分ける番号（sessionNumbers）。
+export function sessionHoverCardContent({ t, entry, sessionNumber, records, conversationId }: {
   t: Translate;
   entry: ActivitySession;
+  sessionNumber: number | undefined;
   records: readonly ProgramStatusRecord[];
   conversationId: string | null;
 }): SessionHoverCardContent {
@@ -79,7 +82,7 @@ export function sessionHoverCardContent({ t, entry, records, conversationId }: {
   const settled = settledProgramStatus(session);
   const program = settled === session.programStatus ? programRecordOf(settled, records) : settled;
   return {
-    title: terminalDisplayTitle(session),
+    title: numberedTitle(terminalDisplayTitle(session), sessionNumber),
     titleFont: sessionNameFont(session),
     place: hoverCardPlace(t, entry),
     workingDirectory: session.presentation?.directory ?? null,

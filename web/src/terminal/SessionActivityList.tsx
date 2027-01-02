@@ -21,6 +21,7 @@ import {
   type ShownActivityGroup,
 } from "./sessionActivityPresence";
 import { SessionActivityRow } from "./SessionActivityRow";
+import { SessionEngineContext } from "./sessionDestination";
 
 // 経過時間は分より細かく出さないので、30秒ごとに読み直せば、出す数が実際より1分以上遅れることは無い。
 const elapsedRefreshMs = 30_000;
@@ -92,15 +93,17 @@ export function SessionActivityList({ sources, showHidden, selected, onSelect }:
             {group.rows.map((row) => {
               const entry = (row.leaving ? undefined : latest.get(row.key)) ?? row.entry;
               return (
-                <SessionActivityRow
-                  key={row.key}
-                  row={row}
-                  entry={entry}
-                  selected={selected !== null && selected.runTarget === entry.runTarget && selected.sessionId === entry.session.id}
-                  showRunTarget={showRunTarget}
-                  now={now}
-                  onSelect={(chosen) => onSelect({ runTarget: chosen.runTarget, sessionId: chosen.session.id })}
-                />
+                // 行ごとに sshc エンジンが違うので、画面の選んでいるエンジンではなく、行のものを渡す。
+                <SessionEngineContext.Provider key={row.key} value={entry.runTarget}>
+                  <SessionActivityRow
+                    row={row}
+                    entry={entry}
+                    selected={selected !== null && selected.runTarget === entry.runTarget && selected.sessionId === entry.session.id}
+                    showRunTarget={showRunTarget}
+                    now={now}
+                    onSelect={(chosen) => onSelect({ runTarget: chosen.runTarget, sessionId: chosen.session.id })}
+                  />
+                </SessionEngineContext.Provider>
               );
             })}
           </ActivityGroupSection>

@@ -8,6 +8,8 @@ import { ScreenPreviewImage } from "./ScreenPreviewImage";
 import { isSessionOffline } from "./offlineCover";
 import { activityGroupOf, activityMessage, type ActivitySession } from "./sessionActivity";
 import { SessionMarker } from "./SessionMarker";
+import { SessionNumber } from "./SessionNumber";
+import { useNumberedDisplayTitle } from "./sessionNumbersContext";
 import { sessionNameFont, terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
 
 // SessionOverviewTile は、セッションの全体表示のタイル1つである。上に最後の画面の縮小、下に状態の印とタイトル、
@@ -31,6 +33,7 @@ export function SessionOverviewTile({ entry, preview, area, current, hidden, but
   const detailsId = useId();
   const { session } = entry;
   const title = terminalDisplayTitle(session);
+  const numberedDisplayTitle = useNumberedDisplayTitle();
   const destination = terminalSubtitle(session, t, entry.runTarget);
   const message = activityMessage(t, entry);
   return (
@@ -38,7 +41,7 @@ export function SessionOverviewTile({ entry, preview, area, current, hidden, but
       <button
         ref={buttonRef}
         type="button"
-        aria-label={title}
+        aria-label={numberedDisplayTitle(session)}
         aria-describedby={detailsId}
         aria-current={current ? "true" : undefined}
         onClick={onChoose}
@@ -54,7 +57,10 @@ export function SessionOverviewTile({ entry, preview, area, current, hidden, but
         <span className="flex min-w-0 items-start gap-2 px-1">
           <SessionMarker session={session} unread={entry.unread} programStatus={entry.programStatus} programProgress={rowProgramProgress(session)} />
           <span className="min-w-0 grow">
-            <span className={`block truncate text-ui font-medium leading-[18px] text-ink ${sessionNameFont(session)}`}>{title}</span>
+            <span className="flex min-w-0 items-center gap-1.5 text-ui font-medium leading-[18px] text-ink">
+              <span className={`min-w-0 truncate ${sessionNameFont(session)}`}>{title}</span>
+              <SessionNumber session={session} />
+            </span>
             <span id={detailsId} className="block">
               {destination === title ? null : (
                 <span data-session-destination className="block truncate font-name text-2xs leading-[14px] text-ink-faint">{destination}</span>

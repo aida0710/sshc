@@ -8,7 +8,7 @@ import type { ShownActivityRow } from "./sessionActivityPresence";
 import { useSessionHoverCardEnabled, useSessionHoverCardRows } from "./sessionHoverCardContext";
 import { SessionMarker } from "./SessionMarker";
 import { SessionTitle } from "./SessionTitle";
-import { terminalDisplayTitle } from "./terminalPresentation";
+import { useNumberedDisplayTitle } from "./sessionNumbersContext";
 
 const millisecondsPerSecond = 1_000;
 
@@ -27,7 +27,7 @@ export function SessionActivityRow({ row, entry, selected, showRunTarget, now, o
   const t = useTranslate();
   const detailsId = useId();
   const { session } = entry;
-  const title = terminalDisplayTitle(session);
+  const title = useNumberedDisplayTitle()(session);
   const changedAt = activityChangedAt(entry);
   const elapsedSeconds = changedAt === undefined ? Number.NaN : (now - Date.parse(changedAt)) / millisecondsPerSecond;
   const place = showRunTarget ? `${entry.workspaceName} · ${entry.runTarget ?? t("runTarget.thisMachine")}` : entry.workspaceName;
