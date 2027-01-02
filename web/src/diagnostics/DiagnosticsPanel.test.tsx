@@ -195,6 +195,30 @@ describe("DiagnosticsPanel", () => {
   });
 
 
+  it("接続名の欄でEnterを押すと、接続先に何も送らない設定の解析だけを始め、解析中にもう一度押しても2回目は始めない", async () => {
+    const api = buildApi({ effective: vi.fn(() => new Promise<never>(() => undefined)) });
+    render(<DiagnosticsPanel api={api} />);
+
+    await userEvent.type(screen.getByLabelText("Host alias"), "r100{Enter}{Enter}");
+
+    expect(api.effective).toHaveBeenCalledExactlyOnceWith("r100");
+    expect(screen.getByRole("button", { name: "Checking…" })).toBeVisible();
+    expect(api.reachability).not.toHaveBeenCalled();
+    expect(api.authentication).not.toHaveBeenCalled();
+  });
+
+  it("ほかの検査を待っているあいだは、接続名の欄のEnterで解析を始めない", async () => {
+    const api = buildApi({ reachability: vi.fn(() => new Promise<never>(() => undefined)) });
+    render(<DiagnosticsPanel api={api} />);
+    const target = screen.getByLabelText("Host alias");
+    await userEvent.type(target, "r100");
+    await userEvent.click(screen.getByRole("button", { name: "Check reachability" }));
+
+    await userEvent.type(target, "{Enter}");
+
+    expect(api.effective).not.toHaveBeenCalled();
+  });
+
   it("says that a reachability check ignored ProxyJump", async () => {
     const api = buildApi();
     render(<DiagnosticsPanel api={api} />);

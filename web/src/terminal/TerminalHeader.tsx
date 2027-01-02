@@ -7,6 +7,7 @@ import { useSessionDestination } from "./sessionDestination";
 import { exitedAbnormally, sessionStateText, sessionStatusTone, sessionWaitsForConnection } from "./sessionStatus";
 import { WorkingMark } from "../ui/WorkingMark";
 import type { StreamLink } from "./streamLink";
+import { useNumberedDisplayTitle } from "./sessionNumbersContext";
 import { SessionTitle } from "./SessionTitle";
 import { desktopHeaderHeight } from "./terminalFrame";
 import { terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
@@ -66,6 +67,7 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
   const topBar = usePhoneTopBarHeight<HTMLDivElement>({ measured: mobile });
   const destination = useSessionDestination(session);
   const displayTitle = terminalDisplayTitle(session);
+  const numberedDisplayTitle = useNumberedDisplayTitle();
   const connectionStatus = sessionStateText(t, session, displayTitle);
   // 見出しが状態を言葉で出すのは、接続中のあいだだけである。接続済みは点が言い、再接続中・終了・ブラウザの
   // リンクが落ちているときは見出しの下の行が1度だけ言う。言葉は、どの場合もスクリーンリーダー向けに残す。
@@ -90,7 +92,7 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
           <Icon name="menu" className="size-5" />
         </IconButton>
       ) : null}
-      <TitleArea title={displayTitle} headerDrag={headerDrag} onOpenOverview={mobile ? onOpenOverview : undefined}>
+      <TitleArea title={numberedDisplayTitle(session)} headerDrag={headerDrag} onOpenOverview={mobile ? onOpenOverview : undefined}>
         <div className={`flex min-w-0 items-center ${mobile ? "" : "@container/header"}`}>
           {/* 接続を待っているあいだは、一覧の行と同じく、形の変わる印にする。 */}
           {sessionWaitsForConnection(session) ? <WorkingMark className="mr-[9px] size-2 text-notice-ink" /> : (

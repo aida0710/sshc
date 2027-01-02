@@ -1,5 +1,5 @@
 import { useEngineApis } from "../shell/engineApis";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ConfigDiagnosticList } from "../sshconfig/ConfigDiagnosticList";
 import { stopsSSHCommand } from "../sshconfig/configDiagnostics";
 import { type AuthenticationResponse, type ConfigCheckResponse, type DiagnosticsApi, type EffectiveResponse, type ReachabilityResponse } from "../api/diagnostics";
@@ -40,6 +40,9 @@ const mobileTouchTargets = "[&_button]:min-h-10 md:[&_button]:min-h-0";
 type AuthenticationTest = { confirm: ExecutableDirective[] } | { result: AuthenticationResponse };
 
 type DiagnosticCheck = "explain" | "reachability" | "authentication";
+
+// CheckButton は、検査のボタンと、押したときに始めるもの。
+type CheckButton = { id: DiagnosticCheck; label: string; busyLabel: string; start: () => void };
 
 type DiagnosticsPanelProps = {
   api?: DiagnosticsApi;
@@ -116,13 +119,14 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
   const complexities = (effective?.complexities ?? []).filter((note) =>
     !stoppingDiagnostics.some((diagnostic) => diagnostic.code === note.code && diagnostic.path === note.path && diagnostic.line === note.line));
 
-  const checks: { id: DiagnosticCheck; label: string; busyLabel: string; start: () => void }[] = [
-    {
-      id: "explain",
-      label: t("diag.explain"),
-      busyLabel: t("busy.checking"),
-      start: () => void run(() => api.effective(alias), setEffective, t("diag.explainFailed")),
-    },
+  const explain: CheckButton = {
+    id: "explain",
+    label: t("diag.explain"),
+    busyLabel: t("busy.checking"),
+    start: () => void run(() => api.effective(alias), setEffective, t("diag.explainFailed")),
+  };
+  const checks: CheckButton[] = [
+    explain,
     {
       id: "reachability",
       label: t("diag.checkReachability"),
@@ -168,6 +172,19 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
     const testAcknowledged = async (signal: AbortSignal) => ({ result: await api.authentication(alias, true, signal) });
     void run(() => authenticationCheck.run(testAcknowledged), applyAuthenticationTest, t("diag.authenticationFailed"));
   }
+
+  function startCheck(diagnostic: CheckButton) {
+    setStartedCheck(diagnostic.id);
+    // 前の認証の確認を停止したことの表示を、次の検査を始めるときに消す。
+    resetAuthenticationCheck();
+    diagnostic.start();
+  }
+
+  // 接続名の欄の Enter で始めるのは設定の解析だけにする。ほかの2つと違い、接続先に何も送らない。
+  function explainOnSubmit(event: FormEvent) {
+    event.preventDefault();
+    startCheck(explain);
+  }
   const blocked = check.busy || alias === "";
   // restingText は、検査を待っていないときに、検査のボタンの下で言うこと。
   const restingText = alias === "" ? "diag.needsAlias" : authenticationCheck.state === "stopped" ? "diag.authenticationStopped" : "diag.idle";
@@ -190,7 +207,7 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
 
       <section aria-label={t("diag.heading")} className={embedded ? "" : "border-t border-line pt-5"}>
         <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-end gap-3">
+          <form onSubmit={explainOnSubmit} className="flex flex-wrap items-end gap-3">
             {embedded ? (
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-ink-faint">{t("diag.hostAlias")}</p>
@@ -213,17 +230,12 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
               </div>
             )}
             <div className="flex flex-wrap gap-2">
-              {checks.map((diagnostic, index) => (
+              {checks.map((diagnostic) => (
                 <Button
                   key={diagnostic.id}
-                  kind={index === 0 ? "primary" : "secondary"}
+                  {...(diagnostic === explain ? { kind: "primary", type: "submit" } : { onClick: () => startCheck(diagnostic) })}
                   busy={check.busy && startedCheck === diagnostic.id}
                   busyLabel={diagnostic.busyLabel}
-                  onClick={() => {
-                    setStartedCheck(diagnostic.id);
-                    resetAuthenticationCheck();
-                    diagnostic.start();
-                  }}
                   disabled={blocked}
                 >
                   {diagnostic.label}
@@ -231,7 +243,7 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
               ))}
               {authenticationCheck.state === "waiting" ? <Button onClick={stopAuthentication}>{t("diag.stopAuthentication")}</Button> : null}
             </div>
-          </div>
+          </form>
           {/* 検査を待っている間は、押したボタンが待つ間の文言（「確認中…」）を言うので、この行は出さない。 */}
           {check.busy ? null : (
             <p aria-live="polite" className="flex items-center gap-2 text-xs text-ink-muted">

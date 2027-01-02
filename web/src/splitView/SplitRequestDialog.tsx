@@ -7,7 +7,7 @@ import { HostPickerDialog, type LocalChoice } from "../shell/HostPickerDialog";
 import type { DirectDestinationActions } from "../shell/useDirectDestinationActions";
 import { duplicateSessionRequest } from "../terminal/duplicateSessionRequest";
 import { localShellChoice, shellRequest } from "../terminal/localShellChoice";
-import { terminalDisplayTitle } from "../terminal/terminalPresentation";
+import { useNumberedDisplayTitle } from "../terminal/sessionNumbersContext";
 import { SplitSessionPicker } from "./SplitSessionPicker";
 import type { SplitRequest, SplitViewController } from "./useSplitView";
 
@@ -38,6 +38,7 @@ export function SplitRequestDialog(props: SplitRequestDialogProps) {
 
 function SplitRequestChoice({ splitView, sessions, aliases, hosts, runTarget, directDestination, onOpen, onSplit, request }: SplitRequestDialogProps & { request: SplitRequest }) {
   const t = useTranslate();
+  const numberedDisplayTitle = useNumberedDisplayTitle();
   const [choosingNew, setChoosingNew] = useState(false);
   const { targetSessionId, edge } = request;
   const { cancelSplitRequest, selectSession } = splitView;
@@ -73,7 +74,7 @@ function SplitRequestChoice({ splitView, sessions, aliases, hosts, runTarget, di
       />
     );
   }
-  const duplicate: LocalChoice = { id: duplicateChoiceId, label: t("terminal.duplicate"), detail: terminalDisplayTitle(target) };
+  const duplicate: LocalChoice = { id: duplicateChoiceId, label: t("terminal.duplicate"), detail: numberedDisplayTitle(target) };
   return (
     <HostPickerDialog
       open

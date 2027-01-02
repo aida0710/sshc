@@ -2,6 +2,7 @@ package sftp
 
 import (
 	"context"
+	"runtime"
 	"sort"
 )
 
@@ -64,6 +65,7 @@ func (s Service) CompareDirectories(ctx context.Context, options CompareOptions)
 	}
 	sort.Strings(keys)
 	result := DirectoryComparison{LeftPath: leftRoot, RightPath: rightRoot, Mode: options.Mode, Entries: make([]DirectoryDifference, 0, len(keys))}
+	metadata := metadataComparisonFor(options, runtime.GOOS)
 	content := contentComparison{left: leftTree, right: rightTree, budget: contentReadBudget{maxBytes: maxContentComparisonBytes}}
 	entryIndex := make(map[string]int, len(keys))
 	for _, relative := range keys {
@@ -90,7 +92,7 @@ func (s Service) CompareDirectories(ctx context.Context, options CompareOptions)
 			difference.Status = DirectoryTypeMismatch
 		case leftEntry.Type == EntryDirectory:
 			difference.Status = DirectorySame
-		case leftEntry.Size == rightEntry.Size && leftEntry.Mode.Perm() == rightEntry.Mode.Perm() && leftEntry.ModifiedAt.Equal(rightEntry.ModifiedAt):
+		case metadata.matches(leftEntry, rightEntry):
 			difference.Status = DirectorySame
 		default:
 			difference.Status = DirectoryDifferent

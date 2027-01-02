@@ -2,6 +2,7 @@ import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { control } from "../ui/form";
 import { useFieldError } from "../ui/fieldError";
+import { wholeNumberEntry, wholeNumberOf } from "../ui/wholeNumberEntry";
 import { FieldRow } from "../ui/FieldRow";
 import { SettingRow } from "./SettingRow";
 import { Notice } from "../ui/surface";
@@ -89,16 +90,16 @@ function AutoLockValueInput({ value, disabled, onChange }: { value: number; disa
   const typed = useTypedSetting<number>({
     text: String(value),
     parse: (text): ParsedSetting<number> => {
-      const parsed = Number(text);
-      return Number.isSafeInteger(parsed) && parsed >= minimumValue && parsed <= maximumValue
-        ? { value: parsed }
+      const time = wholeNumberOf(text);
+      return time >= minimumValue && time <= maximumValue
+        ? { value: time }
         : { problem: t("settings.vaultAutoLockOutOfRange") };
     },
     onChange,
   });
   const described = useFieldError(typed.problem, {});
   return (
-    <input type="number" inputMode="numeric" min={minimumValue} max={maximumValue} aria-label={t("settings.vaultAutoLockValue")} className={control}
+    <input {...wholeNumberEntry} aria-label={t("settings.vaultAutoLockValue")} className={control}
       {...described} value={typed.shown} disabled={disabled} onChange={(event) => typed.type(event.target.value)} onBlur={typed.leave} />
   );
 }

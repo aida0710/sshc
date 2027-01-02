@@ -230,6 +230,29 @@ describe("TerminalQuickCommands", () => {
     expect(screen.getByRole("combobox", { name: "Saved snippet" })).toHaveValue("saved");
   });
 
+  it("スニペットの名前の欄でEnterを押すと保存し、保存中にもう一度押しても、2回目は保存しない", async () => {
+    mocks.create.mockReturnValue(new Promise(() => undefined));
+    render(<LanguageProvider><TerminalQuickCommands session={session} initialCommand="deploy --dry-run" onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
+    await screen.findByRole("option", { name: "Status" });
+    await userEvent.click(screen.getByRole("button", { name: "Add snippet" }));
+
+    await userEvent.type(screen.getByRole("textbox", { name: "Snippet name" }), "Deploy{Enter}{Enter}");
+
+    expect(mocks.create).toHaveBeenCalledExactlyOnceWith({ name: "Deploy", command: "deploy --dry-run", description: "", variables: [] });
+  });
+
+  it("スニペットのコマンドの欄でEnterを押すと、保存せずに改行する", async () => {
+    render(<LanguageProvider><TerminalQuickCommands session={session} onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
+    await screen.findByRole("option", { name: "Status" });
+    await userEvent.click(screen.getByRole("button", { name: "Add snippet" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Snippet name" }), "Deploy");
+
+    await userEvent.type(screen.getByRole("textbox", { name: "Command" }), "cd /srv{Enter}./deploy");
+
+    expect(screen.getByRole("textbox", { name: "Command" })).toHaveValue("cd /srv\n./deploy");
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
   it("スニペットを追加する欄では、保存するボタンを、キャンセルより右に置く", async () => {
     render(<LanguageProvider><TerminalQuickCommands session={session} onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
     await screen.findByRole("option", { name: "Status" });
