@@ -102,7 +102,7 @@ test.describe("スマホ", () => {
   // 理由の長いものと、［鍵を確認］が加わってボタンが3つになるものを含める。
   const reasons = [
     { said: "接続を拒否されました", state: { problem: "connect_refused" } },
-    { said: "ネットワークに接続できません", state: { problem: "connect_no_network" } },
+    { said: "名前解決か通信に失敗しました", state: { problem: "connect_no_network" } },
     { said: "ホスト鍵が変更されています", state: { problem: "host_key_changed", hostKeyChange } },
     { said: "起動直後に終了（終了コード1）", state: { startedAt: "2026-12-23T00:00:00Z", exited: { code: 1, signal: "", at: "2026-12-23T00:00:00.100Z" } } },
   ];

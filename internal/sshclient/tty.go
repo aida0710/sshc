@@ -26,7 +26,7 @@ func Attach(ctx context.Context, process terminal.Process, in *os.File, out io.W
 	var typed io.Reader = in
 
 	// テレタイプでなければ raw にしない。大きさも問い合わせない。
-	// パイプの中で走っているときがそれで、その場合でも読み書きは通る。
+	// `sshc ssh` は、標準入力がターミナルでなければここへ来る前に断る（cmd/sshc の runConnect）。
 	if term.IsTerminal(descriptor) {
 		state, err := term.MakeRaw(descriptor)
 		if err != nil {

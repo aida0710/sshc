@@ -141,6 +141,22 @@ func TestAuthenticationTestClassifiesFailuresByType(t *testing.T) {
 	}
 }
 
+// 停止した認証テストには結果が無い。接続先に断られたかのような結果（failed）を作らない。
+func TestAStoppedAuthenticationTestReturnsTheCancellationInsteadOfAResult(t *testing.T) {
+	ctx, stop := context.WithCancel(context.Background())
+	authentication := diagnostics.Authentication{Dial: func(ctx context.Context, _ string) (sshclient.Probe, error) {
+		stop()
+		<-ctx.Done()
+		return sshclient.Probe{Tried: []string{"publickey"}}, fmt.Errorf("the vpn route stopped: %w", ctx.Err())
+	}}
+
+	result, err := authentication.Test(ctx, effective.Report{}, "bastion", false)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Test = %+v, %v, want the cancellation", result, err)
+	}
+}
+
 func TestAuthenticationTestRejectsUnsafeAliasesAndCapsReportedOutput(t *testing.T) {
 	probe := &scriptedProbe{}
 	authentication := diagnostics.Authentication{Dial: probe.dial}

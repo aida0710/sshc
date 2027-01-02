@@ -25,7 +25,11 @@ const (
 	ConnectFailureTimedOut
 	// ConnectFailureHostNotFound は、接続先の名前が DNS に無かった。
 	ConnectFailureHostNotFound
-	// ConnectFailureNoNetwork は、このマシンの回線が無い（ルートが無い、DNS サーバーに届かない）。
+	// ConnectFailureNoNetwork は、このマシンの回線が無い（ルートが無い、DNS サーバーに届かない）。自動再接続は、回線が戻る
+	// まで、回数に数えずに待つ。
+	//
+	// systemd-resolved を使う Linux では、ドットの無い名前が見つからないときも、DNS サーバーに届かないときと同じ失敗に
+	// なり、ここに入る。回線が切れたときと見分けられないので種類は分けず、文で HostName も確かめさせる。
 	ConnectFailureNoNetwork
 	// ConnectFailureHostUnreachable は、回線はあるが接続先まで届かない。
 	ConnectFailureHostUnreachable
@@ -133,7 +137,7 @@ var failureSentence = map[ConnectFailure]string{
 	ConnectFailureRefused:              "接続を拒否されました。SSHサーバーの稼働状況とポート番号を確認してください。",
 	ConnectFailureTimedOut:             "接続先から応答がありません。接続先の電源とネットワーク、ファイアウォールを確認してください。",
 	ConnectFailureHostNotFound:         "接続先のホスト名を名前解決できません。HostNameを確認してください。",
-	ConnectFailureNoNetwork:            "ネットワークに接続できません。ネットワーク接続を確認してください。",
+	ConnectFailureNoNetwork:            "接続先のホスト名を名前解決できないか、ネットワークに接続できません。HostNameとネットワーク接続を確認してください。",
 	ConnectFailureHostUnreachable:      "接続先に到達できません。ネットワークと接続先の電源を確認してください。",
 	ConnectFailureClosed:               "接続先が接続を切断しました。接続先のSSHサーバーの状態を確認してください。",
 	ConnectFailureClosedBeforeGreeting: "SSHサーバーの応答を受け取る前に切断されました。ポート番号と、接続先のSSHサーバーの状態を確認してください。",

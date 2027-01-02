@@ -26,11 +26,14 @@ import { ValueSourceTable } from "../sshconfig/ValueSourceTable";
 import { Icon } from "../ui/icons";
 import { useAsyncOperation } from "../ui/useAsyncOperation";
 import { useRequestGeneration } from "../ui/useRequestGeneration";
+import { VPNRouteWait } from "../vpn/VPNRouteWait";
+import { connectionsOnRoute } from "./connectionsOnRoute";
 import { ExecutableDirectiveConfirmation } from "./ExecutableDirectiveConfirmation";
 import { unavoidableDirectives, type ExecutableDirective } from "./executableDirectives";
 import { relativeConfigPath } from "./relativeConfigPath";
 import { SSHUnusableNotice } from "./SSHUnusableNotice";
 import { asciiTextEntry } from "../ui/softKeyboard";
+import { CheckStoppedError, useStoppableCheck } from "./useStoppableCheck";
 
 const mobileTouchTargets = "[&_button]:min-h-10 md:[&_button]:min-h-0";
 
@@ -64,6 +67,10 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
   // startedCheck は、最後に押した検査のボタン。待っている間、そのボタンだけを回る印と待つ間の文言にする。
   const [startedCheck, setStartedCheck] = useState<DiagnosticCheck | null>(null);
   const { fail: reportFailure, clearError } = check;
+  const authenticationCheck = useStoppableCheck();
+  const { reset: resetAuthenticationCheck } = authenticationCheck;
+  // testedRoute は、最後に認証を確かめた接続先の、接続ルートの踏み台である。
+  const [testedRoute, setTestedRoute] = useState<EffectiveResponse["route"]>([]);
   // The alias can change while a check runs (typed, or a new fixed host), and a
   // result does not name the alias it is for. A check whose alias has changed
   // since it started is dropped instead of answering for the new alias.
@@ -91,8 +98,9 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
     setReach(null);
     setAuth(null);
     setPendingDirectives([]);
+    resetAuthenticationCheck();
     clearError();
-  }, [alias, checkRequests, clearError]);
+  }, [alias, checkRequests, clearError, resetAuthenticationCheck]);
 
   function run<T>(operation: () => Promise<T>, apply: (value: T) => void, failure: string) {
     const isCurrent = checkRequests.begin();
@@ -100,7 +108,7 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
       apply: (value) => {
         if (isCurrent()) apply(value);
       },
-      describe: () => (isCurrent() ? failure : ""),
+      describe: (error) => (isCurrent() && !(error instanceof CheckStoppedError) ? failure : ""),
     });
   }
 
@@ -129,15 +137,24 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
       id: "authentication",
       label: t("diag.testAuthentication"),
       busyLabel: t("busy.authenticating"),
-      start: () => void run(() => testAuthentication(), applyAuthenticationTest, t("diag.authenticationFailed")),
+      start: () => void run(() => authenticationCheck.run(testAuthentication), applyAuthenticationTest, t("diag.authenticationFailed")),
     },
   ];
 
   // testAuthentication runs the test unless it would run a command the user has not confirmed yet.
-  async function testAuthentication(): Promise<AuthenticationTest> {
-    const unavoidable = unavoidableDirectives((effective ?? await api.effective(alias)).executableDirectives);
+  async function testAuthentication(signal: AbortSignal): Promise<AuthenticationTest> {
+    const inspection = effective ?? await api.effective(alias);
+    signal.throwIfAborted();
+    setTestedRoute(inspection.route);
+    const unavoidable = unavoidableDirectives(inspection.executableDirectives);
     if (unavoidable.length > 0) return { confirm: unavoidable };
-    return { result: await api.authentication(alias, false) };
+    return { result: await api.authentication(alias, false, signal) };
+  }
+
+  function stopAuthentication() {
+    authenticationCheck.stop();
+    // 前に確かめた結果を、停止した確認の結果に見せない。
+    setAuth(null);
   }
 
   function applyAuthenticationTest(test: AuthenticationTest) {
@@ -152,11 +169,14 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
   // 確かめたあとの認証の検査は、確認の欄の［確認して認証を実行］が待つ間の印を出すので、上の［認証を確認］には出さない。
   function acknowledgeAndTestAuthentication() {
     setStartedCheck(null);
-    void run(async () => ({ result: await api.authentication(alias, true) }), applyAuthenticationTest, t("diag.authenticationFailed"));
+    const testAcknowledged = async (signal: AbortSignal) => ({ result: await api.authentication(alias, true, signal) });
+    void run(() => authenticationCheck.run(testAcknowledged), applyAuthenticationTest, t("diag.authenticationFailed"));
   }
 
   function startCheck(diagnostic: CheckButton) {
     setStartedCheck(diagnostic.id);
+    // 前の認証の確認を停止したことの表示を、次の検査を始めるときに消す。
+    resetAuthenticationCheck();
     diagnostic.start();
   }
 
@@ -166,6 +186,8 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
     startCheck(explain);
   }
   const blocked = check.busy || alias === "";
+  // restingText は、検査を待っていないときに、検査のボタンの下で言うこと。
+  const restingText = alias === "" ? "diag.needsAlias" : authenticationCheck.state === "stopped" ? "diag.authenticationStopped" : "diag.idle";
   const hasResults = effective !== null || reach !== null || auth !== null;
 
   return (
@@ -219,15 +241,17 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
                   {diagnostic.label}
                 </Button>
               ))}
+              {authenticationCheck.state === "waiting" ? <Button onClick={stopAuthentication}>{t("diag.stopAuthentication")}</Button> : null}
             </div>
           </form>
           {/* 検査を待っている間は、押したボタンが待つ間の文言（「確認中…」）を言うので、この行は出さない。 */}
           {check.busy ? null : (
             <p aria-live="polite" className="flex items-center gap-2 text-xs text-ink-muted">
-              <span className={`h-2 w-2 rounded-full ${alias === "" ? "bg-ink-faint" : "bg-live"}`} />
-              {alias === "" ? t("diag.needsAlias") : t("diag.idle")}
+              <span className={`h-2 w-2 rounded-full ${restingText === "diag.idle" ? "bg-live" : "bg-ink-faint"}`} />
+              {t(restingText)}
             </p>
           )}
+          {authenticationCheck.state === "waiting" ? <VPNRouteWait connections={connectionsOnRoute(alias, testedRoute)} /> : null}
         </div>
       </section>
 

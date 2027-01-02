@@ -38,9 +38,18 @@ func (c *closeObservedConn) Close() error {
 // dialerFor は、このサーバーのホスト鍵を既知として組み立てた Dialer である。
 func dialerFor(t *testing.T, server *testServer, auth sshclient.Auth) sshclient.Dialer {
 	t.Helper()
-	known := knownHostsLine(server.Host(), server.HostKey.PublicKey())
-	if server.Port() != "22" {
-		known = knownHostsLine("["+server.Host()+"]:"+server.Port(), server.HostKey.PublicKey())
+	return dialerForServers(auth, server)
+}
+
+// dialerForServers は、servers のホスト鍵をすべて known_hosts に持つ Dialer を作る。踏み台を通る接続に使う。
+func dialerForServers(auth sshclient.Auth, servers ...*testServer) sshclient.Dialer {
+	known := ""
+	for _, server := range servers {
+		name := server.Host()
+		if server.Port() != "22" {
+			name = "[" + server.Host() + "]:" + server.Port()
+		}
+		known += knownHostsLine(name, server.HostKey.PublicKey())
 	}
 	return sshclient.Dialer{
 		Auth:     auth,

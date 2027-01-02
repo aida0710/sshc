@@ -35,11 +35,19 @@ type connectAnswer struct {
 
 // runConnect は engine から保存済み認証情報を取得し、プロセス内で SSH 接続する。
 // engine に接続できない場合は認証情報なしの接続へフォールバックしない。
+//
+// 標準入力がターミナルでなければ、engine に尋ねる前に断る。対話の接続は、つながるまでに読んだ入力を捨て、入力の
+// 終わりもリモートのシェルへ伝えないので、パイプやファイルの中身は届かず、接続が終わらない。
 func runConnect(ctx context.Context, alias string, environment commandEnvironment) int {
 	home, stateDir, client, stdin, stdout, stderr :=
 		environment.home, environment.stateDir, environment.client, environment.stdin, environment.stdout, environment.stderr
 	if err := validate.Alias(alias); err != nil {
 		fmt.Fprintf(stderr, "sshc: %q is not an alias this will connect to\n", alias)
+		return exitUsage
+	}
+	if !environment.stdinIsTerminal() {
+		fmt.Fprintf(stderr, "sshc: standard input is not a terminal, and an interactive connection does not read a pipe or a file\n"+
+			"sshc: to run a command on %[1]s, use sshc ssh %[1]s --non-interactive -- <command>; the command receives standard input\n", alias)
 		return exitUsage
 	}
 
@@ -76,8 +84,9 @@ func runConnect(ctx context.Context, alias string, environment commandEnvironmen
 		OneTimeCode: savedTOTPFor(answer),
 		VPNRoute:    vpnRouteThroughEngine(stateDir, client),
 		// ハンドシェイクで止まった理由は、Open の戻り値ではなくセッションの出力に書かれる。
-		DescribeFailure:             describeConnectionFailure,
-		OffersToDeleteSavedHostKeys: environment.terminal != nil && stdin != nil && environment.terminal.IsTerminal(int(stdin.Fd())),
+		DescribeFailure: describeConnectionFailure,
+		// 答えるのは人だけである。パイプの中身を、削除を認めた答えとして読むことは無い（標準入力は上で確かめた）。
+		OffersToDeleteSavedHostKeys: true,
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "sshc: %v\n", err)

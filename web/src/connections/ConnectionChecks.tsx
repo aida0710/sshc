@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
-import type { AuthenticationResponse, DiagnosticsApi, ReachabilityResponse } from "../api/diagnostics";
+import type { AuthenticationResponse, DiagnosticsApi, EffectiveResponse, ReachabilityResponse } from "../api/diagnostics";
 import { useTranslate } from "../i18n/context";
+import { connectionsOnRoute } from "../diagnostics/connectionsOnRoute";
 import { describeAuthentication, describeReachability, reachabilityNoticeKey } from "../diagnostics/diagnosticLabels";
 import { ExecutableDirectiveConfirmation } from "../diagnostics/ExecutableDirectiveConfirmation";
 import { unavoidableDirectives, type ExecutableDirective } from "../diagnostics/executableDirectives";
+import { CheckStoppedError, useStoppableCheck } from "../diagnostics/useStoppableCheck";
 import { DisclosureSummary } from "../ui/DisclosureSummary";
 import { hintText } from "../ui/form";
 import { Icon } from "../ui/icons";
+import { InlinePanel } from "../ui/InlinePanel";
 import { Button } from "../ui/surface";
+import { VPNRouteWait } from "../vpn/VPNRouteWait";
 
 type ChecksApi = Pick<DiagnosticsApi, "effective" | "reachability" | "authentication">;
 
@@ -28,6 +32,10 @@ export function ConnectionChecks({ alias, api, disabled, resetKey }: ConnectionC
   // busy は、待っている検査。確かめたあとの認証（acknowledgedAuthentication）は確認の欄の［確認して認証を実行］が
   // 待つ間の印を出すので、上の［保存済み設定で認証を確認］とは分けて持つ。
   const [busy, setBusy] = useState<"reachability" | "authentication" | "acknowledgedAuthentication" | null>(null);
+  // route は、最後に認証を確かめた接続先の、接続ルートの踏み台である。
+  const [route, setRoute] = useState<EffectiveResponse["route"]>([]);
+  const authenticationCheck = useStoppableCheck();
+  const { reset: resetAuthenticationCheck } = authenticationCheck;
 
   useEffect(() => {
     setReachability(null);
@@ -36,7 +44,8 @@ export function ConnectionChecks({ alias, api, disabled, resetKey }: ConnectionC
     setReachabilityError("");
     setAuthenticationError("");
     setBusy(null);
-  }, [alias, resetKey]);
+    resetAuthenticationCheck();
+  }, [alias, resetKey, resetAuthenticationCheck]);
 
   async function checkReachability() {
     if (disabled || busy !== null) return;
@@ -52,13 +61,18 @@ export function ConnectionChecks({ alias, api, disabled, resetKey }: ConnectionC
     }
   }
 
-  async function authenticate(acknowledgeExecutable: boolean) {
-    setBusy(acknowledgeExecutable ? "acknowledgedAuthentication" : "authentication");
+  // authenticate は、work が返した結果を表示する。確かめる前に確認の要るコマンドがあれば、work は null を返す。
+  async function authenticate(started: "authentication" | "acknowledgedAuthentication", work: (signal: AbortSignal) => Promise<AuthenticationResponse | null>) {
+    setBusy(started);
     setAuthenticationError("");
     try {
-      setAuthentication(await api.authentication(alias, acknowledgeExecutable));
+      const result = await authenticationCheck.run(work);
+      if (result === null) return;
+      setAuthentication(result);
       setPendingDirectives([]);
-    } catch {
+    } catch (failure) {
+      // 停止したときは、停止する操作と接続先の切り替えが表示を決めている。
+      if (failure instanceof CheckStoppedError) return;
       setAuthentication(null);
       setAuthenticationError(t("diag.authenticationFailed"));
     } finally {
@@ -68,22 +82,22 @@ export function ConnectionChecks({ alias, api, disabled, resetKey }: ConnectionC
 
   async function checkAuthentication() {
     if (disabled || busy !== null) return;
-    setBusy("authentication");
-    setAuthenticationError("");
     setPendingDirectives([]);
-    try {
-      const unavoidable = unavoidableDirectives((await api.effective(alias)).executableDirectives);
-      if (unavoidable.length > 0) {
-        setPendingDirectives(unavoidable);
-        return;
-      }
-      setAuthentication(await api.authentication(alias, false));
-    } catch {
-      setAuthentication(null);
-      setAuthenticationError(t("diag.authenticationFailed"));
-    } finally {
-      setBusy(null);
-    }
+    await authenticate("authentication", async (signal) => {
+      const inspection = await api.effective(alias);
+      signal.throwIfAborted();
+      setRoute(inspection.route);
+      const unavoidable = unavoidableDirectives(inspection.executableDirectives);
+      if (unavoidable.length === 0) return api.authentication(alias, false, signal);
+      setPendingDirectives(unavoidable);
+      return null;
+    });
+  }
+
+  function stopAuthentication() {
+    authenticationCheck.stop();
+    // 前に確かめた結果を、停止した確認の結果に見せない。
+    setAuthentication(null);
   }
 
   const blocked = disabled || busy !== null;
@@ -98,13 +112,17 @@ export function ConnectionChecks({ alias, api, disabled, resetKey }: ConnectionC
         <Button small busy={busy === "authentication"} busyLabel={t("busy.authenticating")} disabled={blocked} onClick={() => void checkAuthentication()} className="max-w-full whitespace-normal text-left">
           {t("conn.checkAuthentication")}
         </Button>
+        {authenticationCheck.state === "waiting" ? <Button small onClick={stopAuthentication}>{t("diag.stopAuthentication")}</Button> : null}
       </div>
+
+      {authenticationCheck.state === "waiting" ? <VPNRouteWait connections={connectionsOnRoute(alias, route)} /> : null}
+      {authenticationCheck.state === "stopped" ? <InlinePanel><p role="status" className="text-xs text-ink-muted">{t("diag.authenticationStopped")}</p></InlinePanel> : null}
 
       {reachabilityError === "" ? null : <CheckLine passed={false} text={reachabilityError} />}
       {authenticationError === "" ? null : <CheckLine passed={false} text={authenticationError} />}
 
       {pendingDirectives.length === 0 ? null : (
-        <ExecutableDirectiveConfirmation directives={pendingDirectives} busy={busy === "acknowledgedAuthentication"} onAcknowledge={() => void authenticate(true)} />
+        <ExecutableDirectiveConfirmation directives={pendingDirectives} busy={busy === "acknowledgedAuthentication"} onAcknowledge={() => void authenticate("acknowledgedAuthentication", (signal) => api.authentication(alias, true, signal))} />
       )}
 
       {reachability === null ? null : (

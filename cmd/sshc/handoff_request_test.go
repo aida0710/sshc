@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -151,6 +152,8 @@ func TestSSHAndOpenNameTheCodeTheEngineRefusedWith(t *testing.T) {
 							var stderr strings.Builder
 							code := command.run(context.Background(), commandEnvironment{
 								home: t.TempDir(), stateDir: stateDir, client: server.Client(), stdout: io.Discard, stderr: &stderr,
+								// 対話の sshc ssh は、標準入力がターミナルのときだけ sshcエンジンに尋ねる。
+								stdin: os.Stdin, terminal: &fakePasswordTerminal{terminal: true},
 							})
 							if code == 0 {
 								t.Fatal("a refused request exited 0")

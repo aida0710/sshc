@@ -54,6 +54,8 @@ type Dialer struct {
 	// OfferPasswordSave は、打ったパスワードで認証が通ったあとに、Vault に保存するかを
 	// 尋ねてよい接続かを返す。nil なら、打ったパスワードを覚えない。
 	OfferPasswordSave func(Target) bool
+	// ProbeTimeout は、認証テスト（Probe）1回の上限である。0 以下なら defaultProbeTimeout を使う。
+	ProbeTimeout time.Duration
 }
 
 // Open は、この alias のセッションをひとつ返す。

@@ -40,6 +40,12 @@ type commandEnvironment struct {
 	startUnderService func(context.Context) (bool, error)
 }
 
+// stdinIsTerminal は、標準入力がターミナルかを返す。パイプとファイルのほか、標準入力が無いときも false である。
+func (environment commandEnvironment) stdinIsTerminal() bool {
+	return environment.stdin != nil && environment.terminal != nil &&
+		environment.terminal.IsTerminal(int(environment.stdin.Fd()))
+}
+
 // variable は、このコマンドの環境変数の値を返す。無ければ空である。
 func (environment commandEnvironment) variable(name string) string {
 	if environment.lookup == nil {

@@ -63,6 +63,19 @@ func TestConnectFailuresAreToldApartByWhatHappened(t *testing.T) {
 	}
 }
 
+// systemd-resolved を使う Linux では、HostName のドットの無い名前を書き間違えても、DNS サーバーに届かないときと同じ失敗に
+// なる。ネットワークだけを調べさせると、直す所（HostName）にたどり着かない。
+func TestANameTheResolverRefusesSendsThePersonToBothTheHostNameAndTheNetwork(t *testing.T) {
+	t.Parallel()
+	refused := &net.DNSError{Err: "server misbehaving", Name: "dunlin-databse", Server: "127.0.0.53:53", IsTemporary: true}
+	sentence := sshclient.FailureSentence(fmt.Errorf("dial tcp: %w", refused))
+	for _, place := range []string{"HostName", "ネットワーク接続"} {
+		if !strings.Contains(sentence, place) {
+			t.Errorf("FailureSentence = %q, want it to name %s", sentence, place)
+		}
+	}
+}
+
 func TestAFailureWithoutASentenceStillSaysWhatTheLibrarySaid(t *testing.T) {
 	t.Parallel()
 	const original = "ssh: no common algorithm for key exchange"

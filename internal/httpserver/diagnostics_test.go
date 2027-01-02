@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -303,6 +304,51 @@ func TestAuthenticationEndpointRefusesUnacknowledgedExecutableDirectives(t *test
 		mustMarshal(t, api.AuthenticationRequest{Alias: "risky", AcknowledgeExecutable: true}), acknowledged)
 	if allowed.Code != http.StatusOK {
 		t.Fatalf("acknowledged test = %d: %s", allowed.Code, allowed.Body.String())
+	}
+}
+
+// 画面の［停止］は、認証テストの要求を中断する。中断が認証テストまで届かないと、VPN ルートの起動と承認を待ち続け、
+// 起動の途中のコンテナも残る。
+func TestStoppingTheRequestStopsTheAuthenticationTestWithoutLoggingAFailure(t *testing.T) {
+	engine, credentials, _, service := newDiagnosticsServer(t)
+	var logged bytes.Buffer
+	engine.Logger = slog.New(slog.NewTextHandler(&logged, nil))
+	waiting, stopped := make(chan struct{}), make(chan struct{})
+	service.Authentication.Dial = func(ctx context.Context, _ string) (sshclient.Probe, error) {
+		close(waiting)
+		<-ctx.Done()
+		close(stopped)
+		return sshclient.Probe{}, ctx.Err()
+	}
+	token := diagnosticsToken(t, engine, credentials, session.ActionAuthentication, "bastion")
+	server := httptest.NewServer(engine)
+	ctx, stop := context.WithCancel(context.Background())
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/api/v1/diagnostics/authentication",
+		bytes.NewReader(mustMarshal(t, api.AuthenticationRequest{Alias: "bastion"})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	signAsScreen(request, credentials, token)
+	answered := make(chan error, 1)
+	go func() {
+		response, err := server.Client().Do(request)
+		if err == nil {
+			_ = response.Body.Close()
+		}
+		answered <- err
+	}()
+	<-waiting
+
+	stop()
+
+	<-stopped
+	if err := <-answered; !errors.Is(err, context.Canceled) {
+		t.Fatalf("the stopped request ended with %v, want the cancellation", err)
+	}
+	// 処理が終わるのを待ってから、記録を読む。
+	server.Close()
+	if logged.Len() != 0 {
+		t.Errorf("stopping the test was logged as a failure: %s", logged.String())
 	}
 }
 

@@ -197,7 +197,7 @@ describe("SessionList", () => {
     ["connect_refused", "Connection refused"],
     ["connect_timed_out", "No answer"],
     ["connect_host_not_found", "Name not found"],
-    ["connect_no_network", "No network"],
+    ["connect_no_network", "Name or network failure"],
     ["connect_closed", "Closed by the other side"],
     ["connect_closed_before_greeting", "No SSH answer"],
     ["connect_forwarding_prohibited", "Jump host refused forwarding"],

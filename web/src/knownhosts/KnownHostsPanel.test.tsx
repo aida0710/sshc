@@ -712,7 +712,7 @@ describe("what can be scanned", () => {
     ["connect_refused", /The connection was refused/],
     ["connect_timed_out", /does not answer/],
     ["connect_host_not_found", /This host name has no IP address/],
-    ["connect_no_network", /Cannot reach the network/],
+    ["connect_no_network", /This host name has no IP address, or the network cannot be reached\. Check the host name and/],
     ["connect_host_unreachable", /cannot be reached/],
     ["connect_closed", /closed the connection/],
     ["connect_closed_before_greeting", /closed before an SSH server answered/],

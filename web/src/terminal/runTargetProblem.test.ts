@@ -31,6 +31,12 @@ it("SSHサーバーが名乗る前に切れたときは、ポート番号を確�
     .toBe("SSHサーバーの応答を受け取る前に切断されました。ポート番号と、接続先のSSHサーバーの状態を確認してください。");
 });
 
+it("名前解決とネットワークのどちらで失敗したか分からないときは、HostNameとクライアントのネットワークの両方を確認するよう言う", () => {
+  const failure = connectFailure("connect_no_network");
+  expect(runTargetRefusalText(translatorFor("ja"), failure, "dunlin").reason)
+    .toBe("接続先のホスト名を名前解決できないか、ネットワークに接続できません。HostNameと、クライアントのネットワーク接続を確認してください。");
+});
+
 it("踏み台が転送を断ったときは、踏み台の設定を確認するよう言う", () => {
   const refusal = connectFailure("connect_forwarding_prohibited");
   expect(runTargetRefusalText(translatorFor("ja"), refusal, "dunlin").reason)

@@ -36,11 +36,12 @@ func TestAnAuthenticationTestEndsWhenTheAgentNeverAnswers(t *testing.T) {
 	path, _ := writeKey(t, t.TempDir(), "id_ed25519", nil)
 	server := newTestServer(t, serverOptions{AcceptKeys: []ssh.PublicKey{newHostKey(t).PublicKey()}})
 	target := targetWith(server, path)
-	target.Timeout = 300 * time.Millisecond
 	silent := silentAgent{opened: make(chan net.Conn, 1)}
+	dialer := dialerFor(t, server, sshclient.Auth{Agent: silent})
+	dialer.ProbeTimeout = silentProbeTimeout
 	finished := make(chan error, 1)
 	go func() {
-		_, err := dialerFor(t, server, sshclient.Auth{Agent: silent}).Probe(context.Background(), target)
+		_, err := dialer.Probe(context.Background(), target)
 		finished <- err
 	}()
 	agentConnection := <-silent.opened
