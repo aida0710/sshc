@@ -36,6 +36,10 @@ Height and folded state are remembered for each machine and travel with Sync.
 | Completed | A short notice at the bottom that goes away after a few seconds. Transfers started together are announced once, when all of them finish, as in "4 uploads completed" |
 | Failed | Stays until you dismiss it or retry. It shows how many failed, why, and **Retry** |
 
+- Besides uploads and downloads through the browser, this covers the transfers the sshc engine runs: copies and moves between hosts, and transfers with a pane that shows the engine's files.
+- Deletions on a host are announced only when they fail.
+- A page announces only the transfers it started, resumed, or retried. After you reload or reopen it, transfers started before that are not announced.
+
 Both results stay in the Transfer Manager's list.
 
 ## Transfer settings

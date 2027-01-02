@@ -1,5 +1,6 @@
 import type { Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
+import { getDisplayedTransferOperation, transferOperationLabelKeys, type DisplayedTransferOperation } from "./displayedTransferOperation";
 import { sftpTransferProblemText } from "./sftpProblemText";
 import { transferNoticeId, type ManagedTransferJob, type TransferNotice } from "./transferLedger";
 
@@ -30,46 +31,37 @@ export function shownFailures(notices: readonly TransferNotice[], failing: Reado
   return notices.filter((notice) => notice.status === "failed" && failing.has(notice.id));
 }
 
-// TransferNoticeKind は、知らせの文で言い分ける転送の種類である。2つの接続先のあいだの転送は、コピーか移動。
-type TransferNoticeKind = "upload" | "download" | "copy" | "move";
-
-function kindOf(notice: TransferNotice): TransferNoticeKind {
-  if (notice.direction !== "remote") return notice.direction;
-  return notice.operation === "move" ? "move" : "copy";
-}
-
-const kindLabels: Record<TransferNoticeKind, MessageKey> = {
-  upload: "sftp.manager.upload",
-  download: "sftp.manager.download",
-  copy: "sftp.manager.operation.copy",
-  move: "sftp.manager.operation.move",
-};
-
-// 2件以上の文。種類がそろっていれば、その種類で言い、混ざっていればコピーと移動と同じく「転送」と言う。
-const completedManyKeys: Record<"upload" | "download" | "other", MessageKey> = {
+// 2件以上の文。種類がそろっていて、その種類の文があればそれで言い、混ざっているものと、コピーと移動は「転送」と言う。
+type ManyTransfersKeys = Partial<Record<DisplayedTransferOperation, MessageKey>> & { transfers: MessageKey };
+const completedManyKeys: ManyTransfersKeys = {
   upload: "sftp.notice.completedUploads",
   download: "sftp.notice.completedDownloads",
-  other: "sftp.notice.completedTransfers",
+  transfers: "sftp.notice.completedTransfers",
 };
-const failedManyKeys: Record<"upload" | "download" | "other", MessageKey> = {
+const failedManyKeys: ManyTransfersKeys = {
   upload: "sftp.notice.failedUploads",
   download: "sftp.notice.failedDownloads",
-  other: "sftp.notice.failedTransfers",
+  delete: "sftp.notice.failedDeletions",
+  transfers: "sftp.notice.failedTransfers",
 };
 
-function sharedKind(notices: readonly TransferNotice[]): "upload" | "download" | "other" {
-  const kinds = new Set(notices.map(kindOf));
-  const [only] = kinds;
-  return kinds.size === 1 && (only === "upload" || only === "download") ? only : "other";
+function manyTransfersKey(keys: ManyTransfersKeys, notices: readonly TransferNotice[]): MessageKey {
+  const operations = new Set(notices.map(getDisplayedTransferOperation));
+  const [only] = operations;
+  return (operations.size === 1 && only !== undefined ? keys[only] : undefined) ?? keys.transfers;
+}
+
+function operationLabel(t: Translate, notice: TransferNotice): string {
+  return t(transferOperationLabelKeys[getDisplayedTransferOperation(notice)]);
 }
 
 // completedText は、完了の知らせの文である。1件なら種類と名前を、2件以上なら件数を言う。
 export function completedText(t: Translate, notices: readonly TransferNotice[]): string {
   const [only] = notices;
   if (notices.length === 1 && only !== undefined) {
-    return t("sftp.notice.completed", { direction: t(kindLabels[kindOf(only)]), name: only.name });
+    return t("sftp.notice.completed", { direction: operationLabel(t, only), name: only.name });
   }
-  return t(completedManyKeys[sharedKind(notices)], { count: String(notices.length) });
+  return t(manyTransfersKey(completedManyKeys, notices), { count: String(notices.length) });
 }
 
 // failedText は、失敗の知らせの文である。1件なら種類と名前と理由を、2件以上なら件数を言い、理由がそろっていれば
@@ -77,10 +69,10 @@ export function completedText(t: Translate, notices: readonly TransferNotice[]):
 export function failedText(t: Translate, notices: readonly TransferNotice[]): string {
   const [only] = notices;
   if (notices.length === 1 && only !== undefined) {
-    return t("sftp.notice.failed", { direction: t(kindLabels[kindOf(only)]), name: only.name, problem: sftpTransferProblemText(t, only) });
+    return t("sftp.notice.failed", { direction: operationLabel(t, only), name: only.name, problem: sftpTransferProblemText(t, only) });
   }
   const problems = new Set(notices.map((notice) => sftpTransferProblemText(t, notice)));
   const [problem = ""] = problems;
   const shared = problems.size === 1 ? problem : "";
-  return t(failedManyKeys[sharedKind(notices)], { count: String(notices.length), problem: shared }).trim();
+  return t(manyTransfersKey(failedManyKeys, notices), { count: String(notices.length), problem: shared }).trim();
 }

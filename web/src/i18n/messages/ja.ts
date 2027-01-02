@@ -544,6 +544,7 @@ export const ja = {
   "sftp.notice.completedTransfers": "{count}件の転送が完了しました",
   "sftp.notice.failedUploads": "{count}件のアップロードに失敗しました。{problem}",
   "sftp.notice.failedDownloads": "{count}件のダウンロードに失敗しました。{problem}",
+  "sftp.notice.failedDeletions": "{count}件の削除に失敗しました。{problem}",
   "sftp.notice.failedTransfers": "{count}件の転送に失敗しました。{problem}",
   "sftp.download": "ダウンロード",
   "sftp.name": "名前",

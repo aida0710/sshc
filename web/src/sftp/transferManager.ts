@@ -281,24 +281,30 @@ export class SFTPTransferManager {
     const batchName = selections.length === 1 ? selections[0]!.name : severalItemsName(selections.length);
     const batchKind: TransferKind = selections.length === 1 ? selections[0]!.kind : "folder";
     const ids: string[] = [];
-    for (const selection of selections) {
-      const id = newIdentifier();
-      const job = await this.api.createTransfer({
-        id, batchId, batchName, batchKind,
-        alias: selection.targetAlias,
-        sourceAlias: selection.sourceAlias,
-        sourcePath: selection.sourcePath,
-        operation,
-        overwrite: selection.overwrite === true,
-        direction: "remote",
-        kind: selection.kind,
-        name: selection.name,
-        remotePath: selection.targetPath,
-        totalBytes: selection.totalBytes,
-        lastModified: 0,
-      });
-      this.ledger.replaceServer(job);
-      ids.push(id);
+    try {
+      for (const selection of selections) {
+        const id = newIdentifier();
+        const job = await this.api.createTransfer({
+          id, batchId, batchName, batchKind,
+          alias: selection.targetAlias,
+          sourceAlias: selection.sourceAlias,
+          sourcePath: selection.sourcePath,
+          operation,
+          overwrite: selection.overwrite === true,
+          direction: "remote",
+          kind: selection.kind,
+          name: selection.name,
+          remotePath: selection.targetPath,
+          totalBytes: selection.totalBytes,
+          lastModified: 0,
+        });
+        this.ledger.replaceServer(job);
+        ids.push(id);
+      }
+    } finally {
+      // 全部を一覧に加えてから待ち始める。先に始めた転送は、残りを加えているあいだに完了することがあり、そこで知らせると、
+      // まとまりがそろったと見て1件だけの完了を言ってしまう。途中で失敗しても、始めた転送の結果は知らせる。
+      for (const id of ids) this.ledger.notifyWhenFinished(id);
     }
     await this.reconcile();
     return ids;
@@ -323,9 +329,7 @@ export class SFTPTransferManager {
       this.downloads.restart(id);
       this.ledger.replace(id, { transferredBytes: 0, bytesPerSecond: 0, remainingSeconds: -1 });
     }
-    const updated = await this.api.updateTransfer(id, "resume", { resetProgress: restart });
-    this.ledger.replaceServer(updated);
-    this.kick();
+    this.adoptRestarted(await this.api.updateTransfer(id, "resume", { resetProgress: restart }));
   }
 
   async retry(id: string): Promise<void> {
@@ -333,8 +337,15 @@ export class SFTPTransferManager {
     if (job === undefined || !job.allowedActions.includes("retry") || !this.networkReady(job)) return;
     const restart = job.direction === "download";
     if (restart) this.downloads.restart(id);
-    const updated = await this.api.updateTransfer(id, "retry", { resetProgress: restart });
-    this.ledger.replaceServer(updated);
+    this.adoptRestarted(await this.api.updateTransfer(id, "retry", { resetProgress: restart }));
+  }
+
+  // adoptRestarted は、この画面が再開か再実行した転送を一覧に写し、動かす。sshcエンジンが行う転送は run を通らないので、
+  // ここで結果を待ち始める。開き直す前に始めた転送も、この画面で動かし直したら、結果を知らせる。一覧に写す前に待つと、
+  // 前の回の失敗をもう一度知らせてしまう。
+  private adoptRestarted(restarted: TransferJob): void {
+    this.ledger.replaceServer(restarted);
+    if (restarted.direction === "remote") this.ledger.notifyWhenFinished(restarted.id);
     this.kick();
   }
 

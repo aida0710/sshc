@@ -1,5 +1,5 @@
 import { AndroidSaveCancelled } from "../android/native";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeWebLocks } from "../testing/webLocks";
 import { localStorageKeys } from "../ui/browserStorageKeys";
 import { ApiError } from "../api/client";
@@ -1679,5 +1679,145 @@ describe("SFTPTransferManager engine ownership", () => {
       sourceAlias: "edge", sourcePath: "/from.txt", targetAlias: "nas", targetPath: "/to.txt", kind: "file", name: "from.txt", totalBytes: 1,
     }], "copy");
     expect(api.createTransfer.mock.calls.slice(maxTransferJobs).map(([input]) => input.name)).toEqual(["new.bin", "a.txt", "b.txt", "from.txt"]);
+  });
+});
+
+// sshcエンジンが自分で行う転送（接続先の間のコピーと移動、ローカルのペインとの転送、削除）の結果の知らせ。
+describe("the results of the transfers the engine runs", () => {
+  type Operation = Parameters<SFTPTransferManager["addRemoteTransfers"]>[1];
+
+  const notifyAndroidTransfer = vi.fn<(status: string) => void>();
+  beforeEach(() => vi.stubGlobal("sshcAndroid", { notifyTransfer: notifyAndroidTransfer }));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    notifyAndroidTransfer.mockClear();
+  });
+
+  function between(name: string) {
+    return { sourceAlias: "pelican", sourcePath: `/srv/${name}`, targetAlias: "dunlin", targetPath: `/data/${name}`, kind: "file" as const, name, totalBytes: 1 };
+  }
+
+  // startedByThisPage は、この画面が始めた1件の転送と、sshcエンジンがその結果を出して一覧を読んだことにする関数を返す。
+  async function startedByThisPage(operation: Operation) {
+    const api = engineAPI();
+    const manager = new SFTPTransferManager(api, 0);
+    const [id] = await manager.addRemoteTransfers([between("backup.tar")], operation);
+    return {
+      api, manager, id: id!,
+      async finish(result: "complete" | "fail") {
+        await api.updateTransfer(id!, result, { problem: "sftp_permission_denied" });
+        await manager.reconcile();
+      },
+    };
+  }
+
+  it.each(["copy", "move", "get", "put"] as const)("%sが完了か失敗すると、その結果を知らせる", async (operation) => {
+    for (const [result, status] of [["complete", "completed"], ["fail", "failed"]] as const) {
+      const { manager, id, finish } = await startedByThisPage(operation);
+      expect(manager.getNoticeSnapshot()).toEqual([]);
+      await finish(result);
+      expect(manager.getNoticeSnapshot()).toMatchObject([{ jobId: id, status, name: "backup.tar", operation }]);
+    }
+  });
+
+  it("削除は、失敗すると知らせ、完了しても知らせない", async () => {
+    const failing = await startedByThisPage("delete");
+    await failing.finish("fail");
+    expect(failing.manager.getNoticeSnapshot()).toMatchObject([{ jobId: failing.id, status: "failed", operation: "delete" }]);
+
+    const succeeding = await startedByThisPage("delete");
+    await succeeding.finish("complete");
+    expect(succeeding.manager.getSnapshot()).toMatchObject([{ status: "completed" }]);
+    expect(succeeding.manager.getNoticeSnapshot()).toEqual([]);
+    expect(notifyAndroidTransfer).toHaveBeenCalledTimes(1);
+    expect(notifyAndroidTransfer).toHaveBeenCalledWith("failed");
+  });
+
+  it("知らせ終えた結果は、一覧を読み直してももう一度知らせない", async () => {
+    const { manager, finish } = await startedByThisPage("copy");
+    await finish("complete");
+    manager.dismissNotices(manager.getNoticeSnapshot().map((notice) => notice.id));
+
+    await manager.reconcile();
+    expect(manager.getNoticeSnapshot()).toEqual([]);
+    expect(notifyAndroidTransfer).toHaveBeenCalledTimes(1);
+  });
+
+  it("画面を開き直すと、その前に終わった転送の結果は知らせない", async () => {
+    const { api, finish } = await startedByThisPage("copy");
+    await finish("complete");
+    const failed = await api.createTransfer({
+      id: "transfer_earlier1", batchId: "batch_earlier001", batchName: "notes.txt", batchKind: "file", alias: "pelican",
+      direction: "remote", operation: "delete", kind: "file", name: "notes.txt", remotePath: "/srv/notes.txt", totalBytes: -1, lastModified: 0,
+    });
+    await api.updateTransfer(failed.id, "fail", { problem: "sftp_permission_denied" });
+
+    const reopened = new SFTPTransferManager(api, 0);
+    await reopened.reconcile();
+    expect(reopened.getSnapshot().map((job) => job.status)).toEqual(["completed", "failed"]);
+    expect(reopened.getNoticeSnapshot()).toEqual([]);
+  });
+
+  it("失敗した転送を再実行すると、再実行した回の結果だけを知らせる", async () => {
+    const { api, finish } = await startedByThisPage("copy");
+    await finish("fail");
+    // 開き直した画面で再実行しても、その画面が結果を知らせる。
+    const reopened = new SFTPTransferManager(api, 0);
+    await reopened.reconcile();
+    const [job] = reopened.getSnapshot();
+
+    await reopened.retry(job!.id);
+    expect(reopened.getNoticeSnapshot()).toEqual([]);
+
+    await api.updateTransfer(job!.id, "complete");
+    await reopened.reconcile();
+    expect(reopened.getNoticeSnapshot()).toMatchObject([{ jobId: job!.id, status: "completed" }]);
+  });
+
+  it("上書きを確かめてから続けた転送は、続けた画面がその結果を知らせる", async () => {
+    const { api, manager, id } = await startedByThisPage("copy");
+    await api.updateTransfer(id, "needs_overwrite");
+    await manager.reconcile();
+    expect(manager.getNoticeSnapshot()).toEqual([]);
+
+    const reopened = new SFTPTransferManager(api, 0);
+    await reopened.reconcile();
+    await reopened.overwrite(id);
+    await api.updateTransfer(id, "complete");
+    await reopened.reconcile();
+    expect(reopened.getNoticeSnapshot()).toMatchObject([{ jobId: id, status: "completed" }]);
+  });
+
+  // 途中で知らせると、残りの転送がまだ一覧に無いので、まとまりがそろったと見て「1件」と言ってしまう。
+  it("一緒に始めた転送は、全部を一覧に加え終わるまで結果を知らせない", async () => {
+    const api = engineAPI();
+    const manager = new SFTPTransferManager(api, 0);
+    const create = api.createTransfer.getMockImplementation()!;
+    api.createTransfer.mockImplementation(async (input) => {
+      if (input.name === "second.txt") {
+        for (const id of api.jobs.keys()) await api.updateTransfer(id, "complete");
+        await manager.reconcile();
+        expect(manager.getSnapshot()).toMatchObject([{ name: "first.txt", status: "completed" }]);
+        expect(manager.getNoticeSnapshot()).toEqual([]);
+      }
+      return create(input);
+    });
+    await manager.addRemoteTransfers([between("first.txt"), between("second.txt")], "copy");
+    expect(manager.getNoticeSnapshot()).toMatchObject([{ name: "first.txt", status: "completed" }]);
+  });
+
+  it("一部しか始められなかったときも、始めた転送の結果は知らせる", async () => {
+    const api = engineAPI();
+    const manager = new SFTPTransferManager(api, 0);
+    const create = api.createTransfer.getMockImplementation()!;
+    api.createTransfer.mockImplementation(async (input) => {
+      if (input.name === "second.txt") throw new Error("sftp_transfer_limit");
+      return create(input);
+    });
+    await expect(manager.addRemoteTransfers([between("first.txt"), between("second.txt")], "copy")).rejects.toThrow("sftp_transfer_limit");
+
+    for (const id of api.jobs.keys()) await api.updateTransfer(id, "complete");
+    await manager.reconcile();
+    expect(manager.getNoticeSnapshot()).toMatchObject([{ name: "first.txt", status: "completed" }]);
   });
 });

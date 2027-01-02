@@ -12,7 +12,7 @@ type ReceivedProgress = Pick<TransferJob, "transferredBytes" | "bytesPerSecond" 
 export type ManagedTransferJob = TransferJob & { stage?: TransferStage };
 
 // TransferNotice は、転送が完了したか失敗したことの知らせである。batchId は、一緒に始めた転送のまとまり。operation は、
-// 2つの接続先のあいだの転送（direction が remote）がコピーか移動か。
+// sshcエンジンが行う転送（direction が remote）が、コピー、移動、ローカルとの転送（get・put）、削除のどれか。
 export type TransferNotice = {
   id: string;
   jobId: string;
@@ -44,8 +44,9 @@ export class TransferLedger {
   // or removed. A listing that was requested before such an answer is older
   // than it, even if it arrives later.
   private mutationGeneration = 0;
-  // awaitingResult は、この画面が送り終えた転送のうち、まだ完了か失敗と分かっていないものの id である
-  // （notifyWhenFinished）。送り終えた直後に読んだ一覧が古いと（adoptListing が捨てる）、まだ転送中のことがある。
+  // awaitingResult は、この画面が送り終えた転送と、この画面がsshcエンジンに頼んだ転送のうち、まだ完了か失敗と分かっていない
+  // ものの id である（notifyWhenFinished）。送り終えた直後に読んだ一覧が古いと（adoptListing が捨てる）、まだ転送中のことがある。
+  // ここに無い転送（ほかの画面が始めたもの、開き直す前に終わったもの）の結果は、知らせない。
   private readonly awaitingResult = new Set<string>();
   // stages は、一覧を読み直しても消さないので、sshcエンジンの写しとは別に持ち、写しを替えるたびに付け直す。
   private readonly stages = new Map<string, TransferStage>();
@@ -181,8 +182,8 @@ export class TransferLedger {
     for (const listener of this.listeners) listener();
   }
 
-  // notifyWhenFinished は、この画面が送り終えた転送の結果を知らせる。今の写しがまだ完了か失敗と言っていなければ、
-  // そう分かったとき（次に一覧や答えを受け取ったとき）に知らせる。
+  // notifyWhenFinished は、この画面が送り終えたか、sshcエンジンに頼んだ転送の結果を知らせる。今の写しがまだ完了か失敗と
+  // 言っていなければ、そう分かったとき（次に一覧や答えを受け取ったとき）に知らせる。
   notifyWhenFinished(id: string): void {
     this.awaitingResult.add(id);
     this.notifyAwaitedResults();
@@ -203,8 +204,11 @@ export class TransferLedger {
   // attempt are ignored so that a reconcile cannot announce it twice.
   // 新しい知らせは、同じ転送の前の知らせ（前の回の失敗など）に替わる。知らせは転送ごとに1つなので、転送の数より
   // 増えない。画面は、出した完了と閉じた失敗を dismissNotices で外す。
+  //
+  // 削除の完了は知らせない。ペインの一覧から行が消えるので分かる。
   notify(job: ManagedTransferJob): void {
     if (job.status !== "completed" && job.status !== "failed") return;
+    if (job.status === "completed" && job.operation === "delete") return;
     const notice: TransferNotice = {
       id: transferNoticeId(job), jobId: job.id, batchId: job.batchId, status: job.status,
       name: job.name, direction: job.direction, operation: job.operation, problem: job.problem,

@@ -17,6 +17,21 @@ describe("the wording of transfer notices", () => {
       .toBe("2 transfers completed");
   });
 
+  it("ローカルとの転送は、転送の一覧の行と同じく、アップロードかダウンロードと言う", () => {
+    const put = notice("site.zip", { direction: "remote", operation: "put" });
+    expect(completedText(t, [put])).toBe("Upload completed: site.zip");
+    expect(completedText(t, [put, notice("alpha.txt")])).toBe("2 uploads completed");
+    expect(completedText(t, [notice("backup.tar", { direction: "remote", operation: "get" })])).toBe("Download completed: backup.tar");
+  });
+
+  it("削除の失敗は、1件なら名前を、2件以上なら件数を、削除と言って知らせる", () => {
+    const deletion = { status: "failed", direction: "remote", operation: "delete", problem: "sftp_permission_denied" } as const;
+    expect(failedText(t, [notice("old.log", deletion)])).toMatch(/^Delete failed: old\.log\. Permission denied\./);
+    expect(failedText(t, [notice("old.log", deletion), notice("notes.txt", deletion)])).toMatch(/^2 deletions failed\. Permission denied\./);
+    expect(failedText(t, [notice("old.log", deletion), notice("alpha.txt", { status: "failed", problem: "sftp_permission_denied" })]))
+      .toMatch(/^2 transfers failed\. Permission denied\./);
+  });
+
   it("理由の違う失敗は件数だけを言い、理由は転送の一覧で読む", () => {
     const failures = [
       notice("alpha.txt", { status: "failed", problem: "sftp_permission_denied" }),
