@@ -96,5 +96,9 @@ func includePosition(file *config.File) (int, error) {
 	if found && regionEnd < firstBlockHeader(file) {
 		position = max(position, regionEnd+1)
 	}
+	// 前からある Include とブロックのあいだに空行があれば、空行を越えて、Include の並びの続きに置く。
+	for position > 0 && file.Lines[position-1].Kind == config.LineBlank {
+		position--
+	}
 	return position, nil
 }

@@ -46,7 +46,12 @@ func TestIncludeに追加すると最初のブロックより上にIncludeの行
 		{
 			name:  "コメントの付いたHostならコメントの上",
 			entry: "# personal\n\n# the lab bastion\n# ask before changing\nHost r100\n",
-			want:  "# personal\n\nInclude drafts/30-lab.conf\n# the lab bastion\n# ask before changing\nHost r100\n",
+			want:  "# personal\nInclude drafts/30-lab.conf\n\n# the lab bastion\n# ask before changing\nHost r100\n",
+		},
+		{
+			name:  "前からあるIncludeとHostのあいだに空行があればIncludeの並びの続き",
+			entry: "Include conf.d/*.conf\n\nHost r100\n",
+			want:  "Include conf.d/*.conf\nInclude drafts/30-lab.conf\n\nHost r100\n",
 		},
 		{
 			name:  "生成領域のすぐ下にHostがあれば生成領域とHostの間",
