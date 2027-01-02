@@ -90,14 +90,14 @@ func inspectWebUpdateInstallation(ctx context.Context, dependencies updateDepend
 		if errors.Is(err, os.ErrPermission) {
 			return inspectedWebInstallation{}, selfupdate.ErrPermission
 		}
-		return inspectedWebInstallation{}, selfupdate.Failure("update_unmanaged")
+		return inspectedWebInstallation{}, unmanagedInstallation(ctx, executable, dependencies)
 	}
 	if err := requireWebUpdateManager(found); err != nil {
 		return inspectedWebInstallation{}, err
 	}
 	managed, err := dependencies.serviceExecutable(ctx, found)
 	if err != nil {
-		return inspectedWebInstallation{}, selfupdate.Failure("update_unmanaged")
+		return inspectedWebInstallation{}, unmanagedInstallation(ctx, found.executable, dependencies)
 	}
 	if err := probeUpdateDirectory(filepath.Dir(found.executable)); err != nil {
 		return inspectedWebInstallation{}, selfupdate.ErrPermission
@@ -113,6 +113,15 @@ func inspectWebUpdateInstallation(ctx context.Context, dependencies updateDepend
 	return inspectedWebInstallation{found: found, evidence: selfupdate.Installation{
 		Manager: manager, Executable: managed, Identity: found.brew + ":" + digest,
 	}}, nil
+}
+
+// unmanagedInstallation は、管理元と照合できない executable を、画面から更新できない理由を返す。ターミナルの brew upgrade の
+// あとは、更新は済んでいて、sshc エンジンを再起動するだけでよいので、管理されていない導入と分ける。
+func unmanagedInstallation(ctx context.Context, executable string, dependencies updateDependencies) selfupdate.Failure {
+	if dependencies.replacedByHomebrew(ctx, executable) {
+		return "update_homebrew_restart_required"
+	}
+	return "update_unmanaged"
 }
 
 func requireWebUpdateManager(found installation) error {

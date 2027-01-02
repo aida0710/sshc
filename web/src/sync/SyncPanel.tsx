@@ -16,7 +16,8 @@ import { receivingStoppedByRemote, useSyncStatus } from "./useSyncStatus";
 import { SyncExclusionsPanel } from "./SyncExclusionsPanel";
 import { useSyncSetupForm } from "./useSyncSetupForm";
 import { useSyncSetupImport } from "./useSyncSetupImport";
-import { useSyncRemoteState } from "./useSyncRemoteState";
+import { lastRead, useSyncRemoteState } from "./useSyncRemoteState";
+import { holdsUnsentRestore } from "./restoredSnapshot";
 import { useSyncOperation, type SyncFailurePlace, type SyncRunOptions } from "./useSyncOperation";
 import { useSyncPullPreview } from "./useSyncPullPreview";
 import { SyncForcePushDialog } from "./SyncForcePushDialog";
@@ -491,6 +492,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
           busy={busy}
           pushDraft={pushDraft}
           pushDraftFailure={failureSharedWithAuto === null ? pushDraftFailure : null}
+          restoredUnsent={holdsUnsentRestore({ lastOperation: status.lastOperation, bucket: lastRead(bucketState), history: lastRead(historyState) })}
           pushMessage={pushMessage}
           failure={failureAt("transfer")}
           onMessageChange={editPushMessage}

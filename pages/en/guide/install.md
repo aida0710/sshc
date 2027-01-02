@@ -214,6 +214,8 @@ About sshc lists the progress; on other pages, a dialog shows it.
 
 If installation succeeds but restarting fails, follow the restart guidance and reload the page without reinstalling.
 
+Running `brew upgrade` in a terminal updates sshc, but the engine keeps running the previous version until it restarts. Run `sshc restart`. On Linux, the same guidance appears under the version in the sidebar and in About sshc.
+
 ### Update from the CLI
 
 On Windows, the installer stops and restarts the engine as described above. The following applies to macOS and Linux.

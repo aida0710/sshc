@@ -194,15 +194,10 @@ func managedInstallationExecutable(ctx context.Context, found installation, comm
 // Cellar内のversion付きパスをunitへ保存するとupgrade後に古いkegへ固定されるため、
 // serviceとupdateの両方がこの照合済みパスを使う。
 func homebrewManagedExecutable(ctx context.Context, found installation, commands installationCommands) (string, error) {
-	prefixOutput, err := commands.Output(ctx, found.brew, "--prefix", "--installed", homebrewFormula)
+	managedPath, err := homebrewFormulaExecutable(ctx, found.brew, commands)
 	if err != nil {
-		return "", fmt.Errorf("Homebrew does not report %s as installed: %w", homebrewFormula, err)
+		return "", err
 	}
-	prefix := strings.TrimSpace(string(prefixOutput))
-	if prefix == "" || !filepath.IsAbs(prefix) || strings.ContainsAny(prefix, "\r\n") {
-		return "", errors.New("Homebrew returned an invalid formula prefix")
-	}
-	managedPath := filepath.Join(prefix, "bin", "sshc")
 	managed, err := os.Stat(managedPath)
 	if err != nil {
 		return "", fmt.Errorf("inspect Homebrew's sshc: %w", err)
@@ -215,4 +210,18 @@ func homebrewManagedExecutable(ctx context.Context, found installation, commands
 		return "", fmt.Errorf("Homebrew manages %s, not the running executable %s", managedPath, found.executable)
 	}
 	return managedPath, nil
+}
+
+// homebrewFormulaExecutable は、brew が今入れている formula の実行ファイルの安定パスを返す。ファイルがあるかは
+// 確かめない。
+func homebrewFormulaExecutable(ctx context.Context, brew string, commands installationCommands) (string, error) {
+	prefixOutput, err := commands.Output(ctx, brew, "--prefix", "--installed", homebrewFormula)
+	if err != nil {
+		return "", fmt.Errorf("Homebrew does not report %s as installed: %w", homebrewFormula, err)
+	}
+	prefix := strings.TrimSpace(string(prefixOutput))
+	if prefix == "" || !filepath.IsAbs(prefix) || strings.ContainsAny(prefix, "\r\n") {
+		return "", errors.New("Homebrew returned an invalid formula prefix")
+	}
+	return filepath.Join(prefix, "bin", "sshc"), nil
 }

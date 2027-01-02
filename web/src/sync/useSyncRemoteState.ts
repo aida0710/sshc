@@ -5,17 +5,25 @@ import type { Translate } from "../i18n/context";
 import { useRequestGeneration } from "../ui/useRequestGeneration";
 import { describeSyncRefusal } from "./describeSyncRefusal";
 
-export type BucketStatusState =
+// RemoteRead は、保存先から読むものの状態。loading の last は、読み直す前に読めていた値で、無ければ null。
+type RemoteRead<Value> =
   | { phase: "idle" }
-  | { phase: "loading" }
+  | { phase: "loading"; last: Value | null }
   | { phase: "error"; message: string }
-  | { phase: "ready"; value: SyncBucketStatus };
+  | { phase: "ready"; value: Value };
 
-export type HistoryState =
-  | { phase: "idle" }
-  | { phase: "loading" }
-  | { phase: "error"; message: string }
-  | { phase: "ready"; value: SyncHistory };
+export type BucketStatusState = RemoteRead<SyncBucketStatus>;
+export type HistoryState = RemoteRead<SyncHistory>;
+
+// lastRead は、最後に読めた値。定期の読み直しのあいだも返すので、この値から決める表示は点滅しない。
+export function lastRead<Value>(state: RemoteRead<Value>): Value | null {
+  if (state.phase === "ready") return state.value;
+  return state.phase === "loading" ? state.last : null;
+}
+
+function readingAgain<Value>(state: RemoteRead<Value>): RemoteRead<Value> {
+  return { phase: "loading", last: lastRead(state) };
+}
 
 // PushDraftFailure は、次に送る変更を読めなかった理由。読めるまで送信できないので、送信のボタンの下に出す。
 export type PushDraftFailure = { message: string; code: string };
@@ -53,7 +61,7 @@ export function useSyncRemoteState(api: Pick<SyncApi, "syncPushDraft" | "syncBuc
   const bucketGeneration = useRequestGeneration();
   const refreshBucket = useCallback(async () => {
     const isCurrent = bucketGeneration.begin();
-    setBucketState({ phase: "loading" });
+    setBucketState(readingAgain);
     try {
       const value = await api.syncBucketStatus();
       if (isCurrent()) setBucketState({ phase: "ready", value });
@@ -63,7 +71,7 @@ export function useSyncRemoteState(api: Pick<SyncApi, "syncPushDraft" | "syncBuc
   }, [api, bucketGeneration, t]);
 
   const refreshHistory = useCallback(async () => {
-    setHistoryState({ phase: "loading" });
+    setHistoryState(readingAgain);
     try {
       const value = await api.syncHistory();
       setHistoryState({ phase: "ready", value });

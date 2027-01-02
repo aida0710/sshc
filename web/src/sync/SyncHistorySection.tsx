@@ -167,7 +167,7 @@ export function SyncHistorySection({
                       t={t}
                     />
                   )}
-                  <p className={hintText}>{t("sync.historyRestoreHint")}</p>
+                  <p className={hintText}>{t(direction === "both" ? "sync.historyRestoreHint.both" : "sync.historyRestoreHint")}</p>
                   <Button
                     kind="primary"
                     busy={pending.running === "restore"}

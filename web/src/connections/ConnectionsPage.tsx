@@ -27,6 +27,7 @@ import { NoticeList } from "./NoticeList";
 import { configurationNoticesOf } from "./noticeKinds";
 import { saveProblemMessage } from "../ui/saveProblemMessage";
 import { groupDefaultValue } from "./groupDefaults";
+import { inheritedForwards } from "./inheritedForwards";
 import { OrphanPanel } from "./OrphanPanel";
 import { useTranslate } from "../i18n/context";
 import type { InspectorContent } from "../ui/Inspector";
@@ -791,6 +792,7 @@ export function ConnectionsPage({
               vpnProfiles={overview.metadata.vpnProfiles ?? []}
               savedAliases={savedAliases}
               groupJump={groupDefaultValue(overview.groups, detail.form.entry.group ?? "", "ProxyJump")}
+              inheritedForwards={inheritedForwards(detail, overview)}
               disabled={refreshState !== "idle"}
             />
           </>

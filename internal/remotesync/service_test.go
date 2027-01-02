@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -347,6 +348,9 @@ type installation struct {
 	config      remotesync.Config
 	credentials objectstore.Credentials
 	client      *objectstore.Client
+
+	// clock は、スナップショットに書く作成日時（string）である。テストが進めるまで変わらない。
+	clock *atomic.Value
 }
 
 func defaultIntegrationHooks() remotesync.IntegrationHooks {
@@ -426,9 +430,11 @@ func newInstallationOn(t *testing.T, bucket *fakeBucket, files map[string]string
 	}
 	manager := storage.NewManager(workspace, time.Now, rand.Reader)
 
+	clock := &atomic.Value{}
+	clock.Store("2026-08-05T00:00:00Z")
 	counter := 0
 	service, err := remotesync.NewIntegratedService(workspace, manager,
-		func() string { return "2026-08-05T00:00:00Z" },
+		func() string { return clock.Load().(string) },
 		func() (string, error) { counter++; return "origin-" + string(rune('A'+counter)), nil },
 		defaultIntegrationHooks())
 	if err != nil {
@@ -448,7 +454,7 @@ func newInstallationOn(t *testing.T, bucket *fakeBucket, files map[string]string
 	}
 	return installation{
 		service: service, workspace: workspace, manager: manager, home: home,
-		config: config, credentials: credentials, client: client,
+		config: config, credentials: credentials, client: client, clock: clock,
 	}
 }
 
