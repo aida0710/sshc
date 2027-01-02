@@ -737,6 +737,21 @@ describe("ConnectionBasicForm", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
+  it("マスターパスワードの欄でEnterを押すとVaultのロックを解除し、保存していない変更は残す", async () => {
+    const user = userEvent.setup();
+    const harness = renderForm({
+      passwordVault: vi.fn().mockResolvedValue(vaultStatus({ unlocked: false })),
+    });
+    await user.clear(screen.getByLabelText("Host name or IP address"));
+    await user.type(screen.getByLabelText("Host name or IP address"), "draft.example");
+
+    await user.type(await screen.findByLabelText("Master password"), "the master password{Enter}");
+
+    await waitFor(() => expect(harness.unlockVault).toHaveBeenCalledWith("the master password"));
+    await waitFor(() => expect(screen.queryByLabelText("Master password")).toBeNull());
+    expect(screen.getByLabelText("Host name or IP address")).toHaveValue("draft.example");
+  });
+
   it("hides the notice of a refused unlock on request", async () => {
     const user = userEvent.setup();
     renderForm({
