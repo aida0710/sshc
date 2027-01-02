@@ -4,7 +4,7 @@ import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { sizedControl } from "../ui/form";
 import { InputDialog } from "../ui/InputDialog";
-import { changedNameProblemMessage } from "../ui/nameProblemMessage";
+import { uniqueNameProblemMessage } from "../ui/nameProblemMessage";
 import { newIdentifier } from "../ui/randomIdentifier";
 import { defaultPresetId, withPresetChoice, type LibraryPreset, type PresetLibrary } from "./presetLibrary";
 import { usePresetInterfaceEdit, useSettingsDraft } from "./settingsDraftContext";
@@ -106,7 +106,10 @@ export function LibraryPresetChooser<Preset extends LibraryPreset>({ library, bu
           submitLabel={naming === "copy" ? t("presetLibrary.duplicate") : t("presetLibrary.rename")}
           busyLabel={null}
           cancelLabel={t("presetLibrary.cancel")}
-          validate={(value) => changedNameProblemMessage(t, library.choice, { name: value, savedName: naming === "rename" ? chosen?.name : undefined })}
+          validate={(value) => {
+            const renamed = naming === "rename" ? chosen : undefined;
+            return uniqueNameProblemMessage(t, library.choice, { name: value, savedName: renamed?.name, takenNames: library.takenNames(renamed?.id) });
+          }}
           onSubmit={name}
           onCancel={() => setNaming(null)}
         />

@@ -18,6 +18,7 @@ afterEach(() => vi.restoreAllMocks());
 // makeLibrary は、画面のコードが読み込まれたときと同じように、一覧を作る。
 const makeLibrary = () => createPresetLibrary<KeyBarPreset>({
   endpoint: "/api/v1/metadata/keybar", choice: "keyBarPreset", read: (document) => document.keyBarPresets,
+  defaultNameKey: "keyBar.defaultPreset", maxNameLength: 80,
 });
 
 it("reads a library made after the first read at once, without waiting for the next poll", async () => {

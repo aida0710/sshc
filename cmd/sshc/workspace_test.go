@@ -58,6 +58,25 @@ func TestWorkspacesThatShareANameAreNotChangedByThatName(t *testing.T) {
 	}
 }
 
+func TestANameAnotherWorkspaceHasIsReportedAsTheReason(t *testing.T) {
+	refusal := api.Problem{Code: "terminal_workspace_exists"}
+	engine := terminalsInTwoWorkspaces()
+	engine.answers = map[string]any{
+		"POST " + terminalWorkspacesPath:              refusal,
+		"PATCH " + terminalWorkspacesPath + "/a1b2c3": refusal,
+	}
+	for _, command := range []string{"workspace create メイン", "workspace rename 開発 メイン"} {
+		run := engine.run(t, strings.Fields(command)...)
+		if run.code == 0 || !strings.Contains(run.stderr, "already has that name") {
+			t.Errorf("%s: code = %d, stderr = %q", command, run.code, run.stderr)
+		}
+		asJSON := engine.run(t, strings.Fields(command+" --json")...)
+		if !strings.Contains(asJSON.stdout, `"kind":"terminal_workspace_exists"`) {
+			t.Errorf("%s --json: stdout = %q", command, asJSON.stdout)
+		}
+	}
+}
+
 func TestDeletingAWorkspaceWithoutATerminalToConfirmChangesNothing(t *testing.T) {
 	run := terminalsInTwoWorkspaces().run(t, "workspace", "delete", "開発")
 	if run.code == 0 || len(run.changes) != 0 || !strings.Contains(run.stderr, "--yes") {

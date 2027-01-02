@@ -36,6 +36,7 @@ var (
 	ErrNotFound           = errors.New("terminal workspace not found")
 	ErrLimit              = errors.New("terminal workspace limit reached")
 	ErrInvalidName        = errors.New("terminal workspace name is invalid")
+	ErrNameExists         = errors.New("a terminal workspace with that name already exists")
 	ErrBuiltIn            = errors.New("a built-in terminal workspace cannot be deleted")
 	ErrUnsupportedVersion = errors.New("terminal workspaces were written by a newer version of sshc")
 	ErrInvalidDocument    = errors.New("terminal workspaces document is invalid")

@@ -3781,6 +3781,11 @@ export const en = {
     "The name has invisible characters that change its display order (bidirectional control characters). Enter the name again.",
   "nameProblem.tooLong": "A name is up to {count} characters.",
   "nameProblem.tooLongInBytes": "The name is too long. A name is up to {count} characters, or {japaneseCount} in Japanese.",
+  "nameProblem.presetTaken": "A preset with this name already exists. Enter a different name.",
+  "nameProblem.shortcutPresetTaken": "Key bindings with this name already exist. Enter a different name.",
+  "nameProblem.keyBarPresetTaken": "A key order with this name already exists. Enter a different name.",
+  "nameProblem.paletteTaken": "A colour scheme with this name already exists. Enter a different name.",
+  "nameProblem.workspaceTaken": "A workspace with this name already exists. Enter a different name.",
   "nameProblem.reserved":
     "OpenSSH or sshc uses the name {name}, so a group cannot have it. Enter a different name.",
   "nameProblem.reservedConnection":

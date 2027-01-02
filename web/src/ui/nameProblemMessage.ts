@@ -1,6 +1,7 @@
 import type { Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { maxAliasLength, maxGroupSegmentBytes, maxKeyFileNameBytes, maxSnippetNameBytes, maxWorkspaceNameCharacters } from "../rules/generated";
+import { isNameTaken } from "../rules/duplicateNames";
 import { maxKeyBarPresetNameLength } from "../rules/keyBar.generated";
 import {
   aliasProblem,
@@ -61,6 +62,18 @@ const reservedKeys: Partial<Record<NameKind, MessageKey>> = {
   keyFile: "nameProblem.reservedKeyFile",
 };
 
+// takenKeys は、ほかと同じ名前を新しく付けられない種類と、そのときの文である。
+const takenKeys = {
+  workspace: "nameProblem.workspaceTaken",
+  preset: "nameProblem.presetTaken",
+  // 画面は、ショートカットとキーバーのプリセットを「割り当て」「並び」と呼び、「プリセット」は設定のプリセットだけを指す。
+  shortcutPreset: "nameProblem.shortcutPresetTaken",
+  keyBarPreset: "nameProblem.keyBarPresetTaken",
+  palette: "nameProblem.paletteTaken",
+} as const satisfies Partial<Record<NameKind, MessageKey>>;
+
+type UniqueNameKind = keyof typeof takenKeys;
+
 // nameProblemMessage は、名前を使用できない理由を、画面に出す文で返す（使用できれば ""）。
 export function nameProblemMessage(t: Translate, kind: NameKind, name: string): string {
   const { problemOf, requiredKey, tooLong } = nameRules[kind];
@@ -77,9 +90,22 @@ export function nameProblemMessage(t: Translate, kind: NameKind, name: string): 
 
 // changedNameProblemMessage は、保存済みの項目の名前を編集する欄の文を返す。保存済みの名前 savedName のままなら、新しくは
 // 付けられない名前でも誤りとしない。誤りにすると、名前を変えない編集まで保存できなくなる。savedName は、新しい項目なら
-// undefined。
-export function changedNameProblemMessage(t: Translate, kind: NameKind, { name, savedName }: { name: string; savedName: string | undefined }): string {
+// undefined。ほかと同じ名前を付けられない種類には、uniqueNameProblemMessage を使う。
+export function changedNameProblemMessage(t: Translate, kind: Exclude<NameKind, UniqueNameKind>, { name, savedName }: { name: string; savedName: string | undefined }): string {
   return name === savedName ? "" : nameProblemMessage(t, kind, name);
+}
+
+// uniqueNameProblemMessage は、changedNameProblemMessage と同じ決まりに加えて、ほかの項目の名前 takenNames のどれかと同じ
+// 名前を断る文を返す。同じ名前を断る前に保存した名前も、保存済みの名前のままなら誤りとしない。
+export function uniqueNameProblemMessage(t: Translate, kind: UniqueNameKind, { name, savedName, takenNames }: {
+  name: string;
+  savedName: string | undefined;
+  takenNames: readonly string[];
+}): string {
+  if (name === savedName) return "";
+  const problem = nameProblemMessage(t, kind, name);
+  if (problem !== "") return problem;
+  return isNameTaken(name, takenNames) ? t(takenKeys[kind]) : "";
 }
 
 // typedNameProblemMessage は、入力しているあいだ欄の下に出す文を返す。まだ入力していない欄は誤りとしない。

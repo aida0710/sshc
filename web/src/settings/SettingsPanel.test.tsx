@@ -1020,6 +1020,43 @@ describe("SettingsPanel", () => {
   });
 
   it.each([
+    { taken: "ほかのプリセットの名前（大文字と小文字だけが違う）", entered: "Phone" },
+    { taken: "標準のプリセットの、画面に出ている名前", entered: "Standard" },
+    { taken: "標準のプリセットの、ほかの言語の画面の名前", entered: "標準" },
+  ])("$takenでは、プリセットを作成せず、理由を欄の下に出す", async ({ entered }) => {
+    const user = userEvent.setup();
+    withSettings({ presets: [{ id: "default" }, { id: "phone", name: "phone" }] });
+    render(<SettingsPanel api={buildApi()} page="Terminal" />);
+    await user.click(screen.getByRole("button", { name: "Actions for Standard" }));
+    await user.click(screen.getByRole("menuitem", { name: "New preset" }));
+    const name = screen.getByLabelText("Preset name");
+
+    fireEvent.change(name, { target: { value: entered } });
+    await user.click(screen.getByRole("button", { name: "New preset" }));
+
+    expect(name).toHaveAccessibleDescription(/A preset with this name already exists/);
+    expect(server.requests).toEqual([]);
+  });
+
+  it("前から標準と重複しているプリセットの名前は、変えると新しい名前を検査し、変えずに確定すると閉じる", async () => {
+    const user = userEvent.setup();
+    withSettings({ presets: [{ id: "default" }, { id: "mine", name: "Standard" }, { id: "phone", name: "Phone" }], presetInUse: "mine" });
+    render(<SettingsPanel api={buildApi()} page="Terminal" />);
+    await user.click(screen.getByRole("button", { name: "Actions for Standard" }));
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const name = screen.getByLabelText("Preset name");
+
+    fireEvent.change(name, { target: { value: "phone" } });
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    expect(name).toHaveAccessibleDescription(/A preset with this name already exists/);
+
+    fireEvent.change(name, { target: { value: "Standard" } });
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(server.requests).toEqual([]);
+  });
+
+  it.each([
     { reason: "空の", typed: "", message: /Enter a name\./ },
     { reason: "双方向制御文字のある", typed: "ops\u202edunlin", message: /bidirectional control characters/ },
   ])("$reasonマシンの名前には変更せず、理由を欄の下に出す", async ({ typed, message }) => {

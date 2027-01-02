@@ -3768,6 +3768,11 @@ export const ja = {
     "表示の順序を変える不可視文字（双方向制御文字）が含まれています。名前を入力し直してください。",
   "nameProblem.tooLong": "名前は{count}文字までです。",
   "nameProblem.tooLongInBytes": "名前が長すぎます。英数字は{count}文字、日本語は{japaneseCount}文字までです。",
+  "nameProblem.presetTaken": "同じ名前のプリセットがあります。別の名前にしてください。",
+  "nameProblem.shortcutPresetTaken": "同じ名前の割り当てがあります。別の名前にしてください。",
+  "nameProblem.keyBarPresetTaken": "同じ名前の並びがあります。別の名前にしてください。",
+  "nameProblem.paletteTaken": "同じ名前の配色があります。別の名前にしてください。",
+  "nameProblem.workspaceTaken": "同じ名前のワークスペースがあります。別の名前にしてください。",
   "nameProblem.reserved":
     "{name}はOpenSSHかsshcが使用する名前のため、グループの名前に使用できません。別の名前にしてください。",
   "nameProblem.reservedConnection":

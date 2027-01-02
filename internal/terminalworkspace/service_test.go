@@ -2,6 +2,7 @@ package terminalworkspace
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -170,8 +171,8 @@ func TestDeletingAWorkspaceMovesItsSessionsToTheDefaultOne(t *testing.T) {
 
 func TestNoMoreThanTheLimitCanBeCreated(t *testing.T) {
 	service, _ := newService(t)
-	for range MaxWorkspaces - 2 {
-		if _, err := service.Create("w", false); err != nil {
+	for number := range MaxWorkspaces - 2 {
+		if _, err := service.Create(fmt.Sprintf("w%d", number), false); err != nil {
 			t.Fatal(err)
 		}
 	}

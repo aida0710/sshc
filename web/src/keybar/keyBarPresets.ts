@@ -1,4 +1,5 @@
 import type { components } from "../api/schema";
+import { maxKeyBarPresetNameLength } from "../rules/keyBar.generated";
 import { createPresetLibrary } from "../settings/presetLibrary";
 import type { SettingsDocument } from "../settings/settingsStore";
 import { newIdentifier } from "../ui/randomIdentifier";
@@ -16,6 +17,8 @@ export const keyBarPresetLibrary = createPresetLibrary<KeyBarPreset>({
   endpoint: "/metadata/keybar",
   read: (metadata) => metadata.keyBarPresets,
   choice: "keyBarPreset",
+  defaultNameKey: "keyBar.defaultPreset",
+  maxNameLength: maxKeyBarPresetNameLength,
   builtIn: builtInKeyBarPresets,
 });
 

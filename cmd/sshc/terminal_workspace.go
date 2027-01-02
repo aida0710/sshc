@@ -9,14 +9,6 @@ import (
 	"sshc/internal/terminalworkspace"
 )
 
-// builtInWorkspaceDisplayNames は、名前の無い組み込みのワークスペースを画面が出す名前である
-// （web/src/i18n/messages の en.ts と ja.ts の workspace.defaultName と workspace.agentsName）。
-// ユーザーは画面に見える名前で --workspace を書くので、画面の言語によらずどちらの名前でも選べるようにする。
-var builtInWorkspaceDisplayNames = map[string][]string{
-	terminalworkspace.DefaultID: {"Main", "メイン"},
-	terminalworkspace.AgentsID:  {"Agents", "エージェント"},
-}
-
 // resolveTerminalWorkspace は、--workspace の値をワークスペースの ID にする。空なら、
 // コマンドで開いたセッションを画面に混ぜないよう、非表示の agents にする。ID と名前の
 // どちらでも選べる。
@@ -40,7 +32,7 @@ func terminalWorkspaces(ctx context.Context, engine *engineAPI) (api.TerminalWor
 
 // terminalWorkspaceDisplayName は、ワークスペースの名前を返す。名前の無い組み込みのものは、英語の画面が出す名前にする。
 func terminalWorkspaceDisplayName(workspace api.TerminalWorkspace) string {
-	if names := builtInWorkspaceDisplayNames[workspace.Id]; workspace.Name == "" && len(names) > 0 {
+	if names := terminalworkspace.BuiltInDisplayNames(workspace.Id); workspace.Name == "" && len(names) > 0 {
 		return names[0]
 	}
 	return workspace.Name
@@ -49,15 +41,17 @@ func terminalWorkspaceDisplayName(workspace api.TerminalWorkspace) string {
 // findTerminalWorkspace は、ID が同じワークスペース、ユーザーが付けた名前が同じもの、名前の無い組み込みの
 // ワークスペースのうち画面の名前が同じもの、の順に探す。ユーザーが「Main」のような名前を付けたワークスペースは、
 // 画面の言語で変わる組み込みの名前より先に選ぶ。名前を付け直した組み込みのものは、画面にもその名前が
-// 出るので、付けた名前だけで選ぶ。
+// 出るので、付けた名前だけで選ぶ。ユーザーは画面に見える名前で --workspace を書くので、組み込みの名前は、画面の
+// 言語によらずどちらでも選べる。
 //
-// 同じ名前のワークスペースは幾つでも作れる。名前が重なっていれば、違うものを消したり移したりしないよう断る。
+// sshcエンジンは、ほかのワークスペースと同じ名前を新しく付けることを断る。断るようになる前に付けた同じ名前は
+// 残っているので、名前が重なっていれば、違うものを消したり移したりしないよう断る。
 func findTerminalWorkspace(workspaces []api.TerminalWorkspace, requested string) (api.TerminalWorkspace, error) {
 	for _, matches := range []func(api.TerminalWorkspace) bool{
 		func(workspace api.TerminalWorkspace) bool { return workspace.Id == requested },
 		func(workspace api.TerminalWorkspace) bool { return workspace.Name != "" && workspace.Name == requested },
 		func(workspace api.TerminalWorkspace) bool {
-			return workspace.Name == "" && slices.Contains(builtInWorkspaceDisplayNames[workspace.Id], requested)
+			return workspace.Name == "" && slices.Contains(terminalworkspace.BuiltInDisplayNames(workspace.Id), requested)
 		},
 	} {
 		var found []api.TerminalWorkspace
