@@ -68,6 +68,26 @@ test("cancelling the question writes nothing and keeps the draft", async ({ page
   expect(await installation.read("connections/lab/mirage.conf")).toContain("ProxyJump bastion");
 });
 
+test("同じ名前の接続先のあるファイルをIncludeに追加すると、行き先が変わる接続先のパスワードを使い続けるかを尋ねる", async ({ page, installation }) => {
+  await installation.write("drafts/30-lab.conf", "Host bastion\n\tHostName 198.51.100.99\n");
+  await seedLab(page, installation);
+  const entryBefore = await installation.read("config");
+  await openSection(page, "Config");
+  await page.getByRole("button", { name: "drafts/30-lab.conf", exact: true }).click();
+  await page.getByRole("button", { name: "Actions for drafts/30-lab.conf" }).click();
+  await page.getByRole("menuitem", { name: "Add to Include" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  const question = page.getByRole("dialog", { name: /Destinations changed by this save/ });
+  await expect(question.getByRole("listitem")).toHaveCount(1);
+  await expect(question.getByRole("listitem")).toContainText("mirage");
+  await expect(question.getByRole("listitem")).toContainText("ops@198.51.100.99:2222 › ops@192.0.2.21:22");
+  expect(await installation.read("config")).toBe(entryBefore);
+  expect(await clickAndAwait(page, "Save and keep using them", { path: "/api/v1/config/save" })).toBe(200);
+  await expect(question).toBeHidden();
+  expect(await installation.read("config")).toContain("Include drafts/30-lab.conf");
+});
+
 test("踏み台に書いてある名前の接続先を作ると、そこを通る接続先のパスワードを使い続けるかを尋ねる", async ({ page, installation }) => {
   await seedLab(page, installation, "pelican");
   await page.getByRole("button", { name: "Add connection", exact: true }).first().click();
