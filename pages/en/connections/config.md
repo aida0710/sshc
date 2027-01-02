@@ -22,18 +22,19 @@ The editor shows loaded files and their Include relationships. A changed file is
 
 ### Files and directories
 
-**Create file** in the heading creates a new configuration file inside `~/.ssh`. A path such as `conf.d/30-lab.conf` also creates the directories that do not exist yet. To have OpenSSH read it, reference it from an `Include` in `~/.ssh/config`.
+**Create file** in the heading creates a new configuration file inside `~/.ssh`. A path such as `conf.d/30-lab.conf` also creates the directories that do not exist yet. To have OpenSSH read it, reference it from an `Include` in `~/.ssh/config`. If the name ends in `.conf`, the file is listed even before it is included, and **Add to Include** is available for it.
 
 Files that no `Include` reads are listed under **Files not included** in the file list, and open for editing like any other configuration file. Only files whose names end in `.conf` are listed. When sshc cannot follow an `Include`, such as one with `%h` in its path, a file that OpenSSH does read can appear here too. Check your `Include` lines before you rename or delete it.
 
 The "…" menu in the heading of an open file offers:
 
+- **Add to Include**: shown for an open file that no `Include` reads. Check the change to `~/.ssh/config`, then press **Save** to add an `Include` line that reads this file. The line goes below the existing `Include` lines and above the first `Host` or `Match`. If this file has a connection with the same name as one written in `~/.ssh/config`, or a `Host *`, the values in this file take precedence.
 - **Rename file**: also rewrites the `Include` lines that name this file directly. Wildcard patterns are left alone, with a warning when the new path no longer matches them.
 - **Create directory**: creates a directory inside `~/.ssh`. Manage group folders from the group list in Connections.
 - **Delete file**: also removes this file from the `Include` lines that name it directly, and the sshc settings (tags, colour and so on) of the connections in the file. A backup is kept, so the file can be restored from History together with those settings. Right after the deletion, **Undo** in the notice also brings it back ([Undo a deletion](/en/connections/manage#undo-a-deletion)).
 - **Delete directory**: only an empty directory can be deleted.
 
-Renaming and deleting wait until unsaved edits are saved. Paths outside `~/.ssh` are refused.
+Adding to an `Include`, renaming and deleting wait until unsaved edits are saved. Paths outside `~/.ssh` are refused.
 
 ## Four connection tabs
 
