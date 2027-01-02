@@ -57,8 +57,18 @@ export function hostMetadataEditRequest(base: HostMetadata, next: HostMetadata |
   };
 }
 
+// groupsEditRequest は、グループの設定だけを変える保存要求を作る。overview は画面が読み込んだもので、サーバーは、その中の
+// グループの設定がいまのディスクと違えば metadata_changed で断る。change には、読み込んだグループの設定を渡す。
+export function groupsEditRequest(overview: Overview, change: (current: GroupMetadata[]) => GroupMetadata[]): EditRequest {
+  const groupsBase = overview.metadata.groups ?? [];
+  return { kind: "groups", groupsBase, groups: change(groupsBase) };
+}
 
-
+// groupCreationRequest は、names のグループを作成する保存要求を作る。サーバーは、グループのフォルダと、そのフォルダを
+// 読み込む Include 行も作る。フォルダがもうあれば、そのフォルダをグループにする。
+export function groupCreationRequest(overview: Overview, names: readonly string[]): EditRequest {
+  return groupsEditRequest(overview, (current) => [...current, ...names.map((name) => ({ name }))]);
+}
 
 function validateOverview(value: unknown): Overview {
   return validateOpenAPISchema<Overview>("Overview", value);

@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { holdDraftsForLock } from "../routing/draftsAcrossLock";
 import { vaultStatus } from "../testing/vaultStatus";
 import { ApiError } from "../api/client";
+import type { ConfigApi, GroupMetadata, Overview } from "../api/config";
+import { ToastProvider } from "../ui/ToastProvider";
 import type { InspectorContent } from "../ui/Inspector";
 import { KeysScreen } from "./KeysScreen";
 import type { KeyInventoryResponse, KeysApi, RelocateKeyResponse, RestoreTrashResponse } from "./api";
@@ -1829,6 +1831,86 @@ describe("organising keys into folders", () => {
     await user.click(screen.getByRole("checkbox", { name: "Choose keys/work/id_work" }));
     expect(within(screen.getByRole("combobox", { name: "Move into" })).getAllByRole("option").map((option) => option.textContent))
       .toEqual(["No group", "archive"]);
+  });
+
+  // overviewWith は、グループ groups を宣言した設定の読み取り結果である。
+  function overviewWith(groups: GroupMetadata[], notices: Overview["notices"] = []): Overview {
+    return { metadata: { groups }, hosts: [], files: [], groups: [], notices, diagnostics: [] } as unknown as Overview;
+  }
+
+  // KeysOfEngine は、App と同じく、画面が読み直した設定のグループを KeysScreen に渡し直す。
+  function KeysOfEngine({ api, config, declared }: { api: KeysApi; config: Pick<ConfigApi, "overview" | "save">; declared: string[] }) {
+    const [groups, setGroups] = useState(declared);
+    const adopt = useCallback((overview: Overview) => setGroups((overview.metadata.groups ?? []).map((group) => group.name)), []);
+    return <ToastProvider><KeysScreen api={api} config={config} groups={groups} onOverviewRead={adopt} /></ToastProvider>;
+  }
+
+  it("makes a folder a group without touching the other groups, and then offers it as a destination", async () => {
+    const user = userEvent.setup();
+    const archive: GroupMetadata = { name: "archive", colour: "#112233", order: 2 };
+    const config = {
+      overview: vi.fn()
+        .mockResolvedValueOnce(overviewWith([archive]))
+        .mockResolvedValue(overviewWith([archive, { name: "work" }])),
+      save: vi.fn().mockResolvedValue({}),
+    };
+    const api = buildApi({ inventory: vi.fn().mockResolvedValue(grouped()) });
+    render(<KeysOfEngine api={api} config={config} declared={["archive"]} />);
+
+    await user.click(await screen.findByRole("button", { name: "Make it a group" }));
+
+    expect(await screen.findByText("Made work a group.")).toBeInTheDocument();
+    expect(config.save).toHaveBeenCalledExactlyOnceWith({ kind: "groups", groupsBase: [archive], groups: [archive, { name: "work" }] });
+    expect(screen.queryByRole("button", { name: "Make it a group" })).not.toBeInTheDocument();
+    // Includeの行が増えるので、参照元の行番号を読み直す。
+    expect(api.inventory).toHaveBeenCalledTimes(2);
+    await user.click(screen.getByRole("checkbox", { name: "Choose id_loose" }));
+    expect(within(screen.getByRole("combobox", { name: "Move into" })).getAllByRole("option").map((option) => option.textContent))
+      .toEqual(["No group", "archive", "work"]);
+  });
+
+  it.each([
+    { parents: "makes the parents that are new groups too, so that no undeclared folder is left", notices: [], created: ["work", "work/ci"] },
+    {
+      parents: "leaves a parent that Connections already reports alone, so that its files are not read unasked",
+      notices: [{ code: "group_not_declared", path: "connections/work", detail: "work" }],
+      created: ["work/ci"],
+    },
+  ])("for a nested folder, $parents", async ({ notices, created }) => {
+    const user = userEvent.setup();
+    const inventory = buildInventory();
+    inventory.items[0]!.relativePath = "keys/work/ci/id_work";
+    const config = { overview: vi.fn().mockResolvedValue(overviewWith([], notices)), save: vi.fn().mockResolvedValue({}) };
+    render(<KeysOfEngine api={buildApi({ inventory: vi.fn().mockResolvedValue(inventory) })} config={config} declared={[]} />);
+
+    await user.click(await screen.findByRole("button", { name: "Make it a group" }));
+
+    await waitFor(() => expect(config.save).toHaveBeenCalledExactlyOnceWith({ kind: "groups", groupsBase: [], groups: created.map((name) => ({ name })) }));
+  });
+
+  it("writes nothing when the folder was made a group elsewhere, and lists it as one", async () => {
+    const user = userEvent.setup();
+    const config = { overview: vi.fn().mockResolvedValue(overviewWith([{ name: "work" }])), save: vi.fn() };
+    render(<KeysOfEngine api={buildApi({ inventory: vi.fn().mockResolvedValue(grouped()) })} config={config} declared={[]} />);
+
+    await user.click(await screen.findByRole("button", { name: "Make it a group" }));
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Make it a group" })).not.toBeInTheDocument());
+    expect(config.save).not.toHaveBeenCalled();
+  });
+
+  it("says why the engine refused to make a folder a group, and can be asked again", async () => {
+    const user = userEvent.setup();
+    const config = {
+      overview: vi.fn().mockResolvedValue(overviewWith([])),
+      save: vi.fn().mockRejectedValue(new ApiError("region_damaged", 409, { code: "region_damaged", message: "refused" })),
+    };
+    render(<KeysOfEngine api={buildApi({ inventory: vi.fn().mockResolvedValue(grouped()) })} config={config} declared={[]} />);
+
+    await user.click(await screen.findByRole("button", { name: "Make it a group" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/marker/);
+    expect(screen.getByRole("button", { name: "Make it a group" })).toBeEnabled();
   });
 
   it("moves a key out of a folder that is not a declared group from its form", async () => {

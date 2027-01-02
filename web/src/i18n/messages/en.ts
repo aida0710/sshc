@@ -4288,6 +4288,9 @@ export const en = {
   "keys.folderUngrouped": "No group",
   "keys.folderTrash": "Trash",
   "keys.folderOption": "{name} ({count})",
+  "keys.folderMadeGroup": "Made {name} a group.",
+  "keys.folderCannotBeGroup": "Cannot be a group",
+  "keys.folderNameProblem": "Check the folder name. {reason}",
   "keys.relocate": "Rename or move",
   "keys.relocateHeading": "Rename or move: {path}",
   "keys.relocateNote":

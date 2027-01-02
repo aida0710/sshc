@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { createPublicKey } from "node:crypto";
-import { copyFile } from "node:fs/promises";
+import { copyFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { clickAndAwait, expect, openSection, test, openApplication } from "./support/environment";
-import { createGroups } from "./support/groups";
+import { createGroups, groupList } from "./support/groups";
 import { openKeyCreation } from "./support/keys";
 
 // rsaNumbers は、ssh-rsaの公開鍵（base64）から、法と指数を取り出す。どの欄も、4バイトの長さと、その長さの中身が並ぶ。
@@ -393,6 +393,37 @@ test("moves several chosen keys into a folder at once", async ({ page, installat
     "Host bulk\n\tIdentityFile ~/.ssh/keys/archive/id_bulk_a\n",
   );
 });
+
+// work/ci は、親の work を宣言していない入れ子のフォルダである。
+for (const folder of ["archive", "work/ci"]) {
+  test(`makes the key folder ${folder} a group, and then moves a key into it`, async ({ page, installation }) => {
+    const ssh = join(installation.home, ".ssh");
+    await mkdir(join(ssh, "keys", folder), { recursive: true, mode: 0o700 });
+    for (const path of [`keys/${folder}/id_filed`, "id_loose"]) {
+      execFileSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-C", "pelican", "-f", join(ssh, path)]);
+    }
+    const loosePublicKey = await installation.read("id_loose.pub");
+    await openApplication(page, installation);
+    await openSection(page, "Keys");
+    const folders = page.getByRole("navigation", { name: "Key folders" });
+    await expect(folders.getByRole("button", { name: `${folder}, 1` })).toBeVisible();
+
+    expect(await clickAndAwait(page, "Make it a group", { path: "/api/v1/config/save" })).toBe(200);
+
+    await expect(folders.getByRole("button", { name: "Make it a group" })).toHaveCount(0);
+    expect(await installation.read("config")).toContain(`Include connections/${folder}/*.conf\n`);
+    await page.getByRole("checkbox", { name: "Choose id_loose" }).check();
+    await page.getByRole("combobox", { name: "Move into" }).selectOption(folder);
+    expect(await clickAndAwait(page, "Move", { path: "/api/v1/keys/" })).toBe(200);
+    await expect(folders.getByRole("button", { name: `${folder}, 2` })).toBeVisible();
+    expect(await installation.read(`keys/${folder}/id_loose.pub`)).toBe(loosePublicKey);
+
+    // グループにしたあとに、対応の要る注意をConnectionsに残さない。
+    await openSection(page, "Connections");
+    await expect(groupList(page).getByRole("button", { name: folder, exact: true })).toBeVisible();
+    await expect(groupList(page).getByText(/^Folder checks/)).toHaveCount(0);
+  });
+}
 
 test("shows one folder at a time", async ({ page, installation }) => {
   await openApplication(page, installation);
