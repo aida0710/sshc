@@ -1557,6 +1557,19 @@ describe("KeysScreen", () => {
     expect(screen.queryByText("Moved id_work to the trash.")).not.toBeInTheDocument();
   });
 
+  it("双方向制御文字のある名前ではパスフレーズを保存せず、理由を欄の下に出す", async () => {
+    const user = userEvent.setup();
+    render(<KeysScreen api={buildApi()} secrets={buildSecrets()} />);
+    await openStoredPassphrase(await screen.findByRole("row", { name: /id_work/ }));
+    await user.type(screen.getByLabelText("Passphrase value"), "a secret phrase only for this test");
+    const name = screen.getByLabelText("Passphrase name");
+
+    fireEvent.change(name, { target: { value: "ops\u202edunlin" } });
+
+    expect(name).toHaveAccessibleDescription(/bidirectional control characters/);
+    expect(screen.getByRole("button", { name: "Save and use for this key" })).toBeDisabled();
+  });
+
   it("stores a key passphrase from the private key row and assigns it without retaining the value", async () => {
     const user = userEvent.setup();
     const secrets = buildSecrets();

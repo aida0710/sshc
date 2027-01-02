@@ -6,6 +6,7 @@ import type { KeyItem, RelocateKeyResponse } from "./api";
 import { CheckboxField, control, Field, hintText, sectionHeading } from "../ui/form";
 import { ActionArea } from "../ui/ActionArea";
 import { FieldRow } from "../ui/FieldRow";
+import { typedNameProblemMessage } from "../ui/nameProblemMessage";
 import { Button, Notice } from "../ui/surface";
 import { PasswordInput } from "../ui/PasswordField";
 import type {
@@ -352,6 +353,7 @@ export function StoredPassphrasePanel({
   if (item === null) return null;
   const { phrases, dedicatedPhrasePaths, chosenPhrase, setChosenPhrase } =
     storedPhrases;
+  const nameProblem = typedNameProblemMessage(t, "credential", form.storedPhraseName);
   return (
     <PageSection
       heading={t("keys.storedPassphraseHeading", { path: item.relativePath })}
@@ -397,7 +399,7 @@ export function StoredPassphrasePanel({
       )}
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t("keys.newStoredPassphraseName")}>
+        <Field label={t("keys.newStoredPassphraseName")} error={nameProblem}>
           <input
             value={form.storedPhraseName}
             onChange={(event) => form.setStoredPhraseName(event.target.value)}
@@ -420,7 +422,7 @@ export function StoredPassphrasePanel({
           busy={submission.pending}
           busyLabel={t("busy.saving")}
           disabled={
-            form.storedPhraseName === "" || form.storedPhraseSecret === ""
+            form.storedPhraseName === "" || nameProblem !== "" || form.storedPhraseSecret === ""
           }
           onClick={() => submission.watch(onStoreAndAssign(item))}
         >
