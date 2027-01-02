@@ -73,7 +73,7 @@ test("a snippet being written is still open after the vault was locked", async (
 test("settings changed but not saved are still there after the vault was locked", async ({ page, installation }) => {
   await openApplication(page, installation);
   await page.goto(new URL("/settings/sftp", installation.url).href);
-  const speed = page.getByRole("spinbutton", { name: "Speed limit" });
+  const speed = page.getByRole("textbox", { name: "Speed limit" });
   await speed.fill("128");
   await expect(saveButton(page)).toBeVisible();
 

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -57,6 +58,58 @@ func TestLocalAndRemoteComparisonReportsNestedDifferencesWithoutWriting(t *testi
 	contents, err := os.ReadFile(localFile)
 	if err != nil || string(contents) != "same" {
 		t.Fatalf("local contents after comparison = %q, %v", contents, err)
+	}
+}
+
+// writeLocalFile は、更新日時と権限を決めたローカルのファイルを作る。
+func writeLocalFile(t *testing.T, filename string, metadata node) {
+	t.Helper()
+	if err := os.WriteFile(filename, metadata.content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(filename, metadata.modTime, metadata.modTime); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filename, metadata.mode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAFileUploadedWithoutItsFractionOfASecondComparesAsTheSame(t *testing.T) {
+	folder := t.TempDir()
+	// SFTP は、アップロードしたファイルの更新日時を秒までしか残さない。
+	writeLocalFile(t, filepath.Join(folder, "uploaded.txt"), node{mode: 0o644, content: []byte("same"), modTime: testTime.Add(123 * time.Millisecond)})
+	writeLocalFile(t, filepath.Join(folder, "edited.txt"), node{mode: 0o644, content: []byte("same"), modTime: testTime.Add(time.Second)})
+	service := serviceFor(remoteWith(map[string]node{
+		"/work": directory("work"), "/work/uploaded.txt": file("uploaded.txt", "same", 0o644), "/work/edited.txt": file("edited.txt", "same", 0o644),
+	}))
+	comparison, err := service.CompareDirectories(t.Context(), sftp.CompareOptions{
+		Left: sftp.ComparisonLocation{Alias: sftp.LocalAlias, Path: filepath.ToSlash(folder)}, Right: sftp.ComparisonLocation{Alias: "edge", Path: "/work"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if statuses := comparisonStatuses(comparison); statuses["uploaded.txt"] != sftp.DirectorySame || statuses["edited.txt"] != sftp.DirectoryDifferent {
+		t.Fatalf("comparison = %v", statuses)
+	}
+}
+
+func TestALocalFileDifferingOnlyInPermissionsIsChangedExceptOnWindows(t *testing.T) {
+	folder := t.TempDir()
+	writeLocalFile(t, filepath.Join(folder, "notes.txt"), node{mode: 0o600, content: []byte("same"), modTime: testTime})
+	service := serviceFor(remoteWith(map[string]node{"/work": directory("work"), "/work/notes.txt": file("notes.txt", "same", 0o644)}))
+	comparison, err := service.CompareDirectories(t.Context(), sftp.CompareOptions{
+		Left: sftp.ComparisonLocation{Alias: "edge", Path: "/work"}, Right: sftp.ComparisonLocation{Alias: sftp.LocalAlias, Path: filepath.ToSlash(folder)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := sftp.DirectoryDifferent
+	if runtime.GOOS == "windows" {
+		want = sftp.DirectorySame
+	}
+	if status := comparisonStatuses(comparison)["notes.txt"]; status != want {
+		t.Fatalf("status = %s, want %s", status, want)
 	}
 }
 

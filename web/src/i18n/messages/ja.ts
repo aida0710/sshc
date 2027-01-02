@@ -379,6 +379,8 @@ export const ja = {
     "この接続先の接続名は、sshcがSFTPの内部で使用する名前と同じため、ファイルを開けません。Connectionsで接続名を変更してください。",
   "sftp.problem.wrongType": "対象がファイルかフォルダかが、想定と異なります。",
   "sftp.problem.unsupportedEntry": "この種類の項目には、この操作を行えません。",
+  "sftp.problem.pathThroughLink":
+    "パスの途中にシンボリックリンクがあるため、この操作を行えません。リンク先のフォルダを実際のパスで開き直してから、もう一度実行してください。",
   "sftp.problem.compareLimit": "フォルダが大きすぎるため比較できません。",
   "sftp.problem.traversalLimit": "フォルダ内の項目が多すぎるため処理できません。",
   "sftp.problem.targetInsideSource":
@@ -3627,7 +3629,7 @@ export const ja = {
   "start.openLocalShell": "ローカルシェルを開く",
   "tree.nothingYet": "接続先はまだありません。",
   "keys.emptyHeading": "鍵はまだありません",
-  "keys.createNote": "ed25519の鍵を~/.sshに作成します",
+  "keys.createNote": "鍵を~/.sshに作成します",
   "kh.emptyHeading": "信頼済みのホスト鍵はまだありません",
   "kh.emptyDetail": "初めて接続したときに追加されます。先に確認する場合は、ホスト名を入力してスキャンします。",
   "tree.noMatch": "この条件に一致する接続はありません。",

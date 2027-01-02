@@ -270,6 +270,33 @@ describe("CreateConnectionPane", () => {
     await waitFor(() => expect(locked.unlockVault).toHaveBeenCalledWith("the master password"));
   });
 
+  it("マスターパスワードの欄でEnterを押すとVaultのロックを解除し、解除中にもう一度押しても、2回目は始めない", async () => {
+    const user = userEvent.setup();
+    const harness = renderPane({
+      passwordVault: vi.fn().mockResolvedValue(vaultStatus({ unlocked: false })),
+      unlockVault: vi.fn(() => new Promise<never>(() => undefined)),
+    });
+    await chooseAuthentication(user, "Password for this connection");
+
+    await user.type(await screen.findByLabelText("Master password"), "the master password{Enter}{Enter}");
+
+    expect(harness.unlockVault).toHaveBeenCalledExactlyOnceWith("the master password");
+  });
+
+  it("Vaultを作成する欄でEnterを押すと、2つのパスワードが一致しているときだけVaultを作成する", async () => {
+    const user = userEvent.setup();
+    const harness = renderPane({
+      passwordVault: vi.fn().mockResolvedValue(vaultStatus({ exists: false, unlocked: false })),
+    });
+    await chooseAuthentication(user, "Password for this connection");
+
+    await user.type(await screen.findByLabelText("Master password"), "a long master password{Enter}");
+    expect(harness.initialiseVault).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText("Confirm master password"), "a long master password{Enter}");
+    expect(harness.initialiseVault).toHaveBeenCalledExactlyOnceWith("a long master password");
+  });
+
   it("names a private key in the choices as the editor does, by its file alone", async () => {
     const user = userEvent.setup();
     renderPane({

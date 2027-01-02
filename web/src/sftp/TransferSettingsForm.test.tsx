@@ -28,7 +28,7 @@ describe("the SFTP transfer settings form", () => {
   it("hands on a number in the setting's own unit", () => {
     const onChange = vi.fn();
     renderSettings(<TransferSettingsForm settings={savedSettings} defaults={savedSettings} onChange={onChange} />);
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Chunk" }), { target: { value: "64" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Chunk" }), { target: { value: "64" } });
 
     expect(onChange).toHaveBeenCalledWith("largeFileChunkBytes", 64 << 20);
   });
@@ -36,7 +36,7 @@ describe("the SFTP transfer settings form", () => {
   it("hands on nothing when a number is left without being changed", () => {
     const onChange = vi.fn();
     renderSettings(<TransferSettingsForm settings={savedSettings} defaults={savedSettings} onChange={onChange} />);
-    const chunk = screen.getByRole("spinbutton", { name: "Chunk" });
+    const chunk = screen.getByRole("textbox", { name: "Chunk" });
     fireEvent.focus(chunk);
     fireEvent.blur(chunk);
 

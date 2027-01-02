@@ -21,7 +21,9 @@ const (
 )
 
 type contentSearch struct {
-	remote       Remote
+	remote Remote
+	// root は、走査を始めるフォルダである。リンクを通って開いたフォルダでは、searchResult.Path と違い、実際のパスになる。
+	root         string
 	searchResult SearchResult
 	budget       contentReadBudget
 	omissions    map[string]int
@@ -43,7 +45,7 @@ func (s Service) searchContents(ctx context.Context, options SearchOptions) (Sea
 		searchResult: SearchResult{Path: root, Query: options.Query, Mode: SearchContent, Entries: []Entry{}, Matches: []ContentMatch{}},
 		omissions:    make(map[string]int),
 	}
-	err = search.walk(ctx, root)
+	err = search.walkSelectedFolder(ctx, root)
 	search.searchResult.BytesRead = search.budget.bytesRead
 	// Stable ordering makes the summary predictable even when no matches exist.
 	for _, reason := range []string{omissionSymlink, omissionUnsupported, omissionBinary, omissionFileSize, omissionUnreadable, omissionChanged, omissionByteLimit, omissionResultLimit, omissionEntryLimit, omissionDepthLimit} {
@@ -59,8 +61,32 @@ func (search *contentSearch) omit(reason string) {
 	search.searchResult.Truncated = true
 }
 
-func (search *contentSearch) walk(ctx context.Context, root string) error {
-	pending := []string{root}
+// walkSelectedFolder は、選択されたフォルダの配下を検索する。
+//
+// フォルダへのリンクを通って開いたパスは、途中のリンクを断る読み取りの検査（inspectRemoteReadPath）を通らない。そのときは
+// サーバーに実際のパスを1回だけ尋ね、そこから検索する。検査は緩めないので、尋ねたあとで途中のフォルダがリンクに替わっても
+// たどらない。一致した項目も実際のパスで返し、結果から開くときの再検証（ReadTextWithRevision）が同じ検査を通るようにする。
+func (search *contentSearch) walkSelectedFolder(ctx context.Context, selected string) error {
+	search.root = selected
+	err := search.walk(ctx)
+	if !errors.Is(err, ErrUnsupportedEntry) {
+		return err
+	}
+	resolved, resolveErr := resolveRealPath(search.remote, selected)
+	if resolveErr != nil {
+		return resolveErr
+	}
+	if resolved == selected {
+		return err
+	}
+	if search.root, err = cleanPublicPath(resolved, true); err != nil {
+		return err
+	}
+	return search.walk(ctx)
+}
+
+func (search *contentSearch) walk(ctx context.Context) error {
+	pending := []string{search.root}
 	for depth := 0; len(pending) > 0; depth++ {
 		if depth > maxSearchDepth {
 			search.omit(omissionDepthLimit)
@@ -91,7 +117,7 @@ func (search *contentSearch) visitDirectory(ctx context.Context, directory strin
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		if directory == search.searchResult.Path || errors.Is(err, ErrInvalidPath) {
+		if directory == search.root || errors.Is(err, ErrInvalidPath) {
 			return nil, err
 		}
 		reason := omissionUnreadable

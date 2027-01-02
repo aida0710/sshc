@@ -43,7 +43,8 @@ import { useScreenInterface } from "../settings/presetInterface";
 import { setDirectInput, useDirectInput } from "./useDirectInput";
 import { useModifierKeys } from "./useModifierKeys";
 import type { ModifierName } from "./modifierLatch";
-import { terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
+import { useNumberedDisplayTitle } from "./sessionNumbersContext";
+import { terminalSubtitle } from "./terminalPresentation";
 import type { ExitReport } from "./stream";
 import { useTouchLinkUnderlines } from "./touchLinkUnderlines";
 import { TerminalLinkPopover, type TerminalLinkSelection } from "./TerminalLinkPopover";
@@ -492,7 +493,7 @@ export function TerminalView({
   // terminalToolsInHeader は、検索と再読み込みのボタンをヘッダーに出してよいかである。スマホではヘッダーの幅を名前に残し、
   // チャットが覆っているあいだは探す文字も直す表示も見えないので、出さない。
   const terminalToolsInHeader = !mobile && !chatCoversTerminal;
-  const displayTitle = terminalDisplayTitle(session);
+  const displayTitle = useNumberedDisplayTitle()(session);
   const reloadButton = useReloadButtonFits({ offered: terminalToolsInHeader, title: displayTitle });
   const reloadInHeader = terminalToolsInHeader && reloadButton.fits;
   // previewUnderChat は、スマホでチャットがターミナルを覆っているか。全体表示は、覆われたターミナルの枠と

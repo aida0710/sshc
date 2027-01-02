@@ -6,6 +6,7 @@ import type { CloseConcern } from "./closeConcern";
 import { programName, programStatusText, programStatusTone } from "./programStatus";
 import { SessionEngineContext } from "./sessionDestination";
 import { SessionMarker } from "./SessionMarker";
+import { useNumberedDisplayTitle } from "./sessionNumbersContext";
 import { terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
 
 // SessionCloseConfirmation は、セッションを閉じる前に確かめる。どのセッションか（名前と、名前から分からなければ
@@ -26,12 +27,12 @@ export function SessionCloseConfirmation({
   const t = useTranslate();
   const forwards = (session.forwards ?? []).length;
   const program = concern?.program ?? null;
-  const title = terminalDisplayTitle(session);
+  const title = useNumberedDisplayTitle()(session);
   const destination = terminalSubtitle(session, t, useContext(SessionEngineContext));
   return (
     <ConfirmDialog
       id="close-session-heading"
-      heading={title === destination ? t("terminal.closeHeading", { title }) : t("terminal.closeHeadingAt", { title, destination })}
+      heading={terminalDisplayTitle(session) === destination ? t("terminal.closeHeading", { title }) : t("terminal.closeHeadingAt", { title, destination })}
       body={
         <>
           {program === null ? null : (

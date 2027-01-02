@@ -20,7 +20,7 @@ function entry(overrides: Partial<TerminalSession>, place: Partial<Omit<Activity
 }
 
 function contentOf(shown: ActivitySession, records: ProgramStatusRecord[] = [], conversationId: string | null = null) {
-  return sessionHoverCardContent({ t, entry: shown, records, conversationId });
+  return sessionHoverCardContent({ t, entry: shown, sessionNumber: undefined, records, conversationId });
 }
 
 describe("sessionHoverCardContent", () => {
