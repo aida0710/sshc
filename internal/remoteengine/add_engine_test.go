@@ -45,13 +45,13 @@ func TestAddingAgainAfterAFailureConnectsAgain(t *testing.T) {
 	manager := NewManager(ManagerOptions{Store: newStore(t), LocalVersion: "v9", Connect: connectInOrder(wrongUser, corrected)})
 	t.Cleanup(manager.Close)
 
-	if err := manager.AddEngine(context.Background(), "r100"); !errors.Is(err, ErrNotRunning) {
+	if _, err := manager.AddEngine(context.Background(), "r100"); !errors.Is(err, ErrNotRunning) {
 		t.Fatalf("AddEngine over the first connection = %v, want ErrNotRunning", err)
 	}
 	if !wrongUser.closed() {
 		t.Error("the connection of the failed addition is still open")
 	}
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatalf("AddEngine after the settings were corrected = %v", err)
 	}
 	if corrected.closed() {
@@ -61,14 +61,14 @@ func TestAddingAgainAfterAFailureConnectsAgain(t *testing.T) {
 
 func TestAFailedAdditionOfAnEngineAlreadyAddedKeepsItsConnection(t *testing.T) {
 	store := newStore(t)
-	if err := store.AddEngine("r100"); err != nil {
+	if err := store.AddEngine(named("r100")); err != nil {
 		t.Fatal(err)
 	}
 	link := linkWithoutEngine()
 	manager := NewManager(ManagerOptions{Store: store, LocalVersion: "v9", Connect: connectInOrder(link)})
 	t.Cleanup(manager.Close)
 
-	if err := manager.AddEngine(context.Background(), "r100"); !errors.Is(err, ErrNotRunning) {
+	if _, err := manager.AddEngine(context.Background(), "r100"); !errors.Is(err, ErrNotRunning) {
 		t.Fatalf("AddEngine = %v, want ErrNotRunning", err)
 	}
 
@@ -89,12 +89,15 @@ func TestAnAbandonedAdditionDoesNotCloseTheConnectionOfAnotherOne(t *testing.T) 
 	}})
 	t.Cleanup(manager.Close)
 	added := make(chan error, 1)
-	go func() { added <- manager.AddEngine(context.Background(), "r100") }()
+	go func() {
+		_, err := manager.AddEngine(context.Background(), "r100")
+		added <- err
+	}()
 	<-connecting
 
 	abandoned, abandon := context.WithCancel(context.Background())
 	abandon()
-	if err := manager.AddEngine(abandoned, "r100"); !errors.Is(err, context.Canceled) {
+	if _, err := manager.AddEngine(abandoned, "r100"); !errors.Is(err, context.Canceled) {
 		t.Errorf("the abandoned AddEngine = %v, want context.Canceled", err)
 	}
 	close(answered)

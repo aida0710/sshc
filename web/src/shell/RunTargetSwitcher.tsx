@@ -83,8 +83,10 @@ export function RunTargetSwitcher({
     returnFocusRef: triggerRef,
   });
 
-  const nameOf = (alias: string | null) => alias === null ? t("runTarget.thisMachine") : runTargetName(alias);
-  const current = nameOf(targets.selected);
+  const nameOf = (runTarget: string | null) => runTargetName(runTarget) ?? t("runTarget.thisMachine");
+  // 一覧を読むまでは、選んでいるリモートセッションの接続名が分からない。
+  const nameUnknown = targets.selected !== null && !targets.listed;
+  const current = nameUnknown ? t("runTarget.stateLoading") : nameOf(targets.selected);
   const chosenState = linkStateWords();
   const choose = (alias: string | null) => {
     setOpen(false);

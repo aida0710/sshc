@@ -61,7 +61,7 @@ const connectionSeparator = " › ";
 // と同じ形にする。
 function notificationSubject({ runTarget, session }: NotifiedSession): string {
   const displayTitle = terminalDisplayTitle(session);
-  const connections = [runTarget === null ? null : runTargetName(runTarget), session.kind === "ssh" ? session.alias : undefined].filter((name) => typeof name === "string");
+  const connections = [runTargetName(runTarget), session.kind === "ssh" ? session.alias : undefined].filter((name) => typeof name === "string");
   if (connections.length === 0) return displayTitle;
   const connection = connections.join(connectionSeparator);
   return connections.at(-1) === displayTitle ? connection : `${connection}（${displayTitle}）`;

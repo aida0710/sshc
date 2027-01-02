@@ -6,49 +6,62 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"sshc/internal/platform/windowsacl/acltest"
 	"sshc/internal/storage"
 	"sshc/internal/testwait"
 )
 
-// namedLink は、接続を開いたときの接続名を持つ SSH の接続である。
-type namedLink struct {
-	alias string
-	*handoffLink
+const terminalSessionsPath = "/api/v1/terminal/sessions"
+
+// machine は、接続先のマシンひとつと、そこへ開いた SSH の接続である。
+type machine struct {
+	*fakeRemoteEngine
+	links chan *handoffLink
 }
 
-// renamedEngines は、どの接続名でも同じ接続先のエンジンへつなぐ Manager である。開いた接続を、開いた順に links へ
-// 渡す。
+// renamedEngines は、接続名ごとに別のマシンへつなぐ Manager である。names は、設定の接続名からマシンを引く。
 type renamedEngines struct {
 	store   *Store
-	remote  *fakeRemoteEngine
 	manager *Manager
-	links   chan namedLink
+	names   map[string]*machine
 }
 
-func newRenamedEngines(t *testing.T, added ...string) *renamedEngines {
+func newMachine(t *testing.T) *machine {
+	return &machine{fakeRemoteEngine: newFakeRemoteEngine(t), links: make(chan *handoffLink, 8)}
+}
+
+func newRenamedEngines(t *testing.T, names map[string]*machine) *renamedEngines {
 	t.Helper()
-	engines := &renamedEngines{store: newStore(t), remote: newFakeRemoteEngine(t), links: make(chan namedLink, 8)}
+	engines := &renamedEngines{store: newProductStore(t), names: names}
 	engines.manager = NewManager(ManagerOptions{
 		Store: engines.store, LocalVersion: "v9",
 		Connect: func(_ context.Context, alias string) (Link, error) {
-			link := &handoffLink{fakeLink: newFakeLink(engines.remote.server.URL+"/#x", 0), handoff: engines.remote.handoffDocument("v9")}
-			engines.links <- namedLink{alias, link}
+			reached := engines.names[alias]
+			if reached == nil {
+				return nil, errors.New("no connection is called " + alias)
+			}
+			link := &handoffLink{fakeLink: newFakeLink(reached.server.URL+"/#x", 0), handoff: reached.handoffDocument("v9")}
+			reached.links <- link
 			return link, nil
 		},
 	})
 	t.Cleanup(engines.manager.Close)
-	for _, alias := range added {
-		if err := engines.manager.AddEngine(context.Background(), alias); err != nil {
-			t.Fatal(err)
-		}
-	}
 	return engines
+}
+
+func (e *renamedEngines) add(t *testing.T, alias string) RunTarget {
+	t.Helper()
+	added, err := e.manager.AddEngine(context.Background(), alias)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return added
 }
 
 // commitTo は、store のファイルの変更を、設定の保存と同じ storage のトランザクションで書く。
@@ -57,146 +70,166 @@ func commitTo(store *Store) func(*storage.Change) (storage.Result, error) {
 		if change == nil {
 			return storage.Result{}, nil
 		}
-		transactions := storage.NewManager(store.workspace, time.Now, rand.Reader)
-		return transactions.CommitAtomic(storage.Request{Operation: "config.rename", Changes: []storage.Change{*change}})
+		return store.transactions.CommitAtomic(storage.Request{Operation: "config.rename", Changes: []storage.Change{*change}})
 	}
 }
 
+// rename は、接続先 from の接続名を to に変える。
 func (e *renamedEngines) rename(t *testing.T, from, to string) {
 	t.Helper()
+	renamed := e.names[from]
+	delete(e.names, from)
+	if renamed != nil {
+		e.names[to] = renamed
+	}
 	if _, err := e.manager.WithRename(from, to, commitTo(e.store)); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// reach は、alias への要求を取り次ぎ、実行先まで届くことを確かめる。
-func (e *renamedEngines) reach(t *testing.T, alias string) {
-	t.Helper()
+// ask は、runTarget への要求を取り次ぐ。
+func (e *renamedEngines) ask(runTarget RunTarget) error {
 	recorder := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodGet, "/", nil)
-	if err := e.manager.ForwardAPI(recorder, request, alias, "/api/v1/terminal/sessions"); err != nil || recorder.Code != http.StatusOK {
-		t.Fatalf("a request to %s = %d, %v", alias, recorder.Code, err)
+	err := e.manager.ForwardAPI(recorder, httptest.NewRequest(http.MethodGet, "/", nil), runTarget.ID, terminalSessionsPath)
+	if err == nil && recorder.Code != http.StatusOK {
+		return errors.New(recorder.Body.String())
+	}
+	return err
+}
+
+// expectReaches は、runTarget への要求が want だけに届くことを確かめる。
+func (e *renamedEngines) expectReaches(t *testing.T, runTarget RunTarget, want *machine) {
+	t.Helper()
+	before := want.asked(terminalSessionsPath)
+	if err := e.ask(runTarget); err != nil {
+		t.Fatalf("a request to %+v = %v", runTarget, err)
+	}
+	if want.asked(terminalSessionsPath) != before+1 {
+		t.Errorf("a request to %+v reached another machine", runTarget)
 	}
 }
 
-func (e *renamedEngines) expectListed(t *testing.T, want ...string) {
+func (e *renamedEngines) expectListed(t *testing.T, want ...RunTarget) {
 	t.Helper()
-	if listed, err := e.manager.Engines(); err != nil || !slices.Equal(listed, want) {
+	engines, err := e.manager.Engines()
+	var listed []RunTarget
+	for _, engine := range engines {
+		listed = append(listed, engine.RunTarget)
+	}
+	if err != nil || !slices.Equal(listed, want) {
 		t.Fatalf("remote sessions = %v, %v, want %v", listed, err, want)
 	}
 }
 
-func (e *renamedEngines) expectNoNewLink(t *testing.T) {
-	t.Helper()
-	select {
-	case link := <-e.links:
-		t.Fatalf("another connection was opened, to %s", link.alias)
-	default:
-	}
-}
-
-func TestRenamingAnAddedConnectionKeepsItsOpenLinkUnderTheNewName(t *testing.T) {
-	engines := newRenamedEngines(t, "r100")
-	link := <-engines.links
+func TestRenamingAnAddedConnectionKeepsItsOpenLinkAndItsID(t *testing.T) {
+	r100 := newMachine(t)
+	engines := newRenamedEngines(t, map[string]*machine{"r100": r100})
+	added := engines.add(t, "r100")
+	link := <-r100.links
 
 	engines.rename(t, "r100", "mirage")
 
-	engines.expectListed(t, "mirage")
-	if !engines.manager.Connected("mirage") {
+	engines.expectListed(t, RunTarget{ID: added.ID, Alias: "mirage"})
+	if !engines.manager.Connected(added.ID) {
 		t.Error("the renamed remote session is not connected")
 	}
-	engines.reach(t, "mirage")
-	engines.expectNoNewLink(t)
-	if link.closed() {
-		t.Error("the rename closed the connection in use")
+	engines.expectReaches(t, added, r100)
+	if len(r100.links) != 0 || link.closed() {
+		t.Errorf("after the rename: %d new connections, the one in use closed: %v", len(r100.links), link.closed())
 	}
 }
 
 func TestAfterARenameALostLinkIsOpenedAgainUnderTheNewName(t *testing.T) {
-	engines := newRenamedEngines(t, "r100")
-	link := <-engines.links
+	r100 := newMachine(t)
+	engines := newRenamedEngines(t, map[string]*machine{"r100": r100})
+	added := engines.add(t, "r100")
 	engines.rename(t, "r100", "mirage")
 
-	_ = link.Close()
-	if !testwait.Reached(func() bool { return !engines.manager.Connected("mirage") }) {
+	_ = (<-r100.links).Close()
+	if !testwait.Reached(func() bool { return !engines.manager.Connected(added.ID) }) {
 		t.Fatal("the lost connection is still held")
 	}
-	engines.reach(t, "mirage")
 
-	if again := <-engines.links; again.alias != "mirage" {
-		t.Errorf("connected again to %s, want mirage", again.alias)
-	}
+	// 前の接続名のままなら、その名前の接続先はもう無いので、接続できない。
+	engines.expectReaches(t, added, r100)
 }
 
-// 接続名が変わったことをまだ知らない画面は、前の接続名で要求を送る。
-func TestARequestUnderTheFormerNameReachesTheRenamedEngineOverTheSameLink(t *testing.T) {
-	engines := newRenamedEngines(t, "r100")
-	<-engines.links
+// 裏にあるタブは、接続名が変わったことも、前の接続名を別の接続先が使い始めたことも、あとから知る。それまでの要求が別の
+// マシンへ届いてはいけない。
+func TestARequestOfAScreenThatHasNotHeardOfTheRenamesReachesTheMachineItShows(t *testing.T) {
+	first, second, third := newMachine(t), newMachine(t), newMachine(t)
+	engines := newRenamedEngines(t, map[string]*machine{"r100": first})
+	shownFirst := engines.add(t, "r100")
+
 	engines.rename(t, "r100", "mirage")
-	engines.rename(t, "mirage", "pelican")
+	engines.names["r100"] = second
+	shownSecond := engines.add(t, "r100")
+	engines.expectReaches(t, shownFirst, first)
+	engines.expectReaches(t, shownSecond, second)
 
-	engines.reach(t, "r100")
-	engines.reach(t, "mirage")
-
-	engines.expectNoNewLink(t)
-	if former := engines.manager.FormerNames("pelican"); !slices.Equal(former, []string{"r100", "mirage"}) {
-		t.Errorf("former names = %v, want r100 and mirage", former)
-	}
+	// 使い回しが続いても、名前を入れ替えても、取り違えない。
+	engines.rename(t, "r100", "pelican")
+	engines.names["r100"] = third
+	shownThird := engines.add(t, "r100")
+	engines.rename(t, "mirage", "dunlin")
+	engines.rename(t, "pelican", "mirage")
+	engines.expectReaches(t, shownFirst, first)
+	engines.expectReaches(t, shownSecond, second)
+	engines.expectReaches(t, shownThird, third)
 }
 
-func TestTheFormerNameBelongsToAnotherConnectionOnceThatOneIsAdded(t *testing.T) {
-	engines := newRenamedEngines(t, "r100")
-	<-engines.links
-	engines.rename(t, "r100", "mirage")
-
-	if err := engines.manager.AddEngine(context.Background(), "r100"); err != nil {
+func TestARemovedEngineIsNotReachedAfterTheSameNameIsAddedAgain(t *testing.T) {
+	first, second := newMachine(t), newMachine(t)
+	engines := newRenamedEngines(t, map[string]*machine{"r100": first})
+	shown := engines.add(t, "r100")
+	if err := engines.manager.RemoveEngine(shown.ID); err != nil {
 		t.Fatal(err)
 	}
+	engines.names["r100"] = second
+	engines.add(t, "r100")
 
-	if link := <-engines.links; link.alias != "r100" {
-		t.Errorf("the added engine was connected as %s, want its own connection", link.alias)
+	if err := engines.ask(shown); !errors.Is(err, ErrNotAdded) {
+		t.Errorf("a request to the removed engine = %v, want ErrNotAdded", err)
 	}
-	engines.expectListed(t, "mirage", "r100")
-	if name := engines.manager.CurrentName("r100"); name != "r100" {
-		t.Errorf("r100 stands for %s, want the connection added under that name", name)
-	}
-	// 接続名が変わったことをまだ知らない画面が、前の r100 を mirage だと分かるように、前の名前は残す。
-	if former := engines.manager.FormerNames("mirage"); !slices.Equal(former, []string{"r100"}) {
-		t.Errorf("former names of mirage = %v, want r100", former)
+	if second.asked(terminalSessionsPath) != 0 {
+		t.Error("the request reached the machine added under the same name")
 	}
 }
 
-// 前の接続名を別の接続先が使ったあとで外すと、その名前はどの実行先も指さない。前に同じ名前だった接続先へ届けると、
-// 外した実行先を出していた画面が、別のマシンを操作する。
-func TestRemovingTheEngineThatTookAFormerNameLeavesThatNamePointingNowhere(t *testing.T) {
-	engines := newRenamedEngines(t, "r100")
+func TestAnEngineKeepsItsIDWhenThisMachinesEngineStartsAgain(t *testing.T) {
+	r100 := newMachine(t)
+	engines := newRenamedEngines(t, map[string]*machine{"r100": r100})
+	added := engines.add(t, "r100")
 	engines.rename(t, "r100", "mirage")
-	if err := engines.manager.AddEngine(context.Background(), "r100"); err != nil {
-		t.Fatal(err)
-	}
-	if err := engines.manager.RemoveEngine("r100"); err != nil {
-		t.Fatal(err)
-	}
 
-	err := engines.manager.ForwardAPI(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil), "r100", "/api/v1/terminal/sessions")
+	restarted := newRenamedEngines(t, engines.names)
+	restarted.manager.options.Store = NewStore(StoreOptions{Workspace: engines.store.workspace, Transactions: engines.store.transactions, Random: rand.Reader})
 
-	if !errors.Is(err, ErrNotAdded) {
-		t.Errorf("a request to the removed r100 = %v, want ErrNotAdded", err)
-	}
+	restarted.expectListed(t, RunTarget{ID: added.ID, Alias: "mirage"})
+	restarted.expectReaches(t, added, r100)
 }
 
-func TestRenamingBackLeavesNoFormerNameForTheNameInUse(t *testing.T) {
-	engines := newRenamedEngines(t, "r100")
+// ID の無いファイル（接続名で実行先を指していたときに書いたもの）の実行先は、接続名を ID とする。画面が残した選択も
+// 接続名なので、同じものを指し続ける。
+func TestAnEngineWithoutAnIDIsNamedByItsFirstNameEvenAfterARename(t *testing.T) {
+	first, second := newMachine(t), newMachine(t)
+	engines := newRenamedEngines(t, map[string]*machine{"r100": first})
+	acltest.WritePrivateFile(t, engines.store.path(), []byte(`{"schemaVersion":1,"engines":["r100"],"ports":{}}`))
+
 	engines.rename(t, "r100", "mirage")
-	engines.rename(t, "mirage", "r100")
-	if former := engines.manager.FormerNames("r100"); !slices.Equal(former, []string{"mirage"}) {
-		t.Errorf("former names = %v, want mirage only", former)
-	}
+	engines.names["r100"] = second
+	added := engines.add(t, "r100")
+
+	engines.expectListed(t, RunTarget{ID: "r100", Alias: "mirage"}, added)
+	engines.expectReaches(t, RunTarget{ID: "r100"}, first)
+	engines.expectReaches(t, added, second)
 }
 
 func TestAFailedRenameLeavesTheRemoteSessionAndItsLinkUnderTheOldName(t *testing.T) {
-	engines := newRenamedEngines(t, "r100")
-	link := <-engines.links
+	r100 := newMachine(t)
+	engines := newRenamedEngines(t, map[string]*machine{"r100": r100})
+	added := engines.add(t, "r100")
+	link := <-r100.links
 	refused := errors.New("the configuration could not be written")
 
 	_, err := engines.manager.WithRename("r100", "mirage", func(*storage.Change) (storage.Result, error) {
@@ -206,56 +239,78 @@ func TestAFailedRenameLeavesTheRemoteSessionAndItsLinkUnderTheOldName(t *testing
 	if !errors.Is(err, refused) {
 		t.Fatalf("WithRename = %v, want the failure of the save", err)
 	}
-	engines.expectListed(t, "r100")
-	engines.reach(t, "r100")
-	engines.expectNoNewLink(t)
-	if link.closed() || engines.manager.Connected("mirage") {
+	engines.expectListed(t, added)
+	engines.expectReaches(t, added, r100)
+	if len(r100.links) != 0 || link.closed() {
 		t.Error("the connection moved although the rename failed")
 	}
 }
 
-// 設定から消した接続先の行は、一覧に残る。その名前へ別の接続先の名前を変えたとき、消した接続先への接続を使い続けると、
-// 新しい名前の画面が別のマシンを操作する。
-func TestRenamingOntoALeftoverRemoteSessionDropsItsLink(t *testing.T) {
-	engines := newRenamedEngines(t, "mirage", "r100")
-	leftover, renamed := <-engines.links, <-engines.links
+// 設定から消した接続先の行は、一覧に残る。その名前へ別の接続先の名前を変えたとき、行も接続も残すと、新しい名前の行が、
+// 消した接続先のマシンを操作する。変える側がリモートセッションでなくても同じである。
+func TestRenamingOntoALeftoverRemoteSessionDropsTheLeftoverAndItsLink(t *testing.T) {
+	for name, test := range map[string]struct{ alsoAdded bool }{
+		"from a remote session":             {alsoAdded: true},
+		"from a connection that is not one": {alsoAdded: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			removed, renamed := newMachine(t), newMachine(t)
+			engines := newRenamedEngines(t, map[string]*machine{"mirage": removed, "r100": renamed})
+			leftover := engines.add(t, "mirage")
+			var want []RunTarget
+			if test.alsoAdded {
+				want = []RunTarget{{ID: engines.add(t, "r100").ID, Alias: "mirage"}}
+			}
 
-	engines.rename(t, "r100", "mirage")
+			engines.rename(t, "r100", "mirage")
 
-	engines.expectListed(t, "mirage")
-	if !leftover.closed() {
-		t.Error("the connection of the removed mirage is still open")
-	}
-	engines.reach(t, "mirage")
-	engines.expectNoNewLink(t)
-	if renamed.closed() {
-		t.Error("the connection of the renamed r100 was closed")
+			engines.expectListed(t, want...)
+			if link := <-removed.links; !link.closed() {
+				t.Error("the connection of the removed mirage is still open")
+			}
+			if err := engines.ask(leftover); !errors.Is(err, ErrNotAdded) {
+				t.Errorf("a request to the leftover = %v, want ErrNotAdded", err)
+			}
+			if test.alsoAdded {
+				engines.expectReaches(t, want[0], renamed)
+			}
+		})
 	}
 }
 
 func TestAnEngineRenamedWhileItIsBeingAddedIsAddedUnderTheNewName(t *testing.T) {
-	engines := newRenamedEngines(t)
+	r100 := newMachine(t)
+	engines := newRenamedEngines(t, map[string]*machine{"r100": r100})
 	started, proceed := make(chan struct{}), make(chan struct{})
 	connect := engines.manager.options.Connect
 	engines.manager.options.Connect = func(ctx context.Context, alias string) (Link, error) {
+		link, err := connect(ctx, alias)
 		close(started)
 		<-proceed
-		return connect(ctx, alias)
+		return link, err
 	}
-	added := make(chan error, 1)
-	go func() { added <- engines.manager.AddEngine(context.Background(), "r100") }()
+	type result struct {
+		added RunTarget
+		err   error
+	}
+	results := make(chan result, 1)
+	go func() {
+		added, err := engines.manager.AddEngine(context.Background(), "r100")
+		results <- result{added, err}
+	}()
 	<-started
 
 	engines.rename(t, "r100", "mirage")
 	close(proceed)
 
-	if err := <-added; err != nil {
-		t.Fatal(err)
+	got := <-results
+	if got.err != nil || got.added.Alias != "mirage" {
+		t.Fatalf("AddEngine = %+v, %v, want mirage", got.added, got.err)
 	}
-	engines.expectListed(t, "mirage")
+	engines.expectListed(t, got.added)
 }
 
-func TestTheOutputOfAnActionIsReadUnderTheNewNameAfterARename(t *testing.T) {
+func TestTheOutputOfAnActionIsReadAfterARename(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	link := &controlLink{run: writeResult(RunResult{Stdout: []byte("stopped\n")})}
 	manager := newControlManager(t, remote, link)
@@ -268,9 +323,8 @@ func TestTheOutputOfAnActionIsReadUnderTheNewNameAfterARename(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	read, err := manager.ActionLog("mirage", 0, actionOutputCapacity)
-	if err != nil || read.Action != ActionStop || !strings.Contains(read.Output, "stopped") {
-		t.Fatalf("the action after the rename = %+v, %v", read, err)
+	if read := waitForAction(t, manager); read.Action != ActionStop || !strings.Contains(read.Output, "stopped") {
+		t.Fatalf("the action after the rename = %+v", read)
 	}
 }
 
@@ -299,39 +353,28 @@ func TestTheRelayKeepsItsPortAndItsLinkAfterARename(t *testing.T) {
 	}
 }
 
-func TestWhoeverFollowsRenamesIsToldOnlyOfTheConnectionsInUse(t *testing.T) {
-	engines := newRenamedEngines(t, "r100")
-	var told []string
-	engines.manager.WhenRenamed(func(from, to string) { told = append(told, from+" "+to) })
-
-	engines.rename(t, "dunlin", "pelican")
-	engines.rename(t, "r100", "mirage")
-
-	if !slices.Equal(told, []string{"r100 mirage"}) {
-		t.Errorf("told of %v, want the remote session only", told)
-	}
-}
-
-// 受け手は接続名とセッションの ID で待ちを見分けるので、待ちは、始まったと知らせた接続名で終える。
-func TestAWaitThatBeganBeforeARenameEndsUnderTheOldNameAndTheNextOneBeginsUnderTheNew(t *testing.T) {
+// 受け手は、実行先とセッションの ID で待ちを見分け、接続名を見出しに出す。
+func TestAWaitAfterARenameIsReportedUnderTheNewNameOfTheSameEngine(t *testing.T) {
 	watched := newWatchedEngine(t)
 	watched.add(t)
 	watched.remote.waiting.replace(waitOf("one", "approve Bash", waitBegan))
-	watched.expect(t, "r100: one waits (approve Bash)")
+	before := <-watched.reported
 
 	if _, err := watched.manager.WithRename("r100", "mirage", commitTo(watched.manager.options.Store)); err != nil {
 		t.Fatal(err)
 	}
 	watched.remote.waiting.replace(waitOf("one", "approve Write", waitBegan.Add(time.Minute)))
 
-	watched.expect(t, "r100: one no longer waits")
-	watched.expect(t, "mirage: one waits (approve Write)")
+	after := <-watched.reported
+	if after.String() != "mirage: one waits (approve Write)" || after.runTarget.ID != before.runTarget.ID {
+		t.Errorf("reported %s for %s, want mirage for the same engine %s", after, after.runTarget.ID, before.runTarget.ID)
+	}
 }
 
 func TestTheStoreMovesThePlaceThePortAndTheScreenPresetToTheNewName(t *testing.T) {
 	store := newStore(t)
 	for _, alias := range []string{"dunlin", "r100", "pelican"} {
-		if err := store.AddEngine(alias); err != nil {
+		if err := store.AddEngine(named(alias)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -344,25 +387,23 @@ func TestTheStoreMovesThePlaceThePortAndTheScreenPresetToTheNewName(t *testing.T
 	}
 
 	engines, enginesErr := store.Engines()
-	presets, presetsErr := store.ScreenPresets()
 	port, _, portErr := store.Port("mirage")
-	if err := errors.Join(enginesErr, presetsErr, portErr); err != nil {
+	if err := errors.Join(enginesErr, portErr); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(engines, []string{"dunlin", "mirage", "pelican"}) || presets["mirage"] != "phone" || len(presets) != 1 || port != 61000 {
-		t.Errorf("after the rename: engines %v, presets %v, port %d", engines, presets, port)
+	want := []Engine{{RunTarget: named("dunlin")}, {RunTarget: RunTarget{ID: "r100", Alias: "mirage"}, ScreenPreset: "phone"}, {RunTarget: named("pelican")}}
+	if !slices.Equal(engines, want) || port != 61000 {
+		t.Errorf("after the rename: engines %+v, port %d", engines, port)
 	}
 }
 
 // 読めないファイルには移せるものが無い。断ると、リモートセッションと関係なく、接続先の名前を変えられなくなる。
 func TestABrokenStoreDoesNotStopAConnectionFromBeingRenamed(t *testing.T) {
 	store := newStore(t)
-	if err := store.AddEngine("r100"); err != nil {
+	if err := store.AddEngine(named("r100")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(store.path(), []byte("not json"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	acltest.WritePrivateFile(t, store.path(), []byte("not json"))
 	committed := false
 	_, err := store.WithRename("r100", "mirage", func(change *storage.Change) (storage.Result, error) {
 		committed = change == nil
@@ -370,5 +411,61 @@ func TestABrokenStoreDoesNotStopAConnectionFromBeingRenamed(t *testing.T) {
 	})
 	if err != nil || !committed {
 		t.Fatalf("WithRename = %v, committed without a change: %v", err, committed)
+	}
+}
+
+// renameStoppingFileSystem は、name への置き換えの手前で止まるプロセスを真似る。
+type renameStoppingFileSystem struct {
+	storage.FileSystem
+	name string
+}
+
+var errStopped = errors.New("the process stopped")
+
+func (f renameStoppingFileSystem) Rename(from, to string) error {
+	if filepath.Base(to) == f.name {
+		return errStopped
+	}
+	return f.FileSystem.Rename(from, to)
+}
+
+// 中断した変更の記録は、ファイルが記録の前か後の中身であることを当てにする。一覧だけを書き換えると、中断した変更を
+// 完了することも取り消すこともできず、~/.ssh への保存がすべて断られ続ける。
+func TestTheListIsNotWrittenWhileAnInterruptedRenameWaitsToBeRecovered(t *testing.T) {
+	store := newStore(t)
+	if err := store.AddEngine(named("r100")); err != nil {
+		t.Fatal(err)
+	}
+	stopping, err := storage.NewWorkspace(renameStoppingFileSystem{storage.OSFileSystem{}, filepath.Base(PathRelative)}, store.workspace.Home())
+	if err != nil {
+		t.Fatal(err)
+	}
+	interrupted := storage.NewManager(stopping, time.Now, rand.Reader)
+	if _, err := store.WithRename("r100", "mirage", func(change *storage.Change) (storage.Result, error) {
+		return interrupted.Commit(storage.Request{Operation: "config.rename", Changes: []storage.Change{*change}})
+	}); !errors.Is(err, errStopped) {
+		t.Fatalf("the interrupted rename = %v", err)
+	}
+
+	for name, write := range map[string]func() error{
+		"add":    func() error { return store.AddEngine(named("dunlin")) },
+		"remove": func() error { return store.RemoveEngine("r100") },
+		"preset": func() error { return store.ChooseScreenPreset("r100", "phone") },
+		"port":   func() error { return store.Remember("r100", 61000) },
+	} {
+		if err := write(); !errors.Is(err, storage.ErrPendingTransaction) {
+			t.Errorf("%s while a change is interrupted = %v, want ErrPendingTransaction", name, err)
+		}
+	}
+
+	pending, err := store.transactions.Pending()
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("pending = %+v, %v", pending, err)
+	}
+	if err := store.transactions.Rollback(pending[0].ID); err != nil {
+		t.Fatalf("roll back the interrupted rename: %v", err)
+	}
+	if err := store.AddEngine(named("dunlin")); err != nil {
+		t.Errorf("add after the recovery = %v", err)
 	}
 }

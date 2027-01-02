@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { readRunTargetCompatibility } from "../api/runTargetCompatibility";
 import type { HostEntry } from "../api/config";
-import type { RemoteEnginesApi } from "../api/remoteEngines";
-import { runTargetsOf } from "../api/runTargetNames";
+import type { RemoteEngine, RemoteEnginesApi } from "../api/remoteEngines";
+import { learnRunTargetNames } from "../api/runTargetNames";
 import { LanguageProvider } from "../i18n/context";
 import { engineActionLog } from "../testing/engineActionLog";
 import { useRemoteVaultUnlock, type RemoteVaultUnlockState } from "../terminal/useRemoteVaultUnlock";
@@ -22,8 +22,8 @@ const translate = ((key: string, values?: Record<string, string>) =>
 
 function enginesApi(overrides: Partial<RemoteEnginesApi> = {}): RemoteEnginesApi {
   return {
-    list: vi.fn(async () => ({ engines: [{ alias: "r100", connected: true }] })),
-    add: vi.fn(async () => undefined),
+    list: vi.fn(async () => ({ engines: [{ id: "r100", alias: "r100", connected: true }] })),
+    add: vi.fn(async (alias: string) => ({ id: alias, alias, connected: true })),
     remove: vi.fn(async () => ({ engines: [] })),
     status: vi.fn(),
     control: vi.fn(async () => ({ generation: 1 })),
@@ -119,7 +119,7 @@ describe("useRunTargets", () => {
     let answer = () => {};
     const add = vi.fn()
       .mockRejectedValueOnce(new ApiError("remote_engine_not_running", 502, null))
-      .mockImplementationOnce(() => new Promise<void>((resolve) => { answer = resolve; }));
+      .mockImplementationOnce((alias: string) => new Promise((resolve) => { answer = () => resolve({ id: alias, alias, connected: true }); }));
     const api = enginesApi({ add });
     const { result } = renderHook(() => useRunTargets({ translate, enabled: true, localVersion: "v0.53.0", api }));
     await act(async () => { await result.current.add("r200"); });
@@ -137,7 +137,7 @@ describe("useRunTargets", () => {
   it("追加を始めてから接続先が答えるまで、一覧を閉じていても、その接続先に接続中だと出る", async () => {
     fakeSettingsServer();
     let answer = () => {};
-    const api = enginesApi({ add: vi.fn(() => new Promise<void>((resolve) => { answer = resolve; })) });
+    const api = enginesApi({ add: vi.fn((alias: string) => new Promise<RemoteEngine>((resolve) => { answer = () => resolve({ id: alias, alias, connected: true }); })) });
     const { result } = renderHook(() => useRunTargets({ translate, enabled: true, localVersion: "v0.53.0", api }));
     const switcher = () => <RunTargetSwitcher targets={result.current} link={linkState()} aliases={["r100"]} hosts={[]} onShowTerminal={vi.fn()} onOpenConnectionSettings={vi.fn()} />;
     const { rerender } = render(switcher());
@@ -270,17 +270,17 @@ describe("RunTargetSwitcher says how the connection is going", () => {
 
 describe("RunTargetSwitcher", () => {
   it("ほかのタブで接続名を変えると、選んでいる名前、未読の印の付いた行、接続設定を開く項目が、新しい接続名になる", async () => {
-    runTargetsOf([{ alias: "r100" }, { alias: "dunlin" }]);
+    learnRunTargetNames([{ id: "engine-1", alias: "r100" }, { id: "engine-2", alias: "dunlin" }]);
     const onOpenConnectionSettings = vi.fn();
     const connection = { identity: { path: "config", alias: "mirage" } } as HostEntry;
     render(
       <LanguageProvider initial="en">
-        <RunTargetSwitcher targets={targets({ engines: ["r100", "dunlin"], selected: "dunlin", unread: new Set(["r100"]) })} link={linkState()} aliases={[]} hosts={[connection]} onShowTerminal={vi.fn()} onOpenConnectionSettings={onOpenConnectionSettings} />
+        <RunTargetSwitcher targets={targets({ engines: ["engine-1", "engine-2"], selected: "engine-2", unread: new Set(["engine-1"]) })} link={linkState()} aliases={[]} hosts={[connection]} onShowTerminal={vi.fn()} onOpenConnectionSettings={onOpenConnectionSettings} />
       </LanguageProvider>,
     );
     const user = userEvent.setup();
 
-    act(() => { runTargetsOf([{ alias: "mirage", formerAliases: ["r100"] }, { alias: "pelican", formerAliases: ["dunlin"] }]); });
+    act(() => learnRunTargetNames([{ id: "engine-1", alias: "mirage" }, { id: "engine-2", alias: "pelican" }]));
 
     await user.click(screen.getByRole("button", { name: /now: pelican/ }));
     const row = within(screen.getByRole("list", { name: "Engines" })).getByRole("button", { name: /^mirage.*New notifications/ });
@@ -482,7 +482,7 @@ describe("RunTargetSwitcher", () => {
     const user = userEvent.setup();
     const control = vi.fn(async () => ({ generation: 1 }));
     const actionLog = vi.fn(async () => engineActionLog({ action: "restart", output: "restarted sshc.service" }));
-    const status = vi.fn(async () => ({ alias: "r100", version: "v0.51.0", vault: true, unlocked: false, passwordless: false, sessions: 3 }));
+    const status = vi.fn(async () => ({ version: "v0.51.0", vault: true, unlocked: false, passwordless: false, sessions: 3 }));
     const state = targets({ api: enginesApi({ control, actionLog, status }) });
     render(<SwitcherWithDialogs state={state} />);
     await user.click(screen.getByRole("button", { name: /^Choose the remote session engine/ }));
@@ -513,7 +513,7 @@ describe("RunTargetSwitcher", () => {
       }
     });
     const vaultUnlock = vaultUnlockState({ unlockFor: "r100" });
-    const status = vi.fn(async () => ({ alias: "r100", version: "v0.53.0", vault: true, unlocked: false, passwordless: false, sessions: 2 }));
+    const status = vi.fn(async () => ({ version: "v0.53.0", vault: true, unlocked: false, passwordless: false, sessions: 2 }));
     render(<RunTargetSwitcher targets={targets({ api: enginesApi({ unlockVault, status }), vaultUnlock })} link={linkState()} aliases={["r100"]} hosts={[]} onShowTerminal={vi.fn()} onOpenConnectionSettings={vi.fn()} />);
 
     const dialog = screen.getByRole("dialog", { name: "Unlock the vault on r100" });
@@ -535,7 +535,7 @@ describe("EngineInfoDialog", () => {
   it("shows both versions and clears the update prompt once the updated engine answers", async () => {
     const user = userEvent.setup();
     const status = vi.fn().mockRejectedValueOnce(incompatibleEngine()).mockResolvedValue({
-      alias: "r100", version: "v0.53.0", vault: true, unlocked: true, passwordless: true, sessions: 0,
+      version: "v0.53.0", vault: true, unlocked: true, passwordless: true, sessions: 0,
     });
     const api = enginesApi({ status });
     render(<EngineInfoDialog alias="r100" targets={targets({ api })} onClose={vi.fn()} />);
@@ -591,7 +591,7 @@ describe("EngineInfoDialog", () => {
 
   it("names the sessions on the run target that stopping it ends, and keeps to the count when they cannot be read", async () => {
     const user = userEvent.setup();
-    const status = vi.fn(async () => ({ alias: "r100", version: "v0.53.0", vault: true, unlocked: true, passwordless: true, sessions: 1 }));
+    const status = vi.fn(async () => ({ version: "v0.53.0", vault: true, unlocked: true, passwordless: true, sessions: 1 }));
     const running = { id: "one", kind: "ssh", alias: "orchid", workspaceId: "default", title: "deploy", startedAt: "2026-10-28T09:00:00Z", state: "connected", problem: "" } as const;
     const terminalSessions = vi.fn().mockResolvedValueOnce({ sessions: [running], maxSessions: 12 }).mockRejectedValueOnce(new Error("vault_locked"));
     const terminalSessionsOf = vi.fn(() => ({ terminalSessions, terminalKeptShells: vi.fn().mockResolvedValue(["one"]) }));
@@ -616,7 +616,7 @@ describe("EngineInfoDialog", () => {
 
   it("says which sessions a restart of the run target ends, and that its local shells stay", async () => {
     const user = userEvent.setup();
-    const status = vi.fn(async () => ({ alias: "r100", version: "v0.53.0", vault: true, unlocked: true, passwordless: true, sessions: 2 }));
+    const status = vi.fn(async () => ({ version: "v0.53.0", vault: true, unlocked: true, passwordless: true, sessions: 2 }));
     const running = { id: "one", kind: "ssh", alias: "orchid", workspaceId: "default", title: "deploy", startedAt: "2026-10-28T09:00:00Z", state: "connected", problem: "" } as const;
     const shell = { ...running, id: "two", kind: "shell", title: "notes" } as const;
     const terminalSessions = vi.fn().mockResolvedValueOnce({ sessions: [running, shell], maxSessions: 12 }).mockResolvedValueOnce({ sessions: [shell], maxSessions: 12 });

@@ -51,7 +51,7 @@ function sessionsApi(terminalSessions: TerminalSessionsApi["terminalSessions"]):
 function enginesApi(overrides: Partial<RemoteEnginesApi> = {}): RemoteEnginesApi {
   return {
     list: vi.fn(), add: vi.fn(), remove: vi.fn(),
-    status: vi.fn(async () => ({ alias: "r100", version: "v0.54.0", vault: true, unlocked: false, passwordless: false, sessions: 0 })),
+    status: vi.fn(async () => ({ version: "v0.54.0", vault: true, unlocked: false, passwordless: false, sessions: 0 })),
     control: vi.fn(async () => ({ generation: 1 })),
     actionLog: vi.fn(async () => engineActionLog()),
     unlockVault: vi.fn(async () => undefined),

@@ -8,7 +8,7 @@ import { savedConnectionOf, terminalDisplayTitle, terminalSubtitle } from "./ter
 // run on, by alias.
 export const SessionAddressesContext = createContext<ReadonlyMap<string, string>>(new Map());
 
-// SessionEngineContext は、この下のセッションが動いているリモートセッション（run target）である。null はこのマシン。
+// SessionEngineContext は、この下のセッションが動いているリモートセッションの ID である。null はこのマシン。
 // シェルには、動いているマシンの名前を出す。
 export const SessionEngineContext = createContext<string | null>(null);
 
@@ -22,7 +22,7 @@ export function useSessionDestination(session: TerminalSession): SessionDestinat
   const addresses = useContext(SessionAddressesContext);
   const engine = useContext(SessionEngineContext);
   const destination = terminalSubtitle(session, t, engine);
-  const connectionName = session.kind === "ssh" ? savedConnectionOf(session) : engine === null ? null : runTargetName(engine);
+  const connectionName = session.kind === "ssh" ? savedConnectionOf(session) : runTargetName(engine);
   const address = session.kind === "ssh" && terminalDisplayTitle(session) === destination ? addresses.get(destination) : undefined;
   if (address !== undefined) return { text: address, font: "font-mono" };
   return { text: destination, font: destination === connectionName ? "font-name" : "font-mono" };

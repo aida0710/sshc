@@ -142,7 +142,7 @@ func TestASilentSSHConnectionIsGivenUpOnAndTheEngineReachedAgainOverANewOne(t *t
 	})
 	t.Cleanup(manager.Close)
 	manager.answerLimit = 100 * time.Millisecond
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	remote.stalled.Store(true)
@@ -195,7 +195,7 @@ func TestAConnectionThatNeverAuthenticatesEndsAtTheLinkLimit(t *testing.T) {
 	})
 	t.Cleanup(manager.Close)
 	manager.linkLimits.attempt = 100 * time.Millisecond
-	if err := manager.options.Store.AddEngine("r100"); err != nil {
+	if err := manager.options.Store.AddEngine(named("r100")); err != nil {
 		t.Fatal(err)
 	}
 	for attempt := 1; attempt <= 2; attempt++ {
@@ -226,7 +226,7 @@ func TestClosingTheManagerCancelsAConnectionAttemptInProgress(t *testing.T) {
 			return nil, ctx.Err()
 		},
 	})
-	if err := manager.options.Store.AddEngine("r100"); err != nil {
+	if err := manager.options.Store.AddEngine(named("r100")); err != nil {
 		t.Fatal(err)
 	}
 	go func() { _, _ = manager.EngineStatus(context.Background(), "r100") }()
@@ -250,7 +250,7 @@ func TestAnEngineThatNeverAnswersTheSessionRequestDoesNotHoldLaterRequests(t *te
 	})
 	t.Cleanup(manager.Close)
 	manager.sessionLimit = 100 * time.Millisecond
-	if err := manager.options.Store.AddEngine("r100"); err != nil {
+	if err := manager.options.Store.AddEngine(named("r100")); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -278,7 +278,7 @@ func TestAStalledEngineOverAnAnsweringSSHConnectionKeepsTheConnection(t *testing
 	})
 	t.Cleanup(manager.Close)
 	manager.answerLimit = 100 * time.Millisecond
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	remote.stalled.Store(true)
@@ -315,7 +315,7 @@ func TestAnOperationThatWaitsForAnotherHostIsGivenUpOnlyAtTheLongLimit(t *testin
 	t.Cleanup(manager.Close)
 	manager.answerLimit = 50 * time.Millisecond
 	manager.slowAnswerLimit = 400 * time.Millisecond
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	remote.stalled.Store(true)

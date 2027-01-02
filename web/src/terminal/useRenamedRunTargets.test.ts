@@ -1,155 +1,158 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "../api/client";
+import type { RemoteEngine } from "../api/remoteEngines";
 import { resetRunTargetNamesForTests, runTargetName } from "../api/runTargetNames";
-import type { components } from "../api/schema";
+import { runTargetTerminalSessionsApi } from "../api/terminalSessions";
 import { resetChosenScreenPresetsForTests } from "../settings/remoteSessionScreenPresets";
-import { refreshSettings } from "../settings/settingsStore";
 import { forgetTabRunTargetForTests } from "../settings/tabRunTarget";
-import { restorePanes } from "../sftp/sftpPaneStorage";
 import { fakeSettingsServer } from "../testing/settingsServer";
-import { composerDraftOf, keepComposerDraft } from "./composerDrafts";
 import { useRenamedRunTargets } from "./useRenamedRunTargets";
 import { useRunTargets } from "./useRunTargets";
 
-type Engine = components["schemas"]["RemoteEngine"];
-
-const folderOnRemote = JSON.stringify({ r100: [{ tabs: [{ alias: "web", path: "/srv", sortKey: "name", sortDirection: "ascending", view: "list" }], activeIndex: 0 }] });
-
 beforeEach(resetChosenScreenPresetsForTests);
+afterEach(() => vi.restoreAllMocks());
 
-// renamedServer は、リモートセッションの一覧と、このマシンの接続先を答えるエンジンである。
-function renamedServer(stored: Record<string, string> = {}) {
-  let engines: Engine[] = [{ alias: "r100", connected: true }, { alias: "dunlin", connected: true }];
-  let knownAliases = ["r100", "dunlin"];
-  const settings = fakeSettingsServer({ state: { facts: { os: "linux" }, interface: stored } }, {
-    read: async (path) => path === "/api/v1/engines" ? { engines } : path.endsWith("/workspaces") ? { workspaces: [] } : { sessions: [], maxSessions: 50 },
+const engine = (id: string, alias: string): RemoteEngine => ({ id, alias, connected: true });
+
+// thisMachine は、リモートセッションの一覧と、このマシンの接続先を持つエンジンである。足したものには新しい ID を付ける。
+function thisMachine(engines: RemoteEngine[], lastChosen = "") {
+  let listed = engines;
+  let knownAliases = engines.map(({ alias }) => alias);
+  fakeSettingsServer({ state: { facts: { os: "linux" }, interface: lastChosen === "" ? {} : { runTarget: lastChosen } } }, {
+    read: async (path) => path === "/api/v1/engines" ? { engines: listed } : path.endsWith("/workspaces") ? { workspaces: [] } : { sessions: [], maxSessions: 50 },
     mutate: async (_path, init) => {
       const { alias } = JSON.parse(init.body as string) as { alias: string };
-      engines = [...engines, { alias, connected: true }];
-      return { alias, connected: true };
+      const added = engine(`added-${listed.length}`, alias);
+      listed = [...listed, added];
+      return added;
     },
   });
   return {
-    settings,
     knownAliases: () => knownAliases,
-    rename: () => {
-      engines = [{ alias: "mirage", connected: true, formerAliases: ["r100"] }, { alias: "dunlin", connected: true }];
-      knownAliases = ["mirage", "dunlin"];
+    // rename は、接続先 from の接続名を to に変える。to の名前で残っていた行は外れる。
+    rename: (from: string, to: string) => {
+      listed = listed.filter(({ alias }) => alias !== to).map((each) => each.alias === from ? { ...each, alias: to } : each);
+      knownAliases = [...knownAliases.filter((alias) => alias !== from), to];
     },
-    // restart は、エンジンを起動し直す。前の接続名は覚えていない。
-    restart: () => { engines = engines.map(({ alias, connected }) => ({ alias, connected })); },
+    addElsewhere: (added: RemoteEngine) => { listed = [...listed, added]; },
   };
 }
 
-function openTab(server: ReturnType<typeof renamedServer>) {
+function openTab(machine: ReturnType<typeof thisMachine>) {
   const readDeclaredAgain = vi.fn();
   const view = renderHook(({ knownAliases }) => {
     const targets = useRunTargets({ translate: (key) => key, enabled: true, localVersion: "v0" });
-    useRenamedRunTargets({ engines: targets.engines, knownAliases, readEnginesAgain: targets.readAgain, readDeclaredAgain });
+    useRenamedRunTargets({ hasEngines: targets.engines.length > 0, knownAliases, readEnginesAgain: targets.readAgain, readDeclaredAgain });
     return targets;
-  }, { initialProps: { knownAliases: server.knownAliases() } });
+  }, { initialProps: { knownAliases: machine.knownAliases() } });
   return { ...view, readDeclaredAgain };
 }
 
-async function opened(server: ReturnType<typeof renamedServer>) {
-  const tab = openTab(server);
+async function opened(machine: ReturnType<typeof thisMachine>) {
+  const tab = openTab(machine);
   await waitFor(() => expect(tab.result.current.listed).toBe(true));
   return tab;
 }
 
+function reload() {
+  forgetTabRunTargetForTests();
+  resetRunTargetNamesForTests();
+}
+
 describe("リモートセッションの接続名が変わると", () => {
   it("出しているリモートセッションを選んだまま、接続名だけが新しくなる", async () => {
-    const server = renamedServer({ runTarget: "r100" });
-    const { result, readDeclaredAgain } = await opened(server);
-    const shown = result.current.selected;
-    expect(shown).toBe("r100");
+    const machine = thisMachine([engine("engine-1", "r100"), engine("engine-2", "dunlin")], "engine-1");
+    const { result, readDeclaredAgain } = await opened(machine);
+    expect(result.current.selected).toBe("engine-1");
+    expect(readDeclaredAgain).not.toHaveBeenCalled();
 
-    server.rename();
+    machine.rename("r100", "mirage");
     act(() => result.current.readAgain());
 
-    await waitFor(() => expect(runTargetName(result.current.selected!)).toBe("mirage"));
-    expect(result.current.selected).toBe(shown);
-    expect(result.current.engines.map(runTargetName)).toEqual(["mirage", "dunlin"]);
-    expect(readDeclaredAgain).toHaveBeenCalled();
-  });
-
-  it("sshcエンジンを起動し直したあとで、再読み込みしたタブも、新しく開いたタブも、そのリモートセッションから始まる", async () => {
-    const server = renamedServer({ runTarget: "r100" });
-    const { result, unmount } = await opened(server);
-    server.rename();
-    act(() => result.current.readAgain());
-    await waitFor(() => expect(server.settings.document().state.interface).toEqual({ runTarget: "mirage" }));
-    unmount();
-    server.restart();
-
-    for (const startTab of [() => undefined, () => window.sessionStorage.clear()]) {
-      startTab();
-      forgetTabRunTargetForTests();
-      resetRunTargetNamesForTests();
-      const tab = await opened(server);
-      expect(runTargetName(tab.result.current.selected!)).toBe("mirage");
-      tab.unmount();
-    }
-  });
-
-  it("変わる前の接続名を保存していたタブも、再読み込みすると、そのリモートセッションを出す", async () => {
-    const server = renamedServer({ runTarget: "r100" });
-    server.rename();
-
-    const { result } = await opened(server);
-
-    expect(runTargetName(result.current.selected!)).toBe("mirage");
-  });
-
-  it("入力欄の書きかけの文と、SFTPのタブが、sshcエンジンを起動し直して再読み込みしたあとも残る", async () => {
-    const server = renamedServer({ runTarget: "r100", sftpPanesByRunTarget: folderOnRemote });
-    const { result, unmount } = await opened(server);
-    keepComposerDraft({ runTarget: "r100", sessionId: "s1" }, "調べて");
-    server.rename();
-    act(() => result.current.readAgain());
-    await waitFor(() => expect(Object.keys(JSON.parse(server.settings.document().state.interface?.sftpPanesByRunTarget ?? "{}") as object)).toEqual(["mirage"]));
-    expect(composerDraftOf({ runTarget: "r100", sessionId: "s1" })).toBe("調べて");
-    unmount();
-    server.restart();
-
-    forgetTabRunTargetForTests();
-    resetRunTargetNamesForTests();
-    const reloaded = (await opened(server)).result.current.selected;
-    await act(async () => { await refreshSettings(); });
-
-    expect(composerDraftOf({ runTarget: reloaded, sessionId: "s1" })).toBe("調べて");
-    expect(restorePanes(reloaded)[0]?.tabs[0]).toMatchObject({ alias: "web", path: "/srv" });
+    await waitFor(() => expect(runTargetName("engine-1")).toBe("mirage"));
+    expect(result.current.selected).toBe("engine-1");
+    expect(result.current.engines).toEqual(["engine-1", "engine-2"]);
+    expect(readDeclaredAgain).toHaveBeenCalledOnce();
   });
 
   it("このマシンの接続先を読み直したときに、次の定期の読み取りを待たずに新しい接続名を知る", async () => {
-    const server = renamedServer();
-    const { result, rerender } = await opened(server);
+    const machine = thisMachine([engine("engine-1", "r100")]);
+    const { rerender } = await opened(machine);
 
-    server.rename();
-    rerender({ knownAliases: server.knownAliases() });
+    machine.rename("r100", "mirage");
+    rerender({ knownAliases: machine.knownAliases() });
 
-    await waitFor(() => expect(result.current.engines.map(runTargetName)).toEqual(["mirage", "dunlin"]));
+    await waitFor(() => expect(runTargetName("engine-1")).toBe("mirage"));
   });
 
-  it("前の接続名で別の接続先を足すと、足したほうを選び、要求もそちらへ送る", async () => {
-    const server = renamedServer();
-    const { result } = await opened(server);
-    server.rename();
+  it("新しい接続名で残っていた行は消え、一覧を読み直しても、名前を変えたほうを出し続ける", async () => {
+    const machine = thisMachine([engine("leftover", "mirage"), engine("engine-1", "r100")], "engine-1");
+    const { result } = await opened(machine);
+
+    machine.rename("r100", "mirage");
+    for (let reads = 0; reads < 2; reads += 1) {
+      await act(async () => { result.current.readAgain(); });
+      await waitFor(() => expect(result.current.engines).toEqual(["engine-1"]));
+      expect(result.current.selected).toBe("engine-1");
+    }
+  });
+});
+
+describe("前の接続名を別の接続先が使い始めると", () => {
+  // 裏にあるタブは、接続名が変わったことを、表に戻るまで知らない。
+  it("それを知らないタブも、知ったあとのタブも、出しているリモートセッションへ要求を送る", async () => {
+    const machine = thisMachine([engine("engine-1", "r100")], "engine-1");
+    const { result } = await opened(machine);
+    machine.rename("r100", "mirage");
+    machine.addElsewhere(engine("engine-2", "r100"));
+    const read = vi.mocked(apiClient.read);
+    // 選んでいるリモートセッションのセッションの一覧を読み、要求のパスを返す。
+    const pathOfShown = async () => {
+      read.mockClear();
+      await runTargetTerminalSessionsApi(result.current.selected!).terminalSessions();
+      return read.mock.calls[0]?.[0];
+    };
+
+    expect(await pathOfShown()).toBe("/api/v1/engines/engine-1/terminal/sessions");
+    await act(async () => { result.current.readAgain(); });
+    await waitFor(() => expect(runTargetName("engine-1")).toBe("mirage"));
+    expect(await pathOfShown()).toBe("/api/v1/engines/engine-1/terminal/sessions");
+  });
+
+  it("両方をまとめて知ったタブは、再読み込みしても、前から出していたリモートセッションを出す", async () => {
+    const machine = thisMachine([engine("engine-1", "r100")], "engine-1");
+    const first = await opened(machine);
+    machine.rename("r100", "mirage");
+    machine.addElsewhere(engine("engine-2", "r100"));
+    await act(async () => { first.result.current.readAgain(); });
+    first.unmount();
+
+    reload();
+    const { result } = await opened(machine);
+
+    expect(result.current.selected).toBe("engine-1");
+    expect(runTargetName("engine-1")).toBe("mirage");
+  });
+
+  it("その接続名で足すと、足したほうを選ぶ", async () => {
+    const machine = thisMachine([engine("engine-1", "r100")]);
+    const { result } = await opened(machine);
+    machine.rename("r100", "mirage");
 
     await act(async () => { await result.current.add("r100"); });
 
-    const selected = result.current.selected!;
-    expect(result.current.engines.map(runTargetName)).toEqual(["mirage", "dunlin", "r100"]);
-    expect(runTargetName(selected)).toBe("r100");
-    const sent = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 404 }));
-    vi.mocked(apiClient.read).mockRestore();
-    apiClient.setCSRF("token");
-    await result.current.api.status(selected).catch(() => undefined);
-    expect(sent.mock.calls[0]?.[0]).toBe("/api/v1/engines/r100/status");
-    await result.current.api.status("r100").catch(() => undefined);
-    expect(sent.mock.calls[1]?.[0]).toBe("/api/v1/engines/mirage/status");
-    sent.mockRestore();
-    apiClient.clear();
+    expect(result.current.selected).toBe("added-1");
+    expect(runTargetName("added-1")).toBe("r100");
   });
+});
+
+it("一覧から外れたあと、同じ接続名で足し直されても、外れたほうを選んでいたタブは、足し直したほうを選ばない", async () => {
+  const first = await opened(thisMachine([engine("engine-1", "r100")], "engine-1"));
+  first.unmount();
+  reload();
+
+  const { result } = await opened(thisMachine([engine("engine-2", "r100")], "engine-1"));
+
+  expect(result.current.selected).toBeNull();
 });

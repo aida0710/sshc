@@ -59,24 +59,24 @@ var forwardedUpgradeHeaders = []string{
 // 接続先が認証情報を断ったとき（認証情報が古くなった）は、受け取り直して一度だけ送り直す。
 // 前のポートで接続先のエンジンが身元を示せないとき（起動し直してポートを移った）も、
 // handoff を読み直して一度だけ送り直す。
-func (m *Manager) ForwardAPI(w http.ResponseWriter, r *http.Request, alias, remotePath string) error {
-	return m.forward(w, r, forwardTo{alias: alias, remotePath: remotePath, answerLimit: m.answerLimit})
+func (m *Manager) ForwardAPI(w http.ResponseWriter, r *http.Request, runTarget, remotePath string) error {
+	return m.forward(w, r, forwardTo{runTarget: runTarget, remotePath: remotePath, answerLimit: m.answerLimit})
 }
 
 // ForwardSlowAPI は ForwardAPI と同じ取り次ぎで、答えを slowForwardedAnswerLimit まで待つ。
-func (m *Manager) ForwardSlowAPI(w http.ResponseWriter, r *http.Request, alias, remotePath string) error {
-	return m.forward(w, r, forwardTo{alias: alias, remotePath: remotePath, answerLimit: m.slowAnswerLimit})
+func (m *Manager) ForwardSlowAPI(w http.ResponseWriter, r *http.Request, runTarget, remotePath string) error {
+	return m.forward(w, r, forwardTo{runTarget: runTarget, remotePath: remotePath, answerLimit: m.slowAnswerLimit})
 }
 
 // forwardTo は、取り次ぐ先と、答えを待つ上限である。
 type forwardTo struct {
-	alias       string
+	runTarget   string
 	remotePath  string
 	answerLimit time.Duration
 }
 
 func (m *Manager) forward(w http.ResponseWriter, r *http.Request, to forwardTo) error {
-	engine, err := m.engine(to.alias)
+	engine, err := m.engine(to.runTarget)
 	if err != nil {
 		return err
 	}
@@ -145,8 +145,8 @@ var ErrAnswerTooLarge = errors.New("the remote engine's answer is too large")
 // CallAPI は、call を接続先のエンジンへ送り、答えを返す。認証情報の扱いと送り直しは
 // ForwardAPI と同じである。接続先へ届かなかったときや、接続先が認証情報や Vault を
 // 断ったときは *RemoteRefusalError を返す。
-func (m *Manager) CallAPI(ctx context.Context, alias string, call APICall) (APIAnswer, error) {
-	engine, err := m.engine(alias)
+func (m *Manager) CallAPI(ctx context.Context, runTarget string, call APICall) (APIAnswer, error) {
+	engine, err := m.engine(runTarget)
 	if err != nil {
 		return APIAnswer{}, err
 	}
@@ -401,8 +401,8 @@ func keepStreamHeaders(response *http.Response) error {
 // 接続先はチケット（接続先が発行した使い捨てのもの）と Origin で確かめるので、Origin を
 // 接続先のものに書き換え、ブラウザの cookie は送らない。ブラウザの Origin は、呼び出し側が
 // このマシンのものか確かめてから呼ぶ。
-func (m *Manager) ForwardTerminalStream(w http.ResponseWriter, r *http.Request, alias string) error {
-	engine, err := m.engine(alias)
+func (m *Manager) ForwardTerminalStream(w http.ResponseWriter, r *http.Request, runTarget string) error {
+	engine, err := m.engine(runTarget)
 	if err != nil {
 		return err
 	}

@@ -4401,10 +4401,10 @@ export interface components {
             profiles: components["schemas"]["LocalShellProfile"][];
         };
         RemoteEngine: {
+            id: string;
             alias: string;
             connected: boolean;
             screenPreset?: string;
-            formerAliases?: string[];
         };
         ChooseRemoteEngineScreenPresetRequest: {
             presetId: string;
@@ -4416,7 +4416,6 @@ export interface components {
             alias: string;
         };
         RemoteEngineStatus: {
-            alias: string;
             version: string;
             vault: boolean;
             unlocked: boolean;

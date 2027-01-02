@@ -15,7 +15,7 @@ export function paletteRunTargetCommands({ t, bindings, runTargets, selectedRunT
 }): PaletteCommand[] {
   if (runTargets.length < 2) return [];
   return runTargets.map((alias, index) => {
-    const name = alias === null ? t("runTarget.thisMachine") : runTargetName(alias);
+    const name = runTargetName(alias) ?? t("runTarget.thisMachine");
     const numberAction = runTargetNumberActions[index];
     return {
       id: `run-target:${alias ?? ""}`,

@@ -66,7 +66,7 @@ function linkPhase({ selected, refused, waitedLong, connected }: {
 
 // connectedAliases keeps the set it was given when nothing changed, so that a read draws nothing anew.
 function connectedAliases(listed: RemoteEngineList, current: ReadonlySet<string>): ReadonlySet<string> {
-  const connected = listed.engines.filter((engine) => engine.connected).map((engine) => engine.alias);
+  const connected = listed.engines.filter((engine) => engine.connected).map((engine) => engine.id);
   const unchanged = connected.length === current.size && connected.every((alias) => current.has(alias));
   return unchanged ? current : new Set(connected);
 }

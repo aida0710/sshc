@@ -183,7 +183,7 @@ export function App({
     enabled: state === "ready", section, thisMachine: configApi, shown: engineApis.config,
   });
   useRenamedRunTargets({
-    engines: runTargets.engines, knownAliases: thisMachineDeclared.knownAliases,
+    hasEngines: runTargets.engines.length > 0, knownAliases: thisMachineDeclared.knownAliases,
     readEnginesAgain: runTargets.readAgain, readDeclaredAgain: thisMachineDeclared.readAgain,
   });
   // リモートセッションの枠とラベルの色。その接続先（このマシンの Connections）の色、設定（Appearance。画面が描く
@@ -869,7 +869,7 @@ export function App({
           <TerminalRestorePrompt
             key={`${runTargets.selected ?? ""}:${terminalSessions.restoreOffer ?? ""}`}
             api={runTargetApis.restore}
-            host={runTargets.selected === null ? null : runTargetName(runTargets.selected)}
+            host={runTargetName(runTargets.selected)}
             onRestored={terminalSessions.refresh}
           />
         ) : null}

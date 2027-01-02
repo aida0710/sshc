@@ -8,9 +8,9 @@ import { expectShownEngine, openShellOnR100 } from "./support/twoRemoteMachines"
 // ほかのタブで接続先の名前を変えたとき、そのリモートセッションを出しているタブで、打っている途中の文字もターミナルも
 // 失われないことを確かめる。
 test("出しているリモートセッションの接続名が変わっても、ターミナルは作り直されず、打っていた行の続きを打てる", async ({ page, installation }) => {
-  let engine: { alias: string; connected: boolean; formerAliases?: string[] } = { alias: "r100", connected: true };
-  for (const alias of ["r100", "mirage"]) await serveEngineFromThisMachine(page, { alias });
-  await page.route("**/api/v1/engines", (route) => route.fulfill({ json: { engines: [engine] } }));
+  let engines = [{ id: "engine-1", alias: "r100", connected: true }];
+  await serveEngineFromThisMachine(page, { alias: "engine-1" });
+  await page.route("**/api/v1/engines", (route) => route.fulfill({ json: { engines } }));
   await openApplication(page, installation);
   await openShellOnR100(page);
   const terminal = page.getByRole("region", { name: /^Terminal for / });
@@ -20,7 +20,8 @@ test("出しているリモートセッションの接続名が変わっても�
   let reopenedStreams = 0;
   page.on("websocket", () => { reopenedStreams += 1; });
 
-  engine = { alias: "mirage", connected: true, formerAliases: ["r100"] };
+  // 前の接続名は、別の接続先が使い始めている。
+  engines = [{ id: "engine-1", alias: "mirage", connected: true }, { id: "engine-2", alias: "r100", connected: false }];
   await expectShownEngine(page, "mirage");
   await expect(page.locator("[data-remote-session-frame]")).toContainText("mirage");
   await page.keyboard.type("-second-half > typed.txt");

@@ -4,7 +4,7 @@ import { ApiError } from "../api/client";
 import { useRunTargetLink, waitNoticeDelayMs } from "./useRunTargetLink";
 
 function listing(connected: boolean) {
-  return { list: vi.fn(async () => ({ engines: [{ alias: "r100", connected }] })) };
+  return { list: vi.fn(async () => ({ engines: [{ id: "r100", alias: "r100", connected }] })) };
 }
 
 const refusal = new ApiError("remote_engine_unreachable", 502, null);
@@ -37,7 +37,7 @@ describe("useRunTargetLink", () => {
   });
 
   it("moves on as soon as the connection comes up", async () => {
-    const api = { list: vi.fn().mockResolvedValueOnce({ engines: [{ alias: "r100", connected: false }] }).mockResolvedValue({ engines: [{ alias: "r100", connected: true }] }) };
+    const api = { list: vi.fn().mockResolvedValueOnce({ engines: [{ id: "r100", alias: "r100", connected: false }] }).mockResolvedValue({ engines: [{ id: "r100", alias: "r100", connected: true }] }) };
     const { result } = renderHook(() => useRunTargetLink({ selected: "r100", api, enabled: true, loaded: false, refusal: null }));
     await waitLong();
     expect(result.current.phase).toBe("connecting");

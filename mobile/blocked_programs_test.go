@@ -6,10 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"sshc/internal/remoteengine"
 	"sshc/internal/terminal"
 )
 
 const blockedProgramTestTimeout = 10 * time.Second
+
+// onMirage は、接続名が mirage のリモートセッションである。
+var onMirage = remoteengine.RunTarget{ID: "engine-1", Alias: "mirage"}
 
 func blockedChange(sessionID string, status *terminal.ProgramStatus) terminal.BlockedProgramChange {
 	return terminal.BlockedProgramChange{SessionID: sessionID, SessionAlias: "alias of " + sessionID, SessionTitle: "title of " + sessionID, Status: status}
@@ -39,16 +43,16 @@ func TestANewerChangeOfASessionReplacesTheOneNotTaken(t *testing.T) {
 func TestSessionsOfDifferentEnginesDoNotReplaceEachOther(t *testing.T) {
 	queue := newBlockedProgramQueue()
 	queue.add(blockedHere("one", nil))
-	queue.add(blockedProgram{runTarget: "mirage", change: blockedChange("one", nil)})
+	queue.add(blockedProgram{runTarget: onMirage, change: blockedChange("one", nil)})
 
-	if first, second := queue.take(), queue.take(); first.runTarget != "" || second.runTarget != "mirage" {
-		t.Errorf("run targets = %q, %q, want the change of each engine", first.runTarget, second.runTarget)
+	if first, second := queue.take(), queue.take(); first.runTarget != (remoteengine.RunTarget{}) || second.runTarget != onMirage {
+		t.Errorf("run targets = %+v, %+v, want the change of each engine", first.runTarget, second.runTarget)
 	}
 }
 
 func TestAChangeNamesTheRemoteSessionItComesFrom(t *testing.T) {
-	encoded := encodeBlockedProgram(blockedProgram{runTarget: "mirage", change: blockedChange("one", nil)})
-	if !strings.Contains(encoded, `"runTarget":"mirage"`) {
+	encoded := encodeBlockedProgram(blockedProgram{runTarget: onMirage, change: blockedChange("one", nil)})
+	if !strings.Contains(encoded, `"runTarget":"engine-1","runTargetAlias":"mirage"`) {
 		t.Fatalf("encoded = %s, want the remote session", encoded)
 	}
 }
@@ -121,7 +125,7 @@ func TestDependenciesPassTheBlockedProgramChangesOn(t *testing.T) {
 	dependencies, err := newDependencies(dependencyOptions{
 		ctx: t.Context(), goos: "android", home: t.TempDir(), cache: t.TempDir(),
 		programBlocked: func(change terminal.BlockedProgramChange) { heard <- blockedProgram{change: change} },
-		remoteProgramBlocked: func(runTarget string, change terminal.BlockedProgramChange) {
+		remoteProgramBlocked: func(runTarget remoteengine.RunTarget, change terminal.BlockedProgramChange) {
 			heard <- blockedProgram{runTarget: runTarget, change: change}
 		},
 	})
@@ -129,8 +133,8 @@ func TestDependenciesPassTheBlockedProgramChangesOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	dependencies.ProgramBlocked(blockedChange("one", nil))
-	dependencies.RemoteProgramBlocked("mirage", blockedChange("two", nil))
-	if here, remote := <-heard, <-heard; here.change.SessionID != "one" || remote.runTarget != "mirage" || remote.change.SessionID != "two" {
+	dependencies.RemoteProgramBlocked(onMirage, blockedChange("two", nil))
+	if here, remote := <-heard, <-heard; here.change.SessionID != "one" || remote.runTarget != onMirage || remote.change.SessionID != "two" {
 		t.Fatalf("heard %+v and %+v, want one here and two on mirage", here, remote)
 	}
 }

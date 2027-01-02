@@ -1,4 +1,3 @@
-import { runTargetName } from "../api/runTargetNames";
 import { sftpSortColumns, type SFTPSort, type SFTPSortState } from "./sftpEntrySort";
 import { isLocalPath, localHostAlias } from "./localHost";
 import { blankPane, maxPanes, maxTabsPerPane, paneOf, type SFTPEntryView, type SFTPPane, type SFTPTab } from "./sftpPanes";
@@ -45,14 +44,11 @@ function restorePane(value: unknown): SFTPPane[] {
 }
 
 // このマシンの SFTP のタブは sftpPanes に残す。リモートセッションのタブは、そのエンジンの接続先とフォルダを指すので、
-// エンジンごとに分け、今の接続名で sftpPanesByRunTarget に残す。
-function storedPanesByName(): Record<string, unknown> {
-  const byName = readMachineStateJSON("sftpPanesByRunTarget", {});
-  return isRecord(byName) ? byName : {};
-}
-
+// エンジンごとに分け、リモートセッションの ID で sftpPanesByRunTarget に残す。
 function storedPanesOf(runTarget: string | null): unknown {
-  return runTarget === null ? readMachineStateJSON("sftpPanes", []) : storedPanesByName()[runTargetName(runTarget)] ?? [];
+  if (runTarget === null) return readMachineStateJSON("sftpPanes", []);
+  const byRunTarget = readMachineStateJSON("sftpPanesByRunTarget", {});
+  return isRecord(byRunTarget) ? byRunTarget[runTarget] ?? [] : [];
 }
 
 export function restorePanes(runTarget: string | null): SFTPPane[] {
@@ -74,13 +70,8 @@ export function rememberPanes(runTarget: string | null, panes: SFTPPane[]): void
     keepMachineStateJSON("sftpPanes", panes.map(storedPane));
     return;
   }
-  keepMachineStateJSON("sftpPanesByRunTarget", { ...storedPanesByName(), [runTargetName(runTarget)]: panes.map(storedPane) });
-}
-
-// keepRenamedPanes は、前の接続名 from で残したタブを、今の接続名 to のものにする。
-export function keepRenamedPanes(from: string, to: string): void {
-  const { [from]: panes, ...others } = storedPanesByName();
-  if (panes !== undefined) keepMachineStateJSON("sftpPanesByRunTarget", { ...others, [to]: panes });
+  const byRunTarget = readMachineStateJSON("sftpPanesByRunTarget", {});
+  keepMachineStateJSON("sftpPanesByRunTarget", { ...(isRecord(byRunTarget) ? byRunTarget : {}), [runTarget]: panes.map(storedPane) });
 }
 
 // sftpSplitRatio is the left pane's share of a split workspace, which each browser keeps for its own screen.

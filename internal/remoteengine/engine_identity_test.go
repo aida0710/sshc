@@ -71,7 +71,7 @@ func (s *portSquatter) onlyChallenged(t *testing.T) {
 func TestAProcessOnTheOldPortReceivesNoCredentialsOrPasswordAfterTheEngineStops(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	address := strings.TrimPrefix(remote.server.URL, "http://")
@@ -111,7 +111,7 @@ func TestAnEngineThatRestartedOnAnotherPortIsFoundAgainFromItsHandoff(t *testing
 	link.document.Store(first.handoffDocument("v9"))
 	manager := NewManager(ManagerOptions{Store: newStore(t), LocalVersion: "v9", Connect: func(context.Context, string) (Link, error) { return link, nil }})
 	defer manager.Close()
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	first.server.Close()

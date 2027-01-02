@@ -1,6 +1,7 @@
 package application
 
 import (
+	"crypto/rand"
 	"os"
 	"path/filepath"
 	"strings"
@@ -72,8 +73,8 @@ func TestTheRemoteSessionFollowsOnlyTheDuplicateInUse(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			harness := newDuplicateAliasHarness(t)
-			remoteSessions := remoteengine.NewStore(harness.workspace)
-			if err := remoteSessions.AddEngine("r100"); err != nil {
+			remoteSessions := remoteengine.NewStore(remoteengine.StoreOptions{Workspace: harness.workspace, Transactions: harness.manager, Random: rand.Reader})
+			if err := remoteSessions.AddEngine(remoteengine.RunTarget{ID: "r100", Alias: "r100"}); err != nil {
 				t.Fatal(err)
 			}
 			harness.service.SetRemoteSessions(remoteSessions)
@@ -84,7 +85,7 @@ func TestTheRemoteSessionFollowsOnlyTheDuplicateInUse(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if listed, err := remoteSessions.Engines(); err != nil || len(listed) != 1 || listed[0] != test.want {
+			if listed, err := remoteSessions.Engines(); err != nil || len(listed) != 1 || listed[0].Alias != test.want {
 				t.Errorf("remote sessions = %v, %v, want %s", listed, err, test.want)
 			}
 		})

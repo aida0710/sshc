@@ -6,7 +6,7 @@ import type { LocalChoice } from "../shell/HostPickerDialog";
 // engine's to decide: the one chosen in Settings > Terminal, or the system login shell when none is.
 // runTarget is the SSH alias of the engine the shell opens on, or null for this machine.
 export function localShellChoice(t: Translate, runTarget: string | null): LocalChoice {
-  return { id: localShellChoiceId, label: t("terminal.openShell"), detail: runTarget === null ? t("terminal.localhost") : runTargetName(runTarget) };
+  return { id: localShellChoiceId, label: t("terminal.openShell"), detail: runTargetName(runTarget) ?? t("terminal.localhost") };
 }
 
 const localShellChoiceId = "local-shell";

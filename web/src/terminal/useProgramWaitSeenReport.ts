@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { reportProgramWaitSeenToAndroid } from "../android/native";
 import type { TerminalSession } from "../api/terminalSessions";
 import { isUserAway } from "../ui/userAway";
-import { terminalNotificationTags } from "./notificationTags";
+import { terminalNotificationTag } from "./notificationTags";
 
 // useProgramWaitSeenReport は、表示しているセッションでプログラムがユーザーを待っていることを、Android のアプリへ
 // 知らせる。アプリは、見ていない待ちだけを、離れるときに通知する（BlockedProgramWaits）。離れる瞬間にも、この画面は
@@ -22,7 +22,7 @@ export function useProgramWaitSeenReport({ runTarget, sessions, activeSessionId 
     const { runTarget: engine, sessions: listed, activeSessionId: id } = latest.current;
     if (id === null || isUserAway()) return;
     if (listed.find((session) => session.id === id)?.mainProgramStatus?.state !== "blocked") return;
-    for (const tag of terminalNotificationTags({ runTarget: engine, sessionId: id })) reportProgramWaitSeenToAndroid(tag);
+    reportProgramWaitSeenToAndroid(terminalNotificationTag({ runTarget: engine, sessionId: id }));
   }, []);
 
   useEffect(report, [report, sessions, activeSessionId]);

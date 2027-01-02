@@ -52,11 +52,11 @@ var ErrUnknownAction = errors.New("unknown engine action")
 // 接続先への SSH の接続までは、ここで済ませる。実行先に足していない、接続できない、と
 // いった失敗は、操作を始める前に返す。操作そのものは、要求ではなく Manager の寿命で走る。
 // 画面を離れても、更新を途中で止めないためである。経過と出力は ActionLog で読む。
-func (m *Manager) StartAction(ctx context.Context, alias string, action EngineAction) (uint64, error) {
+func (m *Manager) StartAction(ctx context.Context, runTarget string, action EngineAction) (uint64, error) {
 	if action != ActionStop && action != ActionRestart && action != ActionUpdate {
 		return 0, ErrUnknownAction
 	}
-	engine, err := m.engine(alias)
+	engine, err := m.engine(runTarget)
 	if err != nil {
 		return 0, err
 	}
@@ -64,7 +64,7 @@ func (m *Manager) StartAction(ctx context.Context, alias string, action EngineAc
 	if err != nil {
 		return 0, err
 	}
-	log, err := m.actionLog(alias)
+	log, err := m.actionLog(runTarget)
 	if err != nil {
 		return 0, err
 	}
@@ -221,30 +221,29 @@ func actionOutcome(result RunResult, err error) (bool, error) {
 	return result.ExitCode == 0, nil
 }
 
-// ActionLog は、alias で最後に始めた操作の経過と、その出力の cursor から limit バイトまでを返す。
-func (m *Manager) ActionLog(alias string, cursor uint64, limit int) (ActionLogRead, error) {
-	if _, err := m.engine(alias); err != nil {
+// ActionLog は、runTarget で最後に始めた操作の経過と、その出力の cursor から limit バイトまでを返す。
+func (m *Manager) ActionLog(runTarget string, cursor uint64, limit int) (ActionLogRead, error) {
+	if _, err := m.engine(runTarget); err != nil {
 		return ActionLogRead{}, err
 	}
-	log, err := m.actionLog(alias)
+	log, err := m.actionLog(runTarget)
 	if err != nil {
 		return ActionLogRead{}, err
 	}
 	return log.read(cursor, limit)
 }
 
-// actionLog は、alias の操作の記録を返す。無ければ作る。
-func (m *Manager) actionLog(alias string) (*actionLog, error) {
+// actionLog は、runTarget の操作の記録を返す。無ければ作る。
+func (m *Manager) actionLog(runTarget string) (*actionLog, error) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 	if m.closed {
 		return nil, ErrClosed
 	}
-	alias = m.listedName(alias)
-	log := m.actions[alias]
+	log := m.actions[runTarget]
 	if log == nil {
 		log = &actionLog{}
-		m.actions[alias] = log
+		m.actions[runTarget] = log
 	}
 	return log, nil
 }

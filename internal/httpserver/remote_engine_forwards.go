@@ -279,11 +279,11 @@ func sandboxingAnswers(next echo.HandlerFunc) echo.HandlerFunc {
 // セッションと CSRF は、ここへ届く前にこのマシンの規則で確かめてある。
 func (h RemoteEngineHandlers) forwarding(forward func(http.ResponseWriter, *http.Request, string, string) error) echo.HandlerFunc {
 	return func(c *echo.Context) error {
-		alias, ok := h.runTargetParam(c)
+		runTarget, ok := runTargetParam(c)
 		if !ok {
 			return problem(c, http.StatusBadRequest, "unsafe_alias")
 		}
-		if err := forward(c.Response(), c.Request(), alias, thisMachinesPath(c.Request().URL.Path)); err != nil {
+		if err := forward(c.Response(), c.Request(), runTarget, thisMachinesPath(c.Request().URL.Path)); err != nil {
 			return remoteEngineProblem(c, err)
 		}
 		return nil

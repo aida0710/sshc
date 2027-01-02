@@ -62,7 +62,7 @@ describe("ThemeProvider", () => {
     expect(screen.getByText("choice light resolved light")).toBeInTheDocument();
 
     act(() => {
-      keepChosenScreenPresets({ engines: [{ alias: "pelican", connected: true, screenPreset: "phone" }] });
+      keepChosenScreenPresets({ engines: [{ id: "pelican", alias: "pelican", connected: true, screenPreset: "phone" }] });
       showRunTargetForTests("pelican");
     });
 
@@ -79,7 +79,7 @@ describe("ThemeProvider", () => {
     expect(screen.getByText("choice light resolved light")).toBeInTheDocument();
 
     act(() => {
-      keepChosenScreenPresets({ engines: [{ alias: "pelican", connected: true, screenPreset: "phone" }] });
+      keepChosenScreenPresets({ engines: [{ id: "pelican", alias: "pelican", connected: true, screenPreset: "phone" }] });
       showRunTargetForTests("pelican");
     });
     expect(screen.getByText("choice dark resolved dark")).toBeInTheDocument();
@@ -109,7 +109,7 @@ describe("ThemeProvider", () => {
       state: { facts: { os: "linux" }, interface: { runTarget: "pelican" } },
     })));
     act(() => showRunTargetForTests("pelican"));
-    act(() => keepChosenScreenPresets({ engines: [{ alias: "pelican", connected: true, screenPreset: "phone" }] }));
+    act(() => keepChosenScreenPresets({ engines: [{ id: "pelican", alias: "pelican", connected: true, screenPreset: "phone" }] }));
     expect(screen.getByText("choice light resolved light")).toBeInTheDocument();
 
     act(() => showRunTargetForTests(null));

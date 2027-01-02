@@ -32,7 +32,7 @@ function enginesApi(listed: RemoteEngineList): RemoteEnginesApi {
   return { list: vi.fn(async () => listed) } as unknown as RemoteEnginesApi;
 }
 
-const pelicanAndDunlin: RemoteEngineList = { engines: [{ alias: "pelican", connected: true }, { alias: "dunlin", connected: false }] };
+const pelicanAndDunlin: RemoteEngineList = { engines: [{ id: "pelican", alias: "pelican", connected: true }, { id: "dunlin", alias: "dunlin", connected: false }] };
 
 function sessionIds(others: ReturnType<typeof useOtherRunTargetSessions>["others"]) {
   return others.map((other) => [other.runTarget, other.sessions.map((candidate) => candidate.id)]);

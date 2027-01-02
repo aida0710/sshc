@@ -1,55 +1,27 @@
 import { useEffect, useEffectEvent, useRef } from "react";
-import { runTargetName, useRunTargetNames } from "../api/runTargetNames";
-import { useThisMachineSettings } from "../settings/settingsStore";
-import { keepRenamedLastRunTarget, keepRenamedTabRunTarget } from "../settings/tabRunTarget";
-import { keepRenamedPanes } from "../sftp/sftpPaneStorage";
-import { keepRenamedComposerDrafts } from "./composerDrafts";
+import { useRunTargetNames } from "../api/runTargetNames";
 
-// useRenamedRunTargets は、リモートセッションに足した接続先の接続名が変わったときに、古い名前のまま残るものを新しい名前に
-// する。変わったことは、リモートセッションの一覧か、このマシンの接続先の一覧の、先に読んだほうに現れる。
-export function useRenamedRunTargets({ engines, knownAliases, readEnginesAgain, readDeclaredAgain }: {
-  engines: readonly string[];
-  // knownAliases は、このマシンの接続先の接続名である。
+// useRenamedRunTargets は、このマシンの接続先の接続名が変わったときに、リモートセッションの一覧と、このマシンの接続先の
+// 一覧をそろえる。変わったことは、先に読んだほうに現れる。
+export function useRenamedRunTargets({ hasEngines, knownAliases, readEnginesAgain, readDeclaredAgain }: {
+  // hasEngines は、リモートセッションを1つでも足してあるか。
+  hasEngines: boolean;
+  // knownAliases は、このマシンの接続先の接続名である。接続先を読み直すたびに、新しい配列になる。
   knownAliases: readonly string[];
   readEnginesAgain: () => void;
   readDeclaredAgain: () => void;
 }): void {
+  // 接続先の変更は、リモートセッションの接続名を変えることも、残っていた行を外すこともある。
+  const readEngines = useEffectEvent(() => { if (hasEngines) readEnginesAgain(); });
+  useEffect(() => readEngines(), [knownAliases]);
+
+  // ほかの画面が接続名を変えたときは、リモートセッションの枠の色などを引く、このマシンの接続先を読み直す。
   const runTargetNames = useRunTargetNames();
-  const { renames } = runTargetNames;
-  const settingsRead = useThisMachineSettings().document !== null;
-
-  // このタブに保存したもの。
-  useEffect(() => {
-    if (renames.size === 0) return;
-    keepRenamedTabRunTarget();
-    for (const [from, to] of renames) keepRenamedComposerDrafts(from, to);
-  }, [renames]);
-
-  // このマシンのエンジンに保存したもの。エンジンは中を読まないので、画面が書き換える。
-  useEffect(() => {
-    if (!settingsRead) return;
-    for (const [from, to] of renames) {
-      keepRenamedLastRunTarget(from, to);
-      keepRenamedPanes(from, to);
-    }
-  }, [renames, settingsRead]);
-
-  // このマシンの接続先に無い接続名のリモートセッションは、接続名が変わったのかもしれない。
-  const readEnginesIfUndeclared = useEffectEvent(() => {
-    if (engines.some((runTarget) => !knownAliases.includes(runTargetName(runTarget)))) readEnginesAgain();
-  });
-  useEffect(() => readEnginesIfUndeclared(), [knownAliases]);
-
-  // 接続名が変わったと知ったら、枠の色などを引くこのマシンの接続先も読み直す。一覧も読み直し、新しい接続名で前から
-  // 残っていた行を消す。
-  const readBothAgain = useEffectEvent(() => {
-    readEnginesAgain();
-    readDeclaredAgain();
-  });
   const handled = useRef(runTargetNames);
+  const readDeclared = useEffectEvent(readDeclaredAgain);
   useEffect(() => {
-    if (handled.current === runTargetNames) return;
+    const renamed = [...handled.current].some(([runTarget, name]) => runTargetNames.get(runTarget) !== name);
     handled.current = runTargetNames;
-    readBothAgain();
+    if (renamed) readDeclared();
   }, [runTargetNames]);
 }

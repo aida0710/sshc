@@ -1,6 +1,5 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runTargetsOf } from "../api/runTargetNames";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { Translate } from "../i18n/context";
 import { en } from "../i18n/messages";
@@ -97,25 +96,6 @@ describe("useBlockedProgramNotifications", () => {
     rerender({ session: { ...waiting, programStatus: reworded, mainProgramStatus: reworded }, on: true });
 
     expect(shown).toHaveLength(1);
-  });
-
-  it("待っているあいだにリモートセッションの接続名が変わっても、もう一度知らせず、待ちが終わると前の名前で出した通知を取り下げる", () => {
-    runTargetsOf([{ alias: "r100" }]);
-    const { read } = renderSources([on("r100", [working])]);
-    read(on("r100", [waiting]));
-    expect(shown[0]?.options.tag).toBe("sshc-terminal-one@r100");
-
-    runTargetsOf([{ alias: "mirage", formerAliases: ["r100"] }]);
-    read(on("r100", [{ ...waiting }]));
-    expect(shown).toHaveLength(1);
-    expect(shown[0]?.close).not.toHaveBeenCalled();
-    read(on("r100", [working]));
-    expect(shown[0]?.close).toHaveBeenCalledOnce();
-
-    const again = { ...waitingStatus, version: 3, changedAt: "2026-12-08T09:10:00Z" };
-    read(on("r100", [{ ...waiting, programStatus: again, mainProgramStatus: again }]));
-    expect(shown[1]?.title).toBe("mirage › orchid（Claude Code）");
-    expect(shown[1]?.options.tag).toBe("sshc-terminal-one@mirage");
   });
 
   it("takes the notification back once the program stops waiting", () => {

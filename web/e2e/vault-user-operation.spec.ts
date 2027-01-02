@@ -77,7 +77,7 @@ for (const { connected, vaults, reports: expectedReports } of [
   test(`${connected ? "つながっている" : "つながっていない"}リモートセッションを操作すると、${vaults}に知らせる`, async ({ page, installation }) => {
     // pelican のエンジンの要求は、このマシンのエンジンへ送る。両方への知らせが、同じ宛先への2回の要求になる。
     await serveEngineFromThisMachine(page, { alias: "pelican" });
-    await page.route("**/api/v1/engines", (route) => route.fulfill({ json: { engines: [{ alias: "pelican", connected }] } }));
+    await page.route("**/api/v1/engines", (route) => route.fulfill({ json: { engines: [{ id: "pelican", alias: "pelican", connected }] } }));
     await page.clock.install();
     await openApplication(page, installation);
     await openLocalShell(page);

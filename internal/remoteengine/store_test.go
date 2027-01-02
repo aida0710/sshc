@@ -1,21 +1,35 @@
 package remoteengine
 
 import (
+	"crypto/rand"
 	"errors"
 	"os"
 	"testing"
+	"time"
 
 	"sshc/internal/storage"
 )
 
+// newStore は、接続名をそのまま実行先の ID にする Store である。試験が、足した実行先を接続名で指せるようにする。
+// 接続名と ID が分かれることを確かめる試験は、newProductStore を使う。
 func newStore(t *testing.T) *Store {
+	t.Helper()
+	store := newProductStore(t)
+	store.newID = func(alias string, _ func(string) bool) (string, error) { return alias, nil }
+	return store
+}
+
+func newProductStore(t *testing.T) *Store {
 	t.Helper()
 	workspace, err := storage.NewWorkspace(storage.OSFileSystem{}, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewStore(workspace)
+	return NewStore(StoreOptions{Workspace: workspace, Transactions: storage.NewManager(workspace, time.Now, rand.Reader), Random: rand.Reader})
 }
+
+// named は、接続名と同じ ID の実行先である。
+func named(alias string) RunTarget { return RunTarget{ID: alias, Alias: alias} }
 
 func TestARememberedPortIsReturnedForItsAliasOnly(t *testing.T) {
 	store := newStore(t)
@@ -47,7 +61,7 @@ func TestABrokenPortsFileIsReportedRatherThanReplaced(t *testing.T) {
 func TestAddedEnginesAreKeptInOrderAndRemovedWithoutTouchingPorts(t *testing.T) {
 	store := newStore(t)
 	for _, alias := range []string{"r100", "gpu-box", "r100"} {
-		if err := store.AddEngine(alias); err != nil {
+		if err := store.AddEngine(named(alias)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -58,7 +72,7 @@ func TestAddedEnginesAreKeptInOrderAndRemovedWithoutTouchingPorts(t *testing.T) 
 		t.Fatal(err)
 	}
 	engines, err := store.Engines()
-	if err != nil || len(engines) != 1 || engines[0] != "gpu-box" {
+	if err != nil || len(engines) != 1 || engines[0].Alias != "gpu-box" {
 		t.Fatalf("engines = %v, %v", engines, err)
 	}
 	if port, found, err := store.Port("r100"); err != nil || !found || port != 61000 {
@@ -72,7 +86,7 @@ func TestAScreenPresetIsKeptForAnAddedEngineAndForgottenWhenTheEngineIsRemoved(t
 		t.Fatalf("choosing for an engine that was not added = %v, want ErrNotAdded", err)
 	}
 	for _, alias := range []string{"r100", "mirage"} {
-		if err := store.AddEngine(alias); err != nil {
+		if err := store.AddEngine(named(alias)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -82,18 +96,18 @@ func TestAScreenPresetIsKeptForAnAddedEngineAndForgottenWhenTheEngineIsRemoved(t
 	if err := store.ChooseScreenPreset("r100", "not a preset id"); !errors.Is(err, ErrInvalidStore) {
 		t.Fatalf("an invalid preset id = %v, want ErrInvalidStore", err)
 	}
-	chosen, err := store.ScreenPresets()
-	if err != nil || len(chosen) != 1 || chosen["r100"] != "phone" {
-		t.Fatalf("screen presets = %v, %v", chosen, err)
+	engines, err := store.Engines()
+	if err != nil || len(engines) != 2 || engines[0].ScreenPreset != "phone" || engines[1].ScreenPreset != "" {
+		t.Fatalf("engines after choosing for r100 = %+v, %v", engines, err)
 	}
 
 	if err := store.RemoveEngine("r100"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddEngine("r100"); err != nil {
+	if err := store.AddEngine(named("r100")); err != nil {
 		t.Fatal(err)
 	}
-	if chosen, err := store.ScreenPresets(); err != nil || len(chosen) != 0 {
-		t.Fatalf("screen presets after removing the engine = %v, %v", chosen, err)
+	if engines, err := store.Engines(); err != nil || len(engines) != 2 || engines[0].ScreenPreset != "" || engines[1].ScreenPreset != "" {
+		t.Fatalf("engines after removing and adding r100 = %+v, %v", engines, err)
 	}
 }

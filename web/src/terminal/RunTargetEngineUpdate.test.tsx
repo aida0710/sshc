@@ -15,7 +15,7 @@ beforeEach(() => {
 
 function enginesApi(): RemoteEnginesApi {
   return {
-    status: vi.fn(async () => ({ alias: "r100", version: "v0.53.0", vault: true, unlocked: true, passwordless: false, sessions: 0 })),
+    status: vi.fn(async () => ({ version: "v0.53.0", vault: true, unlocked: true, passwordless: false, sessions: 0 })),
     control: vi.fn(async () => ({ generation: 1 })),
     actionLog: vi.fn(async () => engineActionLog()),
   } as unknown as RemoteEnginesApi;

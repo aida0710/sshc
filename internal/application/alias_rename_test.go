@@ -40,8 +40,8 @@ func TestFailedAliasRenameRestoresConfigSecretsStartupAndRemoteSessions(t *testi
 				WithMutation: secrets.WithStableSnapshot,
 			})
 			service.SetStartupSnippets(store)
-			remoteSessions := remoteengine.NewStore(workspace)
-			if err := remoteSessions.AddEngine("edge"); err != nil {
+			remoteSessions := remoteengine.NewStore(remoteengine.StoreOptions{Workspace: workspace, Transactions: manager, Random: rand.Reader})
+			if err := remoteSessions.AddEngine(remoteengine.RunTarget{ID: "edge", Alias: "edge"}); err != nil {
 				t.Fatal(err)
 			}
 			service.SetRemoteSessions(remoteSessions)

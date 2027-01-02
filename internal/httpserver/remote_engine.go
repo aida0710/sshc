@@ -77,6 +77,10 @@ func (h CLIHandlers) OpenRemoteEngine(c *echo.Context) error {
 // CLI と画面が、それぞれの言葉で直し方を添える。
 func remoteEngineProblem(c *echo.Context, err error) error {
 	status, payload, known := remoteEngineFailure(err)
+	// 一覧は ~/.ssh に書くので、中断した変更が残っているときなどは、設定の保存と同じ理由で断られる。
+	if refusal, refused := boundaryRefusalFor(err); !known && refused {
+		return writeProblemReply(c, refusal)
+	}
 	if !known {
 		return unexpectedProblem(c, payload.Code, err)
 	}

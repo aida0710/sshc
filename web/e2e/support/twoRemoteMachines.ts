@@ -23,7 +23,7 @@ export async function serveTwoRemoteMachines(page: Page): Promise<MirageRecord> 
   await serveEngineFromThisMachine(page, { alias: "r100" });
   // mirage は接続していないと答える。接続していると、選んでいないタブも、通知の印のために一覧を読む。
   await page.route("**/api/v1/engines", (route) => route.fulfill({
-    json: { engines: [{ alias: "r100", connected: true }, { alias: "mirage", connected: false }] },
+    json: { engines: [{ id: "r100", alias: "r100", connected: true }, { id: "mirage", alias: "mirage", connected: false }] },
   }));
   const requests: string[] = [];
   let typed = "";
@@ -85,7 +85,7 @@ export async function connectMirage(page: Page): Promise<(message: string) => vo
   const working = { state: "working", version: 1, changedAt: "2026-10-29T00:00:01Z" };
   let programStatus: object = working;
   await page.route("**/api/v1/engines", (route) => route.fulfill({
-    json: { engines: [{ alias: "r100", connected: true }, { alias: "mirage", connected: true }] },
+    json: { engines: [{ id: "r100", alias: "r100", connected: true }, { id: "mirage", alias: "mirage", connected: true }] },
   }));
   await page.route(`**${mirageApi}terminal/sessions`, (route) => route.request().method() === "GET"
     ? route.fulfill({ json: { sessions: [{ ...mirageSession, programStatus, mainProgramStatus: programStatus }], maxSessions: 50 } })
@@ -97,7 +97,7 @@ export async function connectMirage(page: Page): Promise<(message: string) => vo
 export async function silenceMirage(page: Page): Promise<string[]> {
   const waiting: string[] = [];
   await page.route("**/api/v1/engines", (route) => route.fulfill({
-    json: { engines: [{ alias: "r100", connected: true }, { alias: "mirage", connected: true }] },
+    json: { engines: [{ id: "r100", alias: "r100", connected: true }, { id: "mirage", alias: "mirage", connected: true }] },
   }));
   await page.route("**/api/v1/engines/mirage/**", (route) => {
     waiting.push(new URL(route.request().url()).pathname);

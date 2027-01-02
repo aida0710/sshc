@@ -43,8 +43,8 @@ const credentialProbePath = "/api/v1/passwords"
 //
 // 本文は流すと送り直せないので、本文のある要求では、先に軽い操作で認証情報を確かめる（古い認証情報は
 // そこで受け取り直す）。本文の無い要求は、ForwardAPI と同じく、認証情報を断られたら一度だけ送り直す。
-func (m *Manager) ForwardFileAPI(w http.ResponseWriter, r *http.Request, alias, remotePath string) error {
-	return m.forwardFile(w, r, fileForward{alias: alias, remotePath: remotePath})
+func (m *Manager) ForwardFileAPI(w http.ResponseWriter, r *http.Request, runTarget, remotePath string) error {
+	return m.forwardFile(w, r, fileForward{runTarget: runTarget, remotePath: remotePath})
 }
 
 // ForwardMediaAPI は、<audio> と <video> が読むメディアを取り次ぐ。ブラウザは、この答えを CSRF のトークン無しで
@@ -52,20 +52,20 @@ func (m *Manager) ForwardFileAPI(w http.ResponseWriter, r *http.Request, alias, 
 // このマシンの画面のオリジンで開いてしまうので、音声か動画の答えだけを渡す。このマシンのメディアの受け口は
 // 自分で種類を決めるが、取り次ぎでは接続先の言う種類を確かめるしかない。確かめた種類は、接続先の
 // ヘッダーを写さずにこのマシンが書く（handOverMedia）。
-func (m *Manager) ForwardMediaAPI(w http.ResponseWriter, r *http.Request, alias, remotePath string) error {
-	return m.forwardFile(w, r, fileForward{alias: alias, remotePath: remotePath, mediaOnly: true})
+func (m *Manager) ForwardMediaAPI(w http.ResponseWriter, r *http.Request, runTarget, remotePath string) error {
+	return m.forwardFile(w, r, fileForward{runTarget: runTarget, remotePath: remotePath, mediaOnly: true})
 }
 
 // fileForward は、ファイルの中身を運ぶ取り次ぎの先である。mediaOnly なら、音声か動画の答えだけを渡す。
 type fileForward struct {
-	alias      string
+	runTarget  string
 	remotePath string
 	mediaOnly  bool
 }
 
 func (m *Manager) forwardFile(w http.ResponseWriter, r *http.Request, to fileForward) error {
-	alias, remotePath := to.alias, to.remotePath
-	engine, err := m.engine(alias)
+	runTarget, remotePath := to.runTarget, to.remotePath
+	engine, err := m.engine(runTarget)
 	if err != nil {
 		return err
 	}

@@ -1,7 +1,6 @@
 import type { components } from "./schema";
 import { clearSessionCSRF } from "../session/bootstrap";
 import { longRequest, withinConnectionLimit } from "./connectionLimit";
-import { currentEnginePath } from "./runTargetNames";
 import { validateAPIRequest, validateAPIResponse, validateOpenAPISchema } from "./validators.generated";
 import { isWorkspaceRefusal } from "./workspaceRefusals";
 
@@ -227,7 +226,7 @@ async function refusedForSession(response: Response): Promise<boolean> {
 async function sendWithToken(path: string, init: RequestInit, token: string): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("X-SSHC-CSRF", token);
-  const send = () => fetch(currentEnginePath(path), { ...init, credentials: "same-origin", headers });
+  const send = () => fetch(path, { ...init, credentials: "same-origin", headers });
   const long = longRequest(init.method ?? "GET", path);
   return long === null ? send() : withinConnectionLimit(long, init.signal, send);
 }

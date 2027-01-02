@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { remoteEnginesApi, type RemoteEngineList, type RemoteEnginesApi } from "../api/remoteEngines";
-import { runTargetName, runTargetOfName } from "../api/runTargetNames";
+import { runTargetName } from "../api/runTargetNames";
 import type { Translate } from "../i18n/context";
 import { finishReadingChosenScreenPresets, keepChosenScreenPresets } from "../settings/remoteSessionScreenPresets";
-import { chooseTabRunTarget, forgetRemovedRunTarget, useTabRunTarget } from "../settings/tabRunTarget";
+import { chooseTabRunTarget, currentTabRunTarget, forgetRemovedRunTarget, useTabRunTarget } from "../settings/tabRunTarget";
 import { failureCode } from "../api/client";
 import { runTargetFailure, type RunTargetFailure } from "./runTargetProblem";
 import { useRemoteVaultUnlock, type RemoteVaultUnlockState } from "./useRemoteVaultUnlock";
 import { useOtherRunTargetSessions, type OtherRunTargetSessions, type RunTargetSessions } from "./useOtherRunTargetSessions";
 
-// 接続先を指す文字は、add と adding と、足せなかったときの problem だけが接続名で、ほかはこのページの run target である
-// （runTargetNames.ts）。
+// リモートセッションは ID で指す（runTargetNames.ts）。まだ足していない接続先の add、adding と、足せなかったときの
+// problem だけが、接続名で指す。
 export type RunTargetsState = {
   // engines are the SSH hosts whose engine was added as a run target.
   engines: string[];
@@ -35,7 +35,8 @@ export type RunTargetsState = {
   // remove は、一覧から外す。選んでいるものを外すときに保存していない下書きがあれば、外さずに終わる。画面が破棄してよいかを
   // 確かめ、破棄すると決めたら、そのとき外す。
   remove: (alias: string) => Promise<void>;
-  // readAgain は、一覧を読み直す。接続名が変わったことを、次の定期の読み取りを待たずに知るのに使う。
+  // readAgain は、一覧を読み直す。接続名が変わったことと、接続名を使われて外れたものを、次の定期の読み取りを待たずに
+  // 知るのに使う。
   readAgain: () => void;
   // api and localVersion are what the engine information dialog asks with.
   api: RemoteEnginesApi;
@@ -99,16 +100,21 @@ export function useRunTargets({
 
   // adopt は、読んだ一覧を持つ。一覧には、リモートセッションごとに選んだ画面のプリセットと、選んだ表示もある。
   const adopt = useCallback((listed: RemoteEngineList) => {
-    setEngines(listed.engines.map((engine) => engine.alias));
+    setEngines(listed.engines.map((engine) => engine.id));
     keepChosenScreenPresets(listed);
   }, []);
 
-  // adoptKeeping は、読み直した一覧を持つ。shown（このタブが出しているもの）は、ほかのタブが外していても残す。消すと、
-  // 打っている途中のターミナルが localhost のものに替わる。
-  const adoptKeeping = useCallback((listed: RemoteEngineList, shown: string | null) => {
-    adopt(listed);
-    if (shown !== null && engines.includes(shown)) setEngines((current) => current.includes(shown) ? current : [...current, shown]);
-  }, [adopt, engines]);
+  // adoptKeepingShown は、読み直した一覧を持つ。このタブが出しているものは、このタブが外した（removed）のでなければ、一覧に
+  // 無くても残す。消すと、打っている途中のターミナルが localhost のものに替わる。外れた ID への要求は、エンジンが断る。
+  const adoptKeepingShown = useCallback((listed: RemoteEngineList, removed: string | null) => {
+    keepChosenScreenPresets(listed);
+    setEngines((current) => {
+      const ids = listed.engines.map((engine) => engine.id);
+      const shown = currentTabRunTarget();
+      const keeps = shown !== null && shown !== removed && current.includes(shown) && !ids.includes(shown);
+      return keeps ? [...ids, shown] : ids;
+    });
+  }, []);
 
   useEffect(() => {
     if (!enabled) return;
@@ -125,8 +131,8 @@ export function useRunTargets({
   }, [adopt, api, enabled]);
 
   const readAgain = useCallback(() => {
-    void api.list().then((listed) => adoptKeeping(listed, chosen)).catch(() => undefined);
-  }, [adoptKeeping, api, chosen]);
+    void api.list().then((listed) => adoptKeepingShown(listed, null)).catch(() => undefined);
+  }, [adoptKeepingShown, api]);
 
   // A remembered engine that is no longer a run target falls back to this
   // machine once the list is known.
@@ -150,7 +156,7 @@ export function useRunTargets({
   const report = useCallback((error: unknown, alias: string, action: RunTargetProblem["action"]) => {
     if (failureCode(error) === "remote_engine_incompatible") {
       setProblem(null);
-      setEngineInfoFor(action === "add" ? runTargetOfName(alias) : alias);
+      setEngineInfoFor(alias);
       return;
     }
     const name = action === "add" ? alias : runTargetName(alias);
@@ -160,15 +166,10 @@ export function useRunTargets({
   const add = useCallback(async (name: string, whenSelected?: () => void) => {
     setAdding(name);
     try {
-      await api.add(name);
-      // 足したものの run target は、一覧を読んで決める。前にこの接続名だった接続先をこのページが出していると、その
-      // run target が接続名と同じ字なので、字だけでは取り違える。
-      const listed = await api.list().catch(() => null);
-      if (listed !== null) adoptKeeping(listed, chosen);
-      const runTarget = runTargetOfName(name);
-      setEngines((current) => current.includes(runTarget) ? current : [...current, runTarget]);
+      const { id } = await api.add(name);
+      setEngines((current) => current.includes(id) ? current : [...current, id]);
       setProblem(null);
-      select(runTarget, whenSelected);
+      select(id, whenSelected);
       return true;
     } catch (error) {
       report(error, name, "add");
@@ -176,7 +177,7 @@ export function useRunTargets({
     } finally {
       setAdding(null);
     }
-  }, [adoptKeeping, api, chosen, report, select]);
+  }, [api, report, select]);
 
   const remove = useCallback(async (alias: string) => {
     // 画面が使っているものを外すと、画面は localhost のものに作り直される。select と同じく、保存していない下書きが
@@ -184,7 +185,7 @@ export function useRunTargets({
     const removeUnlessDrafted = async (): Promise<void> => {
       if (alias === selected && !mayChange(() => void removeUnlessDrafted())) return;
       try {
-        adoptKeeping(await api.remove(alias), chosen === alias ? null : chosen);
+        adoptKeepingShown(await api.remove(alias), alias);
         setProblem(null);
         // もう外れているので、ここでは尋ねない。答えを待つあいだに下書きができて断られると、外したものがこのタブの選択に
         // 残る。
@@ -195,7 +196,7 @@ export function useRunTargets({
       }
     };
     await removeUnlessDrafted();
-  }, [adoptKeeping, api, chosen, mayChange, report, selected]);
+  }, [adoptKeepingShown, api, chosen, mayChange, report, selected]);
 
   const dismissProblem = useCallback(() => setProblem(null), []);
   const retryProblem = useCallback(async () => {

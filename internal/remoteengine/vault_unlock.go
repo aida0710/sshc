@@ -24,8 +24,8 @@ var (
 
 // UnlockVault は、実行先に足したエンジンの Vault のロックを、passphrase で解除する。
 // passphrase は接続先へ渡すだけで、このマシンには残さない。
-func (m *Manager) UnlockVault(ctx context.Context, alias, passphrase string) error {
-	engine, err := m.engine(alias)
+func (m *Manager) UnlockVault(ctx context.Context, runTarget, passphrase string) error {
+	engine, err := m.engine(runTarget)
 	if err != nil {
 		return err
 	}

@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"path/filepath"
 	"slices"
 	"sync"
 
+	"sshc/internal/randomid"
 	"sshc/internal/storage"
 	"sshc/internal/validate"
 )
@@ -29,21 +31,55 @@ var ErrInvalidStore = errors.New("the saved remote engines are invalid")
 type storeDocument struct {
 	SchemaVersion int `json:"schemaVersion"`
 	// Engines は、実行先に足したエンジンの alias を、足した順に並べる。
-	Engines []string       `json:"engines"`
-	Ports   map[string]int `json:"ports"`
+	Engines []string `json:"engines"`
+	// IDs は、実行先の alias から RunTarget.ID を引く。無い実行先の ID は、alias と同じである。
+	IDs   map[string]string `json:"ids,omitempty"`
+	Ports map[string]int    `json:"ports"`
 	// ScreenPresets は、実行先の alias から、その実行先でこのマシンの画面が読む、このマシンのプリセットの ID を引く。
 	ScreenPresets map[string]string `json:"screenPresets,omitempty"`
+}
+
+// RunTarget は、実行先に足したエンジン1つを指す。
+type RunTarget struct {
+	// ID は、足したときに付けて、外すまで変わらない。画面は接続名ではなくこれで実行先を指す。接続名は変えられ、前の
+	// 接続名を別の接続先が使うこともあるので、接続名で指すと、それを知らない画面の要求が別のマシンへ届く。
+	ID string
+	// Alias は、今の接続名である。
+	Alias string
+}
+
+// Engine は、実行先の一覧の1件である。
+type Engine struct {
+	RunTarget
+	// ScreenPreset は、この実行先で画面が読む、このマシンのプリセットの ID である。選んでいなければ空。
+	ScreenPreset string
 }
 
 // Store は、実行先に足したエンジンと、接続先の alias ごとに中継が待ち受けたこのマシンの
 // ポートを覚える。
 type Store struct {
 	workspace *storage.Workspace
-	mutex     sync.Mutex
+	// transactions は、中断した設定の変更が残っているかを確かめる。
+	transactions *storage.Manager
+	// newID は、alias の実行先に付ける ID を作る。試験だけが差し替える。
+	newID func(alias string, inUse func(id string) bool) (string, error)
+	mutex sync.Mutex
 }
 
-func NewStore(workspace *storage.Workspace) *Store {
-	return &Store{workspace: workspace}
+// StoreOptions は、Store が要るものである。
+type StoreOptions struct {
+	Workspace    *storage.Workspace
+	Transactions *storage.Manager
+	Random       io.Reader
+}
+
+func NewStore(options StoreOptions) *Store {
+	return &Store{
+		workspace: options.Workspace, transactions: options.Transactions,
+		newID: func(_ string, inUse func(id string) bool) (string, error) {
+			return randomid.UnusedID(options.Random, func(id string) (bool, error) { return inUse(id), nil })
+		},
+	}
 }
 
 func (s *Store) path() string {
@@ -80,20 +116,42 @@ func (s *Store) Remember(alias string, port int) error {
 	return s.write(stored)
 }
 
-// Engines は、実行先に足したエンジンの alias を、足した順に返す。
-func (s *Store) Engines() ([]string, error) {
+// Engines は、実行先に足したエンジンを、足した順に返す。
+func (s *Store) Engines() ([]Engine, error) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	stored, err := s.load()
 	if err != nil {
 		return nil, err
 	}
-	return stored.Engines, nil
+	engines := make([]Engine, 0, len(stored.Engines))
+	for _, alias := range stored.Engines {
+		engines = append(engines, Engine{RunTarget: RunTarget{ID: stored.id(alias), Alias: alias}, ScreenPreset: stored.ScreenPresets[alias]})
+	}
+	return engines, nil
 }
 
-// AddEngine は、実行先にエンジンを足す。足してあれば何もしない。
-func (s *Store) AddEngine(alias string) error {
-	if err := validate.Alias(alias); err != nil {
+// RunTargetFor は、alias の実行先を返す。足してなければ、足すときに使う新しい ID を付ける。外した実行先の ID は
+// 使い回さないので、外したことを知らない画面が、同じ接続名で足し直した別の接続先を指すことは無い。
+func (s *Store) RunTargetFor(alias string) (RunTarget, error) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	stored, err := s.load()
+	if err != nil {
+		return RunTarget{}, err
+	}
+	if slices.Contains(stored.Engines, alias) {
+		return RunTarget{ID: stored.id(alias), Alias: alias}, nil
+	}
+	id, err := s.newID(alias, func(id string) bool {
+		return slices.ContainsFunc(stored.Engines, func(listed string) bool { return stored.id(listed) == id })
+	})
+	return RunTarget{ID: id, Alias: alias}, err
+}
+
+// AddEngine は、実行先に target を足す。同じ接続名のものを足してあれば何もしない。
+func (s *Store) AddEngine(target RunTarget) error {
+	if validate.Alias(target.Alias) != nil || validate.Alias(target.ID) != nil {
 		return ErrInvalidStore
 	}
 	s.mutex.Lock()
@@ -102,22 +160,12 @@ func (s *Store) AddEngine(alias string) error {
 	if err != nil {
 		return err
 	}
-	if slices.Contains(stored.Engines, alias) {
+	if slices.Contains(stored.Engines, target.Alias) {
 		return nil
 	}
-	stored.Engines = append(stored.Engines, alias)
+	stored.Engines = append(stored.Engines, target.Alias)
+	stored.setID(target.Alias, target.ID)
 	return s.write(stored)
-}
-
-// ScreenPresets は、実行先の alias から、その実行先で画面が読むプリセットの ID を引く。選んでいない実行先は無い。
-func (s *Store) ScreenPresets() (map[string]string, error) {
-	s.mutex.Lock()
-	defer s.mutex.Unlock()
-	stored, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-	return stored.ScreenPresets, nil
 }
 
 // ChooseScreenPreset は、alias の実行先で画面が読むプリセットを presetID にする。実行先に足していなければ
@@ -150,17 +198,14 @@ func (s *Store) RemoveEngine(alias string) error {
 	if err != nil {
 		return err
 	}
-	index := slices.Index(stored.Engines, alias)
-	if index < 0 {
+	if !stored.removeEngine(alias) {
 		return nil
 	}
-	stored.Engines = slices.Delete(stored.Engines, index, index+1)
-	delete(stored.ScreenPresets, alias)
 	return s.write(stored)
 }
 
-// WithRename は、接続名 from で覚えているもの（一覧の位置、画面のプリセット、中継のポート）を to へ移す変更を
-// commit へ渡し、設定の中の接続名を変えるトランザクションに載せる。from を覚えていなければ nil を渡す。commit が
+// WithRename は、接続名 from で覚えているもの（一覧の位置、ID、画面のプリセット、中継のポート）を to へ移す変更を
+// commit へ渡し、設定の中の接続名を変えるトランザクションに載せる。覚えているものが変わらなければ nil を渡す。commit が
 // 返るまで錠を持ち、別の書き込みを間に挟ませない。
 //
 // 覚えているファイルが読めない形なら、移せるものが無いので nil を渡す。断ると、リモートセッションと関係なく、接続先の
@@ -189,27 +234,59 @@ func (s *Store) WithRename(from, to string, commit func(*storage.Change) (storag
 	})
 }
 
-// rename は、from で覚えているものを to へ移し、変わったかを返す。to の名前で残っていたもの（設定から消した接続先の
-// もの）は、from から移ってくるものがあれば捨てる。残すと、同じ接続名が一覧に2つ並び、ファイルごと読めなくなる。
-func (d *storeDocument) rename(from, to string) bool {
-	port, hasPort := d.Ports[from]
-	listed := slices.Contains(d.Engines, from)
-	if from == to || (!hasPort && !listed) {
+// id は、alias の実行先の RunTarget.ID である。
+func (d *storeDocument) id(alias string) string {
+	if id, kept := d.IDs[alias]; kept {
+		return id
+	}
+	return alias
+}
+
+func (d *storeDocument) setID(alias, id string) {
+	delete(d.IDs, alias)
+	if id != alias {
+		d.IDs[alias] = id
+	}
+}
+
+// removeEngine は、alias の実行先と、その ID と画面のプリセットを消し、あったかを返す。
+func (d *storeDocument) removeEngine(alias string) bool {
+	index := slices.Index(d.Engines, alias)
+	if index < 0 {
 		return false
 	}
+	d.Engines = slices.Delete(d.Engines, index, index+1)
+	delete(d.IDs, alias)
+	delete(d.ScreenPresets, alias)
+	return true
+}
+
+// rename は、from で覚えているものを to へ移し、変わったかを返す。
+//
+// to の名前で残っていたものは、from に覚えているものが無くても捨てる。to は、名前を変えるまでどの接続先も使っていなかった
+// 名前なので、残っているのは設定から消した接続先のものである。残すと、名前を変えた接続先の行が、消した接続先を指す。
+func (d *storeDocument) rename(from, to string) bool {
+	if from == to {
+		return false
+	}
+	_, hadPort := d.Ports[to]
 	delete(d.Ports, to)
-	if hasPort {
+	changed := d.removeEngine(to) || hadPort
+	if port, kept := d.Ports[from]; kept {
 		delete(d.Ports, from)
 		d.Ports[to] = port
+		changed = true
 	}
-	if !listed {
-		return true
+	index := slices.Index(d.Engines, from)
+	if index < 0 {
+		return changed
 	}
-	d.Engines = slices.DeleteFunc(d.Engines, func(alias string) bool { return alias == to })
-	d.Engines[slices.Index(d.Engines, from)] = to
-	delete(d.ScreenPresets, to)
-	if presetID, chosen := d.ScreenPresets[from]; chosen {
-		delete(d.ScreenPresets, from)
+	id, presetID := d.id(from), d.ScreenPresets[from]
+	delete(d.IDs, from)
+	delete(d.ScreenPresets, from)
+	d.Engines[index] = to
+	d.setID(to, id)
+	if presetID != "" {
 		d.ScreenPresets[to] = presetID
 	}
 	return true
@@ -227,7 +304,7 @@ func (s *Store) load() (storeDocument, error) {
 }
 
 func emptyStore() storeDocument {
-	return storeDocument{SchemaVersion: storeSchemaVersion, Engines: []string{}, Ports: map[string]int{}, ScreenPresets: map[string]string{}}
+	return storeDocument{SchemaVersion: storeSchemaVersion, Engines: []string{}, IDs: map[string]string{}, Ports: map[string]int{}, ScreenPresets: map[string]string{}}
 }
 
 func decodeStore(contents []byte) (storeDocument, error) {
@@ -251,6 +328,15 @@ func decodeStore(contents []byte) (storeDocument, error) {
 		}
 		empty.Engines = append(empty.Engines, alias)
 	}
+	for alias, id := range stored.IDs {
+		if !slices.Contains(empty.Engines, alias) || validate.Alias(id) != nil {
+			return storeDocument{}, ErrInvalidStore
+		}
+		empty.IDs[alias] = id
+	}
+	if empty.hasSharedID() {
+		return storeDocument{}, ErrInvalidStore
+	}
 	for alias, presetID := range stored.ScreenPresets {
 		if !slices.Contains(empty.Engines, alias) || !validate.PresetID(presetID) {
 			return storeDocument{}, ErrInvalidStore
@@ -260,15 +346,32 @@ func decodeStore(contents []byte) (storeDocument, error) {
 	return empty, nil
 }
 
-func (s *Store) write(stored storeDocument) error {
-	if err := s.workspace.EnsureDirectory(s.workspace.StateDir()); err != nil {
-		return err
+// hasSharedID は、2つの実行先が同じ ID を持つかを返す。
+func (d *storeDocument) hasSharedID() bool {
+	seen := map[string]bool{}
+	for _, alias := range d.Engines {
+		if seen[d.id(alias)] {
+			return true
+		}
+		seen[d.id(alias)] = true
 	}
+	return false
+}
+
+// write は stored を書く。接続名の変更は、設定と同じトランザクションでこのファイルを書く（WithRename）。その書き込みが
+// 中断して記録が残っているあいだは、書かずに storage.ErrPendingTransaction を返す。書くと、ファイルが記録の前とも後とも
+// 合わなくなり、中断した変更を完了することも取り消すこともできなくなる。
+func (s *Store) write(stored storeDocument) error {
 	contents, err := encodeStore(stored)
 	if err != nil {
 		return err
 	}
-	return storage.WriteAtomicFile(s.workspace.FileSystem(), s.path(), storeTemporaryName, storage.FilePermission, contents)
+	return s.transactions.WithSnapshot(func() error {
+		if err := s.workspace.EnsureDirectory(s.workspace.StateDir()); err != nil {
+			return err
+		}
+		return storage.WriteAtomicFile(s.workspace.FileSystem(), s.path(), storeTemporaryName, storage.FilePermission, contents)
+	})
 }
 
 func encodeStore(stored storeDocument) ([]byte, error) {

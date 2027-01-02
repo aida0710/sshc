@@ -12,6 +12,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"sshc/internal/api"
+	"sshc/internal/netaccept"
 	"sshc/internal/remoteengine"
 	"sshc/internal/sshclient"
 )
@@ -33,9 +34,9 @@ var shellForwardHosts = map[string]bool{"localhost": true, sshclient.LoopbackHos
 
 // runTargetShellForward は、実行先のローカルシェルに開く転送の要求と、そのために開いたこのマシンの待ち受けである。
 type runTargetShellForward struct {
-	alias   string
-	session api.TerminalSession
-	request api.StartTerminalForwardRequest
+	runTarget string
+	session   api.TerminalSession
+	request   api.StartTerminalForwardRequest
 	// checkDestination は、開く前に、実行先の 127.0.0.1 のそのポートへ1度つないでみることを表す。
 	checkDestination bool
 	listener         net.Listener
@@ -56,24 +57,25 @@ func (h RemoteEngineHandlers) startRunTargetShellForward(c *echo.Context, forwar
 		return problem(c, http.StatusConflict, "terminal_forward_unavailable")
 	}
 	if forward.checkDestination {
-		if err := h.checkRunTargetLoopback(c, forward.alias, port); err != nil {
+		if err := h.checkRunTargetLoopback(c, forward.runTarget, port); err != nil {
 			_ = forward.listener.Close()
 			return problemWith(c, http.StatusConflict, problemPayload{
 				Code: "terminal_forward_unreachable", Reason: sshclient.ForwardDialProblem(err), Detail: boundedProblemDetail(err.Error()),
 			})
 		}
 	}
-	// 確かめているあいだに接続名が変わっていれば、新しい名前で覚える。
-	forward.alias = h.Engines.CurrentName(forward.alias)
-	h.forwards.addShellForward(runTargetShellRelay{alias: forward.alias, sessionID: forward.session.Id, destination: destination, listener: forward.listener})
-	h.serveForward(forward.listener, port)
-	return c.JSON(http.StatusCreated, h.withLocalListens(forward.alias, forward.listed))
+	h.forwards.addShellForward(runTargetShellRelay{runTarget: forward.runTarget, sessionID: forward.session.Id, destination: destination, listener: forward.listener})
+	runTarget := forward.runTarget
+	go netaccept.Serve(forward.listener, runTargetForwardConnectionLimit, func(local net.Conn) {
+		h.relayRunTargetConnection(runTarget, port, local)
+	})
+	return c.JSON(http.StatusCreated, h.withLocalListens(runTarget, forward.listed))
 }
 
 // checkRunTargetLoopback は、取り次ぎに使っている SSH の接続で、実行先の 127.0.0.1 の port へ1度つないでみて、
 // すぐ閉じる。つなげなかった理由を返す。
-func (h RemoteEngineHandlers) checkRunTargetLoopback(c *echo.Context, alias string, port int) error {
-	connection, err := h.Engines.DialRunTargetLoopback(c.Request().Context(), alias, port)
+func (h RemoteEngineHandlers) checkRunTargetLoopback(c *echo.Context, runTarget string, port int) error {
+	connection, err := h.Engines.DialRunTargetLoopback(c.Request().Context(), runTarget, port)
 	if err != nil {
 		return err
 	}
@@ -85,7 +87,7 @@ func (h RemoteEngineHandlers) checkRunTargetLoopback(c *echo.Context, alias stri
 // 転送の待ち受けまで閉じてしまう。
 func (h RemoteEngineHandlers) stopRunTargetShellForward(c *echo.Context, key runTargetForwardKey) error {
 	h.forwards.remove(key)
-	reply, err := h.Engines.CallAPI(c.Request().Context(), key.alias, remoteengine.APICall{Method: http.MethodGet, Path: "/api/v1/terminal/sessions"})
+	reply, err := h.Engines.CallAPI(c.Request().Context(), key.runTarget, remoteengine.APICall{Method: http.MethodGet, Path: "/api/v1/terminal/sessions"})
 	if err != nil {
 		return remoteEngineProblem(c, err)
 	}
@@ -96,14 +98,14 @@ func (h RemoteEngineHandlers) stopRunTargetShellForward(c *echo.Context, key run
 	if err := json.Unmarshal(reply.Body, &listed); err != nil || listed.Sessions == nil {
 		return unexpectedProblem(c, "terminal_forward_failed", errRunTargetListUnreadable)
 	}
-	return c.JSON(http.StatusOK, h.withLocalListens(key.alias, listed))
+	return c.JSON(http.StatusOK, h.withLocalListens(key.runTarget, listed))
 }
 
 var errRunTargetListUnreadable = errors.New("the run target answered with a session list this machine cannot read")
 
 // addShellForwards は、session のローカルシェルの転送を、一覧の転送に足し、listening に載せる。
-func (h RemoteEngineHandlers) addShellForwards(alias string, session *api.TerminalSession, listening map[runTargetForwardKey]bool) {
-	shown := h.forwards.shellForwardsOf(alias, session.Id)
+func (h RemoteEngineHandlers) addShellForwards(runTarget string, session *api.TerminalSession, listening map[runTargetForwardKey]bool) {
+	shown := h.forwards.shellForwardsOf(runTarget, session.Id)
 	if len(shown) == 0 {
 		return
 	}
@@ -112,7 +114,7 @@ func (h RemoteEngineHandlers) addShellForwards(alias string, session *api.Termin
 		forwards = *session.Forwards
 	}
 	for _, forward := range shown {
-		listening[runTargetForwardKey{alias: alias, sessionID: session.Id, forwardID: forward.Id}] = true
+		listening[runTargetForwardKey{runTarget: runTarget, sessionID: session.Id, forwardID: forward.Id}] = true
 		forwards = append(forwards, forward)
 	}
 	session.Forwards = &forwards
@@ -133,15 +135,15 @@ func shellForwardPort(destination string) (int, bool) {
 
 // runTargetShellRelay は、ローカルシェルの転送1つの、このマシンの待ち受けである。
 type runTargetShellRelay struct {
-	alias, sessionID, destination string
-	listener                      net.Listener
+	runTarget, sessionID, destination string
+	listener                          net.Listener
 }
 
 // addShellForward は、ローカルシェルの転送を覚え、ID を付ける。
 func (r *runTargetForwardRelays) addShellForward(relay runTargetShellRelay) {
 	r.mutex.Lock()
 	r.shellForwards++
-	key := runTargetForwardKey{alias: relay.alias, sessionID: relay.sessionID, forwardID: shellForwardIDPrefix + strconv.Itoa(r.shellForwards)}
+	key := runTargetForwardKey{runTarget: relay.runTarget, sessionID: relay.sessionID, forwardID: shellForwardIDPrefix + strconv.Itoa(r.shellForwards)}
 	r.relays[key] = runTargetForwardRelay{listener: relay.listener, shellTo: relay.destination}
 	r.mutex.Unlock()
 }
@@ -153,13 +155,13 @@ func (r *runTargetForwardRelays) isShellForward(key runTargetForwardKey) bool {
 	return r.relays[key].shellTo != ""
 }
 
-// shellForwardsOf は、alias の sessionID のローカルシェルの転送を、一覧に載せる形で返す。ID の番号の順に並べる。
-func (r *runTargetForwardRelays) shellForwardsOf(alias, sessionID string) []api.TerminalForward {
+// shellForwardsOf は、runTarget の sessionID のローカルシェルの転送を、一覧に載せる形で返す。ID の番号の順に並べる。
+func (r *runTargetForwardRelays) shellForwardsOf(runTarget, sessionID string) []api.TerminalForward {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
 	var forwards []api.TerminalForward
 	for key, relay := range r.relays {
-		if key.alias != alias || key.sessionID != sessionID || relay.shellTo == "" {
+		if key.runTarget != runTarget || key.sessionID != sessionID || relay.shellTo == "" {
 			continue
 		}
 		forwards = append(forwards, api.TerminalForward{
