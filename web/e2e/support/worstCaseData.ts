@@ -12,7 +12,8 @@ export const longConnectionName = "customer-acme-corporation-production-kubernet
 const unbreakableConnectionName = "a".repeat(96);
 const japaneseConnectionName = "本番環境の東京リージョンにある踏み台サーバーのうちデータベースの移行に使っている第二世代のもの";
 export const longGroupName = "customer-acme-corporation-production-environment";
-// unincludedFile is a file no Include reads. It holds a connection of a name in use, so adding it changes what that one resolves to.
+// unincludedFile は、どの Include からも読まれないファイルである。使われている接続名を書くので、Include に追加すると、
+// その接続先の最終的な値が変わる。
 export const unincludedFile = `drafts/${longConnectionName}.conf`;
 const japaneseGroupName = "東京リージョンの本番環境";
 const longHostName = "ip-10-200-31-187.ap-northeast-1.compute.internal.customer-acme-corporation.example.com";
