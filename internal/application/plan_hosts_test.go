@@ -1,7 +1,7 @@
 package application
 
 import (
-	"bytes"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
@@ -320,7 +320,7 @@ func TestHostEdits書き込み途中に失敗すると先に書いたファイ�
 			if err := os.WriteFile(filepath.Join(workspace.Root(), "config"), []byte("Host first\n  HostName first.example\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			manager := storage.NewManager(workspace, time.Now, bytes.NewReader(bytes.Repeat([]byte{0x5a}, 4096)))
+			manager := storage.NewManager(workspace, time.Now, rand.Reader)
 			service := NewService(workspace, manager)
 			declareGroup(t, service, "old", "new")
 			// stays が残るので、2つ目のファイルは消されずに書き換えられ、そこで失敗を起こせる。
