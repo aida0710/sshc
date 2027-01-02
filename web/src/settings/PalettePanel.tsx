@@ -1,7 +1,10 @@
+import { useId } from "react";
 import { useTranslate } from "../i18n/context";
 import { maxCustomPaletteNameLength, paletteAttributes } from "../terminal/customPalettes";
 import type { PaletteColors, TerminalPalette } from "../terminal/paletteColors";
+import { FieldProblems } from "../ui/FieldProblems";
 import { control } from "../ui/form";
+import { nameProblemMessage } from "../ui/nameProblemMessage";
 import { Button } from "../ui/surface";
 import { PaletteColorSwatches } from "./PaletteColorSwatches";
 import { TerminalPreview } from "./TerminalPreview";
@@ -28,6 +31,8 @@ type PalettePanelProps = {
 export function PalettePanel({ draft, title, editable, custom, colors, disabled, canDuplicate, onEdit, onDuplicate, onDelete }: PalettePanelProps) {
   const t = useTranslate();
   const attributes = paletteAttributes(draft.palette, custom);
+  const nameProblemId = useId();
+  const nameProblem = editable === undefined ? "" : nameProblemMessage(t, "palette", editable.name);
   const duplicate = <Button disabled={disabled || !canDuplicate} onClick={onDuplicate}>{t("terminal.customPaletteDuplicate")}</Button>;
   return (
     <section aria-label={title} className="@container/palette flex flex-col gap-4 rounded-inset border border-line bg-surface p-4">
@@ -40,12 +45,16 @@ export function PalettePanel({ draft, title, editable, custom, colors, disabled,
           {duplicate}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <input type="text" className={`${control} min-w-0 flex-1 basis-48`} value={editable.name} maxLength={maxCustomPaletteNameLength} disabled={disabled}
-            aria-label={t("terminal.customPaletteNameLabel")}
-            onChange={(event) => onEdit({ ...editable, name: event.target.value })} />
-          {duplicate}
-          <Button kind="dangerText" disabled={disabled} onClick={onDelete}>{t("terminal.customPaletteDelete")}</Button>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <input type="text" className={`${control} min-w-0 flex-1 basis-48`} value={editable.name} maxLength={maxCustomPaletteNameLength} disabled={disabled}
+              aria-label={t("terminal.customPaletteNameLabel")}
+              aria-invalid={nameProblem !== ""} aria-describedby={nameProblem === "" ? undefined : nameProblemId}
+              onChange={(event) => onEdit({ ...editable, name: event.target.value })} />
+            {duplicate}
+            <Button kind="dangerText" disabled={disabled} onClick={onDelete}>{t("terminal.customPaletteDelete")}</Button>
+          </div>
+          <FieldProblems problems={[{ id: nameProblemId, field: t("terminal.customPaletteNameLabel"), text: nameProblem }]} />
         </div>
       )}
       <div className="grid gap-5 @3xl/palette:grid-cols-[minmax(0,1fr)_22rem] @3xl/palette:items-start">

@@ -10,6 +10,11 @@ export function hasBidirectionalControl(text: string): boolean {
   return bidirectionalControl.test(text);
 }
 
+// withoutBidirectionalControls は、text から双方向制御文字を取り除く。
+export function withoutBidirectionalControls(text: string): string {
+  return text.replace(/\p{Bidi_Control}/gu, "");
+}
+
 // escapeFormatCharacter は、1つのコードポイントの文字を、書式文字なら \u{2067} の形にし、ほかはそのまま返す。
 export function escapeFormatCharacter(character: string): string {
   if (!formatCharacter.test(character)) return character;

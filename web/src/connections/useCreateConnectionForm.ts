@@ -15,6 +15,7 @@ import { useTranslate } from "../i18n/context";
 import { selectablePrivateKeys, type KeyItem, type KeysApi } from "../keys/api";
 import { meetsMasterPasswordMinimum } from "../secrets/masterPasswordLength";
 import { isValidHostName } from "../rules/rules";
+import { typedNameProblemMessage } from "../ui/nameProblemMessage";
 import { connectionAliasFromHostName, uniqueConnectionAlias } from "./connectionAliasFromHost";
 import { authenticationNeedsVault, noProxyJump, type CreateConnectionAuthenticationKind, type CreateConnectionDraft } from "./createConnectionDraft";
 import { groupDefaultValue } from "./groupDefaults";
@@ -147,11 +148,13 @@ export function useCreateConnectionForm({
   const proxyJump = jumpNameTaken || (chosenJump === noProxyJump && defaultJump === "") ? "" : chosenJump;
   // 選んだあとで消えたプロファイルも同じく、選んでいないものとして扱う。
   const vpn = vpnProfiles.some((profile) => profile.name === chosenVPN) ? chosenVPN : "";
+  // 双方向制御文字は、入力の途中だから出る誤りではないので、欄から離れるのを待たずに理由を出す。
+  const newCredentialError = typedNameProblemMessage(t, "credential", newCredential);
   const authenticationReady = (() => {
     switch (authentication) {
       case "dedicated_password": return dedicatedPassword !== "";
       case "saved_password": return savedCredential !== "";
-      case "new_shared_password": return newCredential !== "" && newSharedPassword !== "";
+      case "new_shared_password": return newCredential !== "" && newCredentialError === "" && newSharedPassword !== "";
       case "identity_file": return privateKeys.length > 0;
       case "ask_on_connect": return true;
     }
@@ -180,6 +183,8 @@ export function useCreateConnectionForm({
       case "dedicated_password": return t("conn.createNeedConnectionPassword");
       case "saved_password": return t("conn.createNeedSavedPassword");
       case "new_shared_password":
+        // 保存名の誤りは、その欄の下に出している。
+        if (newCredentialError !== "") return "";
         return newCredential === "" ? t("conn.createNeedSavedPasswordName") : t("conn.createNeedNewPassword");
       case "identity_file": return t("conn.createNeedPrivateKey");
       case "ask_on_connect": return "";
@@ -278,7 +283,7 @@ export function useCreateConnectionForm({
     setMasterPassword, setMasterConfirmation,
     privateKeys, credentials, vault,
     loading, busy, vaultBusy, error,
-    suggestedAlias, defaultJump, jumpCandidates, fieldErrors, touched, touch,
+    suggestedAlias, defaultJump, jumpCandidates, fieldErrors, newCredentialError, touched, touch,
     canSubmit, canOpenVault, dirty, secretsTyped, disabledReason,
     chooseAuthentication, clearSecrets, safeDraft, openVault, submit,
     clearError: () => setError(""),

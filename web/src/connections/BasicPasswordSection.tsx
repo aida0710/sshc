@@ -104,7 +104,7 @@ export function BasicPasswordSection({
         </FieldRow>
       ) : draft.passwordAction === "new_shared_password" ? (
         <>
-          <FieldRow density="editor" label={t("conn.createSavedPasswordName")}>
+          <FieldRow density="editor" label={t("conn.createSavedPasswordName")} error={derived.newCredentialError === "" ? undefined : derived.newCredentialError}>
             <input value={draft.newCredential} onChange={(event) => onEdit({ newCredential: event.target.value })} className={control} />
           </FieldRow>
           <FieldRow density="editor" label={t("conn.createNewPassword")} interactiveChildren>

@@ -8,6 +8,7 @@ import { FieldProblems } from "../ui/FieldProblems";
 import { sizedControl } from "../ui/form";
 import { formatDateTime } from "../ui/format";
 import { InputDialog } from "../ui/InputDialog";
+import { nameProblemMessage } from "../ui/nameProblemMessage";
 import { Notice } from "../ui/surface";
 import { Tag } from "../ui/Tag";
 import { wholeNumberEntry, wholeNumberOf } from "../ui/wholeNumberEntry";
@@ -22,8 +23,6 @@ type Machine = SettingsDocument["machines"][number];
 // The ports an engine may listen on (handoff.EnginePort): above the privileged range.
 const minimumPort = 1024;
 const maximumPort = 65535;
-// The limit the engine keeps to (application.MaxMachineNameLength).
-const maxMachineNameLength = 80;
 // operatingSystemNames are the names people know the engine's operating systems by (Go's GOOS values).
 const operatingSystemNames: Record<string, string> = {
   windows: "Windows", darwin: "macOS", linux: "Linux", android: "Android", freebsd: "FreeBSD", openbsd: "OpenBSD",
@@ -110,8 +109,7 @@ export function MachinesSettingsSection({ showHeading, library }: { showHeading:
           submitLabel={t("settings.machineRename")}
           busyLabel={null}
           cancelLabel={t("settings.presetCancel")}
-          validate={(value) => value === "" ? t("settings.presetNameRequired")
-            : [...value].length > maxMachineNameLength ? t("settings.presetNameTooLong", { max: maxMachineNameLength }) : ""}
+          validate={(value) => nameProblemMessage(t, "machine", value)}
           onSubmit={(value) => {
             const id = renaming.id;
             setRenaming(null);

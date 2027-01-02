@@ -3,6 +3,7 @@ import type { CredentialKind, CredentialList, CredentialsApi } from "../api/cred
 import { useTranslate } from "../i18n/context";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
 import { control, Field, hintText, sectionHeading } from "../ui/form";
+import { typedNameProblemMessage } from "../ui/nameProblemMessage";
 import { PasswordField } from "../ui/PasswordField";
 import { hasOnScreenKeyboard } from "../ui/softKeyboard";
 import { Button, Notice } from "../ui/surface";
@@ -79,6 +80,7 @@ function CredentialEditForm({ kind, name, initialName, initialSecret, revealFail
 }) {
   const t = useTranslate();
   const [nextName, setNextName] = useState(initialName);
+  const nameProblem = typedNameProblemMessage(t, "credential", nextName);
   const [secret, setSecret] = useState(initialSecret);
   const save = useAsyncOperation();
   const nameInput = useRef<HTMLInputElement>(null);
@@ -115,7 +117,7 @@ function CredentialEditForm({ kind, name, initialName, initialSecret, revealFail
     <>
       {error === "" ? null : <Notice tone="danger">{error}</Notice>}
       <div className="grid gap-3 @2xl:grid-cols-2">
-        <Field label={t("secrets.credentialName")}>
+        <Field label={t("secrets.credentialName")} error={nameProblem}>
           <input ref={nameInput} value={nextName} onChange={(event) => setNextName(event.target.value)} className={control} />
         </Field>
         <PasswordField
@@ -130,7 +132,7 @@ function CredentialEditForm({ kind, name, initialName, initialSecret, revealFail
       {changed ? (
         <DraftSaveBar
           saving={save.busy}
-          inputInvalid={nextName === "" || secret === ""}
+          inputInvalid={nextName === "" || nameProblem !== "" || secret === ""}
           onDiscard={() => {
             setNextName(initialName);
             setSecret(initialSecret);

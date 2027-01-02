@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Translate } from "../i18n/context";
-import { nameProblemMessage } from "./nameProblemMessage";
+import { nameProblemMessage, typedNameProblemMessage } from "./nameProblemMessage";
 
 const t = ((key) => key) as Translate;
 
@@ -32,11 +32,25 @@ describe("nameProblemMessage", () => {
     expect(nameProblemMessage(t, "group", "id_work.pub")).toBe("");
   });
 
-  it("双方向制御文字のある名前は、ワークスペースに使用できない", () => {
-    expect(nameProblemMessage(t, "workspace", "ops\u202edunlin")).toBe("nameProblem.bidirectionalControl");
+  it.each(["workspace", "snippet", "preset", "machine", "palette", "credential"] as const)("双方向制御文字のある名前は、%sに使用できない", (kind) => {
+    expect(nameProblemMessage(t, kind, "ops\u202edunlin")).toBe("nameProblem.bidirectionalControl");
+  });
+
+  it("プリセットとマシンの長すぎる名前には、上限の文字数を表示する", () => {
+    const describeLimit = ((key, values) => `${key} ${JSON.stringify(values)}`) as Translate;
+    expect(nameProblemMessage(describeLimit, "preset", "r".repeat(81))).toBe('nameProblem.tooLong {"count":80}');
+    expect(nameProblemMessage(describeLimit, "machine", "r".repeat(81))).toBe('nameProblem.tooLong {"count":80}');
   });
 
   it("ゼロ幅接合子でつないだ絵文字は、ワークスペースの名前に使用できる", () => {
     expect(nameProblemMessage(t, "workspace", "\u{1F469}\u200d\u{1F4BB}")).toBe("");
+  });
+});
+
+describe("typedNameProblemMessage", () => {
+  it("まだ入力していない名前は誤りとせず、入力した名前の誤りだけを返す", () => {
+    expect(typedNameProblemMessage(t, "credential", "")).toBe("");
+    expect(typedNameProblemMessage(t, "credential", "mirage\u202e")).toBe("nameProblem.bidirectionalControl");
+    expect(typedNameProblemMessage(t, "credential", "mirage")).toBe("");
   });
 });

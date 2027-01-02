@@ -128,7 +128,7 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
           panelId={panelId}
         />
       )}
-      <CustomPaletteDraftProvider>
+      <CustomPaletteDraftProvider nameFieldOf={compact || tab === "look" ? draft.palette : ""}>
       <fieldset disabled={!ready} className="min-w-0 border-0 p-0">
         {compact ? (
           <div className="flex flex-col gap-3.5">

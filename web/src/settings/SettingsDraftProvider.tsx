@@ -52,7 +52,7 @@ export function SettingsDraftProvider({ library, pagePath, onNavigationBlockerCh
   const problemOutOfSight = [...problems.values()].find((candidate) => candidate.outOfSight)?.text ?? "";
   // ショートカットなどの宛先の下書きと、まだ設定にならない入力は、それを出している欄が持つので、欄が自分で残すもの
   // （heldOnLock）のほかは、ロックすると残らない。
-  const lostOnLock = inputInvalid || [...parts.values()].some((part) => part.dirty && part.heldOnLock !== true);
+  const lostOnLock = [...problems.values()].some((problem) => !problem.heldOnLock) || [...parts.values()].some((part) => part.dirty && part.heldOnLock !== true);
   const dirty = changed.length > 0 || inputInvalid || [...parts.values()].some((part) => part.dirty);
   useDraftHeldOnLock(draftName, dirty ? edits : null, lostOnLock ? "changes" : "nothing");
 

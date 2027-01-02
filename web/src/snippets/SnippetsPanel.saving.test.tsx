@@ -113,6 +113,19 @@ it("日本語で33文字のスニペット名は、保存を止めて、日本�
   expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
 });
 
+it("双方向制御文字のあるスニペット名は、保存を止めて、理由を欄の下に出す", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [checkDisk], startup: [] });
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["test-host"]} />);
+  await user.click(await screen.findByRole("button", { name: /Check disk/ }));
+  const name = screen.getByRole("textbox", { name: "Name" });
+
+  fireEvent.change(name, { target: { value: "ops\u202edunlin" } });
+
+  expect(name).toHaveAccessibleDescription(/bidirectional control characters/);
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
 it("保存できない説明とコマンドは、保存を止めて、それぞれの欄の下に理由を出す", async () => {
   vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [checkDisk], startup: [] });
   const user = userEvent.setup();

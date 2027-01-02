@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
@@ -227,6 +227,24 @@ describe("CreateConnectionPane", () => {
     await chooseAuthentication(user, "SSH private key");
     expect(screen.getByRole("option", { name: /id_work/ })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /id_work\.pub/ })).not.toBeInTheDocument();
+  });
+
+  it("双方向制御文字のある保存名では作成せず、理由を欄の下にだけ出す", async () => {
+    const user = userEvent.setup();
+    renderPane();
+    await fillConnection(user);
+    await chooseAuthentication(user, "New saved password");
+    await user.type(screen.getByLabelText("New password"), "shared-secret");
+    const name = screen.getByLabelText("Saved password name");
+
+    fireEvent.change(name, { target: { value: "ops\u202edunlin" } });
+
+    expect(name).toHaveAccessibleDescription(/bidirectional control characters/);
+    expect(screen.getByRole("button", { name: "Create connection" })).toBeDisabled();
+    expect(screen.queryByText(/to continue\.$/)).toBeNull();
+
+    await chooseAuthentication(user, "Enter when connecting");
+    expect(screen.getByRole("button", { name: "Create connection" })).toBeEnabled();
   });
 
   it("can initialise or unlock the vault before creation", async () => {

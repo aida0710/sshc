@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { holdDraftsForLock } from "../routing/draftsAcrossLock";
@@ -139,6 +139,26 @@ describe("SecretsPanel", () => {
 
     await waitFor(() => expect(api.storeCredential).toHaveBeenCalledWith("password", "pelican-vm", "s3cret"));
     await waitFor(() => expect(screen.queryByRole("region", { name: "Add an account password" })).not.toBeInTheDocument());
+  });
+
+  it("双方向制御文字のある名前では追加せず、理由を出す", async () => {
+    const user = userEvent.setup();
+    render(<SecretsPanel api={buildApi()} kind="password" />);
+    await user.click(await screen.findByRole("button", { name: "Add" }));
+    const form = screen.getByRole("region", { name: "Add an account password" });
+    const name = within(form).getByLabelText("Name");
+    await user.type(within(form).getByLabelText("Password"), "s3cret");
+    expect(name).toHaveAccessibleDescription("");
+
+    fireEvent.change(name, { target: { value: "ops\u202edunlin" } });
+
+    expect(name).toBeInvalid();
+    expect(name).toHaveAccessibleDescription(/bidirectional control characters/);
+    expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();
+
+    fireEvent.change(name, { target: { value: "dunlin" } });
+    expect(name).toBeValid();
+    expect(within(form).getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
   it("refuses to add a name its kind already has, and keeps what was typed for another name", async () => {
@@ -366,6 +386,18 @@ describe("SecretsPanel", () => {
 
     expect(await within(form).findByRole("alert")).toHaveTextContent(message);
     expect(within(form).getByLabelText("Setup key or otpauth URI")).toHaveValue("original-passphrase1189!!");
+  });
+
+  it("双方向制御文字のある名前には変更せず、理由を欄の下に出す", async () => {
+    const user = userEvent.setup();
+    render(<SecretsPanel api={buildApi()} kind="password" />);
+    const form = await openEdit(user, "office-vm", "Edit account password");
+    const name = within(form).getByLabelText("Name");
+
+    fireEvent.change(name, { target: { value: "ops\u202edunlin" } });
+
+    expect(name).toHaveAccessibleDescription(/bidirectional control characters/);
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
   it("保存済みの値を読み込めないと、内部のcodeではなく、読み込めなかったことを伝える", async () => {

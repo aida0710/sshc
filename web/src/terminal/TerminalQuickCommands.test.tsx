@@ -300,14 +300,17 @@ describe("TerminalQuickCommands", () => {
     expect(unit).toHaveAccessibleDescription("Enter a value for unit.");
   });
 
-  it("長すぎるスニペット名は、保存を止めて理由を名前の欄の下に出す", async () => {
+  it.each([
+    { reason: "長すぎる", typed: "踏".repeat(33), message: /up to 96 characters, or 32 in Japanese/ },
+    { reason: "双方向制御文字のある", typed: "ops\u202edunlin", message: /bidirectional control characters/ },
+  ])("$reasonスニペット名は、保存を止めて理由を名前の欄の下に出す", async ({ typed, message }) => {
     render(<LanguageProvider><TerminalQuickCommands session={session} initialCommand="uptime" onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
     await screen.findByRole("option", { name: "Status" });
     await userEvent.click(screen.getByRole("button", { name: "Add snippet" }));
     const name = screen.getByRole("textbox", { name: "Snippet name" });
-    fireEvent.change(name, { target: { value: "踏".repeat(33) } });
+    fireEvent.change(name, { target: { value: typed } });
 
-    expect(name).toHaveAccessibleDescription(/up to 96 characters, or 32 in Japanese/);
+    expect(name).toHaveAccessibleDescription(message);
     expect(screen.getByRole("button", { name: "Save snippet" })).toBeDisabled();
   });
 

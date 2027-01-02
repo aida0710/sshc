@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -1001,6 +1001,26 @@ describe("ConnectionBasicForm", () => {
 
     expect(screen.getByText(/Enter a DNS name/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  // パスワードがまだ空でも止める。止めないと、ほかの欄だけが保存され、入力した保存名が理由も出ずに消える。
+  it("双方向制御文字のある保存名があるあいだは、ほかの欄の変更も保存せず、理由を欄の下に出す", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await waitFor(() => expect(screen.queryByText("Loading authentication options…")).not.toBeInTheDocument());
+    await user.type(screen.getByLabelText("Host name or IP address"), "r100.example");
+    await user.selectOptions(screen.getByLabelText("Password"), "new_shared_password");
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    const name = screen.getByLabelText("Saved password name");
+
+    fireEvent.change(name, { target: { value: "ops\u202edunlin" } });
+    expect(name).toHaveAccessibleDescription(/bidirectional control characters/);
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    await user.type(screen.getByLabelText("New password"), "shared-secret");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.change(name, { target: { value: "dunlin" } });
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
   it("clears a rejected password but preserves the connection draft", async () => {
