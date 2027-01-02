@@ -7,6 +7,8 @@ description: Generate, organise, edit, and register SSH keys; inspect server ide
 
 The Keys screen shows private and public keys under `~/.ssh`, with fingerprints, algorithms, and paths. It supports generation, rename, moving between groups, passphrase editing, public-key copy, and ssh-agent loading. To bring in an existing key, place the file under `~/.ssh` (or `~/.ssh/keys/<group>/`); the screen lists it on the next scan.
 
+A DSA (`ssh-dss`) key is marked "Key type not supported by sshc". You can see, move and delete it there, but connections cannot use it.
+
 Keys generated with a group selected are saved under `~/.ssh/keys/<group>/`; without a group they go directly under `~/.ssh`. Moving a key into a group relocates it the same way. When `IdentityFile` points to a missing path, the connection skips that key and tries the other keys and methods. If authentication fails, the terminal names the key that was not found.
 
 ### Trash

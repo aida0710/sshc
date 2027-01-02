@@ -10,6 +10,7 @@ export const noteLabels: Record<string, MessageKey> = {
   empty_file: "keys.noteEmptyFile",
   not_regular_file: "keys.noteNotRegularFile",
   comment_not_preserved: "keys.noteCommentNotPreserved",
+  unsupported_key_type: "keys.noteUnsupportedKeyType",
 };
 
 const keyKindLabels: Record<string, MessageKey> = {

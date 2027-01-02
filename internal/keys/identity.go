@@ -66,24 +66,35 @@ const openSSHPrivateKeyMagic = "openssh-key-v1\x00"
 // x/crypto/ssh に任せないのは、セキュリティキー（sk-）の鍵のファイルを「知らない種類の鍵」として断り、
 // 公開鍵も返さないからである。
 func inspectOpenSSHPrivateKey(block *pem.Block) (Identity, bool) {
-	container, found := strings.CutPrefix(string(block.Bytes), openSSHPrivateKeyMagic)
-	if !found {
-		return Identity{}, false
-	}
-	var header struct {
-		CipherName string
-		KdfName    string
-		KdfOpts    string
-		NumKeys    uint32
-		PublicKey  []byte
-		Private    []byte `ssh:"rest"`
-	}
-	if err := ssh.Unmarshal([]byte(container), &header); err != nil {
+	header, ok := parseOpenSSHPrivateKeyHeader(block)
+	if !ok {
 		return Identity{}, false
 	}
 	public, err := ssh.ParsePublicKey(header.PublicKey)
 	if err != nil {
 		return Identity{}, false
 	}
-	return Identity{Public: public, HasPrivateKey: true, Encrypted: header.CipherName != "none"}, true
+	return Identity{Public: public, HasPrivateKey: true, Encrypted: header.encrypted()}, true
+}
+
+// openSSHPrivateKeyHeader は、OpenSSH の形式の秘密鍵のうち、暗号化しない部分である。
+type openSSHPrivateKeyHeader struct {
+	CipherName string
+	KdfName    string
+	KdfOpts    string
+	NumKeys    uint32
+	PublicKey  []byte
+	Private    []byte `ssh:"rest"`
+}
+
+func (header openSSHPrivateKeyHeader) encrypted() bool { return header.CipherName != "none" }
+
+func parseOpenSSHPrivateKeyHeader(block *pem.Block) (openSSHPrivateKeyHeader, bool) {
+	container, found := strings.CutPrefix(string(block.Bytes), openSSHPrivateKeyMagic)
+	if !found {
+		return openSSHPrivateKeyHeader{}, false
+	}
+	var header openSSHPrivateKeyHeader
+	err := ssh.Unmarshal([]byte(container), &header)
+	return header, err == nil
 }

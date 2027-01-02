@@ -4241,6 +4241,7 @@ export const ja = {
   "keys.noteEmptyFile": "空のファイル",
   "keys.noteNotRegularFile": "通常ファイルではありません",
   "keys.noteCommentNotPreserved": "コメントは保持されていません",
+  "keys.noteUnsupportedKeyType": "sshcで使用できない種類の鍵",
   "keys.certKeyId": "Key ID：{keyId}",
   "keys.certFor": "対象プリンシパル：{principals}",
   "keys.certAnyPrincipal": "すべてのプリンシパルが対象",

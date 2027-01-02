@@ -321,6 +321,19 @@ describe("KeysScreen", () => {
     expect(within(legacyRow).getByText("Fingerprint unavailable")).toBeInTheDocument();
   });
 
+  it("says that a key is of a type sshc cannot use", async () => {
+    const inventory = buildInventory();
+    Object.assign(inventory.items[1]!, {
+      relativePath: "id_dsa", container: "DSA PRIVATE KEY", algorithm: "dsa", keyType: "ssh-dss", bits: 0,
+      notes: ["unsupported_key_type"],
+    });
+    render(<KeysScreen api={buildApi({ inventory: vi.fn().mockResolvedValue(inventory) })} />);
+
+    const row = await screen.findByRole("row", { name: /id_dsa/ });
+    expect(within(row).getAllByText("DSA")).not.toHaveLength(0);
+    expect(within(row).getByText("Key type not supported by sshc")).toBeInTheDocument();
+  });
+
   it("sorts the key inventory from every data-column header", async () => {
     render(<KeysScreen api={buildApi()} />);
 

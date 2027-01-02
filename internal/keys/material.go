@@ -25,6 +25,8 @@ const (
 	AlgorithmECDSA     Algorithm = "ecdsa"
 	AlgorithmEd25519SK Algorithm = "ed25519-sk"
 	AlgorithmECDSASK   Algorithm = "ecdsa-sk"
+	// AlgorithmDSA は、ファイルを見分けるだけで、sshc が使用できない種類である。
+	AlgorithmDSA Algorithm = "dsa"
 )
 
 // DefaultRSABits は、RSA のリクエストがサイズを選ばなかったときに使われる。
@@ -72,11 +74,15 @@ type PublicKeyInfo struct {
 }
 
 // InspectPrivateKey は、パスフレーズを必要とせずに、秘密鍵ファイルが何を保持して
-// いるか、そしてパスフレーズで保護されているかを報告する。
+// いるか、そしてパスフレーズで保護されているかを報告する。sshc が使用できない種類の鍵
+// （AlgorithmDSA）も、秘密鍵ファイルとして報告する。
 func InspectPrivateKey(contents []byte) (Material, error) {
 	block, _ := pem.Decode(contents)
 	if block == nil || !strings.HasSuffix(block.Type, "PRIVATE KEY") {
 		return Material{}, ErrNotPrivateKey
+	}
+	if material, ok := inspectDSAPrivateKey(block); ok {
+		return material, nil
 	}
 	material := Material{Container: block.Type}
 
@@ -114,6 +120,9 @@ func (material Material) describedBy(public ssh.PublicKey) Material {
 // InspectPublicKey は authorized-keys 形式の行をひとつ読む。素の公開鍵の場合も、
 // OpenSSH の証明書の場合もある。
 func InspectPublicKey(line []byte) (PublicKeyInfo, error) {
+	if info, ok := inspectDSAPublicKey(line); ok {
+		return info, nil
+	}
 	publicKey, comment, _, _, err := ssh.ParseAuthorizedKey(line)
 	if err != nil {
 		return PublicKeyInfo{}, fmt.Errorf("%w: %s", ErrNotPublicKey, err)

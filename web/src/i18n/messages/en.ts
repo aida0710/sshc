@@ -4250,6 +4250,7 @@ export const en = {
   "keys.noteEmptyFile": "Empty file",
   "keys.noteNotRegularFile": "Not a regular file",
   "keys.noteCommentNotPreserved": "Comment not preserved",
+  "keys.noteUnsupportedKeyType": "Key type not supported by sshc",
   "keys.certKeyId": "key id {keyId}",
   "keys.certFor": "for {principals}",
   "keys.certAnyPrincipal": "for any principal",
