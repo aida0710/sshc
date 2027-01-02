@@ -124,7 +124,7 @@ function useVaultPasswordless(api: Pick<VaultApi, "passwordVault">, given: boole
 // savesOnEnter says whether Enter in this field saves the page: the one-line fields. In a box of lines Enter starts a
 // line, and on a button or a list it is that control's own.
 function savesOnEnter(field: EventTarget): boolean {
-  return field instanceof HTMLInputElement && ["text", "number"].includes(field.type);
+  return field instanceof HTMLInputElement && field.type === "text";
 }
 
 function SettingsPages({

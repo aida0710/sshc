@@ -36,6 +36,40 @@ func TestOpenSSHContentSearchReadsMultipleFilesAndSkipsLinks(t *testing.T) {
 	}
 }
 
+func TestOpenSSHContentSearchReadsAFolderOpenedThroughALink(t *testing.T) {
+	client := openOpenSSHTestClient(t)
+	directory := newOpenSSHFixtureDirectory(t)
+	release := filepath.Join(directory, "releases", "42")
+	if err := os.MkdirAll(release, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(release, "notes.txt"), []byte("header\nneedle\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	current := filepath.Join(directory, "current")
+	if err := os.Symlink(filepath.Join("releases", "42"), current); err != nil {
+		t.Fatal(err)
+	}
+	service := Service{Open: func(_ context.Context, _ string) (Remote, error) { return lentClient{client}, nil }}
+	search, err := service.Search(t.Context(), SearchOptions{Alias: "fixture", Path: filepath.ToSlash(current), Query: "needle", Mode: SearchContent})
+	if err != nil || len(search.Matches) != 1 || search.Matches[0].Line != 2 {
+		t.Fatalf("search = %+v, %v", search, err)
+	}
+	match := search.Matches[0].Entry
+	if want := filepath.ToSlash(filepath.Join(release, "notes.txt")); match.Path != want {
+		t.Fatalf("match = %s, want %s", match.Path, want)
+	}
+	opened, err := service.ReadTextWithRevision(t.Context(), TextReadOptions{Alias: "fixture", Path: match.Path, ExpectedRevision: match.Revision})
+	if err != nil || opened.Contents != "header\nneedle\n" {
+		t.Fatalf("opened match = %+v, %v", opened, err)
+	}
+}
+
+// lentClient は、1本の接続を続けて使うテストで、操作の終わりに接続を閉じないようにする。
+type lentClient struct{ *Client }
+
+func (lentClient) Close() error { return nil }
+
 func TestOpenSSHHashesDetectDifferentContentsDespiteMatchingMetadata(t *testing.T) {
 	client := openOpenSSHTestClient(t)
 	directory := newOpenSSHFixtureDirectory(t)

@@ -378,6 +378,8 @@ export const en = {
     "sshc uses this connection's name inside SFTP, so its files cannot be opened. Rename the connection in Connections.",
   "sftp.problem.wrongType": "The entry is not the file or folder that was expected.",
   "sftp.problem.unsupportedEntry": "This operation is not supported for this kind of entry.",
+  "sftp.problem.pathThroughLink":
+    "The path goes through a symbolic link, so this operation is unavailable. Open the linked folder by its actual path, then try again.",
   "sftp.problem.compareLimit": "The folders are too large to compare.",
   "sftp.problem.traversalLimit": "The folder contains too many entries to process.",
   "sftp.problem.targetInsideSource":
@@ -3675,7 +3677,7 @@ export const en = {
   "start.openLocalShell": "Open a local shell",
   "tree.nothingYet": "No connections yet.",
   "keys.emptyHeading": "No keys yet",
-  "keys.createNote": "Create an ed25519 key in ~/.ssh",
+  "keys.createNote": "Create a key in ~/.ssh",
   "kh.emptyHeading": "No trusted host keys yet",
   "kh.emptyDetail": "A key is added the first time you connect. To check one first, enter a host name and scan.",
   "tree.noMatch": "No connection matches this filter.",

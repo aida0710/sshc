@@ -72,6 +72,8 @@ func sftpProblem(c *echo.Context, err error) error {
 		return problem(c, http.StatusUnprocessableEntity, "sftp_not_utf8")
 	case errors.Is(err, sshcSFTP.ErrNotRegularFile), errors.Is(err, sshcSFTP.ErrNotDirectory), errors.Is(err, sshcSFTP.ErrNotSymlink):
 		return problem(c, http.StatusUnprocessableEntity, "sftp_wrong_type")
+	case errors.Is(err, sshcSFTP.ErrPathThroughLink):
+		return problem(c, http.StatusUnprocessableEntity, "sftp_path_through_link")
 	case errors.Is(err, sshcSFTP.ErrUnsupportedEntry):
 		return problem(c, http.StatusUnprocessableEntity, "sftp_unsupported_entry")
 	case errors.Is(err, sshcSFTP.ErrCompareLimit):

@@ -14,6 +14,8 @@ import { holdSession } from "../terminal/useHeldSession";
 import { programProgressText, rowProgramProgress } from "../terminal/programProgress";
 import { rowProgramStatus, type SeenProgramStatus } from "../terminal/programStatus";
 import { SessionMarker } from "../terminal/SessionMarker";
+import { SessionNumber } from "../terminal/SessionNumber";
+import { useNumberedDisplayTitle } from "../terminal/sessionNumbersContext";
 import type { UnreadSessions } from "../terminal/terminalNotifications";
 import { terminalDisplayTitle } from "../terminal/terminalPresentation";
 import { paneSessionIds } from "./layout";
@@ -72,6 +74,7 @@ function SplitGroupRow({ group, members, selected, dissolveInRow, unreadBySessio
   onDissolve: () => void;
 }) {
   const t = useTranslate();
+  const numberedDisplayTitle = useNumberedDisplayTitle();
   const [menu, setMenu] = useState<RowMenu | null>(null);
   const name = t("splitView.groupName", { number: group.number });
   const actions = [{ label: t("splitView.dissolve"), onSelect: onDissolve }];
@@ -116,7 +119,7 @@ function SplitGroupRow({ group, members, selected, dissolveInRow, unreadBySessio
       )}
       <ul aria-label={t("splitView.groupSessions", { name })}>
         {members.map((session) => {
-          const title = terminalDisplayTitle(session);
+          const title = numberedDisplayTitle(session);
           const active = session.id === activeSessionId;
           const programStatus = rowProgramStatus(session, seenProgramStatus);
           const programProgress = rowProgramProgress(session);
@@ -139,7 +142,10 @@ function SplitGroupRow({ group, members, selected, dissolveInRow, unreadBySessio
                 <SessionMarker session={session} unread={unreadBySession.has(session.id)} programStatus={programStatus} programProgress={programProgress} />
                 {/* As in the workspace rows, the name gets the whole line and the destination is under it. */}
                 <span className="min-w-0 flex-1">
-                  <span title={title} className="block truncate text-xs leading-[18px] text-ink">{title}</span>
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs leading-[18px] text-ink">
+                    <span title={title} className="min-w-0 truncate">{terminalDisplayTitle(session)}</span>
+                    <SessionNumber session={session} />
+                  </span>
                   <SessionDestinationLine session={session} programStatus={programStatus} id={destinationId} />
                   {programProgress === null ? null : <span id={progressId} className="sr-only">{programProgressText(t, programProgress)}</span>}
                 </span>

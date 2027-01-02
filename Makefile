@@ -121,7 +121,9 @@ qa-lifecycle:
 	docker exec $(QA_LIFECYCLE_CONTAINER) sh -c 'until [ -S /run/user/1001/bus ]; do sleep 0.2; done'
 	@# コンテナの中の unit にもメモリの上限を付けられるようにする。コンテナの一番上の cgroup にプロセスが残っていると
 	@# 有効にできないので、このシェルを先に init.scope へ移す。ユーザーの systemd は、使える上限を起動時に決める。
-	docker exec $(QA_LIFECYCLE_CONTAINER) sh -c 'top=/sys/fs/cgroup$$(cut -d: -f3 /proc/self/cgroup); \
+	@# コンテナの systemd が先に上限を有効にしていると、docker exec のシェルは初めから init.scope に入る。
+	@# その場合も一番上の cgroup を指すように、末尾の /init.scope を除く。
+	docker exec $(QA_LIFECYCLE_CONTAINER) sh -c 'top=/sys/fs/cgroup$$(cut -d: -f3 /proc/self/cgroup); top=$${top%/init.scope}; \
 		echo $$$$ > $$top/init.scope/cgroup.procs && echo +memory > $$top/cgroup.subtree_control && \
 		systemctl restart user@1001.service && until [ -S /run/user/1001/bus ]; do sleep 0.2; done'
 	docker cp -q bin/qa-lifecycle/sshc $(QA_LIFECYCLE_CONTAINER):/qa-sshc

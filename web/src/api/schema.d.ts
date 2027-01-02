@@ -3212,7 +3212,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description Bounded recursive name search (default) or case-sensitive literal UTF-8 content search over SFTP. Content search skips links, binary and files over 2 MiB; total reads are limited to 64 MiB, 200 matching lines, 20000 entries and depth 32. Omissions explain partial results. */
+        /** @description Bounded recursive name search (default) or case-sensitive literal UTF-8 content search over SFTP. Content search skips links, binary and files over 2 MiB; total reads are limited to 64 MiB, 200 matching lines, 20000 entries and depth 32. Omissions explain partial results. A folder reached through a link is searched at its resolved path, which the matches carry. */
         get: operations["searchSFTPEntries"];
         put?: never;
         post?: never;
@@ -3317,7 +3317,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Metadata comparison is the default. Content mode streams SHA256 of regular files from both sides, limited to 256 MiB total; unread files are unverified. Local roots stay pinned and path or handle changes are conflicts. Symlinks are never followed. */
+        /** @description Metadata comparison is the default. Between a local and a remote folder it compares modification times to the second, and leaves permissions out when the engine runs on Windows. Content mode streams SHA256 of regular files from both sides, limited to 256 MiB total; unread files are unverified. Local roots stay pinned and path or handle changes are conflicts. Symlinks are never followed. */
         get: operations["compareSFTPDirectories"];
         put?: never;
         post?: never;
@@ -3520,7 +3520,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Validates the complete selection and recursive trees without changing permissions. Returns counts and a single-use action token bound to the selection, type-specific modes, recursive option and plan revision. */
+        /** @description Validates the complete selection and recursive trees without changing permissions. Returns counts and a single-use action token bound to the selection, type-specific modes, recursive option and plan revision. A path through a folder link is refused with sftp_path_through_link. */
         post: operations["planSFTPChmod"];
         delete?: never;
         options?: never;

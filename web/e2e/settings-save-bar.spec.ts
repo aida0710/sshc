@@ -45,7 +45,7 @@ test("leaving a settings page with unsaved changes asks first, by the list and b
   await openApplication(page, installation);
   await openSettings(page, "general");
   await openSettings(page, "sftp");
-  const speed = page.getByRole("spinbutton", { name: "Speed limit" });
+  const speed = page.getByRole("textbox", { name: "Speed limit" });
   await speed.fill("128");
   const dialog = page.getByRole("dialog");
 
@@ -68,7 +68,7 @@ test.describe("on a phone", () => {
   test("the bar sits above the bottom bar, follows a typed number, and hides neither the field nor the page's end", async ({ page, installation }) => {
     await openApplication(page, installation);
     await openSettings(page, "sftp");
-    const chunk = page.getByRole("spinbutton", { name: "Chunk" });
+    const chunk = page.getByRole("textbox", { name: "Chunk" });
     await chunk.scrollIntoViewIfNeeded();
     await chunk.tap();
     await chunk.fill("64");

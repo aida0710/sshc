@@ -135,6 +135,7 @@ function buildApi(overrides: Partial<KeysApi> = {}): KeysApi {
     inventory: vi.fn().mockResolvedValue(buildInventory()),
     algorithms: vi.fn().mockResolvedValue({
       variants: [
+        { algorithm: "ecdsa", bits: 384, label: "ECDSA", inProcess: true, reason: "" },
         { algorithm: "ed25519", bits: 256, label: "Ed25519", inProcess: true, reason: "" },
         {
           algorithm: "ed25519-sk",
@@ -151,8 +152,8 @@ function buildApi(overrides: Partial<KeysApi> = {}): KeysApi {
       relativePath: "id_new",
       publicRelativePath: "id_new.pub",
       fingerprint: "SHA256:new",
-      keyType: "ssh-ed25519",
-      bits: 256,
+      keyType: "ecdsa-sha2-nistp384",
+      bits: 384,
       encrypted: true,
       transactionId: "tx",
     }),
@@ -258,7 +259,8 @@ describe("KeysScreen", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Receive by sync/ }));
     expect(onOpenSync).toHaveBeenCalledOnce();
 
-    await userEvent.click(screen.getByRole("button", { name: /^Create a key.*ed25519/ }));
+    // どの種類で作成するかは、このあとのフォームで決まる。既定も sshc エンジンが決めるので、ここでは種類を言わない。
+    await userEvent.click(screen.getByRole("button", { name: /Create a key in ~\/\.ssh$/ }));
     expect(await screen.findByRole("heading", { name: "Create a key" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "No keys yet" })).not.toBeInTheDocument();
   });
@@ -443,6 +445,19 @@ describe("KeysScreen", () => {
 
     expect(api.generate).toHaveBeenCalledWith(expect.objectContaining({ algorithm, bits }));
     expect(option.selected).toBe(true);
+  });
+
+  it("creates the kind of key the engine lists first, until another is chosen", async () => {
+    const api = buildApi();
+    render(<KeysScreen api={api} />);
+
+    await openKeyCreation();
+    expect(screen.getByLabelText("Algorithm")).toHaveDisplayValue("ECDSA 384");
+    await userEvent.type(screen.getByLabelText("File name"), "id_new");
+    await userEvent.type(screen.getByLabelText("Passphrase"), "one-time secret");
+    await userEvent.click(screen.getByRole("button", { name: "Create key" }));
+
+    expect(api.generate).toHaveBeenCalledWith(expect.objectContaining({ algorithm: "ecdsa", bits: 384 }));
   });
 
   it("names every size a key can have, so that no two choices read the same", async () => {

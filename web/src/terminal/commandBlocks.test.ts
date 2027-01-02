@@ -156,3 +156,51 @@ describe("コマンドの実行中にシェルのプロセスが終わったと�
     expect(tracked.blocks()[0]).toMatchObject({ command: "htop", status: "finished", end: expect.anything() });
   });
 });
+
+describe("コマンドの中で動くシェルもコマンドの開始と終了を通知するとき", () => {
+  // startNested は、外側のシェルで ssh を実行し、その中のシェルの最初のプロンプトまでを書く。中のシェルは、コマンドを
+  // 実行したあとにだけ D を送るので、最初のプロンプトの前に D は無い。
+  async function startNested() {
+    const nested = harness(20);
+    await nested.write(`${A}$ ${B}ssh pelican\r\n${C}${time("C", 1000)}Welcome\r\n${A}pelican$ ${B}`);
+    return nested;
+  }
+
+  it("中のシェルの最初のプロンプトで、外側のコマンドが終了コードの分からない終わりになる", async () => {
+    const { view, tracked, changes } = await startNested();
+
+    const [outer] = tracked.blocks();
+    expect(outer).toMatchObject({ command: "ssh pelican", status: "finished", exitCode: null, startedAt: 1000 });
+    expect(outputText(outer!, view.buffer.active)).toBe("Welcome");
+    // 始まり、その時刻、終わりの3回である。終わりを知らせないと、左の線の色が変わらない。
+    expect(changes()).toBe(3);
+  });
+
+  it("中のシェルで実行したコマンドには、そのコマンドの結果が付く", async () => {
+    const { view, tracked, write } = await startNested();
+    await write(`false\r\n${C}${time("C", 2000)}no\r\n${D(1)}${time("D", 3000)}${A}pelican$ ${B}`);
+
+    const [outer, inner] = tracked.blocks();
+    expect(outer).toMatchObject({ status: "finished", finishedAt: null });
+    expect(inner).toMatchObject({ command: "false", status: "failed", exitCode: 1, startedAt: 2000, finishedAt: 3000 });
+    expect(lastLineOf(outer!, view.buffer.active)).toBeLessThan(inner!.start.line);
+  });
+
+  it("中のシェルで何も入力せずにEnterを押しても、外側のコマンドの範囲は変わらない", async () => {
+    const { view, tracked, write } = await startNested();
+    await write(`\r\n${A}pelican$ ${B}\r\n${A}pelican$ ${B}`);
+
+    const [outer] = tracked.blocks();
+    expect(tracked.blocks()).toHaveLength(1);
+    expect(lastLineOf(outer!, view.buffer.active)).toBe(outer!.output.line);
+    expect(outputText(outer!, view.buffer.active)).toBe("Welcome");
+  });
+
+  it("中のシェルが終わって外側のシェルが結果を伝えても、終了コードと所要時間は付かない", async () => {
+    const { tracked, write } = await startNested();
+    await write(`logout\r\n${D(0)}${time("D", 9000)}${A}$ ${B}`);
+
+    expect(tracked.blocks()).toHaveLength(1);
+    expect(tracked.blocks()[0]).toMatchObject({ status: "finished", exitCode: null, finishedAt: null });
+  });
+});
