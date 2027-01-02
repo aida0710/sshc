@@ -75,6 +75,20 @@ describe("arranging the key bar", () => {
     expect(builtInRow.at(-1)).toHaveAccessibleName("Tab");
   });
 
+  it("双方向制御文字のある名前では複製せず、理由を欄の下に出す", () => {
+    renderSettings(<KeyBarConfig presetId="default" />);
+    fireEvent.click(screen.getByRole("button", { name: "Actions for Default order" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Save a copy" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const name = dialog.getByLabelText("Name");
+
+    fireEvent.change(name, { target: { value: "ops\u202edunlin" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save a copy" }));
+
+    expect(name).toHaveAccessibleDescription(/bidirectional control characters/);
+    expect(presets).toEqual([]);
+  });
+
   it("offers Shift+Tab to place", async () => {
     renderSettings(<KeyBarConfig presetId="default" />);
     fireEvent.click(offered("Input and modifiers").getByRole("button", { name: "Shift+Tab" }));

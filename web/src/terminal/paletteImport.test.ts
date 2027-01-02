@@ -35,6 +35,19 @@ describe("配色のファイルの取り込み", () => {
     expect(imported?.colors).toMatchObject({ background: "#101010", red: ansi[1], brightWhite: ansi[15] });
   });
 
+  // 取り込みは断らず、取り込んだ人が名前の欄で直せるようにする。
+  it.each([
+    { named: "ファイルに書いてある名前", name: "ops\u202edunlin", fileName: "scheme.json", imported: "opsdunlin" },
+    { named: "ファイルの名前", name: undefined, fileName: "\u2066mirage\u2069.json", imported: "mirage" },
+    { named: "双方向制御文字しかない名前（ファイルの名前を使う）", name: "\u202e \u202c", fileName: "pelican.json", imported: "pelican" },
+    { named: "双方向制御文字しかない、ファイルに書いてある名前とファイルの名前", name: "\u202e", fileName: "\u202e.json", imported: "" },
+  ])("$namedから、双方向制御文字を取り除く", ({ name, fileName, imported }) => {
+    const names = ["black", "red", "green", "yellow", "blue", "purple", "cyan", "white",
+      "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightPurple", "brightCyan", "brightWhite"];
+    const text = JSON.stringify({ name, background: "#101010", foreground: "#eeeeee", ...Object.fromEntries(names.map((field, index) => [field, ansi[index]])) });
+    expect(importPalette({ fileName, text })?.name).toBe(imported);
+  });
+
   it("Ghostty の配色を読み、# の無い色も読む", () => {
     const text = ["# Harbor", "background = 101010", "foreground = #eeeeee", "cursor-color = #ffcc00", ...ansi.map((hex, index) => `palette = ${index}=${hex}`)].join("\n");
     expect(importPalette({ fileName: "harbor", text })?.colors).toMatchObject({ background: "#101010", cursor: "#ffcc00", blue: ansi[4] });

@@ -2,6 +2,7 @@ package application
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -20,25 +21,56 @@ func validPresetLibraryEntry(id, name string, maxNameLength int) bool {
 		strings.TrimSpace(name) != "" && utf8.RuneCountInString(name) <= maxNameLength && !strings.ContainsAny(name, "\r\n\x00")
 }
 
+// presetLibraryReplacement は、一覧を置き換える1回の保存である。
+type presetLibraryReplacement[T any] struct {
+	operation string
+	// base は画面が読んだときの一覧、presets は置き換えたあとの一覧。
+	base, presets []T
+	library       func(*Metadata) *[]T
+	rules         presetLibraryRules[T]
+	// invalid は presets を受け取れないときに、conflict はほかの画面やマシンが先に保存していたときに返す。
+	invalid, conflict error
+}
+
 // replacePresetLibrary は、画面が読んだときの一覧（base）が今も保存されているときだけ、一覧を presets に
 // 置き換える。ほかの画面やマシンが先に保存していれば conflict を返し、画面に読み直させる。
-func replacePresetLibrary[T any](s *Service, operation string, base, presets []T, library func(*Metadata) *[]T, conflict error) (SaveResult, error) {
-	return s.changeMetadata(operation, func(stored *Metadata) error {
-		current := library(stored)
+func replacePresetLibrary[T any](s *Service, replacement presetLibraryReplacement[T]) (SaveResult, error) {
+	return s.changeMetadata(replacement.operation, func(stored *Metadata) error {
+		current := replacement.library(stored)
 		// 空の一覧と、一覧が無いことは、同じ初めの状態である。
-		if !(len(base) == 0 && len(*current) == 0) && !reflect.DeepEqual(base, *current) {
-			return conflict
+		if !(len(replacement.base) == 0 && len(*current) == 0) && !reflect.DeepEqual(replacement.base, *current) {
+			return replacement.conflict
 		}
-		*current = presets
+		if hasEnteredNameWithBidirectionalControl(*current, replacement.presets, replacement.rules) {
+			return replacement.invalid
+		}
+		*current = replacement.presets
 		return nil
 	})
 }
 
-// presetLibraryRules は、一覧の種類（ショートカット、キーバー）ごとの決まりである。
+// hasEnteredNameWithBidirectionalControl は、presets のうちユーザーが今付けた名前（新しく作ったプリセットの名前と、
+// stored から変えた名前）に、双方向制御文字があるかを返す。stored と同じ ID で同じ名前のプリセットは見ない。
+//
+// validPresetLibraryEntry では確かめない。保存した一覧を読むとき（readablePresetLibrary）にも通るので、そこで断ると、
+// 双方向制御文字の入った名前を前に保存したプリセットが、知らせ無しに読み飛ばされ、次の保存で消える。
+func hasEnteredNameWithBidirectionalControl[T any](stored, presets []T, rules presetLibraryRules[T]) bool {
+	storedNames := make(map[string]string, len(stored))
+	for _, preset := range stored {
+		storedNames[rules.id(preset)] = rules.name(preset)
+	}
+	return slices.ContainsFunc(presets, func(preset T) bool {
+		name := rules.name(preset)
+		return storedNames[rules.id(preset)] != name && validate.HasBidirectionalControl(name)
+	})
+}
+
+// presetLibraryRules は、一覧の種類（設定、ショートカット、キーバー、配色）ごとの決まりである。
 type presetLibraryRules[T any] struct {
 	// limit は、一覧に置けるプリセットの数の上限。
 	limit int
 	id    func(T) string
+	name  func(T) string
 	// valid は、1つのプリセットの中身が決まりどおりかを返す。
 	valid func(T) bool
 	// readable は、このビルドが読めない部分を落としたプリセットを返す（readablePresetLibrary）。

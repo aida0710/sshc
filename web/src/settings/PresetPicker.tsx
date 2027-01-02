@@ -4,6 +4,7 @@ import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { sizedControl } from "../ui/form";
 import { InputDialog } from "../ui/InputDialog";
+import { changedNameProblemMessage } from "../ui/nameProblemMessage";
 import { Notice } from "../ui/surface";
 import { newIdentifier } from "../ui/randomIdentifier";
 import { presetName } from "./presetName";
@@ -13,9 +14,8 @@ import { standardPresetId, updateThisMachinePresets, useShownRunTarget, useThisM
 import { Button } from "../ui/surface";
 import { Tag } from "../ui/Tag";
 
-// The limits the engine keeps to (application.MaxPresets and MaxPresetNameLength).
+// プリセットの数の上限。エンジン（application の MaxPresets）と同じにする。
 const maxPresets = 16;
-const maxPresetNameLength = 80;
 
 type Naming = { kind: "create" } | { kind: "rename"; name: string };
 
@@ -114,8 +114,7 @@ export function PresetPicker({ editing, onEdit, layout }: {
           submitLabel={naming.kind === "create" ? t("settings.presetCreate") : t("settings.presetRename")}
           busyLabel={t(naming.kind === "create" ? "busy.creating" : "busy.renaming")}
           cancelLabel={t("settings.presetCancel")}
-          validate={(value) => value === "" ? t("settings.presetNameRequired")
-            : [...value].length > maxPresetNameLength ? t("settings.presetNameTooLong", { max: maxPresetNameLength }) : ""}
+          validate={(value) => changedNameProblemMessage(t, "preset", { name: value, savedName: naming.kind === "rename" ? naming.name : undefined })}
           error={failure}
           onSubmit={name}
           onCancel={() => setNaming(null)}

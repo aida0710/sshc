@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Translate } from "../i18n/context";
-import { nameProblemMessage } from "./nameProblemMessage";
+import { changedNameProblemMessage, nameProblemMessage, typedNameProblemMessage } from "./nameProblemMessage";
 
 const t = ((key) => key) as Translate;
 
@@ -32,11 +32,42 @@ describe("nameProblemMessage", () => {
     expect(nameProblemMessage(t, "group", "id_work.pub")).toBe("");
   });
 
-  it("双方向制御文字のある名前は、ワークスペースに使用できない", () => {
-    expect(nameProblemMessage(t, "workspace", "ops\u202edunlin")).toBe("nameProblem.bidirectionalControl");
+  it.each(["workspace", "snippet", "preset", "shortcutPreset", "keyBarPreset", "machine", "palette", "credential"] as const)("双方向制御文字のある名前は、%sに使用できない", (kind) => {
+    expect(nameProblemMessage(t, kind, "ops\u202edunlin")).toBe("nameProblem.bidirectionalControl");
+  });
+
+  it.each(["preset", "shortcutPreset", "keyBarPreset", "machine"] as const)("長すぎる名前には、上限の文字数を表示する（%s）", (kind) => {
+    const describeLimit = ((key, values) => `${key} ${JSON.stringify(values)}`) as Translate;
+    expect(nameProblemMessage(describeLimit, kind, "r".repeat(81))).toBe('nameProblem.tooLong {"count":80}');
   });
 
   it("ゼロ幅接合子でつないだ絵文字は、ワークスペースの名前に使用できる", () => {
     expect(nameProblemMessage(t, "workspace", "\u{1F469}\u200d\u{1F4BB}")).toBe("");
+  });
+});
+
+describe("changedNameProblemMessage", () => {
+  const savedName = "ops\u202edunlin";
+
+  it("保存済みの名前のままなら、双方向制御文字があっても誤りとしない", () => {
+    expect(changedNameProblemMessage(t, "snippet", { name: savedName, savedName })).toBe("");
+  });
+
+  it("保存済みの名前から変えると、新しい名前を検査する", () => {
+    expect(changedNameProblemMessage(t, "snippet", { name: `${savedName} 2`, savedName })).toBe("nameProblem.bidirectionalControl");
+    expect(changedNameProblemMessage(t, "snippet", { name: "", savedName })).toBe("nameProblem.empty");
+    expect(changedNameProblemMessage(t, "snippet", { name: "dunlin", savedName })).toBe("");
+  });
+
+  it("新しい項目の名前は検査する", () => {
+    expect(changedNameProblemMessage(t, "snippet", { name: "ops\u202edunlin", savedName: undefined })).toBe("nameProblem.bidirectionalControl");
+  });
+});
+
+describe("typedNameProblemMessage", () => {
+  it("まだ入力していない名前は誤りとせず、入力した名前の誤りだけを返す", () => {
+    expect(typedNameProblemMessage(t, "credential", "")).toBe("");
+    expect(typedNameProblemMessage(t, "credential", "mirage\u202e")).toBe("nameProblem.bidirectionalControl");
+    expect(typedNameProblemMessage(t, "credential", "mirage")).toBe("");
   });
 });

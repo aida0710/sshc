@@ -1,10 +1,12 @@
+import { withoutBidirectionalControls } from "../ui/unicodeFormatCharacters";
 import { hexColor, paletteColorKeys, type PaletteColorKey, type PaletteColors } from "./paletteColors";
 
 // ほかのターミナルの配色のファイルを読み、ユーザーが作る配色の色にする。読める形は、Windows Terminal の配色の JSON
 // （settings.json の schemes も）、iTerm2 の .itermcolors、Ghostty と kitty の配色のファイルである。
 
 export type ImportedPalette = {
-  // name は、ファイルに書いてある配色の名前か、ファイルの名前（拡張子を除く）。どちらも無ければ空。
+  // name は、ファイルに書いてある配色の名前か、ファイルの名前（拡張子を除く）。どちらも無ければ空。双方向制御文字の
+  // ある名前は保存できないので、取り除いてある。残った名前は、取り込んだあとに名前の欄で直せる。
   name: string;
   colors: PaletteColors;
 };
@@ -20,7 +22,11 @@ export function importPalette({ fileName, text }: { fileName: string; text: stri
   if (read === null) return null;
   const colors = completed(read.found);
   if (colors === null) return null;
-  return { name: read.name || fileName.replace(/\.[^.]*$/, ""), colors };
+  return { name: importedName(read.name) || importedName(fileName.replace(/\.[^.]*$/, "")), colors };
+}
+
+function importedName(name: string): string {
+  return withoutBidirectionalControls(name).trim();
 }
 
 // completed は、見つけた色を 20 色にそろえる。カーソルが無ければ字の色、選択範囲が無ければ明るい黒にする。
@@ -57,7 +63,7 @@ function fromWindowsTerminal(text: string): { name: string; found: Found } | nul
     if (key !== undefined && color !== null) found[key] = color;
   }
   const name = (scheme as Record<string, unknown>).name;
-  return { name: typeof name === "string" ? name.trim() : "", found };
+  return { name: typeof name === "string" ? name : "", found };
 }
 
 const itermNames: Record<string, PaletteColorKey> = {

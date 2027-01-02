@@ -190,6 +190,12 @@ func (s *Service) SetMachineSettings(id string, base, settings MachineSettings) 
 	if err != nil {
 		return SaveResult{}, err
 	}
+	// base は、このあと保存してある値と同じかを確かめるので、base と違う名前は、ユーザーが今付けた名前である。
+	// validateMachineSettings では確かめない。保存したファイルを読むときにも通るので、そこで断ると、双方向制御文字の
+	// 入った名前を前に保存したマシンで、sshc エンジンが起動しなくなる。
+	if settings.Name != base.Name && validate.HasBidirectionalControl(settings.Name) {
+		return SaveResult{}, fmt.Errorf("%w: name", ErrMachineSettings)
+	}
 	s.saveMutex.Lock()
 	defer s.saveMutex.Unlock()
 	stored, precondition, err := s.machineSettings(id)

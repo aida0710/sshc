@@ -1,11 +1,12 @@
 import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslate } from "../i18n/context";
-import { customPaletteOf, maxCustomPaletteNameLength, maxCustomPalettes, paletteChoices } from "../terminal/customPalettes";
+import { customPaletteList, customPaletteOf, maxCustomPaletteNameLength, maxCustomPalettes, paletteChoices } from "../terminal/customPalettes";
 import type { TerminalPalette } from "../terminal/paletteColors";
 import { fieldErrorText } from "../ui/form";
 import { newIdentifier } from "../ui/randomIdentifier";
 import { ResetToDefaultButton } from "../ui/ResetToDefaultButton";
+import { withoutBidirectionalControls } from "../ui/unicodeFormatCharacters";
 import { CustomPaletteActions, type NewPalette } from "./CustomPaletteActions";
 import { useCustomPaletteDraft } from "./customPaletteDraft";
 import { PaletteCards } from "./PaletteCards";
@@ -27,6 +28,7 @@ export function PaletteField(props: TerminalGroupProps) {
   const hintId = useId();
   const cards = useRef<HTMLDivElement>(null);
   const selected = customPaletteOf(palettes, draft.palette);
+  const savedName = customPaletteOf(customPaletteList.useList().presets, draft.palette)?.name;
   const full = palettes.length >= maxCustomPalettes;
   const named = paletteTitle(draft.palette, palettes);
   const title = named === undefined ? t("terminal.paletteFollowsTheme") : named.trim() === "" ? t("terminal.customPaletteUntitled") : named;
@@ -40,10 +42,12 @@ export function PaletteField(props: TerminalGroupProps) {
 
   function duplicate() {
     if (shown.colors === null) return;
+    // コピーの名前は新しい名前なので、双方向制御文字があると保存できない。元の配色の名前から引き継がない。
+    const copiedName = withoutBidirectionalControls(title).trim() || t("terminal.customPaletteUntitled");
     // 画面のテーマに従う配色には名前が無いので、新しい配色と同じ名前にする。
     const name = draft.palette === ""
       ? t("terminal.customPaletteNewName", { number: palettes.length + 1 })
-      : t("terminal.customPaletteCopyName", { name: title });
+      : t("terminal.customPaletteCopyName", { name: copiedName });
     add({ name, colors: shown.colors });
   }
 
@@ -78,7 +82,7 @@ export function PaletteField(props: TerminalGroupProps) {
         </span>
         {importFailed ? <span aria-live="polite" className={fieldErrorText}>{t("terminal.customPaletteImportFailed")}</span> : null}
       </div>
-      <PalettePanel draft={draft} title={title} editable={selected} custom={palettes} colors={shown.colors}
+      <PalettePanel draft={draft} title={title} editable={selected} savedName={savedName} custom={palettes} colors={shown.colors}
         disabled={unavailable} canDuplicate={!full}
         onEdit={(next) => change((current) => current.map((palette) => palette.id === next.id ? next : palette))}
         onDuplicate={duplicate}

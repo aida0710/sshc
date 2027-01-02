@@ -271,7 +271,7 @@ export function CreateConnectionPane({
               </FieldRow>
             ) : (
               <>
-                <FieldRow density="editor" label={t("conn.createSavedPasswordName")}>
+                <FieldRow density="editor" label={t("conn.createSavedPasswordName")} error={form.newCredentialError === "" ? undefined : form.newCredentialError}>
                   <input value={values.newCredential} onChange={(event) => form.setNewCredential(event.target.value)} className={control} />
                 </FieldRow>
                 <FieldRow density="editor" label={t("conn.createNewPassword")} interactiveChildren>

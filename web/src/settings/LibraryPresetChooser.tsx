@@ -4,6 +4,7 @@ import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { sizedControl } from "../ui/form";
 import { InputDialog } from "../ui/InputDialog";
+import { changedNameProblemMessage } from "../ui/nameProblemMessage";
 import { newIdentifier } from "../ui/randomIdentifier";
 import { defaultPresetId, withPresetChoice, type LibraryPreset, type PresetLibrary } from "./presetLibrary";
 import { usePresetInterfaceEdit, useSettingsDraft } from "./settingsDraftContext";
@@ -27,12 +28,13 @@ type Naming = "copy" | "rename";
 // copy, rename, reset and delete the library's presets. The defaults and the built-in presets are not saved presets:
 // they can be copied, not renamed, reset or deleted. The choice and resetting wait in the draft; copying, renaming and
 // deleting act at once on the saved presets, so they wait while there are unsaved changes.
-export function LibraryPresetChooser<Preset extends LibraryPreset>({ library, builtIn = [], settingsPresetId, labels, limits, copyNamed, edited, onReset, onError }: {
+export function LibraryPresetChooser<Preset extends LibraryPreset>({ library, builtIn = [], settingsPresetId, labels, maxPresets, copyNamed, edited, onReset, onError }: {
   library: PresetLibrary<Preset>;
   builtIn?: readonly Preset[];
   settingsPresetId: string;
   labels: LibraryPresetLabels;
-  limits: { presets: number; nameLength: number };
+  // maxPresets は、一覧に保存できるプリセットの数。
+  maxPresets: number;
   // copyNamed makes a new preset holding what is shown now.
   copyNamed: (id: string, name: string) => Preset;
   // edited is whether the preset chosen has changes that are not saved; choosing another gives them up.
@@ -76,7 +78,7 @@ export function LibraryPresetChooser<Preset extends LibraryPreset>({ library, bu
   const blocked = unavailable || draft.dirty;
   const blockedReason = draft.dirty ? t("settings.saveOrDiscardFirst") : undefined;
   const actions: ActionMenuItem[] = [
-    { label: t("presetLibrary.duplicate"), onSelect: () => setNaming("copy"), disabled: blocked || state.presets.length >= limits.presets, title: blockedReason },
+    { label: t("presetLibrary.duplicate"), onSelect: () => setNaming("copy"), disabled: blocked || state.presets.length >= maxPresets, title: blockedReason },
     { label: t("presetLibrary.rename"), onSelect: () => setNaming("rename"), disabled: blocked || chosen === undefined, title: blockedReason },
     { label: labels.reset, onSelect: onReset, disabled: unavailable || chosen === undefined },
     { label: t("presetLibrary.delete"), onSelect: () => setDeleting(true), tone: "danger", disabled: blocked || chosen === undefined, title: blockedReason },
@@ -104,8 +106,7 @@ export function LibraryPresetChooser<Preset extends LibraryPreset>({ library, bu
           submitLabel={naming === "copy" ? t("presetLibrary.duplicate") : t("presetLibrary.rename")}
           busyLabel={null}
           cancelLabel={t("presetLibrary.cancel")}
-          validate={(value) => value === "" ? t("presetLibrary.nameRequired")
-            : [...value].length > limits.nameLength ? t("presetLibrary.nameTooLong", { max: String(limits.nameLength) }) : ""}
+          validate={(value) => changedNameProblemMessage(t, library.choice, { name: value, savedName: naming === "rename" ? chosen?.name : undefined })}
           onSubmit={name}
           onCancel={() => setNaming(null)}
         />

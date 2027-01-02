@@ -38,6 +38,7 @@ var ErrKeyBarConflict = errors.New("key bar presets changed; reload before savin
 var keyBarPresetRules = presetLibraryRules[KeyBarPreset]{
 	limit: validate.MaxKeyBarPresets,
 	id:    func(p KeyBarPreset) string { return p.ID },
+	name:  func(p KeyBarPreset) string { return p.Name },
 	valid: validKeyBarPreset,
 	readable: func(p KeyBarPreset) KeyBarPreset {
 		p.Keys = withoutUnknownKeyBarKeys(p.Keys)
@@ -98,5 +99,9 @@ func (s *Service) SetKeyBarPresets(base, presets []KeyBarPreset) (SaveResult, er
 	if err := validateKeyBarPresets(presets); err != nil {
 		return SaveResult{}, err
 	}
-	return replacePresetLibrary(s, "keybar.presets", base, presets, func(stored *Metadata) *[]KeyBarPreset { return &stored.KeyBarPresets }, ErrKeyBarConflict)
+	return replacePresetLibrary(s, presetLibraryReplacement[KeyBarPreset]{
+		operation: "keybar.presets", base: base, presets: presets,
+		library: func(stored *Metadata) *[]KeyBarPreset { return &stored.KeyBarPresets },
+		rules:   keyBarPresetRules, invalid: ErrKeyBarPresets, conflict: ErrKeyBarConflict,
+	})
 }

@@ -808,3 +808,49 @@ func TestARefusedDraftNamesWhatIsTooLongOrMalformed(t *testing.T) {
 		})
 	}
 }
+
+// nameWithBidirectionalControl は、双方向制御文字（U+202E）のある名前である。画面では後ろの字が逆の順に並ぶ。
+const nameWithBidirectionalControl = "Check\u202edisk"
+
+func TestASnippetNamedWithABidirectionalControlIsRefused(t *testing.T) {
+	service := testService(&memoryRepository{}, nil)
+	_, err := service.Create(Draft{Name: nameWithBidirectionalControl, Command: "uptime"})
+	var refusal *Refusal
+	if !errors.As(err, &refusal) || refusal.Reason != ReasonNameBidirectionalControl || !errors.Is(err, ErrInvalidSnippet) {
+		t.Errorf("a new snippet with the name: %v, want it refused for the name", err)
+	}
+	created, err := service.Create(Draft{Name: "Check", Command: "uptime"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Update(created.ID, Draft{Name: nameWithBidirectionalControl, Command: "uptime"}); !errors.Is(err, ErrInvalidSnippet) {
+		t.Errorf("a snippet renamed to the name was saved: %v", err)
+	}
+}
+
+// 入口で断る前に保存した名前のスニペットは、文書を読むときに断らない。断ると、その1件のために、スニペットの一覧も、
+// 文書を読むほかの保存も、すべて失敗する。
+func TestASnippetNameSavedWithABidirectionalControlIsKeptUntilItIsRenamed(t *testing.T) {
+	store, _ := newFileStore(t)
+	library := validLibrary()
+	library.Snippets[0].Name = nameWithBidirectionalControl
+	if err := store.Save(library); err != nil {
+		t.Fatal(err)
+	}
+	service := testService(store, nil)
+	id := library.Snippets[0].ID
+
+	listed, err := service.List()
+	if err != nil || len(listed) != 1 || listed[0].Name != nameWithBidirectionalControl {
+		t.Fatalf("List = %#v, %v, want the stored snippet", listed, err)
+	}
+	if _, err := service.Update(id, Draft{Name: nameWithBidirectionalControl, Command: "uptime -p"}); err != nil {
+		t.Fatalf("editing the command under the stored name: %v", err)
+	}
+	if _, err := service.Update(id, Draft{Name: "disk\u202eCheck", Command: "uptime -p"}); !errors.Is(err, ErrInvalidSnippet) {
+		t.Fatalf("the stored name was changed to another name with a control: %v", err)
+	}
+	if _, err := service.Update(id, Draft{Name: "Check", Command: "uptime -p"}); err != nil {
+		t.Fatalf("renaming the stored name: %v", err)
+	}
+}

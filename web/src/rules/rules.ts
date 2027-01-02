@@ -16,6 +16,8 @@ import {
   reservedNames,
   restOfLineKeywords,
 } from "./generated";
+import { maxKeyBarPresetNameLength } from "./keyBar.generated";
+import { maxShortcutPresetNameLength } from "./shortcuts.generated";
 import { hasBidirectionalControl } from "../ui/unicodeFormatCharacters";
 
 // byteLength は、UTF-8 でのバイト数である。エンジン（Go）は、長さの上限の多くをバイト数で数える。
@@ -23,7 +25,12 @@ export function byteLength(value: string): number {
   return new TextEncoder().encode(value).length;
 }
 
-// NameProblem は、名前（接続名、グループ、ワークスペース、スニペット）を使用できない理由である。
+// プリセットとマシンの名前の文字数の上限。エンジン（application の MaxPresetNameLength と MaxMachineNameLength）と
+// 同じにする。
+export const maxPresetNameLength = 80;
+export const maxMachineNameLength = 80;
+
+// NameProblem は、名前（接続名、グループ、ワークスペース、プリセットなど）を使用できない理由である。
 export type NameProblem = "empty" | "characters" | "bidirectionalControl" | "tooLong" | "reserved";
 
 // KeyFileNameProblem は、鍵のファイル名が使用できない理由である。
@@ -64,17 +71,52 @@ function isReservedName(name: string): boolean {
   return reservedNames.has(name.toLowerCase());
 }
 
-// workspaceNameProblem は、ワークスペースの名前を見る。長さはエンジンと同じくコードポイントで数える。value.length で
-// 数えると、絵文字を2文字と数えて、エンジンが受け付ける名前を断ってしまう。
-export function workspaceNameProblem(name: string): NameProblem | null {
+// emptyOrBidirectionalProblem は、文字の種類を限らない名前が、空か、双方向制御文字を含むかを見る。双方向制御文字は、
+// ブラウザが描くときにまわりの文字の並ぶ順を入れ替えるので、別の名前に見える。
+function emptyOrBidirectionalProblem(name: string): NameProblem | null {
   if (name === "") return "empty";
-  if (hasBidirectionalControl(name)) return "bidirectionalControl";
-  return Array.from(name).length > maxWorkspaceNameCharacters ? "tooLong" : null;
+  return hasBidirectionalControl(name) ? "bidirectionalControl" : null;
+}
+
+// characterLimitedNameProblem は、上限を文字数で決めた名前を見る。長さはエンジンと同じくコードポイントで数える。
+// value.length で数えると、絵文字を2文字と数えて、エンジンが受け付ける名前を断ってしまう。
+function characterLimitedNameProblem(name: string, maxCharacters: number): NameProblem | null {
+  return emptyOrBidirectionalProblem(name) ?? (Array.from(name).length > maxCharacters ? "tooLong" : null);
+}
+
+export function workspaceNameProblem(name: string): NameProblem | null {
+  return characterLimitedNameProblem(name, maxWorkspaceNameCharacters);
+}
+
+export function presetNameProblem(name: string): NameProblem | null {
+  return characterLimitedNameProblem(name, maxPresetNameLength);
+}
+
+export function shortcutPresetNameProblem(name: string): NameProblem | null {
+  return characterLimitedNameProblem(name, maxShortcutPresetNameLength);
+}
+
+export function keyBarPresetNameProblem(name: string): NameProblem | null {
+  return characterLimitedNameProblem(name, maxKeyBarPresetNameLength);
+}
+
+export function machineNameProblem(name: string): NameProblem | null {
+  return characterLimitedNameProblem(name, maxMachineNameLength);
 }
 
 export function snippetNameProblem(name: string): NameProblem | null {
-  if (name === "") return "empty";
-  return byteLength(name) > maxSnippetNameBytes ? "tooLong" : null;
+  return emptyOrBidirectionalProblem(name) ?? (byteLength(name) > maxSnippetNameBytes ? "tooLong" : null);
+}
+
+// paletteNameProblem は、ユーザーが作った配色の名前を見る。空の名前は、保存するときに決まった名前にするので断らない。
+// 長さは、欄の maxLength が上限で止める。
+export function paletteNameProblem(name: string): NameProblem | null {
+  return hasBidirectionalControl(name) ? "bidirectionalControl" : null;
+}
+
+// credentialNameProblem は、共有の認証情報の名前を見る。長さは画面では見ず、エンジンが断る。
+export function credentialNameProblem(name: string): NameProblem | null {
+  return emptyOrBidirectionalProblem(name);
 }
 
 export function isValidGroupName(name: string): boolean {

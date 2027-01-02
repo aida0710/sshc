@@ -31,6 +31,7 @@ func validateShortcutPresets(presets []ShortcutPreset) error {
 var shortcutPresetRules = presetLibraryRules[ShortcutPreset]{
 	limit: validate.MaxShortcutPresets,
 	id:    func(p ShortcutPreset) string { return p.ID },
+	name:  func(p ShortcutPreset) string { return p.Name },
 	valid: validShortcutPreset,
 	readable: func(p ShortcutPreset) ShortcutPreset {
 		p.Bindings = withEveryShortcutAction(p.Bindings)
@@ -84,5 +85,9 @@ func (s *Service) SetShortcutPresets(base, presets []ShortcutPreset) (SaveResult
 	if err := validateShortcutPresets(presets); err != nil {
 		return SaveResult{}, err
 	}
-	return replacePresetLibrary(s, "shortcuts.presets", base, presets, func(stored *Metadata) *[]ShortcutPreset { return &stored.ShortcutPresets }, ErrShortcutConflict)
+	return replacePresetLibrary(s, presetLibraryReplacement[ShortcutPreset]{
+		operation: "shortcuts.presets", base: base, presets: presets,
+		library: func(stored *Metadata) *[]ShortcutPreset { return &stored.ShortcutPresets },
+		rules:   shortcutPresetRules, invalid: ErrShortcutPresets, conflict: ErrShortcutConflict,
+	})
 }

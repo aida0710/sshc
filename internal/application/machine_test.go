@@ -288,3 +288,48 @@ func TestTransferSettingsAreSplitBetweenThePresetTheGlobalSettingsAndTheState(t 
 		t.Fatal("the stop was not kept in the state")
 	}
 }
+
+func TestAMachineRenamedToANameWithABidirectionalControlIsRefused(t *testing.T) {
+	service := newPreparedService(t)
+	base := service.ThisMachineSettings()
+
+	renamed := base
+	renamed.Name = nameWithBidirectionalControl
+	if _, err := service.SetMachineSettings(service.MachineID(), base, renamed); !errors.Is(err, ErrMachineSettings) {
+		t.Fatalf("err = %v, want ErrMachineSettings", err)
+	}
+}
+
+// 入口で断る前に付いた名前（OS のホスト名から作った名前も同じ）は、読むときに断らない。断ると、このマシンの
+// sshc エンジンが次から起動しなくなる。
+func TestAMachineNameSavedWithABidirectionalControlIsKeptUntilItIsRenamed(t *testing.T) {
+	service, workspace := newTerminalService(t)
+	start := testMachineStart
+	start.Hostname = nameWithBidirectionalControl
+	if err := service.PrepareMachine(rand.Reader, start); err != nil {
+		t.Fatal(err)
+	}
+
+	restarted := NewService(workspace, service.manager)
+	if err := restarted.PrepareMachine(rand.Reader, start); err != nil {
+		t.Fatalf("the engine did not start again: %v", err)
+	}
+	base := restarted.ThisMachineSettings()
+	if base.Name != nameWithBidirectionalControl {
+		t.Fatalf("name = %q, want the stored one", base.Name)
+	}
+	withPort := base
+	withPort.Port = 50123
+	if _, err := restarted.SetMachineSettings(restarted.MachineID(), base, withPort); err != nil {
+		t.Fatalf("changing the port beside the stored name: %v", err)
+	}
+	renamed := withPort
+	renamed.Name = "desk\u202e2"
+	if _, err := restarted.SetMachineSettings(restarted.MachineID(), withPort, renamed); !errors.Is(err, ErrMachineSettings) {
+		t.Fatalf("the stored name was changed to another name with a control: %v", err)
+	}
+	renamed.Name = "desk"
+	if _, err := restarted.SetMachineSettings(restarted.MachineID(), withPort, renamed); err != nil {
+		t.Fatalf("renaming the stored name: %v", err)
+	}
+}

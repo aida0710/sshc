@@ -16,8 +16,9 @@ export type DraftPart = {
   discard: () => void;
 };
 
-// DraftProblem は、まだ保存できない理由。outOfSight は、その欄が画面に出ていないとき。
-export type DraftProblem = { text: string; outOfSight: boolean };
+// DraftProblem は、まだ保存できない理由。outOfSight は、その欄が画面に出ていないとき。heldOnLock は、誤りのある値も
+// 下書きに入っていて、ロックのあいだ残るとき。
+export type DraftProblem = { text: string; outOfSight: boolean; heldOnLock: boolean };
 
 // DescribeFailure は、保存できなかった理由を文にする。自分の項目の失敗でなければ null を返す。
 export type DescribeFailure = (error: unknown) => string | null;
@@ -68,13 +69,13 @@ export function usePresetInterfaceEdit(presetId: string) {
 
 // useDraftProblem は、書きかけの値など、まだ保存できない理由を伝える。理由があるあいだ［保存］を止める。理由は欄の下に
 // 出ているので、帯では繰り返さない。欄が見えていないとき（Terminal のほかのタブ）は outOfSight で、帯に出す。
-export function useDraftProblem(problem: string, { outOfSight = false }: { outOfSight?: boolean } = {}): void {
+export function useDraftProblem(problem: string, { outOfSight = false, heldOnLock = false }: { outOfSight?: boolean; heldOnLock?: boolean } = {}): void {
   const id = useId();
   const { setProblem } = useSettingsDraft();
   useEffect(() => {
-    setProblem(id, problem === "" ? null : { text: problem, outOfSight });
+    setProblem(id, problem === "" ? null : { text: problem, outOfSight, heldOnLock });
     return () => setProblem(id, null);
-  }, [id, outOfSight, problem, setProblem]);
+  }, [heldOnLock, id, outOfSight, problem, setProblem]);
 }
 
 // useDraftPart は、設定とは別の宛先に保存する下書きを伝える。

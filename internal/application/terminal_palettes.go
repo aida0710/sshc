@@ -48,6 +48,7 @@ var ErrTerminalPalettesConflict = errors.New("terminal palettes changed; reload 
 var terminalPaletteRules = presetLibraryRules[TerminalPalette]{
 	limit:    maxTerminalPalettes,
 	id:       func(p TerminalPalette) string { return p.ID },
+	name:     func(p TerminalPalette) string { return p.Name },
 	valid:    validTerminalPalette,
 	readable: func(p TerminalPalette) TerminalPalette { return p },
 }
@@ -87,5 +88,9 @@ func (s *Service) SetTerminalPalettes(base, palettes []TerminalPalette) (SaveRes
 	if err := validateTerminalPalettes(palettes); err != nil {
 		return SaveResult{}, err
 	}
-	return replacePresetLibrary(s, "terminal.palettes", base, palettes, func(stored *Metadata) *[]TerminalPalette { return &stored.TerminalPalettes }, ErrTerminalPalettesConflict)
+	return replacePresetLibrary(s, presetLibraryReplacement[TerminalPalette]{
+		operation: "terminal.palettes", base: base, presets: palettes,
+		library: func(stored *Metadata) *[]TerminalPalette { return &stored.TerminalPalettes },
+		rules:   terminalPaletteRules, invalid: ErrTerminalPalettes, conflict: ErrTerminalPalettesConflict,
+	})
 }

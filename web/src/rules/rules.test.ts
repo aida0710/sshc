@@ -1,16 +1,27 @@
 import { describe, expect, it } from "vitest";
 import corpus from "./corpus.generated.json";
+import { maxKeyBarPresetNameLength } from "./keyBar.generated";
 import {
   formatDirectiveValues,
   formatValues,
   isValidAlias,
   isValidGroupName,
   isValidHostName,
+  credentialNameProblem,
+  keyBarPresetNameProblem,
   keyFileNameProblem,
+  machineNameProblem,
+  maxMachineNameLength,
+  maxPresetNameLength,
+  paletteNameProblem,
   parseDirectiveValues,
   parseValues,
+  presetNameProblem,
+  shortcutPresetNameProblem,
+  snippetNameProblem,
+  workspaceNameProblem,
 } from "./rules";
-
+import { maxShortcutPresetNameLength } from "./shortcuts.generated";
 
 function neverStricter(
   kind: string,
@@ -46,6 +57,44 @@ describe("画面がサーバーより緩いところ", () => {
   it("鍵のファイル名で見逃すものを数える", () => {
     const missed = corpus.keyFileName.filter((item) => !item.valid && keyFileNameProblem(item.input) === null);
     expect(missed.map((item) => item.input)).toEqual([]);
+  });
+});
+
+describe("文字の種類を限らない名前", () => {
+  const nameProblems = [
+    { kind: "ワークスペース", problemOf: workspaceNameProblem },
+    { kind: "スニペット", problemOf: snippetNameProblem },
+    { kind: "プリセット", problemOf: presetNameProblem },
+    { kind: "ショートカットのプリセット", problemOf: shortcutPresetNameProblem },
+    { kind: "キーバーのプリセット", problemOf: keyBarPresetNameProblem },
+    { kind: "マシン", problemOf: machineNameProblem },
+    { kind: "配色", problemOf: paletteNameProblem },
+    { kind: "共有の認証情報", problemOf: credentialNameProblem },
+  ];
+
+  it.each(nameProblems)("$kindの名前は、双方向制御文字があると断る", ({ problemOf }) => {
+    expect(problemOf("ops\u202edunlin")).toBe("bidirectionalControl");
+    expect(problemOf("\u2066pelican\u2069")).toBe("bidirectionalControl");
+  });
+
+  it.each(nameProblems)("$kindの名前は、日本語と、ゼロ幅接合子でつないだ絵文字を受け入れる", ({ problemOf }) => {
+    expect(problemOf("踏み台 \u{1F469}\u200d\u{1F4BB}")).toBeNull();
+  });
+
+  // 絵文字は UTF-16 では2つに数える。エンジンは1文字と数えるので、上限ちょうどの数を断らない。
+  it.each([
+    { kind: "プリセット", problemOf: presetNameProblem, maxLength: maxPresetNameLength },
+    { kind: "ショートカットのプリセット", problemOf: shortcutPresetNameProblem, maxLength: maxShortcutPresetNameLength },
+    { kind: "キーバーのプリセット", problemOf: keyBarPresetNameProblem, maxLength: maxKeyBarPresetNameLength },
+    { kind: "マシン", problemOf: machineNameProblem, maxLength: maxMachineNameLength },
+  ])("$kindの名前は、上限を超えると断り、絵文字も1文字と数える", ({ problemOf, maxLength }) => {
+    expect(problemOf("\u{1F680}".repeat(maxLength))).toBeNull();
+    expect(problemOf("\u{1F680}".repeat(maxLength + 1))).toBe("tooLong");
+  });
+
+  // 保存するときに決まった名前が付くので、名前を消した配色は断らない。
+  it("空の名前は、配色だけ断らない", () => {
+    expect(nameProblems.filter(({ problemOf }) => problemOf("") === null).map(({ kind }) => kind)).toEqual(["配色"]);
   });
 });
 

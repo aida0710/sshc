@@ -13,6 +13,7 @@ import { deriveBasicField, type BasicFieldState, type BasicKeyword } from "./bas
 import type { Translate } from "../i18n/context";
 import type { ConnectionSecretsModel, KeyOptionsStatus } from "./useConnectionSecrets";
 import { meetsMasterPasswordMinimum } from "../secrets/masterPasswordLength";
+import { typedNameProblemMessage } from "../ui/nameProblemMessage";
 
 export type PasswordAction = UpdateConnectionPassword["kind"];
 export type TOTPAction = UpdateConnectionTOTP["kind"];
@@ -275,6 +276,7 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
   const portError = portChange?.action !== "set" || (/^\d+$/.test(port.value) && portChange.value >= 1 && portChange.value <= 65535)
     ? ""
     : t("conn.createPortInvalid");
+  const newCredentialError = draft.passwordAction === "new_shared_password" ? typedNameProblemMessage(t, "credential", draft.newCredential) : "";
 
   const passwordChange = ((): UpdateConnectionPassword => {
     if (passwordCleanup) return { kind: "remove" };
@@ -329,7 +331,7 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
   const keyPassphraseResourcesReady = vaultOpen && keyOptionsStatus === "ready";
   const totpResourcesReady = vaultOpen;
   const vaultAllowsConfig = vault === null || vault.unlocked;
-  const valid = hostError === "" && userError === "" && portError === "" && passwordAllowed && keyPassphraseValid &&
+  const valid = hostError === "" && userError === "" && portError === "" && newCredentialError === "" && passwordAllowed && keyPassphraseValid &&
     (!changesPassword || passwordResourcesReady) &&
     (!hasKeyPassphraseDraft || keyPassphraseResourcesReady) &&
     (!changesTOTP || totpResourcesReady);
@@ -372,6 +374,7 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
     hostError,
     userError,
     portError,
+    newCredentialError,
     passwordChange,
     keyPassphraseChange,
     changesPassword,
