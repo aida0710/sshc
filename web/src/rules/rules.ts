@@ -16,6 +16,8 @@ import {
   reservedNames,
   restOfLineKeywords,
 } from "./generated";
+import { maxKeyBarPresetNameLength } from "./keyBar.generated";
+import { maxShortcutPresetNameLength } from "./shortcuts.generated";
 import { hasBidirectionalControl } from "../ui/unicodeFormatCharacters";
 
 // byteLength は、UTF-8 でのバイト数である。エンジン（Go）は、長さの上限の多くをバイト数で数える。
@@ -88,6 +90,14 @@ export function workspaceNameProblem(name: string): NameProblem | null {
 
 export function presetNameProblem(name: string): NameProblem | null {
   return characterLimitedNameProblem(name, maxPresetNameLength);
+}
+
+export function shortcutPresetNameProblem(name: string): NameProblem | null {
+  return characterLimitedNameProblem(name, maxShortcutPresetNameLength);
+}
+
+export function keyBarPresetNameProblem(name: string): NameProblem | null {
+  return characterLimitedNameProblem(name, maxKeyBarPresetNameLength);
 }
 
 export function machineNameProblem(name: string): NameProblem | null {

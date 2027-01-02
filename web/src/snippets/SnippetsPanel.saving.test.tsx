@@ -126,6 +126,24 @@ it("双方向制御文字のあるスニペット名は、保存を止めて、�
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 
+it("保存済みの名前に双方向制御文字があっても、名前を変えなければ、ほかの欄の変更を保存できる", async () => {
+  const saved: Snippet = { ...checkDisk, name: "ops\u202edunlin" };
+  vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [saved], startup: [] });
+  const answer = holdUpdate({ ...saved, description: "Root volume" });
+  const user = userEvent.setup();
+  render(<ToastProvider><SnippetsPanel aliases={["r100"]} /></ToastProvider>);
+  await user.click(await screen.findByRole("button", { name: /dunlin/ }));
+  const name = screen.getByRole("textbox", { name: "Name" });
+
+  await user.type(screen.getByRole("textbox", { name: "Description" }), "Root volume");
+  expect(name).toHaveAccessibleDescription("");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await act(async () => answer());
+
+  expect(await screen.findByText("Saved your changes.")).toBeInTheDocument();
+  expect(snippetsApi.update).toHaveBeenCalledWith("one", expect.objectContaining({ name: saved.name, description: "Root volume" }));
+});
+
 it("保存できない説明とコマンドは、保存を止めて、それぞれの欄の下に理由を出す", async () => {
   vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [checkDisk], startup: [] });
   const user = userEvent.setup();

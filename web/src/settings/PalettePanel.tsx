@@ -4,7 +4,7 @@ import { maxCustomPaletteNameLength, paletteAttributes } from "../terminal/custo
 import type { PaletteColors, TerminalPalette } from "../terminal/paletteColors";
 import { FieldProblems } from "../ui/FieldProblems";
 import { control } from "../ui/form";
-import { nameProblemMessage } from "../ui/nameProblemMessage";
+import { changedNameProblemMessage } from "../ui/nameProblemMessage";
 import { Button } from "../ui/surface";
 import { PaletteColorSwatches } from "./PaletteColorSwatches";
 import { TerminalPreview } from "./TerminalPreview";
@@ -16,6 +16,8 @@ type PalettePanelProps = {
   title: string;
   // editable は、選んでいる配色が自作のときのその配色。用意した配色なら undefined で、色を見せるだけにする。
   editable: TerminalPalette | undefined;
+  // savedName は、editable の保存してある名前。まだ保存していない配色なら undefined。
+  savedName: string | undefined;
   custom: readonly TerminalPalette[];
   colors: PaletteColors | null;
   disabled: boolean;
@@ -28,11 +30,11 @@ type PalettePanelProps = {
 // PalettePanel は、選んでいる配色の区画。左に配色の 20 の色、右にその配色で描いた大きな見本を置く。自作の配色なら、
 // 名前と色をその場で変えられ、変えた色はすぐ見本に映る（ターミナルには、下の帯で保存したときに映る）。板が狭いとき
 // （スマホ、狭い窓）は、色の下に見本を置く。
-export function PalettePanel({ draft, title, editable, custom, colors, disabled, canDuplicate, onEdit, onDuplicate, onDelete }: PalettePanelProps) {
+export function PalettePanel({ draft, title, editable, savedName, custom, colors, disabled, canDuplicate, onEdit, onDuplicate, onDelete }: PalettePanelProps) {
   const t = useTranslate();
   const attributes = paletteAttributes(draft.palette, custom);
   const nameProblemId = useId();
-  const nameProblem = editable === undefined ? "" : nameProblemMessage(t, "palette", editable.name);
+  const nameProblem = editable === undefined ? "" : changedNameProblemMessage(t, "palette", { name: editable.name, savedName });
   const duplicate = <Button disabled={disabled || !canDuplicate} onClick={onDuplicate}>{t("terminal.customPaletteDuplicate")}</Button>;
   return (
     <section aria-label={title} className="@container/palette flex flex-col gap-4 rounded-inset border border-line bg-surface p-4">

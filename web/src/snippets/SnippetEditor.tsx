@@ -44,6 +44,7 @@ function shownError(message: string): string | undefined {
 // 変数の行では型と、確認・実行・自動実行に渡す値を入れる。
 export function SnippetEditor({
   heading,
+  savedName,
   draft,
   variables,
   inputs,
@@ -63,6 +64,8 @@ export function SnippetEditor({
   onDelete,
 }: {
   heading: string;
+  // savedName は、保存済みの名前。新しいスニペットなら undefined。
+  savedName: string | undefined;
   draft: SnippetDraft;
   // variables は、コマンドに書いた変数の定義（variablesFor で今のコマンドに合わせたもの）である。
   variables: SnippetVariable[];
@@ -89,7 +92,7 @@ export function SnippetEditor({
 }) {
   const t = useTranslate();
   const steps = editsSteps(draft);
-  const problems = snippetDraftProblems(t, draft);
+  const problems = snippetDraftProblems(t, draft, savedName);
   const fieldsValid = fieldsAreValid(problems);
   return (
     <PageSection heading={heading}>

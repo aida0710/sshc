@@ -215,3 +215,48 @@ describe("application shortcuts", () => {
     expect(blocked).toBe(true);
   });
 });
+
+describe("ショートカットのプリセットの名前", () => {
+  // savedName は、双方向制御文字を断る前に保存した名前。
+  const savedName = "ops\u202edunlin";
+
+  // openNameDialog は、savedName のプリセットを選んだ画面で、action の名前のダイアログを開く。
+  async function openNameDialog(action: "Save a copy" | "Rename") {
+    presets = [{ id: "mine", name: savedName, bindings: defaultBindings }];
+    startServer({ presets: [{ id: "default", interface: { shortcutPreset: "mine" } }] });
+    await refreshPresets();
+    renderSettings(<KeyConfig presetId="default" />);
+    fireEvent.click(screen.getByRole("button", { name: `Actions for ${savedName}` }));
+    fireEvent.click(screen.getByRole("menuitem", { name: action }));
+    const dialog = within(screen.getByRole("dialog"));
+    return { name: dialog.getByLabelText("Name"), submit: () => fireEvent.click(dialog.getByRole("button", { name: action })) };
+  }
+
+  it.each(["Save a copy", "Rename"] as const)("［%s］では、双方向制御文字のある新しい名前を断り、理由を欄の下に出す", async (action) => {
+    const { name, submit } = await openNameDialog(action);
+
+    fireEvent.change(name, { target: { value: `${savedName} 2` } });
+    submit();
+
+    expect(name).toHaveAccessibleDescription(/bidirectional control characters/);
+    expect(presets.map((preset) => preset.name)).toEqual([savedName]);
+  });
+
+  it("双方向制御文字のある保存済みの名前を変えずに確定すると、誤りを出さずに閉じる", async () => {
+    const { submit } = await openNameDialog("Rename");
+
+    submit();
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(presets.map((preset) => preset.name)).toEqual([savedName]);
+  });
+
+  it("双方向制御文字のある保存済みの名前は、使用できる名前に変更できる", async () => {
+    const { name, submit } = await openNameDialog("Rename");
+
+    fireEvent.change(name, { target: { value: "dunlin" } });
+    submit();
+
+    await waitFor(() => expect(presets.map((preset) => preset.name)).toEqual(["dunlin"]));
+  });
+});

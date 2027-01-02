@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { holdDraftsForLock, releaseHeldDrafts } from "../routing/draftsAcrossLock";
 import type { TerminalPalette } from "../terminal/paletteColors";
 import { samplePalette } from "../testing/samplePalette";
-import { discardSettings, saveBar, saveButton } from "../testing/settingsDraft";
+import { discardSettings, saveBar, saveButton, saveSettings } from "../testing/settingsDraft";
 import { fakeSettingsServer } from "../testing/settingsServer";
 import { vaultStatus } from "../testing/vaultStatus";
 import { ToastProvider } from "../ui/ToastProvider";
@@ -40,11 +40,20 @@ describe("Settings > Terminal の［表示］", () => {
 describe("自作の配色の名前", () => {
   const harbour = samplePalette("harbour", "Harbour");
   const moss = samplePalette("moss", "Moss");
+  // mirage は、双方向制御文字を断る前に保存した配色。
+  const mirage = samplePalette("mirage", "ops\u202edunlin");
+  // stored は、sshc エンジンが持つ配色の一覧。
+  let stored: TerminalPalette[];
 
-  // openPalettes は、stored の配色を保存してあり、そのうち最初の配色を選んでいる設定を開き、名前の欄を返す。
-  async function openPalettes(stored: TerminalPalette[]) {
-    fakeSettingsServer({ presets: [{ id: "default", terminal: { appearance: { palette: stored[0]!.id } } }] }, {
+  // openPalettes は、palettes の配色を保存してあり、そのうち最初の配色を選んでいる設定を開き、名前の欄を返す。
+  async function openPalettes(palettes: TerminalPalette[]) {
+    stored = palettes;
+    fakeSettingsServer({ presets: [{ id: "default", terminal: { appearance: { palette: palettes[0]!.id } } }] }, {
       read: async () => ({ schemaVersion: 10, presets: [{ id: "default" }], terminalPalettes: structuredClone(stored) }),
+      mutate: async (_path, init) => {
+        stored = (JSON.parse(init.body as string) as { presets: TerminalPalette[] }).presets;
+        return {};
+      },
     });
     render(<TerminalSettingsPage />);
     const name = await screen.findByRole("textbox", { name: "Colour scheme name" });
@@ -79,14 +88,50 @@ describe("自作の配色の名前", () => {
     expect(saveButton()).toBeDisabled();
   });
 
-  it("保存してある名前に双方向制御文字があっても、配色を変えるまでは、ほかの設定を保存できる", async () => {
-    const name = await openPalettes([{ ...harbour, name: "ops\u202edunlin" }]);
+  it("保存してある名前に双方向制御文字があっても、名前を変えなければ、色を変えて保存できる", async () => {
+    const name = await openPalettes([mirage]);
+    expect(name).toBeValid();
+    expect(name).toHaveAccessibleDescription("");
+
+    fireEvent.change(screen.getByLabelText("Red"), { target: { value: "#ff0000" } });
+    expect(name).toBeValid();
+    await saveSettings();
+
+    expect(stored).toEqual([{ ...mirage, colors: { ...mirage.colors, red: "#ff0000" } }]);
+  });
+
+  it("ほかの配色の保存してある名前に双方向制御文字があっても、選んでいる配色の名前を変えて保存できる", async () => {
+    const name = await openPalettes([harbour, mirage]);
+
+    fireEvent.change(name, { target: { value: "Pelican" } });
+    await saveSettings();
+
+    expect(stored.map((palette) => palette.name)).toEqual(["Pelican", mirage.name]);
+  });
+
+  it("保存してある名前に双方向制御文字があっても、名前を変えると、新しい名前を検査する", async () => {
+    const name = await openPalettes([mirage]);
+
+    fireEvent.change(name, { target: { value: `${mirage.name} 2` } });
     expect(name).toHaveAccessibleDescription(/bidirectional control characters/);
-    expect(saveBar()).toBeNull();
+    expect(saveButton()).toBeDisabled();
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Font size" }), { target: { value: "18" } });
-
+    fireEvent.change(name, { target: { value: "dunlin" } });
+    expect(name).toBeValid();
     expect(saveButton()).toBeEnabled();
+  });
+
+  it.each([
+    { original: "双方向制御文字のある名前", name: mirage.name, copy: "Copy of opsdunlin" },
+    { original: "双方向制御文字しかない名前", name: "\u202e", copy: "Copy of Untitled colour scheme" },
+  ])("$originalの配色を複製すると、コピーの名前からは取り除き、そのまま保存できる", async ({ name, copy }) => {
+    await openPalettes([{ ...mirage, name }]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    expect(screen.getByRole("textbox", { name: "Colour scheme name" })).toHaveValue(copy);
+    await saveSettings();
+
+    expect(stored.map((palette) => palette.name)).toEqual([name, copy]);
   });
 
   it("名前の誤りがあるままロックしても、配色の下書きは残るので、消えるとは伝えない", async () => {

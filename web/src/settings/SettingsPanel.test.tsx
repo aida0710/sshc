@@ -1036,6 +1036,32 @@ describe("SettingsPanel", () => {
     expect(server.requests).toEqual([]);
   });
 
+  it.each([
+    { kind: "プリセット", page: "Terminal", savedName: "ops\u202edunlin", label: "Preset name" },
+    { kind: "マシン", page: "Machines", savedName: "ops\u202epelican", label: "Machine name" },
+  ] as const)("双方向制御文字のある保存済みの$kindの名前は、変えると新しい名前を検査し、変えずに確定すると何も保存せずに閉じる", async ({ page, savedName, label }) => {
+    const user = userEvent.setup();
+    withSettings({
+      presets: [{ id: "default" }, { id: "phone", name: "ops\u202edunlin" }],
+      presetInUse: "phone",
+      machines: [{ id: testMachineId, settings: { name: "ops\u202epelican", presetId: "phone" }, facts: { os: "linux" } }],
+    });
+    render(<SettingsPanel api={buildApi()} page={page} />);
+    await user.click(screen.getByRole("button", { name: `Actions for ${savedName}` }));
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const name = screen.getByLabelText(label);
+    expect(name).toHaveValue(savedName);
+
+    fireEvent.change(name, { target: { value: `${savedName} 2` } });
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    expect(name).toHaveAccessibleDescription(/bidirectional control characters/);
+
+    fireEvent.change(name, { target: { value: savedName } });
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(server.requests).toEqual([]);
+  });
+
   it("lists this machine first and changes the preset and port of any machine", async () => {
     const user = userEvent.setup();
     const laptop = "1111111111111111111111111111111a";

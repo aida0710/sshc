@@ -9,7 +9,7 @@ import { shortcutLabel } from "./shortcutLabel";
 import { defaultBindings, shortcutActions, type Bindings, type ShortcutAction } from "./bindings";
 import { ShortcutKeyControl } from "./ShortcutKeyControl";
 import { shortcutActionLabels } from "./shortcutActionLabels";
-import { maxShortcutPresetNameLength, maxShortcutPresets } from "../rules/shortcuts.generated";
+import { maxShortcutPresets } from "../rules/shortcuts.generated";
 import { LibraryPresetChooser } from "../settings/LibraryPresetChooser";
 import { useDraftPart, useSettingsDraft } from "../settings/settingsDraftContext";
 import { sameContents } from "../ui/jsonContents";
@@ -78,7 +78,7 @@ export function KeyConfig({ presetId }: { presetId: string }) {
           deleteHeading: t("shortcuts.confirmDelete"),
           saveFailed: t("shortcuts.saveFailed"),
         }}
-        limits={{ presets: maxShortcutPresets, nameLength: maxShortcutPresetNameLength }}
+        maxPresets={maxShortcutPresets}
         copyNamed={(id, name) => ({ id, name, bindings })}
         edited={edited}
         onReset={() => change(defaultBindings)}

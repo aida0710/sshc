@@ -3,7 +3,7 @@ import type { CredentialKind, CredentialList, CredentialsApi } from "../api/cred
 import { useTranslate } from "../i18n/context";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
 import { control, Field, hintText, sectionHeading } from "../ui/form";
-import { typedNameProblemMessage } from "../ui/nameProblemMessage";
+import { changedNameProblemMessage } from "../ui/nameProblemMessage";
 import { PasswordField } from "../ui/PasswordField";
 import { hasOnScreenKeyboard } from "../ui/softKeyboard";
 import { Button, Notice } from "../ui/surface";
@@ -80,7 +80,7 @@ function CredentialEditForm({ kind, name, initialName, initialSecret, revealFail
 }) {
   const t = useTranslate();
   const [nextName, setNextName] = useState(initialName);
-  const nameProblem = typedNameProblemMessage(t, "credential", nextName);
+  const nameProblem = nextName === "" ? "" : changedNameProblemMessage(t, "credential", { name: nextName, savedName: initialName });
   const [secret, setSecret] = useState(initialSecret);
   const save = useAsyncOperation();
   const nameInput = useRef<HTMLInputElement>(null);

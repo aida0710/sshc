@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import corpus from "./corpus.generated.json";
+import { maxKeyBarPresetNameLength } from "./keyBar.generated";
 import {
   formatDirectiveValues,
   formatValues,
@@ -7,6 +8,7 @@ import {
   isValidGroupName,
   isValidHostName,
   credentialNameProblem,
+  keyBarPresetNameProblem,
   keyFileNameProblem,
   machineNameProblem,
   maxMachineNameLength,
@@ -15,9 +17,11 @@ import {
   parseDirectiveValues,
   parseValues,
   presetNameProblem,
+  shortcutPresetNameProblem,
   snippetNameProblem,
   workspaceNameProblem,
 } from "./rules";
+import { maxShortcutPresetNameLength } from "./shortcuts.generated";
 
 function neverStricter(
   kind: string,
@@ -61,6 +65,8 @@ describe("文字の種類を限らない名前", () => {
     { kind: "ワークスペース", problemOf: workspaceNameProblem },
     { kind: "スニペット", problemOf: snippetNameProblem },
     { kind: "プリセット", problemOf: presetNameProblem },
+    { kind: "ショートカットのプリセット", problemOf: shortcutPresetNameProblem },
+    { kind: "キーバーのプリセット", problemOf: keyBarPresetNameProblem },
     { kind: "マシン", problemOf: machineNameProblem },
     { kind: "配色", problemOf: paletteNameProblem },
     { kind: "共有の認証情報", problemOf: credentialNameProblem },
@@ -78,6 +84,8 @@ describe("文字の種類を限らない名前", () => {
   // 絵文字は UTF-16 では2つに数える。エンジンは1文字と数えるので、上限ちょうどの数を断らない。
   it.each([
     { kind: "プリセット", problemOf: presetNameProblem, maxLength: maxPresetNameLength },
+    { kind: "ショートカットのプリセット", problemOf: shortcutPresetNameProblem, maxLength: maxShortcutPresetNameLength },
+    { kind: "キーバーのプリセット", problemOf: keyBarPresetNameProblem, maxLength: maxKeyBarPresetNameLength },
     { kind: "マシン", problemOf: machineNameProblem, maxLength: maxMachineNameLength },
   ])("$kindの名前は、上限を超えると断り、絵文字も1文字と数える", ({ problemOf, maxLength }) => {
     expect(problemOf("\u{1F680}".repeat(maxLength))).toBeNull();

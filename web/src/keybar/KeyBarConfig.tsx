@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslate } from "../i18n/context";
-import { maxKeyBarPresetNameLength, maxKeyBarPresets } from "../rules/keyBar.generated";
+import { maxKeyBarPresets } from "../rules/keyBar.generated";
 import { LibraryPresetChooser } from "../settings/LibraryPresetChooser";
 import { refreshPresetLibraries } from "../settings/presetLibrary";
 import { useDraftPart, useSettingsDraft } from "../settings/settingsDraftContext";
@@ -96,7 +96,7 @@ export function KeyBarConfig({ presetId }: { presetId: string }) {
             deleteHeading: t("keyBar.confirmDelete"),
             saveFailed: t("keyBar.saveFailed"),
           }}
-          limits={{ presets: maxKeyBarPresets, nameLength: maxKeyBarPresetNameLength }}
+          maxPresets={maxKeyBarPresets}
           copyNamed={(id, name) => ({ id, name, ...layout })}
           edited={edited}
           onReset={() => change(defaultKeyBarLayout, null)}

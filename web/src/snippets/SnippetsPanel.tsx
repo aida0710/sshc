@@ -467,6 +467,7 @@ export function SnippetsPanel({
               <div className={compact ? "flex flex-col gap-3" : "flex flex-col gap-5 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0"}>
                 <SnippetEditor
                   heading={current?.name ?? t("snippets.newHeading")}
+                  savedName={current?.name}
                   draft={draft}
                   variables={draftVariables}
                   inputs={inputs}

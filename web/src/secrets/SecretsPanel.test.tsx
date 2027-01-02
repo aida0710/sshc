@@ -400,6 +400,31 @@ describe("SecretsPanel", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
+  it("保存済みの名前に双方向制御文字があっても、名前を変えなければ値を更新でき、名前を変えると新しい名前を検査する", async () => {
+    const user = userEvent.setup();
+    const savedName = "ops\u202edunlin";
+    const api = buildApi({
+      credentials: vi.fn().mockResolvedValue({
+        credentials: [{ kind: "password", name: savedName, uses: [], hosts: [] }], dedicatedKeyPassphrases: [], keyHostUsageComplete: true,
+      }),
+    });
+    render(<SecretsPanel api={api} kind="password" />);
+    const form = await openEdit(user, savedName, "Edit account password");
+    const name = within(form).getByLabelText("Name");
+
+    fireEvent.change(within(form).getByLabelText("Password"), { target: { value: "rotated-password" } });
+    expect(name).toHaveAccessibleDescription("");
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+
+    fireEvent.change(name, { target: { value: `${savedName}-2` } });
+    expect(name).toHaveAccessibleDescription(/bidirectional control characters/);
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    fireEvent.change(name, { target: { value: savedName } });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.updateCredential).toHaveBeenCalledWith("password", savedName, { name: savedName, secret: "rotated-password" }));
+  });
+
   it("保存済みの値を読み込めないと、内部のcodeではなく、読み込めなかったことを伝える", async () => {
     const user = userEvent.setup();
     render(<SecretsPanel api={buildApi({ revealCredential: vi.fn().mockRejectedValue(new ApiError("vault_failed", 500, null)) })} kind="password" />);

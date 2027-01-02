@@ -102,8 +102,6 @@ export const ja = {
   "presetLibrary.rename": "名前を変更",
   "presetLibrary.delete": "削除",
   "presetLibrary.name": "名前",
-  "presetLibrary.nameRequired": "名前を入力してください。",
-  "presetLibrary.nameTooLong": "{max}文字以内で入力してください。",
   "presetLibrary.deleteBody": "{name}は同期しているすべてのマシンから削除され、元に戻せません。",
   "presetLibrary.deleteEverywhere": "すべてのマシンから削除",
   "presetLibrary.cancel": "キャンセル",

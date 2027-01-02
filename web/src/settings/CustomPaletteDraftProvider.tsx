@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
 import { useDraftHeldOnLock, useHeldDraft } from "../routing/useDraftAcrossLock";
-import { customPaletteList, maxCustomPalettes } from "../terminal/customPalettes";
+import { customPaletteList, customPaletteOf, maxCustomPalettes } from "../terminal/customPalettes";
 import type { TerminalPalette } from "../terminal/paletteColors";
 import { sameContents } from "../ui/jsonContents";
-import { nameProblemMessage } from "../ui/nameProblemMessage";
+import { changedNameProblemMessage } from "../ui/nameProblemMessage";
 import { revealInvisibleCharacters } from "../ui/unicodeFormatCharacters";
 import { CustomPaletteDraftContext } from "./customPaletteDraft";
 import { withPaletteEdit, type PaletteEdit } from "./paletteEdit";
@@ -23,11 +23,15 @@ function keepingDeleted(next: TerminalPalette[]): TerminalPalette[] {
 
 // usePaletteNameProblem は、保存する配色 palettes に使用できない名前があるあいだ、［保存］を止める。理由は名前の欄の
 // そばに出る（PalettePanel）。欄は選んでいる配色（nameFieldOf）のものしか出ないので、ほかの配色の名前なら、どの配色かを
-// 添えて帯に出す。
-function usePaletteNameProblem(palettes: readonly TerminalPalette[], nameFieldOf: string): void {
+// 添えて帯に出す。saved は保存してある一覧で、そこから名前を変えていない配色は止めない。
+function usePaletteNameProblem({ palettes, saved, nameFieldOf }: {
+  palettes: readonly TerminalPalette[];
+  saved: readonly TerminalPalette[];
+  nameFieldOf: string;
+}): void {
   const t = useTranslate();
   const problems = palettes.flatMap(({ id, name }) => {
-    const problem = nameProblemMessage(t, "palette", name);
+    const problem = changedNameProblemMessage(t, "palette", { name, savedName: customPaletteOf(saved, id)?.name });
     // 双方向制御文字をそのまま描くと、帯の文まで並ぶ順が入れ替わる。
     return problem === "" ? [] : [{ id, text: t("terminal.customPaletteNameProblem", { name: revealInvisibleCharacters(name), problem }) }];
   });
@@ -53,8 +57,7 @@ export function CustomPaletteDraftProvider({ nameFieldOf = "", children }: {
   const palettes = withPaletteEdit(saved.presets, edit);
   const dirty = !sameContents(palettes, saved.presets);
   useDraftHeldOnLock(heldDraftName, dirty ? edit : null);
-  // 誤りを伝えると、保存していない変更があることになる。配色を変えていなければ一覧は書かないので、伝えない。
-  usePaletteNameProblem(dirty ? palettes : [], nameFieldOf);
+  usePaletteNameProblem({ palettes, saved: saved.presets, nameFieldOf });
   // 名前を消したまま保存した配色は、sshc エンジンが断るので、決まった名前にする。
   const named = () => palettes.map((palette) => palette.name.trim() === "" ? { ...palette, name: t("terminal.customPaletteUntitled") } : palette);
   useDraftPart({

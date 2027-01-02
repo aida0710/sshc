@@ -101,8 +101,6 @@ export const en = {
   "presetLibrary.rename": "Rename",
   "presetLibrary.delete": "Delete",
   "presetLibrary.name": "Name",
-  "presetLibrary.nameRequired": "Enter a name.",
-  "presetLibrary.nameTooLong": "Use at most {max} characters.",
   "presetLibrary.deleteBody": "{name} is removed from every synced device and cannot be recovered.",
   "presetLibrary.deleteEverywhere": "Delete everywhere",
   "presetLibrary.cancel": "Cancel",

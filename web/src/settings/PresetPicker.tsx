@@ -4,7 +4,7 @@ import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { sizedControl } from "../ui/form";
 import { InputDialog } from "../ui/InputDialog";
-import { nameProblemMessage } from "../ui/nameProblemMessage";
+import { changedNameProblemMessage } from "../ui/nameProblemMessage";
 import { Notice } from "../ui/surface";
 import { newIdentifier } from "../ui/randomIdentifier";
 import { presetName } from "./presetName";
@@ -114,7 +114,7 @@ export function PresetPicker({ editing, onEdit, layout }: {
           submitLabel={naming.kind === "create" ? t("settings.presetCreate") : t("settings.presetRename")}
           busyLabel={t(naming.kind === "create" ? "busy.creating" : "busy.renaming")}
           cancelLabel={t("settings.presetCancel")}
-          validate={(value) => nameProblemMessage(t, "preset", value)}
+          validate={(value) => changedNameProblemMessage(t, "preset", { name: value, savedName: naming.kind === "rename" ? naming.name : undefined })}
           error={failure}
           onSubmit={name}
           onCancel={() => setNaming(null)}

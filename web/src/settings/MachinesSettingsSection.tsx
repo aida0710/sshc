@@ -8,7 +8,7 @@ import { FieldProblems } from "../ui/FieldProblems";
 import { sizedControl } from "../ui/form";
 import { formatDateTime } from "../ui/format";
 import { InputDialog } from "../ui/InputDialog";
-import { nameProblemMessage } from "../ui/nameProblemMessage";
+import { changedNameProblemMessage } from "../ui/nameProblemMessage";
 import { Notice } from "../ui/surface";
 import { Tag } from "../ui/Tag";
 import { wholeNumberEntry, wholeNumberOf } from "../ui/wholeNumberEntry";
@@ -109,7 +109,7 @@ export function MachinesSettingsSection({ showHeading, library }: { showHeading:
           submitLabel={t("settings.machineRename")}
           busyLabel={null}
           cancelLabel={t("settings.presetCancel")}
-          validate={(value) => nameProblemMessage(t, "machine", value)}
+          validate={(value) => changedNameProblemMessage(t, "machine", { name: value, savedName: renaming.settings.name })}
           onSubmit={(value) => {
             const id = renaming.id;
             setRenaming(null);

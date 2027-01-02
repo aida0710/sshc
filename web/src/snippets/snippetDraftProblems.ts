@@ -3,7 +3,7 @@ import type { MessageKey } from "../i18n/messages";
 import { maxSnippetCommandBytes, maxSnippetDescriptionBytes, maxSnippetSteps, maxSnippetStepSendBytes, maxSnippetStepWaitBytes, maxSnippetVariables } from "../rules/generated";
 import { byteLength } from "../rules/rules";
 import { characterCountsWithin } from "../ui/characterCounts";
-import { nameProblemMessage } from "../ui/nameProblemMessage";
+import { changedNameProblemMessage } from "../ui/nameProblemMessage";
 import type { SnippetDraft, SnippetStep } from "./api";
 import { editsSteps, templateText } from "./snippetKind";
 import { snippetRefusalMessage } from "./snippetRefusal";
@@ -26,11 +26,12 @@ type SnippetDraftProblems = {
   unfilled: string;
 };
 
-export function snippetDraftProblems(t: Translate, draft: SnippetDraft): SnippetDraftProblems {
+// snippetDraftProblems は、draft を保存できない理由を返す。savedName は保存済みの名前で、新しいスニペットなら undefined。
+export function snippetDraftProblems(t: Translate, draft: SnippetDraft, savedName: string | undefined): SnippetDraftProblems {
   const steps = editsSteps(draft);
   const unfilled = unfilledKey(draft);
   return {
-    name: draft.name === "" ? "" : nameProblemMessage(t, "snippet", draft.name.trim()),
+    name: draft.name === "" ? "" : changedNameProblemMessage(t, "snippet", { name: draft.name.trim(), savedName }),
     description: byteLength(draft.description) > maxSnippetDescriptionBytes
       ? snippetRefusalMessage(t, { reason: "description_too_long", limit: maxSnippetDescriptionBytes })
       : "",
