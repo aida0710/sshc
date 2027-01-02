@@ -155,6 +155,8 @@ function workspaceProblemKey(code: string): MessageKey {
   switch (code) {
     case "terminal_workspace_limit":
       return "workspace.limitReached";
+    case "terminal_workspace_exists":
+      return "nameProblem.workspaceTaken";
     case "invalid_terminal_workspace_name":
       return "workspace.invalidName";
     case "terminal_workspace_not_found":

@@ -168,3 +168,16 @@ it.each<[string, (state: TerminalWorkspacesState) => Promise<unknown>]>([
   await act(async () => { answer(); await operation; });
   expect(result.current.workspaces).toEqual([main, build]);
 });
+
+it("ほかの画面が先に付けた名前をエンジンが断ると、同じ名前があることを理由に出す", async () => {
+  const api: TerminalWorkspacesApi = {
+    list: vi.fn().mockResolvedValue({ workspaces: [main], maxWorkspaces: 50 }),
+    create: vi.fn().mockRejectedValue(new ApiError("terminal_workspace_exists", 409, null)),
+    update: vi.fn(), remove: vi.fn(), move: vi.fn(),
+  };
+  const { result } = renderWorkspaces(api);
+
+  await act(async () => { await result.current.create("dev"); });
+
+  expect(result.current.problem).toBe("nameProblem.workspaceTaken");
+});

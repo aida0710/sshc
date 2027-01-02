@@ -1,4 +1,6 @@
 import type { CSSProperties } from "react";
+import { wordingInEveryLanguage } from "../i18n/wordingInEveryLanguage";
+import { namesOfOthers, unusedNameFrom } from "../rules/duplicateNames";
 import { createPresetList } from "../settings/presetLibrary";
 import { paletteStyle, type TerminalPalette } from "./paletteColors";
 import { palettes, type Palette } from "./palettes";
@@ -25,6 +27,17 @@ export function customPaletteOf(custom: readonly TerminalPalette[], name: string
 // paletteChoices は、選べる配色。用意した配色のあとに、ユーザーが作った配色を並べる。
 export function paletteChoices(custom: readonly TerminalPalette[]): Palette[] {
   return [...palettes, ...custom.map((palette) => ({ name: palette.id, label: palette.name }))];
+}
+
+// takenPaletteNames は、custom のうち ownId のほかの配色が使っている名前を返す。用意した配色と、同じ一覧に並ぶ、画面の
+// テーマに従う配色（どの言語の画面の名前も）を含む。ownId は、namesOfOthers と同じ。
+export function takenPaletteNames(custom: readonly TerminalPalette[], ownId: string | undefined): string[] {
+  return [...wordingInEveryLanguage("terminal.paletteFollowsTheme"), ...palettes.map((palette) => palette.label), ...namesOfOthers(custom, ownId)];
+}
+
+// automaticPaletteName は、複製や取り込みで sshc が付ける名前 name を、custom にあるほかの配色と重複しないものにする。
+export function automaticPaletteName(name: string, custom: readonly TerminalPalette[]): string {
+  return unusedNameFrom(name, { takenNames: takenPaletteNames(custom, undefined), maxCharacters: maxCustomPaletteNameLength });
 }
 
 // paletteAttributes は、配色 name を要素に当てる属性。用意した配色は index.css の [data-term-palette] が色を決め、

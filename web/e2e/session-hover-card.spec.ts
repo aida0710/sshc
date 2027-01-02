@@ -181,7 +181,7 @@ test("状態ごとの並びでは、ほかのリモートセッションの行�
   ].join("; "));
   await sidebar(page).getByRole("button", { name: "Group by status" }).click();
 
-  const onPelican = sidebar(page).getByRole("list", { name: "Waiting" }).getByRole("listitem").filter({ hasText: "Main · pelican" });
+  const onPelican = sidebar(page).getByRole("list", { name: "Waiting" }).getByRole("listitem").filter({ hasText: "pelican · Main" });
   await expect(onPelican).toBeVisible({ timeout: 15_000 });
   await onPelican.getByRole("button").hover();
   const card = hoverCard(page);

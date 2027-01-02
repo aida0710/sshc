@@ -1,14 +1,15 @@
 import { useTranslate } from "../i18n/context";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { InputDialog } from "../ui/InputDialog";
-import { nameProblemMessage } from "../ui/nameProblemMessage";
+import { uniqueNameProblemMessage } from "../ui/nameProblemMessage";
 
 // Naming a workspace, for creating one or renaming one. A built-in workspace
 // may be given an empty name, which brings back the name the screen gives it.
 export function WorkspaceNameDialog({
   heading,
   submitLabel,
-  initialName,
+  savedName,
+  takenNames,
   allowEmpty,
   busyLabel,
   error,
@@ -17,7 +18,10 @@ export function WorkspaceNameDialog({
 }: {
   heading: string;
   submitLabel: string;
-  initialName: string;
+  // savedName は、名前を変えるワークスペースの保存済みの名前。作成するときは undefined。
+  savedName: string | undefined;
+  // takenNames は、ほかのワークスペースが使っている名前。
+  takenNames: readonly string[];
   allowEmpty: boolean;
   busyLabel: string;
   // error は、エンジンが名前を断った理由である。
@@ -32,11 +36,11 @@ export function WorkspaceNameDialog({
       id="workspace-name-heading"
       heading={heading}
       label={t("workspace.nameLabel")}
-      initialValue={initialName}
+      initialValue={savedName ?? ""}
       submitLabel={submitLabel}
       busyLabel={busyLabel}
       cancelLabel={t("workspace.cancel")}
-      validate={(value) => value === "" && allowEmpty ? "" : nameProblemMessage(t, "workspace", value)}
+      validate={(value) => value === "" && allowEmpty ? "" : uniqueNameProblemMessage(t, "workspace", { name: value, savedName, takenNames })}
       error={error}
       onSubmit={onSubmit}
       onCancel={onCancel}

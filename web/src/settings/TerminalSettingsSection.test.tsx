@@ -134,6 +134,88 @@ describe("自作の配色の名前", () => {
     expect(stored.map((palette) => palette.name)).toEqual([name, copy]);
   });
 
+  it.each([
+    { taken: "ほかの自作の配色の名前（前後の空白と、大文字と小文字だけが違う）", entered: " moss " },
+    { taken: "用意した配色の名前", entered: "dracula" },
+    { taken: "アプリのテーマに従う配色の、ほかの言語の画面の名前", entered: "アプリのテーマに従う" },
+  ])("$takenを入力しているあいだは保存を止め、理由を名前の欄のそばに出す", async ({ entered }) => {
+    const name = await openPalettes([harbour, moss]);
+
+    fireEvent.change(name, { target: { value: entered } });
+    expect(name).toHaveAccessibleDescription(/A colour scheme with this name already exists/);
+    expect(saveButton()).toBeDisabled();
+
+    fireEvent.change(name, { target: { value: "dunlin" } });
+    expect(name).toBeValid();
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it("保存してある名前がほかの配色と重複していても、名前を変えなければ、色を変えて保存できる", async () => {
+    const copied = samplePalette("copied", "Dracula");
+    const name = await openPalettes([copied, { ...copied, id: "again" }]);
+    expect(name).toBeValid();
+
+    fireEvent.change(screen.getByLabelText("Red"), { target: { value: "#ff0000" } });
+    await saveSettings();
+
+    expect(stored.map((palette) => [palette.name, palette.colors.red])).toEqual([["Dracula", "#ff0000"], ["Dracula", copied.colors.red]]);
+  });
+
+  it("2つの配色の名前を入れ替えて、まとめて保存できる", async () => {
+    const name = await openPalettes([harbour, moss]);
+    fireEvent.change(name, { target: { value: "Moss" } });
+    await userEvent.click(screen.getAllByRole("radio", { name: /Moss/ })[1]!);
+    fireEvent.change(screen.getByRole("textbox", { name: "Colour scheme name" }), { target: { value: "Harbour" } });
+
+    await saveSettings();
+
+    expect(stored.map((palette) => palette.name)).toEqual(["Moss", "Harbour"]);
+  });
+
+  // nameField は、選んでいる自作の配色の名前の欄。配色を足すと、足した配色が選ばれる。
+  const nameField = () => screen.getByRole("textbox", { name: "Colour scheme name" });
+  const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+
+  it("同じ配色を2回複製すると、2つ目のコピーの名前に番号を付け、そのまま保存できる", async () => {
+    await openPalettes([harbour]);
+    await press("Duplicate");
+    expect(nameField()).toHaveValue("Copy of Harbour");
+
+    await userEvent.click(screen.getByRole("radio", { name: /^Harbour/ }));
+    await press("Duplicate");
+    expect(nameField()).toHaveValue("Copy of Harbour 2");
+    await saveSettings();
+
+    expect(stored.map((palette) => palette.name)).toEqual(["Harbour", "Copy of Harbour", "Copy of Harbour 2"]);
+  });
+
+  it("番号を付けて作った配色を消したあとに作る新しい配色には、残っている番号を使わない", async () => {
+    await openPalettes([samplePalette("first", "Colour scheme 1"), samplePalette("second", "Colour scheme 2")]);
+    await press("Delete");
+    await press("New colour scheme");
+
+    expect(nameField()).toHaveValue("Colour scheme 3");
+  });
+
+  it("用意した配色と同じ名前のファイルを取り込むと、番号を付けた名前になる", async () => {
+    await openPalettes([harbour]);
+    const ansi = Object.values(harbour.colors).slice(4).map((color, index) => `color${index} ${color}`);
+    const file = new File([["background #101418", "foreground #d8dee9", ...ansi].join("\n")], "Dracula.conf", { type: "text/plain" }); // palette-exempt: ユーザーが選んだ色の例
+    await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, file);
+
+    await vi.waitFor(() => expect(nameField()).toHaveValue("Dracula 2"));
+  });
+
+  it("名前を消したまま2つの配色を保存すると、決まった名前が重複しないよう番号を付ける", async () => {
+    const name = await openPalettes([harbour, moss]);
+    fireEvent.change(name, { target: { value: "" } });
+    await userEvent.click(screen.getByRole("radio", { name: /Moss/ }));
+    fireEvent.change(nameField(), { target: { value: "" } });
+    await saveSettings();
+
+    expect(stored.map((palette) => palette.name)).toEqual(["Untitled colour scheme", "Untitled colour scheme 2"]);
+  });
+
   it("名前の誤りがあるままロックしても、配色の下書きは残るので、消えるとは伝えない", async () => {
     const name = await openPalettes([harbour]);
     fireEvent.change(name, { target: { value: "ops\u202edunlin" } });

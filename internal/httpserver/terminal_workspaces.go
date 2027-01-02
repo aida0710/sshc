@@ -176,6 +176,8 @@ func terminalWorkspaceProblem(c *echo.Context, err error) error {
 		return problem(c, http.StatusNotFound, "terminal_workspace_not_found")
 	case errors.Is(err, terminalworkspace.ErrInvalidName):
 		return problem(c, http.StatusBadRequest, "invalid_terminal_workspace_name")
+	case errors.Is(err, terminalworkspace.ErrNameExists):
+		return problem(c, http.StatusConflict, "terminal_workspace_exists")
 	case errors.Is(err, terminalworkspace.ErrLimit):
 		return problem(c, http.StatusConflict, "terminal_workspace_limit")
 	case errors.Is(err, terminalworkspace.ErrBuiltIn):

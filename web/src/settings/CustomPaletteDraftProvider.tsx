@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
 import { useDraftHeldOnLock, useHeldDraft } from "../routing/useDraftAcrossLock";
-import { customPaletteList, customPaletteOf, maxCustomPalettes } from "../terminal/customPalettes";
+import { automaticPaletteName, customPaletteList, customPaletteOf, maxCustomPalettes, takenPaletteNames } from "../terminal/customPalettes";
 import type { TerminalPalette } from "../terminal/paletteColors";
 import { sameContents } from "../ui/jsonContents";
-import { changedNameProblemMessage } from "../ui/nameProblemMessage";
+import { uniqueNameProblemMessage } from "../ui/nameProblemMessage";
 import { revealInvisibleCharacters } from "../ui/unicodeFormatCharacters";
 import { CustomPaletteDraftContext } from "./customPaletteDraft";
 import { withPaletteEdit, type PaletteEdit } from "./paletteEdit";
@@ -21,6 +21,16 @@ function keepingDeleted(next: TerminalPalette[]): TerminalPalette[] {
   return [...next, ...deleted];
 }
 
+// withBlankNamesFilled は、名前を消したままの配色に、名前 untitled を付けたもの。sshcエンジンは空の名前を断る。2つ目からは
+// 番号を付けるので、先に付けた名前も見ながら1つずつ付ける。
+function withBlankNamesFilled(palettes: readonly TerminalPalette[], untitled: string): TerminalPalette[] {
+  const named = [...palettes];
+  palettes.forEach((palette, index) => {
+    if (palette.name.trim() === "") named[index] = { ...palette, name: automaticPaletteName(untitled, named) };
+  });
+  return named;
+}
+
 // usePaletteNameProblem は、保存する配色 palettes に使用できない名前があるあいだ、［保存］を止める。理由は名前の欄の
 // そばに出る（PalettePanel）。欄は選んでいる配色（nameFieldOf）のものしか出ないので、ほかの配色の名前なら、どの配色かを
 // 添えて帯に出す。saved は保存してある一覧で、そこから名前を変えていない配色は止めない。
@@ -31,7 +41,9 @@ function usePaletteNameProblem({ palettes, saved, nameFieldOf }: {
 }): void {
   const t = useTranslate();
   const problems = palettes.flatMap(({ id, name }) => {
-    const problem = changedNameProblemMessage(t, "palette", { name, savedName: customPaletteOf(saved, id)?.name });
+    const problem = uniqueNameProblemMessage(t, "palette", {
+      name, savedName: customPaletteOf(saved, id)?.name, takenNames: takenPaletteNames(palettes, id),
+    });
     // 双方向制御文字をそのまま描くと、帯の文まで並ぶ順が入れ替わる。
     return problem === "" ? [] : [{ id, text: t("terminal.customPaletteNameProblem", { name: revealInvisibleCharacters(name), problem }) }];
   });
@@ -58,8 +70,7 @@ export function CustomPaletteDraftProvider({ nameFieldOf = "", children }: {
   const dirty = !sameContents(palettes, saved.presets);
   useDraftHeldOnLock(heldDraftName, dirty ? edit : null);
   usePaletteNameProblem({ palettes, saved: saved.presets, nameFieldOf });
-  // 名前を消したまま保存した配色は、sshc エンジンが断るので、決まった名前にする。
-  const named = () => palettes.map((palette) => palette.name.trim() === "" ? { ...palette, name: t("terminal.customPaletteUntitled") } : palette);
+  const named = () => withBlankNamesFilled(palettes, t("terminal.customPaletteUntitled"));
   useDraftPart({
     dirty,
     heldOnLock: true,

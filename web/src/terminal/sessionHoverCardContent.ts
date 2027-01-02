@@ -6,7 +6,8 @@ import type { ActivitySession } from "./sessionActivity";
 import { sessionShowsDestination, sessionStatusText, sessionStatusTone } from "./sessionStatus";
 import { numberedTitle } from "./sessionNumbers";
 import { notificationText } from "./terminalNotifications";
-import { sessionNameFont, terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
+import { sessionPlace } from "./sessionPlace";
+import { sessionNameFont, terminalDisplayTitle } from "./terminalPresentation";
 import { settledProgramStatus } from "./settledProgramStatus";
 
 // サイドバーのセッションの行にポインターを置くと出るカード（SessionHoverCard）に、何を書くかを決める。行は1行に
@@ -84,7 +85,7 @@ export function sessionHoverCardContent({ t, entry, sessionNumber, records, conv
   return {
     title: numberedTitle(terminalDisplayTitle(session), sessionNumber),
     titleFont: sessionNameFont(session),
-    place: hoverCardPlace(t, entry),
+    place: sessionPlace(t, entry),
     workingDirectory: session.presentation?.directory ?? null,
     status: connected ? null : { text: sessionStatusText(t, session), tone: sessionStatusTone(session) },
     program: connected && program !== undefined ? { ...hoverCardProgram(t, program), conversationId } : null,
@@ -102,13 +103,6 @@ function hoverCardChild(t: Translate, { id, status }: ProgramStatusRecord): Hove
     message: status.message ?? null,
     progress: status.progress ?? null,
   };
-}
-
-// hoverCardPlace は、接続名・ワークスペース・リモートセッションを並べる。ローカルシェルの接続名はリモートセッションの
-// 接続名と同じなので、同じ名前は2度書かない。
-function hoverCardPlace(t: Translate, entry: ActivitySession): string {
-  const parts = [terminalSubtitle(entry.session, t, entry.runTarget), entry.workspaceName, entry.runTarget ?? ""];
-  return parts.filter((part, index) => part !== "" && parts.indexOf(part) === index).join(" · ");
 }
 
 // 記録の急ぎの順。sshc エンジンがセッションの一覧に出す記録を選ぶ順（programStatusUrgency）と同じにする。

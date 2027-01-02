@@ -95,6 +95,8 @@ func TestWorkspaceRefusalsCarryTheirOwnCodes(t *testing.T) {
 	}{
 		{http.MethodDelete, "/api/v1/terminal/workspaces/default", "", http.StatusConflict, "terminal_workspace_built_in"},
 		{http.MethodPost, "/api/v1/terminal/workspaces", `{"name":"   "}`, http.StatusBadRequest, "invalid_terminal_workspace_name"},
+		{http.MethodPost, "/api/v1/terminal/workspaces", `{"name":"メイン"}`, http.StatusConflict, "terminal_workspace_exists"},
+		{http.MethodPatch, "/api/v1/terminal/workspaces/agents", `{"name":"Main"}`, http.StatusConflict, "terminal_workspace_exists"},
 		{http.MethodPatch, "/api/v1/terminal/workspaces/missing", `{"hidden":true}`, http.StatusNotFound, "terminal_workspace_not_found"},
 		{http.MethodPut, "/api/v1/terminal/workspaces/missing/position", `{}`, http.StatusNotFound, "terminal_workspace_not_found"},
 		{http.MethodPut, "/api/v1/terminal/workspaces/default/position", `{"beforeId":"missing"}`, http.StatusNotFound, "terminal_workspace_not_found"},

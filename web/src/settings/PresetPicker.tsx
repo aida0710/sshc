@@ -4,10 +4,10 @@ import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { sizedControl } from "../ui/form";
 import { InputDialog } from "../ui/InputDialog";
-import { changedNameProblemMessage } from "../ui/nameProblemMessage";
+import { uniqueNameProblemMessage } from "../ui/nameProblemMessage";
 import { Notice } from "../ui/surface";
 import { newIdentifier } from "../ui/randomIdentifier";
-import { presetName } from "./presetName";
+import { presetName, takenPresetNames } from "./presetName";
 import { chooseScreenPreset, useScreenPreset } from "./screenPreset";
 import { useSettingsDraft } from "./settingsDraftContext";
 import { standardPresetId, updateThisMachinePresets, useShownRunTarget, useThisMachineSettings, type SettingsPreset } from "./settingsStore";
@@ -114,7 +114,11 @@ export function PresetPicker({ editing, onEdit, layout }: {
           submitLabel={naming.kind === "create" ? t("settings.presetCreate") : t("settings.presetRename")}
           busyLabel={t(naming.kind === "create" ? "busy.creating" : "busy.renaming")}
           cancelLabel={t("settings.presetCancel")}
-          validate={(value) => changedNameProblemMessage(t, "preset", { name: value, savedName: naming.kind === "rename" ? naming.name : undefined })}
+          validate={(value) => uniqueNameProblemMessage(t, "preset", {
+            name: value,
+            savedName: naming.kind === "rename" ? naming.name : undefined,
+            takenNames: takenPresetNames(presets, naming.kind === "rename" ? edited.id : undefined),
+          })}
           error={failure}
           onSubmit={name}
           onCancel={() => setNaming(null)}

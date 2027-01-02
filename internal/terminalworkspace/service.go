@@ -50,7 +50,7 @@ func indexOf(workspaces []Workspace, id string) int {
 	return slices.IndexFunc(workspaces, func(w Workspace) bool { return w.ID == id })
 }
 
-// Create は、ワークスペースをひとつ作る。
+// Create は、ワークスペースをひとつ作る。ほかのワークスペースと同じ名前なら ErrNameExists を返す。
 func (s *Service) Create(name string, hidden bool) (Workspace, error) {
 	name, err := normalizeEnteredName(name, false)
 	if err != nil {
@@ -64,6 +64,9 @@ func (s *Service) Create(name string, hidden bool) (Workspace, error) {
 	}
 	if len(workspaces) >= MaxWorkspaces {
 		return Workspace{}, ErrLimit
+	}
+	if nameTaken(workspaces, name, "") {
+		return Workspace{}, ErrNameExists
 	}
 	id, err := randomid.UnusedID(s.random, func(candidate string) (bool, error) {
 		return isBuiltIn(candidate) || indexOf(workspaces, candidate) >= 0, nil
@@ -88,7 +91,7 @@ func withCreated(workspaces []Workspace, created Workspace) []Workspace {
 	return slices.Insert(workspaces, at, created)
 }
 
-// Update は、名前と表示するかを変える。
+// Update は、名前と表示するかを変える。変えた名前がほかのワークスペースと同じなら ErrNameExists を返す。
 func (s *Service) Update(id string, change Change) (Workspace, error) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -102,7 +105,7 @@ func (s *Service) Update(id string, change Change) (Workspace, error) {
 	}
 	updated := workspaces[index]
 	if change.Name != nil {
-		if updated.Name, err = normalizeEnteredName(*change.Name, updated.BuiltIn()); err != nil {
+		if updated.Name, err = changedName(workspaces, index, *change.Name); err != nil {
 			return Workspace{}, err
 		}
 	}

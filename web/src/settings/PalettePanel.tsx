@@ -1,10 +1,10 @@
 import { useId } from "react";
 import { useTranslate } from "../i18n/context";
-import { maxCustomPaletteNameLength, paletteAttributes } from "../terminal/customPalettes";
+import { maxCustomPaletteNameLength, paletteAttributes, takenPaletteNames } from "../terminal/customPalettes";
 import type { PaletteColors, TerminalPalette } from "../terminal/paletteColors";
 import { FieldProblems } from "../ui/FieldProblems";
 import { control } from "../ui/form";
-import { changedNameProblemMessage } from "../ui/nameProblemMessage";
+import { uniqueNameProblemMessage } from "../ui/nameProblemMessage";
 import { Button } from "../ui/surface";
 import { PaletteColorSwatches } from "./PaletteColorSwatches";
 import { TerminalPreview } from "./TerminalPreview";
@@ -34,7 +34,9 @@ export function PalettePanel({ draft, title, editable, savedName, custom, colors
   const t = useTranslate();
   const attributes = paletteAttributes(draft.palette, custom);
   const nameProblemId = useId();
-  const nameProblem = editable === undefined ? "" : changedNameProblemMessage(t, "palette", { name: editable.name, savedName });
+  const nameProblem = editable === undefined ? "" : uniqueNameProblemMessage(t, "palette", {
+    name: editable.name, savedName, takenNames: takenPaletteNames(custom, editable.id),
+  });
   const duplicate = <Button disabled={disabled || !canDuplicate} onClick={onDuplicate}>{t("terminal.customPaletteDuplicate")}</Button>;
   return (
     <section aria-label={title} className="@container/palette flex flex-col gap-4 rounded-inset border border-line bg-surface p-4">
