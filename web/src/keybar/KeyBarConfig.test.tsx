@@ -75,6 +75,36 @@ describe("arranging the key bar", () => {
     expect(builtInRow.at(-1)).toHaveAccessibleName("Tab");
   });
 
+  it.each([
+    { taken: "標準の並びの、ほかの言語の画面の名前", entered: "標準の並び" },
+    { taken: "用意した並びの名前", entered: "claude code" },
+  ])("$takenでは複製せず、理由を欄の下に出す", ({ entered }) => {
+    renderSettings(<KeyBarConfig presetId="default" />);
+    fireEvent.click(screen.getByRole("button", { name: "Actions for Default order" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Save a copy" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const name = dialog.getByLabelText("Name");
+
+    fireEvent.change(name, { target: { value: entered } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save a copy" }));
+
+    expect(name).toHaveAccessibleDescription(/A key order with this name already exists/);
+    expect(presets).toEqual([]);
+  });
+
+  it("用意した並びを変えて保存するとき、付ける名前がすでにあれば番号を付ける", async () => {
+    presets = [{ id: "mine", name: "My Claude Code", keys: [{ key: "Escape" }], moreKeys: [] }];
+    await refreshPresetLibraries();
+    renderSettings(<KeyBarConfig presetId="default" />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Key order" }), { target: { value: "claude-code" } });
+    await shownRow().findByRole("button", { name: "Shift+Tab" });
+    fireEvent.click(shownRow().getByRole("button", { name: "Tab" }));
+    fireEvent.click(screen.getByRole("button", { name: "Earlier" }));
+    await saveSettings();
+
+    await waitFor(() => expect(presets.map((preset) => preset.name)).toEqual(["My Claude Code", "My Claude Code 2"]));
+  });
+
   it("双方向制御文字のある名前では複製せず、理由を欄の下に出す", () => {
     renderSettings(<KeyBarConfig presetId="default" />);
     fireEvent.click(screen.getByRole("button", { name: "Actions for Default order" }));

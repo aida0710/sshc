@@ -5,10 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"os"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -119,38 +116,5 @@ func TestTerminalCreateReportsAMissingWorkspaceAsNotFoundWithoutOpeningASession(
 		if stderr.String() != "sshc: no terminal workspace has that ID or name\n" {
 			t.Fatalf("stderr = %q", stderr.String())
 		}
-	}
-}
-
-// workspaceNameEntry は、画面の文言のファイルから組み込みのワークスペースの名前の行を読む。
-var workspaceNameEntry = regexp.MustCompile(`^\s*"workspace\.(defaultName|agentsName)":\s*(".*"),$`)
-
-func TestBuiltInWorkspaceDisplayNamesMatchTheWebCatalogs(t *testing.T) {
-	idOfKey := map[string]string{"defaultName": terminalworkspace.DefaultID, "agentsName": terminalworkspace.AgentsID}
-	shown := map[string][]string{}
-	for _, catalog := range []string{"en.ts", "ja.ts"} {
-		contents, err := os.ReadFile("../../web/src/i18n/messages/" + catalog)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for line := range strings.SplitSeq(string(contents), "\n") {
-			match := workspaceNameEntry.FindStringSubmatch(line)
-			if match == nil {
-				continue
-			}
-			name, err := strconv.Unquote(match[2])
-			if err != nil {
-				t.Fatalf("%s: %s: %v", catalog, line, err)
-			}
-			shown[idOfKey[match[1]]] = append(shown[idOfKey[match[1]]], name)
-		}
-	}
-	for id, names := range builtInWorkspaceDisplayNames {
-		if !slices.Equal(shown[id], names) {
-			t.Errorf("%s: the screen shows %q, the CLI accepts %q", id, shown[id], names)
-		}
-	}
-	if len(shown) != len(builtInWorkspaceDisplayNames) {
-		t.Errorf("the screen names built-in workspaces %v, the CLI knows %v", shown, builtInWorkspaceDisplayNames)
 	}
 }

@@ -31,6 +31,7 @@ import { useCollapsedWorkspaces, useShowsHiddenWorkspaces } from "./workspaceTre
 import {
   beforeIdForWorkspaceMove,
   groupSessionsByWorkspace,
+  takenWorkspaceNames,
   workspaceDisplayName,
   type WorkspacePlace,
 } from "./workspaceGrouping";
@@ -461,7 +462,8 @@ export function WorkspaceTree({
         <WorkspaceNameDialog
           heading={nameRequest.kind === "create" ? t("workspace.create") : t("workspace.rename")}
           submitLabel={nameRequest.kind === "create" ? t("workspace.createConfirm") : t("workspace.renameConfirm")}
-          initialName={nameRequest.kind === "create" ? "" : nameRequest.workspace.name}
+          savedName={nameRequest.kind === "create" ? undefined : nameRequest.workspace.name}
+          takenNames={takenWorkspaceNames(workspaces.workspaces, nameRequest.kind === "create" ? undefined : nameRequest.workspace.id)}
           allowEmpty={nameRequest.kind === "rename" && nameRequest.workspace.builtIn}
           busyLabel={nameRequest.kind === "create" ? t("busy.creating") : t("busy.renaming")}
           error={workspaces.problem}

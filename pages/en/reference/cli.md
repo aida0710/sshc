@@ -455,7 +455,9 @@ sshc workspace move "checks" --before default
 sshc workspace delete "checks"
 ```
 
-- Name a workspace by ID or name. When several share the name, the command changes nothing and ends with `terminal_workspace_ambiguous`; use the ID instead.
+- Name a workspace by ID or name.
+- `create` and `rename` refuse a name another workspace already has: the command changes nothing and ends with `terminal_workspace_exists`. Upper and lower case count as the same. Main and Agents, and their names on the Japanese screen (メイン and エージェント), are refused too.
+- Workspaces that an earlier version created with the same name stay as they are. When several share the name you give, the command changes nothing and ends with `terminal_workspace_ambiguous`; use the ID instead.
 - `rename --auto` returns Main and Agents to their original names.
 - `move` without `--before` puts the workspace at the end.
 - `delete` asks first; `--yes` skips the question. The sessions inside stay open and move to Main.

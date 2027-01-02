@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Translate } from "../i18n/context";
-import { changedNameProblemMessage, nameProblemMessage, typedNameProblemMessage } from "./nameProblemMessage";
+import { changedNameProblemMessage, nameProblemMessage, typedNameProblemMessage, uniqueNameProblemMessage } from "./nameProblemMessage";
 
 const t = ((key) => key) as Translate;
 
@@ -61,6 +61,32 @@ describe("changedNameProblemMessage", () => {
 
   it("新しい項目の名前は検査する", () => {
     expect(changedNameProblemMessage(t, "snippet", { name: "ops\u202edunlin", savedName: undefined })).toBe("nameProblem.bidirectionalControl");
+  });
+});
+
+describe("uniqueNameProblemMessage", () => {
+  const takenNames = ["Pelican"];
+
+  it.each([
+    { kind: "workspace", message: "nameProblem.workspaceTaken" },
+    { kind: "preset", message: "nameProblem.presetTaken" },
+    { kind: "shortcutPreset", message: "nameProblem.shortcutPresetTaken" },
+    { kind: "keyBarPreset", message: "nameProblem.keyBarPresetTaken" },
+    { kind: "palette", message: "nameProblem.paletteTaken" },
+  ] as const)("ほかと同じ名前は、何と重複しているかを伝えて断る（$kind）", ({ kind, message }) => {
+    expect(uniqueNameProblemMessage(t, kind, { name: "pelican", savedName: undefined, takenNames })).toBe(message);
+    expect(uniqueNameProblemMessage(t, kind, { name: "pelican", savedName: "dunlin", takenNames })).toBe(message);
+    expect(uniqueNameProblemMessage(t, kind, { name: "dunlin", savedName: undefined, takenNames })).toBe("");
+  });
+
+  it("保存済みの名前のままなら、ほかと同じ名前でも誤りとしない", () => {
+    expect(uniqueNameProblemMessage(t, "preset", { name: "Pelican", savedName: "Pelican", takenNames })).toBe("");
+  });
+
+  it("重複のほかの理由があれば、それを先に伝える", () => {
+    expect(uniqueNameProblemMessage(t, "preset", { name: "", savedName: "dunlin", takenNames })).toBe("nameProblem.empty");
+    const reordered = "ops\u202edunlin";
+    expect(uniqueNameProblemMessage(t, "preset", { name: reordered, savedName: undefined, takenNames: [reordered] })).toBe("nameProblem.bidirectionalControl");
   });
 });
 

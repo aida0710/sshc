@@ -1,7 +1,8 @@
 import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslate } from "../i18n/context";
-import { customPaletteList, customPaletteOf, maxCustomPaletteNameLength, maxCustomPalettes, paletteChoices } from "../terminal/customPalettes";
+import { firstUnusedName } from "../rules/duplicateNames";
+import { automaticPaletteName, customPaletteList, customPaletteOf, maxCustomPalettes, paletteChoices, takenPaletteNames } from "../terminal/customPalettes";
 import type { TerminalPalette } from "../terminal/paletteColors";
 import { fieldErrorText } from "../ui/form";
 import { newIdentifier } from "../ui/randomIdentifier";
@@ -33,10 +34,13 @@ export function PaletteField(props: TerminalGroupProps) {
   const named = paletteTitle(draft.palette, palettes);
   const title = named === undefined ? t("terminal.paletteFollowsTheme") : named.trim() === "" ? t("terminal.customPaletteUntitled") : named;
   const reset = fieldReset(props, ["palette"]);
+  const newName = firstUnusedName((number) => t("terminal.customPaletteNewName", { number }), {
+    first: palettes.length + 1, takenNames: takenPaletteNames(palettes, undefined),
+  });
 
   function add({ name, colors }: NewPalette) {
     const id = newIdentifier();
-    change((current) => [...current, { id, name: name.slice(0, maxCustomPaletteNameLength), colors }]);
+    change((current) => [...current, { id, name: automaticPaletteName(name, current), colors }]);
     edit({ palette: id });
   }
 
@@ -46,7 +50,7 @@ export function PaletteField(props: TerminalGroupProps) {
     const copiedName = withoutBidirectionalControls(title).trim() || t("terminal.customPaletteUntitled");
     // 画面のテーマに従う配色には名前が無いので、新しい配色と同じ名前にする。
     const name = draft.palette === ""
-      ? t("terminal.customPaletteNewName", { number: palettes.length + 1 })
+      ? newName
       : t("terminal.customPaletteCopyName", { name: copiedName });
     add({ name, colors: shown.colors });
   }
@@ -75,7 +79,7 @@ export function PaletteField(props: TerminalGroupProps) {
       <PaletteCards value={draft.palette} custom={palettes} label={t("terminal.paletteLabel")} hintId={hintId} groupRef={cards}
         onChange={(next) => edit({ palette: next })} />
       <div className="flex flex-col gap-1.5">
-        <CustomPaletteActions disabled={full || unavailable} newName={t("terminal.customPaletteNewName", { number: palettes.length + 1 })}
+        <CustomPaletteActions disabled={full || unavailable} newName={newName}
           shownColors={shown.colors} onAdd={add} onImportResult={(imported) => setImportFailed(!imported)} />
         <span className="text-xs leading-[18px] text-ink-faint">
           {full ? t("terminal.customPalettesFull", { count: maxCustomPalettes }) : t("terminal.customPalettesHint")}

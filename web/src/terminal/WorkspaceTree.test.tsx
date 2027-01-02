@@ -1,4 +1,4 @@
-import { act, createEvent, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { currentSettings } from "../settings/settingsStore";
 import { resetMouseDesktopForTests, showTouchScreen } from "../testing/mouseDesktop";
@@ -371,6 +371,55 @@ describe("WorkspaceTree", () => {
     await user.click(screen.getByRole("button", { name: "Create" }));
     expect(props.workspaces.create).toHaveBeenCalledWith("🦆".repeat(64));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { taken: "ほかのワークスペースの名前（大文字と小文字だけが違う）", entered: "SSHC Dev" },
+    { taken: "組み込みのワークスペースの、画面に出ている名前", entered: "Main" },
+    { taken: "組み込みのワークスペースの、ほかの言語の画面の名前", entered: "エージェント" },
+  ])("$takenでは作成せず、理由を欄の下に出す", async ({ entered }) => {
+    const user = userEvent.setup();
+    const props = renderTree();
+    await user.click(screen.getByRole("button", { name: "New workspace" }));
+    const name = screen.getByRole("textbox", { name: "Workspace name" });
+    fireEvent.change(name, { target: { value: entered } });
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    expect(name).toHaveAccessibleDescription(/A workspace with this name already exists/);
+    expect(props.workspaces.create).not.toHaveBeenCalled();
+  });
+
+  it("前から重複しているワークスペースの名前は、変えると新しい名前を検査し、変えずに確定すると保存できる", async () => {
+    const user = userEvent.setup();
+    const shared = { id: "w2", name: "sshc dev", hidden: false, builtIn: false };
+    const props = renderTree({ workspaces: { workspaces: [...workspaces, shared] } });
+    await user.click(screen.getAllByRole("button", { name: "Workspace actions for sshc dev" })[1]!);
+    await user.click(screen.getByRole("menuitem", { name: "Rename workspace" }));
+    const name = screen.getByRole("textbox", { name: "Workspace name" });
+
+    fireEvent.change(name, { target: { value: "Sshc dev" } });
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    expect(name).toHaveAccessibleDescription(/A workspace with this name already exists/);
+    expect(props.workspaces.update).not.toHaveBeenCalled();
+
+    fireEvent.change(name, { target: { value: "sshc dev" } });
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    expect(props.workspaces.update).toHaveBeenCalledWith("w2", { name: "sshc dev" });
+  });
+
+  it("組み込みのワークスペースには、自分のもとの名前を付けられ、空にしてもとの名前に戻せる", async () => {
+    const user = userEvent.setup();
+    const renamed = { ...workspaces[0]!, name: "Operations" };
+    for (const entered of ["Main", ""]) {
+      const props = renderTree({ workspaces: { workspaces: [renamed, ...workspaces.slice(1)] } });
+      await user.click(screen.getByRole("button", { name: "Workspace actions for Operations" }));
+      await user.click(screen.getByRole("menuitem", { name: "Rename workspace" }));
+      fireEvent.change(screen.getByRole("textbox", { name: "Workspace name" }), { target: { value: entered } });
+      await user.click(screen.getByRole("button", { name: "Rename" }));
+
+      expect(props.workspaces.update).toHaveBeenCalledWith("default", { name: entered });
+      cleanup();
+    }
   });
 
   it.each([

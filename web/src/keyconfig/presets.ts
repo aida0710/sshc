@@ -1,4 +1,5 @@
 import type { components } from "../api/schema";
+import { maxShortcutPresetNameLength } from "../rules/shortcuts.generated";
 import { createPresetLibrary, refreshPresetLibraries } from "../settings/presetLibrary";
 import type { SettingsDocument } from "../settings/settingsStore";
 import { newIdentifier } from "../ui/randomIdentifier";
@@ -10,6 +11,8 @@ export const shortcutPresetLibrary = createPresetLibrary<Preset>({
   endpoint: "/metadata/shortcuts",
   read: (metadata) => metadata.shortcutPresets,
   choice: "shortcutPreset",
+  defaultNameKey: "shortcuts.defaultPreset",
+  maxNameLength: maxShortcutPresetNameLength,
 });
 
 // bindingsOf is the shortcuts of a preset, or the defaults when a settings preset chose none or the one it

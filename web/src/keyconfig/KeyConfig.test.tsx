@@ -259,4 +259,34 @@ describe("ショートカットのプリセットの名前", () => {
 
     await waitFor(() => expect(presets.map((preset) => preset.name)).toEqual(["dunlin"]));
   });
+
+  it.each([
+    { taken: "ほかのプリセットの名前（大文字と小文字だけが違う）", entered: "PELICAN" },
+    { taken: "標準の割り当ての、画面に出ている名前", entered: "Default bindings" },
+    { taken: "標準の割り当ての、ほかの言語の画面の名前", entered: "標準の割り当て" },
+  ])("$takenでは複製せず、理由を欄の下に出す", async ({ entered }) => {
+    presets = [{ id: "pelican", name: "pelican", bindings: defaultBindings }];
+    await refreshPresets();
+    renderSettings(<KeyConfig presetId="default" />);
+    fireEvent.click(screen.getByRole("button", { name: "Actions for Default bindings" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Save a copy" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const name = dialog.getByLabelText("Name");
+
+    fireEvent.change(name, { target: { value: entered } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save a copy" }));
+
+    expect(name).toHaveAccessibleDescription(/Key bindings with this name already exist/);
+    expect(presets.map((preset) => preset.name)).toEqual(["pelican"]);
+  });
+
+  it("標準の割り当てを変えて保存するとき、付ける名前がすでにあれば番号を付ける", async () => {
+    presets = [{ id: "mine", name: "My key bindings", bindings: defaultBindings }];
+    await refreshPresets();
+    renderSettings(<KeyConfig presetId="default" />);
+    fireEvent.click(screen.getByRole("button", { name: "Clear shortcut: Paste" }));
+    await saveSettings();
+
+    await waitFor(() => expect(presets.map((preset) => preset.name)).toEqual(["My key bindings", "My key bindings 2"]));
+  });
 });

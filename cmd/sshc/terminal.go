@@ -323,6 +323,8 @@ func writeHumanTerminalFailure(stderr io.Writer, failure commandFailure) {
 		fmt.Fprintln(stderr, "sshc: more than one terminal workspace has that name; use its ID from sshc workspace list")
 	case "invalid_terminal_workspace_name":
 		fmt.Fprintln(stderr, "sshc: that name cannot be used for this workspace; only the built-in workspaces accept --auto")
+	case "terminal_workspace_exists":
+		fmt.Fprintln(stderr, "sshc: another terminal workspace already has that name; choose a different name")
 	case "terminal_workspace_limit":
 		fmt.Fprintln(stderr, "sshc: no more terminal workspaces can be created")
 	case "terminal_workspace_built_in":

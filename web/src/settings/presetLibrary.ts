@@ -5,6 +5,9 @@ import { putJSON } from "../api/guards";
 import type { Metadata } from "../api/config";
 import { unattendedRequest } from "../api/unattendedRequest";
 import { validateOpenAPISchema } from "../api/validators.generated";
+import type { MessageKey } from "../i18n/messages";
+import { wordingInEveryLanguage } from "../i18n/wordingInEveryLanguage";
+import { namesOfOthers, unusedNameFrom } from "../rules/duplicateNames";
 import { usePolling } from "../ui/usePolling";
 import { currentScreenInterface, presetInterfaceOf, updatePresetInterface, updateScreenInterface, useScreenInterface, type InterfaceChange } from "./presetInterface";
 import { currentThisMachineSettings, useThisMachineSettings, type InterfaceSettings, type SettingsDocument } from "./settingsStore";
@@ -37,10 +40,14 @@ export type PresetLibrary<Preset extends LibraryPreset> = {
   useChosen(settingsPresetId?: string, document?: SettingsDocument | null): Preset | undefined;
   // currentChosen is the preset in force on this machine, for handlers outside React.
   currentChosen(): Preset | undefined;
+  // takenNames は、ownId のほかのプリセットが使っている名前。既定のもの（どの言語の画面の名前も）と、用意したものの名前を
+  // 含む。ownId は、namesOfOthers と同じ。
+  takenNames(ownId: string | undefined): string[];
   // update replaces the list and makes a settings preset take selected.
   update(next: Preset[], selected: string, settingsPresetId?: string): Promise<void>;
   // saveChosen keeps an edit in the preset a settings preset chose; build is given undefined when it chose
   // the defaults or a built-in preset, neither of which can change, and returns a new preset to keep the edit in.
+  // 新しいプリセットの名前は sshc が付けたものなので、ほかのプリセットと同じなら番号を付ける。
   saveChosen(build: (chosen: Preset | undefined) => Preset, settingsPresetId?: string): Promise<void>;
 };
 
@@ -129,11 +136,15 @@ export function createPresetList<Preset extends LibraryPreset>({ endpoint, read 
   };
 }
 
-export function createPresetLibrary<Preset extends LibraryPreset>({ endpoint, read, choice, builtIn = [] }: {
+export function createPresetLibrary<Preset extends LibraryPreset>({ endpoint, read, choice, defaultNameKey, maxNameLength, builtIn = [] }: {
   // endpoint は、一覧を書く先。エンジンの API の下の道筋（/metadata/shortcuts）。
   endpoint: string;
   read: (metadata: Metadata) => Preset[] | undefined;
   choice: PresetChoice;
+  // defaultNameKey は、保存したプリセットではない既定のもの（defaultPresetId）を、画面に出す名前。
+  defaultNameKey: MessageKey;
+  // maxNameLength は、プリセットの名前の文字数の上限。
+  maxNameLength: number;
   // builtIn are presets that ship with sshc: a settings preset chooses one by id like a saved one, but they are not
   // in the list that is saved.
   builtIn?: readonly Preset[];
@@ -161,6 +172,13 @@ export function createPresetLibrary<Preset extends LibraryPreset>({ endpoint, re
     return settingsPresetId === undefined ? updateScreenInterface(change) : updatePresetInterface(change, settingsPresetId);
   };
 
+  const takenNames = (ownId: string | undefined) =>
+    [...wordingInEveryLanguage(defaultNameKey), ...namesOfOthers([...builtIn, ...list.currentList()], ownId)];
+
+  // withUnusedName は、sshc が名前を付けた新しいプリセットの名前を、ほかのプリセットと重複しないものにする。
+  const withUnusedName = (preset: Preset): Preset =>
+    ({ ...preset, name: unusedNameFrom(preset.name, { takenNames: takenNames(undefined), maxCharacters: maxNameLength }) });
+
   async function update(next: Preset[], selected: string, settingsPresetId?: string) {
     await list.replace(next);
     if (selected !== currentChosenId(settingsPresetId)) await select(selected, settingsPresetId);
@@ -178,11 +196,12 @@ export function createPresetLibrary<Preset extends LibraryPreset>({ endpoint, re
       return chosenIn(library.presets, useChosenId(settingsPresetId, document));
     },
     currentChosen: () => chosenIn(list.currentList(), currentChosenId()),
+    takenNames,
     update,
     async saveChosen(build, settingsPresetId) {
       const presets = list.currentList();
       const saved = savedIn(presets, currentChosenId(settingsPresetId));
-      const preset = build(saved);
+      const preset = saved === undefined ? withUnusedName(build(undefined)) : build(saved);
       const next = saved === undefined ? [...presets, preset] : presets.map((p) => p.id === preset.id ? preset : p);
       await update(next, preset.id, settingsPresetId);
     },
