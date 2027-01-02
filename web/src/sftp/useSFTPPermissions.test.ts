@@ -88,6 +88,21 @@ describe("permissions confirmation", () => {
     expect(fixture.result.current.problem).not.toContain("Some changes may have been applied.");
   });
 
+  it("explains that a link on the path caused the refusal and how to open the folder instead", async () => {
+    const refusal = new ApiError("sftp_path_through_link", 422, null);
+    const reason = "The path goes through a symbolic link, so this operation is unavailable. Open the linked folder by its actual path, then try again.";
+    permissions.plan.mockRejectedValueOnce(refusal);
+    permissions.apply.mockRejectedValue(refusal);
+    const fixture = permissionFixture();
+    act(() => fixture.result.current.ask([entry]));
+    await act(() => fixture.result.current.review(options));
+    expect(fixture.result.current.problem).toBe(reason);
+    await act(() => fixture.result.current.review(options));
+    await act(() => fixture.result.current.apply());
+    expect(fixture.result.current.problem).toContain(reason);
+    expect(fixture.result.current.problem).toContain("No permissions were changed.");
+  });
+
   it("preserves single-entry undo with a fresh revision and another mandatory confirmation", async () => {
     const fixture = permissionFixture();
     act(() => fixture.result.current.ask([entry]));

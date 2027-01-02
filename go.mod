@@ -1,6 +1,6 @@
 module sshc
 
-go 1.26.12
+go 1.27.5
 
 require (
 	github.com/aws/aws-sdk-go-v2 v1.43.4
@@ -63,7 +63,7 @@ require (
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/telemetry v0.0.0-20261116191925-e77a43154acb // indirect
 	golang.org/x/tools v0.53.0 // indirect
-	honnef.co/go/tools v0.7.0 // indirect
+	honnef.co/go/tools v0.8.2 // indirect
 )
 
 tool (

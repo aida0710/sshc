@@ -15,15 +15,16 @@ import { engineActionLog } from "../testing/engineActionLog";
 import type { KeptTerminals } from "../terminal/keptTerminals";
 import type { Resolved } from "../terminal/appearance";
 import type { ResolvedTerminalSettings } from "../terminal/resolvedTerminalSettings";
+import { SessionNumber } from "../terminal/SessionNumber";
 import { TerminalScreen } from "./TerminalScreen";
 
 // 互換の番号は、このマシンのエンジンに尋ねる。テストでは答えを決めておく。
 vi.mock("../api/runTargetCompatibility", () => ({ readRunTargetCompatibility: vi.fn() }));
-// ターミナルの描画（xterm.js）は jsdom では動かない。どのセッションが画面に出たかだけを見る。
+// ターミナルの描画（xterm.js）は jsdom では動かない。どのセッションが画面に出たかと、その番号だけを見る。
 vi.mock("../terminal/TerminalView", () => ({
   TerminalView: (given: DrawnTerminal) => {
     drawnTerminals.set(given.session.title, given);
-    return <section aria-label={`Terminal for ${given.session.title}`} />;
+    return <section aria-label={`Terminal for ${given.session.title}`}><SessionNumber session={given.session} /></section>;
   },
 }));
 type DrawnTerminal = { session: TerminalSession; settings: ResolvedTerminalSettings; appearance: Resolved };
@@ -434,5 +435,32 @@ describe("TerminalScreen がターミナルに渡す設定", () => {
     expect(settings).toMatchObject({ rightClickPaste: true, webgl: true, statusLine: true, composerEnterSends: false });
     expect(settings.display.scrollbar).toBe(true);
     expect(appearance.palette).toBe("Dracula");
+  });
+});
+
+describe("TerminalScreen が出す、名前と接続先が同じセッションの番号", () => {
+  const shellAtHome = (id: string, startedAt: string): TerminalSession => ({
+    id, kind: "shell", title: id, state: "connected", workspaceId: "default", startedAt, problem: "",
+    presentation: { displayTitle: "bash ~", titleSource: "program", titlePinned: false, program: "bash", directory: "~" },
+  });
+  const listing = { sessions: [shellAtHome("first", "2027-01-02T09:00:00Z"), shellAtHome("second", "2027-01-02T09:01:00Z")], maxSessions: 50 };
+
+  it("番号の付いたセッションを出すと、ブラウザのタブの名前にも番号が入る", async () => {
+    render(<Screen api={sessionsApi(vi.fn().mockResolvedValue(listing))} targets={runTargets(null)} selectedSessionId="second" />);
+
+    expect(await screen.findByRole("region", { name: "Terminal for second" })).toHaveTextContent("2");
+    // タブの名前は描画のあとの effect が付けるので、ターミナルが出た時点では、まだ付いていないことがある。
+    await waitFor(() => expect(document.title).toBe("bash ~ 2 · sshc"));
+  });
+
+  it("一覧を読み直しているあいだも、残したターミナルの番号は消えない", async () => {
+    const { rerender } = render(<Screen api={sessionsApi(vi.fn().mockResolvedValue(listing))} targets={runTargets(null)} selectedSessionId="second" />);
+    await screen.findByRole("region", { name: "Terminal for second" });
+
+    const answersLater = sessionsApi(vi.fn(() => new Promise<never>(() => undefined)));
+    rerender(<Screen api={answersLater} targets={runTargets(null)} selectedSessionId="second" />);
+
+    expect(document.title).toBe("sshc");
+    expect(screen.getByRole("region", { name: "Terminal for second" })).toHaveTextContent("2");
   });
 });

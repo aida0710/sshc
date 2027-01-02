@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslate } from "../i18n/context";
 import { snippetNameProblem } from "../rules/rules";
 import { ActionArea } from "../ui/ActionArea";
@@ -27,8 +27,14 @@ export function QuickCommandSnippetForm({ initialCommand, saving, disabled, onSa
   useInputLostOnLock(name !== "" || command !== initialCommand);
   const commandProblem = commandProblemMessage(t, command);
   const canBeSaved = snippetNameProblem(name.trim()) === null && command.trim() !== "" && commandProblem === "";
+
+  function save(event: FormEvent) {
+    event.preventDefault();
+    onSave({ name: name.trim(), command });
+  }
+
   return (
-    <div className="grid gap-2 rounded-md border border-line p-2">
+    <form onSubmit={save} className="grid gap-2 rounded-md border border-line p-2">
       <Field label={t("terminal.quickCommandName")} error={name === "" ? "" : nameProblemMessage(t, "snippet", name.trim())}>
         <input
           autoFocus
@@ -50,10 +56,10 @@ export function QuickCommandSnippetForm({ initialCommand, saving, disabled, onSa
         <Button onClick={onCancel}>
           {t("terminal.quickCommandCancel")}
         </Button>
-        <Button kind="primary" busy={saving} busyLabel={t("busy.saving")} disabled={disabled || !canBeSaved} onClick={() => onSave({ name: name.trim(), command })}>
+        <Button kind="primary" type="submit" busy={saving} busyLabel={t("busy.saving")} disabled={disabled || !canBeSaved}>
           {t("terminal.quickCommandSave")}
         </Button>
       </ActionArea>
-    </div>
+    </form>
   );
 }

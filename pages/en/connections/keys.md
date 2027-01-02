@@ -11,6 +11,8 @@ A DSA (`ssh-dss`) key is marked "Key type not supported by sshc". You can see, m
 
 Keys generated with a group selected are saved under `~/.ssh/keys/<group>/`; without a group they go directly under `~/.ssh`. Moving a key into a group relocates it the same way. When `IdentityFile` points to a missing path, the connection skips that key and tries the other keys and methods. If authentication fails, the terminal names the key that was not found.
 
+**Algorithm** sets the kind of key to generate. The default is `ECDSA 384` (the NIST P-384 curve), the same as `ssh-keygen` in OpenSSH 10.7. You can also choose Ed25519, RSA, or ECDSA in another size. If a server does not support this kind of key, choose one it does support.
+
 ### Trash
 
 **Move to trash** in a key's "…" menu moves the key into `~/.ssh/sshc/trash/` instead of deleting it. Files that belong to the same key, such as its public key and certificate, move with it. Before the move, sshc shows the configuration lines that reference the key. Those `IdentityFile` lines stay, so those connections no longer find the key and ssh tries other authentication methods. Right after the move, **Undo** in the notice puts the key back where it was ([Undo a deletion](/en/connections/manage#undo-a-deletion)).

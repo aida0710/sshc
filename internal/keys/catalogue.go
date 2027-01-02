@@ -34,14 +34,20 @@ type Catalogue struct {
 //
 // この一覧に載っているものは必ず作れなければならない。載っているのに
 // 作れない項目を掲載すると、対応する画面操作が必ず失敗する。
+//
+// 画面は、選ぶまでは先頭の種類を使う。並びを変えると、鍵の作成の既定が変わる。先頭を
+// ECDSA P-384 にするのは、OpenSSH 10.7 の ssh-keygen の既定に合わせるためである。NIST は
+// 2026-12-30 に、384ビット未満の曲線（P-256 と Ed25519）を非推奨にした。続く P-521 と
+// Ed25519 も、OpenSSH 10.7 の署名の優先順（myproposal.h の KEX_DEFAULT_PK_ALG）に合わせる。
+// RSA と ECDSA P-256 は、OpenSSH でも Ed25519 よりあとなので、そのあとに置く。
 var generated = []Variant{
+	{Algorithm: AlgorithmECDSA, Bits: 384, Label: "ECDSA", InProcess: true},
+	{Algorithm: AlgorithmECDSA, Bits: 521, Label: "ECDSA", InProcess: true},
 	{Algorithm: AlgorithmEd25519, Bits: 256, Label: "Ed25519", InProcess: true},
 	{Algorithm: AlgorithmRSA, Bits: 2048, Label: "RSA", InProcess: true},
 	{Algorithm: AlgorithmRSA, Bits: 3072, Label: "RSA", InProcess: true},
 	{Algorithm: AlgorithmRSA, Bits: 4096, Label: "RSA", InProcess: true},
 	{Algorithm: AlgorithmECDSA, Bits: 256, Label: "ECDSA", InProcess: true},
-	{Algorithm: AlgorithmECDSA, Bits: 384, Label: "ECDSA", InProcess: true},
-	{Algorithm: AlgorithmECDSA, Bits: 521, Label: "ECDSA", InProcess: true},
 }
 
 // hardware は、ハードウェアトークンが要る鍵である。

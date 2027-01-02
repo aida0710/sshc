@@ -15,6 +15,7 @@ import type { PasswordVaultStatus } from "./api/vault";
 import { fakeAndroidBridge } from "./android/fakeAndroidBridge";
 import { vaultStatus } from "./testing/vaultStatus";
 import { terminalSessionsApi, type TerminalSession } from "./api/terminalSessions";
+import { terminalWorkspacesApi } from "./api/terminalWorkspaces";
 import { localHostAlias } from "./sftp/localHost";
 import { PageHeader } from "./ui/page";
 
@@ -264,6 +265,22 @@ describe("App", () => {
     expect(open).toHaveBeenCalledWith({ kind, cwd, ...identity });
     expect(await screen.findByText("terminal session folder-session")).toBeVisible();
     expect(window.location.pathname).toBe("/terminal");
+  });
+
+  it("同じフォルダのローカルシェルが2つあると、サイドバーの2つ目の行の名前に番号が付く", async () => {
+    const shellAtHome = (id: string, startedAt: string): TerminalSession => ({
+      id, kind: "shell", workspaceId: "default", title: "bash", startedAt, state: "connected", problem: "",
+      presentation: { displayTitle: "bash ~", titleSource: "program", titlePinned: false, program: "bash", directory: "~" },
+    });
+    const sessions = [shellAtHome("first", "2027-01-02T09:00:00Z"), shellAtHome("second", "2027-01-02T09:01:00Z")];
+    vi.spyOn(terminalSessionsApi, "terminalSessions").mockResolvedValue({ sessions, maxSessions: 50 });
+    vi.spyOn(terminalWorkspacesApi, "list").mockResolvedValue({ workspaces: [{ id: "default", name: "", hidden: false, builtIn: true }], maxWorkspaces: 50 });
+    render(<App bootstrap={vi.fn().mockResolvedValue({ csrfToken })} health={vi.fn().mockResolvedValue({ status: "ok", version: "0.1.0" })} vault={() => Promise.resolve(vaultStatus())} />);
+
+    const rows = await screen.findByRole("list", { name: "Open sessions" });
+    expect(within(rows).getAllByRole("button", { name: /^bash/ }).map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^bash ~localhost/), expect.stringMatching(/^bash ~ 2localhost/),
+    ]);
   });
 
   it("unmounts the ready UI when vault-state polling observes a lock", async () => {
