@@ -124,7 +124,7 @@ func TestADisconnectionForTooManyKeysSaysHowToLimitThem(t *testing.T) {
 	first, _ := writeKey(t, directory, "first", nil)
 	second, _ := writeKey(t, directory, "second", nil)
 	third, _ := writeKey(t, directory, "third", nil)
-	server := newTestServer(t, serverOptions{AcceptKeys: []ssh.PublicKey{newHostKey(t).PublicKey()}, MaxAuthTries: 2})
+	server := newTestServer(t, serverOptions{AcceptKeys: []ssh.PublicKey{newHostKey(t).PublicKey()}, MaxAuthTries: 1})
 
 	got := runSentence(t, dialerFor(t, server, sshclient.Auth{Agent: agentHolding(t, "", first, second, third)}), targetWith(server))
 

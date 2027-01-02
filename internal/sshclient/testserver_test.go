@@ -86,6 +86,9 @@ type serverOptions struct {
 	SignatureAlgorithms []string
 	// MaxAuthTries は、この回数の認証失敗で接続を切る sshd の MaxAuthTries である。
 	// 0 なら x/crypto/ssh の既定。
+	//
+	// sshd と違い、x/crypto/ssh のサーバーは、断った公開鍵の問い合わせを、この回数までは失敗に数えない。断る鍵だけを
+	// 差し出すと、この回数の2倍の鍵を断ったときに切る。
 	MaxAuthTries int
 	// Password は password 認証で通す文字列。空なら拒む。
 	Password string

@@ -125,11 +125,11 @@ type HostKeys struct {
 // known_hosts の行を使う。ファイルは一度だけ読んで解析する。組織が配る
 // GlobalKnownHostsFile は数十 MiB になり、接続のたびに二度読むと接続が遅くなる。
 //
-// x/crypto は、接続中の鍵の再交換（rekey）のたびにも callback を呼ぶ。rekey では
-// known_hosts と照合し直さず、最初の鍵交換で受け入れた鍵と同じかだけを見る。
-// 読んだ行には、その接続で確認して受け入れた鍵が入っていない。照合し直すと、
-// rekey のたびにセッションの途中で同じ問いを出し、ユーザーの打鍵を答えとして読む。
-// 答えを待つ間に切られてつなぎ直すときも、同じ lookup を使うので同じ問いを出さない。
+// x/crypto は、接続中の鍵の再交換（rekey）で、前に受け入れた鍵と違う鍵が来たときにも
+// callback を呼ぶ。そのときは known_hosts と照合し直さずに断る。照合し直すと、セッションの
+// 途中で問いを出し、ユーザーの打鍵を答えとして読む。
+// 答えを待つ間に切られてつなぎ直すときも、同じ lookup を使う。読んだ行には、確認して
+// 受け入れた鍵が入っていないので、覚えた鍵と比べて、同じ問いを出さない。
 type hostKeyLookup struct {
 	keys   HostKeys
 	target Target
@@ -232,7 +232,7 @@ const (
 	hostKeyTrusted
 	// hostKeyConfirmed は、ユーザーが問いに yes と答えた。
 	hostKeyConfirmed
-	// hostKeyUnchanged は、鍵の再交換（rekey）で、最初の鍵交換で受け入れた鍵と
+	// hostKeyUnchanged は、つなぎ直した接続で、最初の鍵交換で受け入れた鍵と
 	// 同じ鍵が来た。
 	hostKeyUnchanged
 )
@@ -273,7 +273,15 @@ var defaultHostKeyAlgorithms = []string{
 //
 // 知らないホストでは既定の順を返す。持っていない鍵について主張することは無いが、
 // 何も渡さなければ x/crypto の順になり、それは `ssh` の順ではない。
+//
+// 実装していない方式は除く。x/crypto も除いて提示するので、残すと、接続ログの並びが実際の提示と違う。
 func (lookup *hostKeyLookup) algorithms() []string {
+	offered, _ := offerableHostKeyAlgorithms(lookup.preferredAlgorithms())
+	return offered
+}
+
+// preferredAlgorithms は、設定か known_hosts から決めた、除く前の順を返す。
+func (lookup *hostKeyLookup) preferredAlgorithms() []string {
 	if len(lookup.target.HostKeyAlgorithms) > 0 {
 		return lookup.target.HostKeyAlgorithms
 	}
@@ -372,7 +380,7 @@ func signatureAlgorithms(keyType string) []string {
 }
 
 // verify は、最初の鍵交換では提示された鍵を known_hosts と照合して受け入れた鍵を
-// 覚え、鍵の再交換（rekey）では覚えた鍵と比べる。
+// 覚え、そのあと（つなぎ直した接続と、鍵の再交換）では覚えた鍵と比べる。
 func (lookup *hostKeyLookup) verify(key ssh.PublicKey, prompt Prompter) (hostKeyVerdict, error) {
 	lookup.mutex.Lock()
 	defer lookup.mutex.Unlock()

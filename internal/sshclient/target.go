@@ -179,6 +179,9 @@ type Target struct {
 
 	// HostKeyAlgorithms は、交渉で名乗るホスト鍵アルゴリズムの順である。
 	// 空なら、すでに known_hosts に持っている鍵の種類が順を決める。
+	//
+	// sshc が実装していない名前も、書かれたまま入れる。AuthenticationBinding に入る値なので、除くと、
+	// x/crypto/ssh の一覧が変わるたびに、保存済みのパスワードの割り当てが外れる。
 	HostKeyAlgorithms []string
 	// Algorithms は、交渉で提示する鍵交換・暗号・MAC である。
 	Algorithms TransportAlgorithms

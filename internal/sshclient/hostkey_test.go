@@ -200,8 +200,8 @@ func TestStrictHostKeyCheckingDecidesWhatHappensToAnUnknownHost(t *testing.T) {
 	}
 }
 
-// x/crypto は、接続中の鍵の再交換（rekey）のたびにも同じ callback を呼ぶ。受け入れた
-// 鍵を rekey で尋ね直すと、問いがセッションの途中に出て、ユーザーの打鍵を答えとして読む。
+// 答えを待つ間に切られてつなぎ直した接続は、同じ callback へ同じ鍵をもう一度渡す。受け入れた
+// 鍵を尋ね直すと、ユーザーは同じ問いに2回答えることになる。
 func TestAnAcceptedHostKeyIsNotAskedOrWrittenAgainWhenTheKeysAreExchangedAgain(t *testing.T) {
 	for _, test := range []struct {
 		strict    string
@@ -365,6 +365,23 @@ func TestWhatTheConfigurationWroteWinsOverKnownHosts(t *testing.T) {
 	algorithms := recorder.Algorithms(target)
 	if len(algorithms) != 1 || algorithms[0] != ssh.KeyAlgoRSASHA512 {
 		t.Errorf("algorithms = %#v, want exactly what the configuration wrote", algorithms)
+	}
+}
+
+// x/crypto/ssh は、実装していない名前を除いて提示する。名乗る並びに残すと、接続ログが、提示していない方式を
+// 提示したと伝える。
+func TestAHostKeyAlgorithmSshcDoesNotHaveIsNotOffered(t *testing.T) {
+	const withoutImplementation = "ssh-dss"
+	recorder := hostKeysFor("203.0.113.10 " + withoutImplementation + " AAAAB3NzaC1kc3M=\n")
+	known := sshclient.Target{HostName: "203.0.113.10", Port: "22", KnownHosts: testKnownHosts}
+	written := known
+	written.HostKeyAlgorithms = []string{withoutImplementation, ssh.KeyAlgoED25519}
+
+	for from, target := range map[string]sshclient.Target{"known_hosts": known, "HostKeyAlgorithms": written} {
+		algorithms := recorder.Algorithms(target)
+		if len(algorithms) == 0 || algorithms[0] != ssh.KeyAlgoED25519 || slices.Contains(algorithms, withoutImplementation) {
+			t.Errorf("%s: algorithms = %#v, want ed25519 first and no %s", from, algorithms, withoutImplementation)
+		}
 	}
 }
 
