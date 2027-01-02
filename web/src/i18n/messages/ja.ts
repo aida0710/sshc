@@ -3624,7 +3624,7 @@ export const ja = {
   "start.openLocalShell": "ローカルシェルを開く",
   "tree.nothingYet": "接続先はまだありません。",
   "keys.emptyHeading": "鍵はまだありません",
-  "keys.createNote": "ed25519の鍵を~/.sshに作成します",
+  "keys.createNote": "鍵を~/.sshに作成します",
   "kh.emptyHeading": "信頼済みのホスト鍵はまだありません",
   "kh.emptyDetail": "初めて接続したときに追加されます。先に確認する場合は、ホスト名を入力してスキャンします。",
   "tree.noMatch": "この条件に一致する接続はありません。",

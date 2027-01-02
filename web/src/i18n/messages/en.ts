@@ -3639,7 +3639,7 @@ export const en = {
   "start.openLocalShell": "Open a local shell",
   "tree.nothingYet": "No connections yet.",
   "keys.emptyHeading": "No keys yet",
-  "keys.createNote": "Create an ed25519 key in ~/.ssh",
+  "keys.createNote": "Create a key in ~/.ssh",
   "kh.emptyHeading": "No trusted host keys yet",
   "kh.emptyDetail": "A key is added the first time you connect. To check one first, enter a host name and scan.",
   "tree.noMatch": "No connection matches this filter.",
