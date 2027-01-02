@@ -3,6 +3,7 @@ package application
 import (
 	"errors"
 
+	"sshc/internal/secret"
 	"sshc/internal/storage"
 )
 
@@ -30,6 +31,8 @@ var (
 	// ErrRecoveryTargetChanged は、中断した変更のファイルが、変更前とも変更後とも違う中身になっていて、完了も
 	// 取り消しもできないことを報告する。
 	ErrRecoveryTargetChanged = storage.ErrRecoveryStateUnknown
+	// ErrStoredVaultUnopenable は、ディスクの Vault を、いま使っている鍵で開けないことを報告する。
+	ErrStoredVaultUnopenable = secret.ErrStoredVaultUnopenable
 	// ErrFileTooLarge は、読み書きするファイルが扱える大きさを超えていることを報告する。
 	ErrFileTooLarge = storage.ErrFileTooLarge
 )

@@ -2,6 +2,7 @@ import { apiClient } from "./client";
 import { patchJSON, postJSON } from "./guards";
 import { readOptions, type ReadScope } from "./readScope";
 import { localApiBase } from "./remoteEngines";
+import { storageFailureCodes } from "./storageFailures";
 import type { components } from "./schema";
 import { validateOpenAPISchema } from "./validators.generated";
 
@@ -172,12 +173,15 @@ export function createConfigApi(base: string, reads?: ReadScope) {
       return validatePendingRecovery(await apiClient.read(`${base}/history/pending/${encodeURIComponent(transactionId)}/recovery`,
         { ...readOptions(reads), locallyHandledCodes: ["workspace_busy"] }));
     },
-    // discardPending は、中断した変更の記録を破棄する。断られた理由は、確認のダイアログが出す。
+    // discardPending は、中断した変更の記録を破棄する。断られた理由は、確認のダイアログが出す。消せたかを確かめられなかった
+    // 一時ファイルは、破棄の履歴に並ぶ（leftoverTemporaryFiles）。
     async discardPending(transactionId: string): Promise<void> {
-      await postJSON<unknown>(`${base}/history/discard`, { transactionId }, { locallyHandledCodes: ["workspace_busy", "internal_error"] });
+      await postJSON<unknown>(`${base}/history/discard`, { transactionId }, {
+        locallyHandledCodes: ["workspace_busy", "internal_error", ...storageFailureCodes("recovery")],
+      });
     },
     async recover(transactionId: string, action: "complete" | "rollback"): Promise<void> {
-      await postJSON<unknown>(`${base}/history/recover`, { transactionId, action });
+      await postJSON<unknown>(`${base}/history/recover`, { transactionId, action }, { locallyHandledCodes: storageFailureCodes("recovery") });
     },
   };
 }

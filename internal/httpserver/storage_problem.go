@@ -9,7 +9,7 @@ import (
 )
 
 // storageRefusals は、OS が ~/.ssh/sshc の読み書きを断ったときの応答である。code の前には、何を
-// 保存しようとしていたか（vault、browser_registration）を付ける。
+// 保存しようとしていたか（vault、browser_registration、recovery）を付ける。
 var storageRefusals = map[storagefailure.Reason]problemReply{
 	storagefailure.PermissionDenied: {
 		status: http.StatusInternalServerError, code: "storage_permission_denied",
@@ -43,6 +43,10 @@ var (
 			status: http.StatusInternalServerError, code: "vault_write_failed",
 			detail: "the encrypted vault could not be saved",
 		},
+	}
+	recoveryStorageAnswer = storageAnswer{
+		subject:   "recovery",
+		otherwise: problemReply{status: http.StatusInternalServerError, code: "internal_error"},
 	}
 	registrationStorageAnswer = storageAnswer{
 		subject:   "browser_registration",

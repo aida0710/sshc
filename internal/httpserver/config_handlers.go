@@ -271,7 +271,7 @@ func (h ConfigHandlers) Recover(c *echo.Context) error {
 		return serviceProblem(c, errInvalidEdit)
 	}
 	if err := h.Service.Recover(request.TransactionId, request.Action); err != nil {
-		return serviceProblem(c, err)
+		return recoveryProblem(c, err)
 	}
 	return c.JSON(http.StatusOK, api.RecoverResponse{Status: "ok"})
 }

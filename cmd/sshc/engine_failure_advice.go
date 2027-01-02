@@ -14,8 +14,8 @@ const (
 	engineIncompatibleAdvice = "the CLI and running engine are incompatible; update whichever is older and restart it"
 	// pendingTransactionAdvice は、中断した変更の記録が残っていて書き込めないときの案内。
 	// 待っても消えず、片付ける操作は Web UI の History にしか無いので、そこへの行き方を言う。
-	pendingTransactionAdvice = "an interrupted change must be completed or rolled back first; " +
-		"run sshc open, then choose Complete or Roll back under Interrupted transactions in History"
+	pendingTransactionAdvice = "an interrupted change must be completed, rolled back, or discarded first; " +
+		"run sshc open, then choose Complete, Roll back, or Discard the record under Interrupted transactions in History"
 	// engineInvalidResponseAdvice は、engine の応答を読めなかったときの案内。engineFailureAdvice
 	// には入れず、この案内を出すコマンド（sync、vpn）が自分の switch から使う。
 	engineInvalidResponseAdvice = "the running engine returned an invalid response; check that the CLI and engine versions match"

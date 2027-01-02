@@ -1,4 +1,4 @@
-import type { PendingRecovery, PendingTransaction } from "../api/config";
+import type { PendingFileState, PendingRecovery, PendingTransaction } from "../api/config";
 import type { Problem } from "../api/client";
 import type { MessageKey } from "../i18n/messages";
 
@@ -9,20 +9,26 @@ export type InterruptedChange = {
   recovery: PendingRecovery | null;
 };
 
+// StuckReason は、完了も取り消しもできない理由の文と、その文に名前を入れるファイルである。
+export type StuckReason = {
+  message: MessageKey;
+  files: readonly PendingFileState[];
+};
+
 export type RecoveryChoices = {
   complete: boolean;
   rollBack: boolean;
   discard: boolean;
-  // stuckReason は、完了も取り消しもできないときの理由。どちらかができるときは null。
-  stuckReason: MessageKey | null;
+  // stuckReason は、完了か取り消しのどちらかができるときは null。
+  stuckReason: StuckReason | null;
 };
 
 // 途中で止まった破棄の記録の状態（internal/storage の statusDiscarding）。
 const discardingStatus = "discarding";
 
-// recoveryFailedInside は、完了か取り消しが sshc エンジンの中で失敗したかを返す。控えが無い、対象に書けないなど、もう
-// 一度押しても通らないことがある。別の sshc が書き込み中、Vault がロック中、届かないといった、待つか入力すれば通る断りは
-// 含めない。
+// recoveryFailedInside は、完了か取り消しが sshc エンジンの中で失敗したかを返す。控えが無いなど、もう一度押しても通らない
+// ことがある。空き容量、権限、別の sshc が書き込み中、Vault がロック中、届かないといった、直すか待てば通る断りは別の code で
+// 返るので、含めない。
 export function recoveryFailedInside(problem: Problem): boolean {
   return problem.code === "internal_error";
 }
@@ -38,8 +44,15 @@ export function recoveryChoices({ transaction, recovery }: InterruptedChange, fa
   return { complete, rollBack, discard: canDiscard && (stuck || failed), stuckReason: stuck ? stuckReason(transaction, recovery) : null };
 }
 
-function stuckReason(transaction: PendingTransaction, recovery: PendingRecovery): MessageKey {
-  if (transaction.status === discardingStatus) return "history.stuck.discardStopped";
-  if (!recovery.canDiscard) return "history.stuck.undiscardable";
-  return recovery.files.some((file) => file.state === "changed") ? "history.stuck.fileChanged" : "history.stuck.other";
+// stuckReason は、直せば片付けられる理由を、破棄につながる理由より先に選ぶ。
+function stuckReason(transaction: PendingTransaction, recovery: PendingRecovery): StuckReason {
+  const filesIn = (...states: string[]) => recovery.files.filter((file) => states.includes(file.state));
+  const unreadable = filesIn("unreadable");
+  if (unreadable.length > 0) return { message: "history.stuck.unreadable", files: unreadable };
+  if (transaction.status === discardingStatus) return { message: "history.stuck.discardStopped", files: [] };
+  if (filesIn("unopenable").length > 0) return { message: "history.stuck.vaultUnopenable", files: [] };
+  if (!recovery.canDiscard) return { message: "history.stuck.undiscardable", files: [] };
+  const changed = filesIn("changed", "reverted");
+  if (changed.length > 0) return { message: "history.stuck.fileChanged", files: changed };
+  return { message: "history.stuck.other", files: [] };
 }

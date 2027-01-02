@@ -9379,8 +9379,10 @@ components:
         canRollback: { type: boolean }
         canDiscard: { type: boolean }
         files: { type: array, items: { $ref: "#/components/schemas/PendingFileState" } }
-    # state は、ファイルが変更前のまま（before）、変更後になっている（after）、どちらとも違う（changed）、
-    # 読めない（unreadable）のどれか。
+    # state は、ファイルが変更前のまま（before）、変更後になっている（after）、変更後から変更前に戻されている
+    # （reverted）、どちらとも違う（changed）、読めない（unreadable）、Vault のファイルをいまの鍵で開けない（unopenable）の
+    # どれか。リモートセッションでは、画面より新しい sshc エンジンが答えることがある。足した値で画面が応答全体を断らない
+    # よう、列挙にしない。
     PendingFileState:
       type: object
       additionalProperties: false
@@ -9389,7 +9391,7 @@ components:
         path: { type: string }
         target: { type: string }
         action: { type: string, enum: [write, move, remove, mkdir, rmdir, note], x-go-type: string }
-        state: { type: string, enum: [before, after, changed, unreadable], x-go-type: string }
+        state: { type: string }
     RecoverResponse:
       type: object
       additionalProperties: false

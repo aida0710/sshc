@@ -37,6 +37,16 @@ export function restorableFileName(path: string, t: Translate): string {
   return runsInAndroidApp() && kind !== null ? t(ownFileNames[kind]) : path;
 }
 
+// 理由の文に名前を並べるファイルの数。文が長くなりすぎない数にし、残りは件数で示す。全部の名前は、同じ行の上に並ぶ。
+const maximumListedNames = 3;
+
+// listedFileNames は、文の中に入れるファイルの名前を並べる。
+export function listedFileNames(paths: readonly string[], t: Translate): string {
+  const names = paths.slice(0, maximumListedNames).map((path) => restorableFileName(path, t)).join(", ");
+  const rest = paths.length - maximumListedNames;
+  return rest > 0 ? t("history.stuck.filesMore", { names, count: rest }) : names;
+}
+
 // historyOperationLabelKey names a recorded change by the kind of thing it changed. A restore is recorded as
 // config.restore whichever file it put back, so its file says what changed: a restored vault is not a change to the
 // SSH configuration.

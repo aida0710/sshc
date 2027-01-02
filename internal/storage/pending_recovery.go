@@ -15,6 +15,9 @@ const (
 	TargetAfter  TargetState = "after"
 	// TargetChanged は、対象が変更前とも変更後とも違うこと。中断のあとに sshc の外で書き換えられている。
 	TargetChanged TargetState = "changed"
+	// TargetReverted は、対象が変更前の中身だが、あとの対象が変更後になっていること。書き込みは記録の順に進むので、
+	// まだ書いていないのではなく、中断のあとに sshc の外で戻されている。
+	TargetReverted TargetState = "reverted"
 	// TargetUnreadable は、対象を読めず、どの状態か分からないこと。
 	TargetUnreadable TargetState = "unreadable"
 )
@@ -31,8 +34,11 @@ type PendingTarget struct {
 type PendingRecovery struct {
 	CanComplete bool
 	CanRollback bool
-	// CanDiscard は、記録を破棄できること（Discard）。
+	// CanDiscard は、記録を破棄できること（Discard）。破棄できない種類の変更と、対象のフォルダを読めないあいだは
+	// false になる。
 	CanDiscard bool
+	// Discarding は、破棄が途中で止まっていること（Pending.Discarding）。
+	Discarding bool
 	Targets    []PendingTarget
 }
 
@@ -53,15 +59,33 @@ func (m *Manager) PendingRecovery(identifier string) (PendingRecovery, error) {
 	}
 	item := m.pendingItem(record)
 	recovery := PendingRecovery{
-		CanComplete: item.CanComplete, CanRollback: item.CanRollback, CanDiscard: record.discardable(),
-		Targets: make([]PendingTarget, 0, len(record.Entries)),
+		CanComplete: item.CanComplete, CanRollback: item.CanRollback, CanDiscard: record.discardable() && m.checkTargetFoldersReadable(record) == nil,
+		Discarding: item.Discarding, Targets: make([]PendingTarget, 0, len(record.Entries)),
 	}
 	for _, entry := range record.Entries {
 		recovery.Targets = append(recovery.Targets, PendingTarget{
 			Path: entry.Path, Target: entry.Target, Action: entry.Action, State: m.targetState(entry),
 		})
 	}
+	m.markReverted(record, recovery.Targets)
 	return recovery, nil
+}
+
+// markReverted は、変更後になった最後の対象より前にある、変更前の対象を TargetReverted にする。変更前と変更後が同じ
+// 対象は、書き終えていても TargetBefore なので、そのままにする。
+func (m *Manager) markReverted(record journalRecord, targets []PendingTarget) {
+	written := false
+	for index := len(targets) - 1; index >= 0; index-- {
+		if targets[index].State == TargetAfter {
+			written = true
+		}
+		if !written || targets[index].State != TargetBefore {
+			continue
+		}
+		if evidence, err := m.entryEvidence(record.Entries[index]); err == nil && evidence == evidenceUnapplied {
+			targets[index].State = TargetReverted
+		}
+	}
 }
 
 // targetState は、エントリひとつの対象が、いまどの状態にあるかを返す。

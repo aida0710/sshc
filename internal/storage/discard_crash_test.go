@@ -71,12 +71,16 @@ func (run discardCrashRun) checkDiscarded(t *testing.T, stopped interruption) {
 		t.Errorf("%s: the backups remain: %v", run, err)
 	}
 	manager := newCrashManager(stopped.workspace, run.mode, &crashBudget{limit: -1})
+	history, err := manager.History()
+	if err != nil {
+		t.Errorf("%s: history: %v", run, err)
+	}
+	if len(history) != 1 || history[0].Operation != OperationDiscard {
+		t.Errorf("%s: the history is %#v, want the discard noted once", run, history)
+	}
 	next := Change{Path: filepath.Join(stopped.workspace.Root(), "next.conf"), Contents: []byte("Host next\n")}
 	if _, err := manager.Commit(Request{Operation: "config.save", Changes: []Change{next}}); err != nil {
 		t.Errorf("%s: the next change was refused: %v", run, err)
-	}
-	if _, err := manager.History(); err != nil {
-		t.Errorf("%s: history: %v", run, err)
 	}
 }
 
@@ -90,7 +94,7 @@ func (run discardCrashRun) check(t *testing.T) int {
 	budget := &crashBudget{limit: run.discardLimit}
 	discarding := newCrashManager(stopped.workspace, run.mode, budget)
 	var discardErr error
-	if runUntilStopped(func() { _, discardErr = discarding.Discard(stopped.pending.ID) }) {
+	if runUntilStopped(func() { _, discardErr = discarding.Discard(stopped.pending.ID, allowEveryDiscard) }) {
 		run.checkRestart(t, stopped)
 		return budget.used
 	}
@@ -121,7 +125,36 @@ func (run discardCrashRun) checkRestart(t *testing.T, stopped interruption) {
 		t.Errorf("%s: the started discard was not finished", run)
 	case !run.editedOutside:
 		run.checkStillRollsBack(t, restarted)
+	default:
+		// 書き換えられた変更は取り消せない。始まらなかった破棄を、もう一度選べば終えられる。
+		if _, err := restarted.Discard(stopped.pending.ID, allowEveryDiscard); err != nil {
+			t.Fatalf("%s: repeating a discard that never started: %v", run, err)
+		}
+		run.checkDiscarded(t, stopped)
 	}
+}
+
+// checkStoppedFinish は、途中で止まった破棄を終える起動が、finishLimit でもう一度止まった場合を確かめる。起動の片付けが
+// 止まらずに終わったら false を返す。
+func (run discardCrashRun) checkStoppedFinish(t *testing.T, finishLimit int) bool {
+	t.Helper()
+	stopped, interrupted := run.interrupt(t)
+	if !interrupted {
+		return false
+	}
+	discarding := newCrashManager(stopped.workspace, run.mode, &crashBudget{limit: run.discardLimit})
+	runUntilStopped(func() { _, _ = discarding.Discard(stopped.pending.ID, allowEveryDiscard) })
+	finishing := newCrashManager(stopped.workspace, run.mode, &crashBudget{limit: finishLimit})
+	if !runUntilStopped(func() { _ = finishing.FinishInterruptedDiscards() }) {
+		return false
+	}
+	restarted := newCrashManager(stopped.workspace, run.mode, &crashBudget{limit: -1})
+	run.checkHalfDiscardedIsNotRecovered(t, restarted)
+	if err := restarted.FinishInterruptedDiscards(); err != nil {
+		t.Fatalf("%s: finishing at the start after one that stopped at %d: %v", run, finishLimit, err)
+	}
+	run.checkDiscarded(t, stopped)
+	return true
 }
 
 // checkHalfDiscardedIsNotRecovered は、控えの一部だけが残る記録を、完了も巻き戻しもさせないことを確かめる。
@@ -156,27 +189,31 @@ func (run discardCrashRun) checkStillRollsBack(t *testing.T, manager *Manager) {
 	}
 }
 
-// commitStops は、破棄を確かめる中断の位置を返す。ふだんの make test では、書き終えたファイルがはじめて現れる1か所
-// だけにする。控えを失うと巻き戻しで新旧が混ざるのは、書き終えたファイルがある記録だけである。
-func (run discardCrashRun) commitStops(t *testing.T, operations int) []int {
+// firstWrittenStop は、書き終えたファイルがはじめて現れる中断の位置を返す。控えを失うと巻き戻しで新旧が混ざるのは、
+// 書き終えたファイルがある記録だけなので、1か所だけ確かめるならここにする。
+func (run discardCrashRun) firstWrittenStop(t *testing.T, operations int) []int {
 	t.Helper()
-	var stops []int
 	for limit := range operations {
-		if os.Getenv(crashRecoveryExhaustiveEnvironment) == "1" {
-			stops = append(stops, limit)
-			continue
-		}
 		run.commitLimit = limit
 		stopped, interrupted := run.interrupt(t)
 		if interrupted && stopped.pending.Status == statusStaged && stopped.pending.Committed > 0 {
 			return []int{limit}
 		}
 	}
+	return nil
+}
+
+func (run discardCrashRun) everyStop(_ *testing.T, operations int) []int {
+	stops := make([]int, operations)
+	for limit := range stops {
+		stops[limit] = limit
+	}
 	return stops
 }
 
-// discardCrashRuns は、確かめる中断のすべての場合を返す。控えを捨てる入口の記録は破棄できないので、含めない。
-func discardCrashRuns(t *testing.T) []discardCrashRun {
+// discardCrashRuns は、確かめる中断の場合を返す。commitStops は、要求ごとに、コミットを止める位置を選ぶ。控えを捨てる
+// 入口の記録は破棄できないので、含めない。
+func discardCrashRuns(t *testing.T, commitStops func(discardCrashRun, *testing.T, int) []int) []discardCrashRun {
 	t.Helper()
 	var runs []discardCrashRun
 	for _, mode := range crashCommitModes {
@@ -189,7 +226,7 @@ func discardCrashRuns(t *testing.T) []discardCrashRun {
 				continue
 			}
 			run := discardCrashRun{mode: mode, scenario: scenario, discardLimit: -1, before: finished.before}
-			for _, limit := range run.commitStops(t, finished.commitOperations) {
+			for _, limit := range commitStops(run, t, finished.commitOperations) {
 				run.commitLimit = limit
 				runs = append(runs, run)
 			}
@@ -199,8 +236,12 @@ func discardCrashRuns(t *testing.T) []discardCrashRun {
 }
 
 func TestADiscardStoppedAnywhereKeepsTheFilesAndFinishesAtTheNextStart(t *testing.T) {
+	commitStops := discardCrashRun.firstWrittenStop
+	if os.Getenv(crashRecoveryExhaustiveEnvironment) == "1" {
+		commitStops = discardCrashRun.everyStop
+	}
 	checked := 0
-	for _, run := range discardCrashRuns(t) {
+	for _, run := range discardCrashRuns(t, commitStops) {
 		for _, editedOutside := range []bool{false, true} {
 			run.editedOutside, run.discardLimit = editedOutside, -1
 			operations := run.check(t)
@@ -210,6 +251,29 @@ func TestADiscardStoppedAnywhereKeepsTheFilesAndFinishesAtTheNextStart(t *testin
 			}
 			checked += operations + 1
 		}
+	}
+	t.Logf("checked %d stop positions", checked)
+}
+
+// 起動時の片付けは、途中で止まった破棄の続きである。そこでもう一度止まっても、次の起動が終える。
+func TestFinishingADiscardAtTheStartMayStopAnywhereAndTheNextStartFinishesIt(t *testing.T) {
+	checked := 0
+	for _, run := range discardCrashRuns(t, discardCrashRun.firstWrittenStop) {
+		simplest := run.mode.name == crashCommitModes[0].name && run.scenario.name == crashScenarios[0].name
+		if !simplest && os.Getenv(crashRecoveryExhaustiveEnvironment) != "1" {
+			// 起動時の片付けは、入口と要求の形によらず同じ処理である。ふだんの make test では1つだけ確かめる。
+			continue
+		}
+		run.editedOutside = true
+		for discardLimit := range run.check(t) {
+			run.discardLimit = discardLimit
+			for finishLimit := 0; run.checkStoppedFinish(t, finishLimit); finishLimit++ {
+				checked++
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no discard was left for the start to finish")
 	}
 	t.Logf("checked %d stop positions", checked)
 }

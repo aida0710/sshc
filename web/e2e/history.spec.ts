@@ -34,7 +34,7 @@ test("中断した変更のファイルをあとから書き換えても、記�
   const waiting = await installation.read(change.waitingFile);
 
   await openSection(page, "History");
-  await expect(page.getByText(/A file was changed after the interruption/)).toBeVisible();
+  await expect(page.getByText(/^config was changed after the interruption/)).toBeVisible();
   await page.getByRole("button", { name: "Discard the record" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("listitem").filter({ hasText: change.writtenFile }).first()).toContainText("Neither before nor after");

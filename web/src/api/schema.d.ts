@@ -5920,8 +5920,7 @@ export interface components {
             target?: string;
             /** @enum {string} */
             action: "write" | "move" | "remove" | "mkdir" | "rmdir" | "note";
-            /** @enum {string} */
-            state: "before" | "after" | "changed" | "unreadable";
+            state: string;
         };
         RecoverResponse: {
             /** @enum {string} */

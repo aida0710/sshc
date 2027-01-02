@@ -7,6 +7,7 @@ import (
 
 	"sshc/internal/api"
 	"sshc/internal/application"
+	"sshc/internal/storagefailure"
 )
 
 // PendingRecovery は、中断した変更を完了・取り消し・破棄できるかと、ファイルごとのいまの状態を返す。Historyが、
@@ -38,6 +39,17 @@ func describePendingRecovery(view application.PendingRecoveryView) api.PendingRe
 	return described
 }
 
+// recoveryProblem は、中断した変更を片付けられなかった err に答える。
+//
+// 権限や空き容量のように、OS が断った理由を直せばもう一度片付けられるものは、内部の失敗（internal_error）と別の code に
+// する。画面は internal_error のときだけ、元に戻せない破棄を出す。
+func recoveryProblem(c *echo.Context, err error) error {
+	if storagefailure.ReasonOf(err) == storagefailure.Unknown {
+		return serviceProblem(c, err)
+	}
+	return unexpectedReply(c, recoveryStorageAnswer.replyTo(err), err)
+}
+
 func (h ConfigHandlers) DiscardPending(c *echo.Context) error {
 	var request api.DiscardPendingRequest
 	if err := decodeJSON(c, &request); err != nil {
@@ -47,7 +59,7 @@ func (h ConfigHandlers) DiscardPending(c *echo.Context) error {
 		return serviceProblem(c, err)
 	}
 	if err := h.Service.DiscardPending(request.TransactionId); err != nil {
-		return serviceProblem(c, err)
+		return recoveryProblem(c, err)
 	}
 	return c.JSON(http.StatusOK, api.RecoverResponse{Status: "ok"})
 }

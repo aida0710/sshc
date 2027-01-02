@@ -326,6 +326,11 @@ func (m *Manager) validateLoadedJournalRecord(record journalRecord, name, direct
 		if record.Status == statusApplied && (!record.Atomic || !record.DiscardBackups || record.Committed != len(record.Entries)) {
 			return invalidJournal("applied record is not a complete discard-backup transaction")
 		}
+		// 控えを捨てる変更の記録は破棄できない（ErrCannotDiscard）。印があれば sshc の書いたものではなく、起動時の
+		// 片付けに渡すと、ファイルを開ける唯一の控えを消してしまう。
+		if record.Status == statusDiscarding && record.DiscardBackups {
+			return invalidJournal("discard-backup record cannot be discarding")
+		}
 		if record.Status == statusStaging && !record.Atomic && record.Committed != 0 {
 			return invalidJournal("non-atomic staging progress is not durable")
 		}

@@ -11,6 +11,8 @@ function transactionIdentifier(startedAt: string): string {
 }
 
 export type InterruptedChange = {
+  // journal は、変更の記録のパス。
+  journal: string;
   // writtenFile は、変更を書き終えたファイル。waitingFile は、まだ書いていないファイル。
   writtenFile: string;
   waitingFile: string;
@@ -56,5 +58,5 @@ export async function leaveInterruptedChange(installation: Installation): Promis
       },
     ],
   }, null, 2)}\n`);
-  return { ...change, leftovers: [staged, backup, journal] };
+  return { ...change, journal, leftovers: [staged, backup, journal] };
 }

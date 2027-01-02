@@ -390,6 +390,9 @@ func serviceProblem(c *echo.Context, err error) error {
 	case errors.Is(err, application.ErrRecoveryTargetChanged):
 		// 何も書いていない。Historyは、どのファイルが書き換えられたかを示し、記録を破棄するかを尋ねる。
 		return problemWith(c, http.StatusConflict, problemPayload{Code: "recovery_target_changed"})
+	case errors.Is(err, application.ErrStoredVaultUnopenable):
+		// 何も書いていない。破棄すると、変更の控えにしか残っていないシークレットを失う。
+		return problemWith(c, http.StatusConflict, problemPayload{Code: "recovery_vault_unopenable"})
 	case application.IsRecoveryRefusal(err):
 		return problemWith(c, http.StatusConflict, problemPayload{Code: "recovery_refused"})
 	case errors.Is(err, application.ErrChangeNotUndoable):

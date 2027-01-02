@@ -91,14 +91,54 @@ func TestDiscardingAChangeReadsTheVaultThatIsOnTheDiskNow(t *testing.T) {
 	}
 }
 
-func TestDiscardingAChangeLocksAVaultThatNoLongerOpens(t *testing.T) {
+// Vault のファイルが壊れていると、今の中身は、メモリの Vault と、この変更の控えにしか無い。破棄はどちらも失わせるので断る。
+func TestAChangeIsNotDiscardedWhileTheVaultOnTheDiskDoesNotOpen(t *testing.T) {
 	harness := newConnectionUpdateHarness(t, "Host web\n  HostName web.example.com\n")
-	identifier := leaveEditedVaultWrite(t, harness, []byte("edited by hand"))
-
-	if err := harness.service.DiscardPending(identifier); err != nil {
-		t.Fatalf("DiscardPending = %v", err)
+	if err := setTestBoundPassword(harness, "web", "kept"); err != nil {
+		t.Fatal(err)
 	}
-	if harness.secrets.Unlocked() {
-		t.Error("the vault in memory stays open although the file on the disk no longer opens")
+	identifier := leaveEditedVaultWrite(t, harness, []byte("damaged"))
+	backup := filepath.Join(harness.workspace.StateDir(), storage.BackupDirectoryName, identifier, filepath.FromSlash(secret.WorkspacePath))
+
+	recovery, err := harness.service.PendingRecovery(identifier)
+	if err != nil || recovery.CanDiscard {
+		t.Errorf("recovery = %+v, %v; want the discard not to be offered", recovery, err)
+	}
+	if state := recovery.Files[0].State; state != pendingFileUnopenable {
+		t.Errorf("the vault is %q, want %q", state, pendingFileUnopenable)
+	}
+	if err := harness.service.DiscardPending(identifier); !errors.Is(err, ErrStoredVaultUnopenable) {
+		t.Fatalf("DiscardPending = %v, want ErrStoredVaultUnopenable", err)
+	}
+	if got := testBoundPasswordFor(harness.secrets, "web"); got != "kept" {
+		t.Errorf("password after the refused discard = %q, want the vault in memory to stay open", got)
+	}
+	if _, err := os.Lstat(backup); err != nil {
+		t.Errorf("the backup of the vault: %v, want it kept", err)
+	}
+	pending, err := harness.service.Pending()
+	if err != nil || len(pending) != 1 || pending[0].Status != "staged" {
+		t.Errorf("Pending = %+v, %v; want the change left as it was", pending, err)
+	}
+}
+
+// ロック中は、ディスクの Vault を開けるかを確かめられない。確かめられないまま控えを失わない。
+func TestAChangeThatWroteTheVaultIsNotDiscardedWhileTheVaultIsLocked(t *testing.T) {
+	harness := newConnectionUpdateHarness(t, "Host web\n  HostName web.example.com\n")
+	vault, err := os.ReadFile(filepath.Join(harness.workspace.Root(), filepath.FromSlash(secret.WorkspacePath)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	identifier := leaveEditedVaultWrite(t, harness, vault)
+	harness.secrets.Lock()
+
+	if err := harness.service.DiscardPending(identifier); !errors.Is(err, secret.ErrLocked) {
+		t.Fatalf("DiscardPending = %v, want ErrLocked", err)
+	}
+	if err := harness.secrets.Unlock(connectionUpdatePassphrase); err != nil {
+		t.Fatal(err)
+	}
+	if err := harness.service.DiscardPending(identifier); err != nil {
+		t.Fatalf("DiscardPending after unlocking = %v", err)
 	}
 }

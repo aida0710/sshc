@@ -2599,7 +2599,7 @@ export const en = {
   "diagnostic.workspaceBusy":
     "Another sshc process has kept updating settings on {shownMachine} for more than 30 seconds. Try again after it finishes.",
   "diagnostic.workspacePendingTransaction":
-    "An interrupted change is still pending, so nothing was saved. Complete or roll it back in History, then try again.",
+    "An interrupted change is still pending, so nothing was saved. Complete it, roll it back, or discard its record in History, then try again.",
   "diagnostic.browserNotRegistered": "This browser could not be registered.",
   "diagnostic.browserNotRegisteredRemedy": "Use the URL sshc open prints the next time you sign in.",
   "diagnostic.showDetails": "Show diagnostic details",
@@ -2634,25 +2634,36 @@ export const en = {
   "history.interrupted": "Interrupted transactions",
   "history.interruptedDetail":
     "{operation} started {startedAt}: {committed} of {total} files were written.",
+  "history.interruptedStart": "Started {startedAt}.",
+  "history.recoverableAgain": "This change can be rolled back or completed again.",
   "history.complete": "Complete",
   "history.rollBack": "Roll back",
   "history.viewChange": "View changes",
   "history.close": "Close",
-  "history.stuck.fileChanged": "A file was changed after the interruption, so this change can be neither rolled back nor completed. Discarding its record lets other changes be saved again.",
+  "history.stuck.fileChanged": "{files} was changed after the interruption, so this change can be neither rolled back nor completed. Discarding its record lets other changes be saved again.",
+  "history.stuck.unreadable": "{files} could not be read, so this change can be neither rolled back nor completed. Check the owner and permissions of the file and its folder, make it readable, then reload the page.",
+  "history.stuck.vaultUnopenable": "The vault file does not open, so this change can be neither rolled back nor completed. Its record cannot be discarded either, because the saved secrets might be lost. Put the vault file back, then reload the page.",
+  "history.stuck.filesMore": "{names}, and {count} more",
   "history.stuck.other": "The data needed to recover is gone, so this change can be neither rolled back nor completed. Discarding its record lets other changes be saved again.",
   "history.stuck.discardStopped": "Discarding the record stopped partway. Discard it again to let other changes be saved.",
   "history.stuck.undiscardable": "This change can be neither rolled back nor completed. The record of a vault creation or a master password change cannot be discarded, because encrypted files might no longer open without it.",
   "history.discard.action": "Discard the record",
   "history.discard.heading": "Discard the record of the interrupted change?",
-  "history.discard.body": "Once discarded, this change can no longer be rolled back or completed. The files stay as they are now, and the backups from before the change are deleted.",
+  "history.discard.body": "Once discarded, this change can no longer be rolled back or completed. The files stay as they are now, so some may be from before the change and others from after. The backups from before the change and the contents that were still to be written are deleted.",
   "history.discard.files": "Files as they are now",
   "history.discard.stateBefore": "As before",
   "history.discard.stateAfter": "As changed",
+  "history.discard.stateDeleted": "Deleted",
+  "history.discard.stateMoved": "Moved",
+  "history.discard.stateReverted": "Put back as before",
   "history.discard.stateChanged": "Neither before nor after",
   "history.discard.stateUnreadable": "Could not be read",
+  "history.discard.stateUnopenable": "Does not open",
+  "history.discard.stateUnknown": "Unknown",
   "history.discard.moved": "{from} → {to}",
   "history.discard.confirm": "Discard",
   "history.discard.cancel": "Cancel",
+  "history.discard.leftovers": "A folder was moved or replaced, so sshc could not check whether this temporary file was deleted. It may hold the contents that were still to be written: look in the folder's new place and delete it if it is there.",
   "history.discard.done": "The record of the interrupted change was discarded.",
   "history.change.heading": "What the interrupted change writes: {operation}",
   "history.change.summary": "Started {startedAt} · {committed} of {total} files written",
@@ -2796,6 +2807,11 @@ export const en = {
   "refusal.value_unquotable":
     "A value cannot be written to the configuration file. Check for a line break or an unbalanced quote.",
   "refusal.recovery_refused": "The interrupted change is no longer in a state this can be done to. Reload the page.",
+  "refusal.recovery_storage_full": "There is not enough free space on {shownMachine}, so the interrupted change could not be resolved. Free some space, then try again.",
+  "refusal.recovery_storage_io_failed": "Reading or writing failed on {shownMachine}, so the interrupted change could not be resolved. Check the disk.",
+  "refusal.recovery_storage_permission_denied": "Access to a file or folder was denied on {shownMachine}, so the interrupted change could not be resolved. Check the owner and permissions of the files and folders in ~/.ssh, then try again.",
+  "refusal.recovery_storage_read_only": "The place sshc saves to on {shownMachine} is read-only, so the interrupted change could not be resolved. Make it writable, then try again.",
+  "refusal.recovery_vault_unopenable": "The vault file does not open, so the record cannot be discarded: the saved secrets might be lost. Put the vault file back, then try again.",
   "refusal.recovery_target_changed": "A file was changed after the interruption, so the change can be neither rolled back nor completed. Discard its record under Interrupted transactions.",
   "refusal.region_damaged":
     "~/.ssh/config contains only one marker for the block generated by sshc. The generated range cannot be identified, so nothing was written.",
@@ -3097,7 +3113,7 @@ export const en = {
   "sync.workspaceBusy":
     "Another operation is updating settings on {shownMachine}. Try again after it finishes.",
   "sync.pendingTransaction":
-    "An interrupted change is still pending, so sync could not run. Complete or roll it back in History, then try again.",
+    "An interrupted change is still pending, so sync could not run. Complete it, roll it back, or discard its record in History, then try again.",
   "sync.localPathUnportable":
     "A file in ~/.ssh has a name other machines cannot use as the same name (a Windows reserved name, a name containing a character Windows does not allow in file names such as : or ?, a name ending in a period or space, or a name that differs from another only in letter case), so nothing was sent. Rename it or exclude it in Files to sync.",
   "sync.localPathUnportableAt":

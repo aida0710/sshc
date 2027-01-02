@@ -3,19 +3,11 @@ import type { PendingFileState } from "../api/config";
 import type { Problem } from "../api/client";
 import { toProblem } from "../api/guards";
 import { useTranslate } from "../i18n/context";
-import type { MessageKey } from "../i18n/messages";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { saveProblemMessage } from "../ui/saveProblemMessage";
-import { Tag, type TagTone } from "../ui/Tag";
+import { Tag } from "../ui/Tag";
+import { fileStateLabel } from "./fileStateLabels";
 import { restorableFileName } from "./historyLabels";
-
-// fileStates は、ファイルの現在の状態の名前。変更前とも変更後とも違うものと読めないものを、目に付く色にする。
-const fileStates: Record<PendingFileState["state"], { label: MessageKey; tone: TagTone }> = {
-  before: { label: "history.discard.stateBefore", tone: "neutral" },
-  after: { label: "history.discard.stateAfter", tone: "neutral" },
-  changed: { label: "history.discard.stateChanged", tone: "warn" },
-  unreadable: { label: "history.discard.stateUnreadable", tone: "warn" },
-};
 
 // DiscardChangeDialog は、中断した変更の記録を破棄する前に、どのファイルがどの状態で残るかを確かめる。onDiscard が
 // 失敗したら、閉じずに理由を出す。
@@ -66,7 +58,7 @@ export function DiscardChangeDialog({ files, onDiscard, onDismiss }: {
 
 function FileStateRow({ file }: { file: PendingFileState }) {
   const t = useTranslate();
-  const { label, tone } = fileStates[file.state];
+  const { label, tone } = fileStateLabel(file);
   const name = restorableFileName(file.path, t);
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-line px-2.5 py-1.5 [&+&]:border-t">

@@ -177,6 +177,7 @@ func TestEveryConfigMutationRequiresCSRFAndEveryResponseIsUncacheable(t *testing
 		{"/api/v1/history/restore", api.RestoreRequest{TransactionId: "x", Path: "config"}},
 		{"/api/v1/history/undo", api.UndoChangeRequest{TransactionId: "x"}},
 		{"/api/v1/history/recover", api.RecoverRequest{TransactionId: "x", Action: "rollback"}},
+		{"/api/v1/history/discard", api.DiscardPendingRequest{TransactionId: "x"}},
 	}
 	for _, mutation := range mutations {
 		response := harness.call(t, http.MethodPost, mutation.target, mutation.body, true, false)

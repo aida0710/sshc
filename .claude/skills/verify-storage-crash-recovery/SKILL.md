@@ -8,7 +8,7 @@ description: sshcの~/.sshへの書き込みのトランザクション（intern
 ## 確かめていること
 
 - **性質**: 書き込みのトランザクションがどこで止まっても、次に起動して復旧（完了か巻き戻し）を終えると、対象のファイルとフォルダは、全部変更前か全部変更後のどちらかになる。一時ファイルも残らない。完了を選んだら変更後、巻き戻しを選んだら変更前になる。
-- **破棄の性質**: 中断した変更の記録の破棄（`Discard`）がどこで止まっても、対象のファイルとフォルダは変わらない。破棄を始めた印（`discarding`）を書く前に止まったら、記録は元のまま残り、いつもの復旧ができる。書いたあとなら、次の起動（`FinishInterruptedDiscards`）が破棄を終え、控えも一時ファイルも残さず、次の変更を保存できる。
+- **破棄の性質**: 中断した変更の記録の破棄（`Discard`）がどこで止まっても、対象のファイルとフォルダは変わらない。破棄を始めた印（`discarding`）を書く前に止まったら、記録は元のまま残り、いつもの復旧ができる。書いたあとなら、次の起動（`FinishInterruptedDiscards`）が破棄を終え、控えも一時ファイルも残さず、次の変更を保存でき、履歴には破棄が1件だけ残る。その起動がもう一度止まっても、次の起動が終える。
 - **壊れたときの害**: 電源断や強制終了のあとに、`~/.ssh/config`や鍵が新旧の混ざった状態で残る。または中断した変更の記録を片付けられず、`ErrPendingTransaction`で以後のすべての保存が止まる。
 
 ## 確かめ方
@@ -16,7 +16,7 @@ description: sshcの~/.sshへの書き込みのトランザクション（intern
 本物のコード（`internal/storage`）を、`FileSystem`を包んだ`stoppingFileSystem`の上で動かします。変更の操作（`MkdirAll`、`WriteTemp`、`StageFile`、`Rename`、`MovePrivate`、`Remove`）の手前の、すべての位置でプロセスを止めます。止めるのは`panic`で、そのあとは包んだ`FileSystem`が何も書きません。そのあと新しい`Manager`がディスクだけを読み、アプリケーションと同じく`Pending`を読んで、`Complete`か`Rollback`で片付けます。完了も巻き戻しもできるときは、両方の選び方を確かめます。
 
 - テスト: `internal/storage/crash_recovery_test.go`の`TestATransactionStoppedAnywhereRecoversToTheOldOrTheNewContents`
-- テスト（破棄）: `internal/storage/discard_crash_test.go`の`TestADiscardStoppedAnywhereKeepsTheFilesAndFinishesAtTheNextStart`。同じ入口（`CommitAtomicDiscardBackups`を除く。その記録は破棄できない）と要求の形で中断した記録を作り、対象を外から書き換えた場合と書き換えない場合の両方で、破棄のすべての位置で止める
+- テスト（破棄）: `internal/storage/discard_crash_test.go`の`TestADiscardStoppedAnywhereKeepsTheFilesAndFinishesAtTheNextStart`と`TestFinishingADiscardAtTheStartMayStopAnywhereAndTheNextStartFinishesIt`。同じ入口（`CommitAtomicDiscardBackups`を除く。その記録は破棄できない）と要求の形で中断した記録を作り、対象を外から書き換えた場合と書き換えない場合の両方で、破棄のすべての位置で止める
 - 入口: `Commit`、`CommitAtomic`、`CommitAtomicDiscardBackups`（`crashCommitModes`）。入口が受け付けない要求は、入口と同じ検査（`validateAtomicRequest`、`validateDiscardBackupsRequest`）で外す
 - 要求の形: 置き換え2つ、置き換えと新しいファイル、置き換えと中身の変わらない書き込み、置き換えと控えのある削除、移動と置き換え、新しいフォルダと最後の印（`FinalChanges`）（`crashScenarios`）
 
@@ -26,7 +26,7 @@ description: sshcの~/.sshへの書き込みのトランザクション（intern
 make verify-storage-crash
 ```
 
-復旧の途中でもう一度止まる場合も含めた約5300の位置と、破棄の約5300の位置を確かめます（30秒ほど）。`make test`とCIは、復旧の途中では止めない約750の位置と、破棄の約270の位置（要求ごとに、書き終えたファイルがはじめて現れる中断の1か所だけ）を、Linux・Windows・macOSで流します。
+復旧の途中でもう一度止まる場合も含めた約5300の位置と、破棄の約6300の位置、破棄を終える起動がもう一度止まる約770の位置を確かめます（35秒ほど）。`make test`とCIは、復旧の途中では止めない約850の位置と、破棄の約320の位置（要求ごとに、書き終えたファイルがはじめて現れる中断の1か所だけ）、起動がもう一度止まる約80の位置（1つの要求だけ）を、Linux・Windows・macOSで流します。
 
 ## 確かめる範囲
 
@@ -44,7 +44,7 @@ make verify-storage-crash
 | `internal/storage/commit_run.go` | `begin`、`apply`、`makeDirectories`、`writeBackups`、`stageWrites`、`markStaged`、`finishDiscardingBackups`、`fail` |
 | `internal/storage/transaction.go` | `Commit`、`CommitAtomic`、`CommitAtomicDiscardBackups`、`validateAtomicRequest`、`validateDiscardBackupsRequest`、`commitStaged`、`finish`、`removeStagedTemps`、`removeLeftoverTemps`、`finishApplied`、`publishHistory` |
 | `internal/storage/recovery.go` | `Pending`、`Complete`、`Rollback`、`rollbackRecord`、`rollbackEntry`、`restorePrevious`、`rollbackMakeDirectory`、`reconcileRecord`、`entryEvidence` |
-| `internal/storage/discard.go` | `Discard`、`FinishInterruptedDiscards`、`finishDiscard`、`removeDiscardedTemps`、`discardNote` |
+| `internal/storage/discard.go` | `Discard`、`FinishInterruptedDiscards`、`prepareDiscard`、`finishDiscard`、`removeDiscardedCopies`、`removeDiscardedTemps`、`noteDiscard` |
 | `internal/storage/commit_builder.go` | `stage`、`stageDirectories`、`missingAncestors` |
 | `internal/storage/backup.go` | `discardRollbackBackups` |
 | `internal/storage/journal.go` | `validateLoadedJournalRecord` |

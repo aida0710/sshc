@@ -275,7 +275,9 @@ describe("HistoryPanel", () => {
     render(<HistoryPanel />);
 
     expect(await screen.findByRole("button", { name: "Discard the record" })).toBeEnabled();
-    expect(screen.getByText(/A file was changed after the interruption/)).toBeVisible();
+    expect(screen.getByText(/^config was changed after the interruption/)).toBeVisible();
+    // 書き終えた数は、記録からは分からない。
+    expect(screen.queryByText(/files were written/)).toBeNull();
     for (const name of ["View changes", "Complete", "Roll back"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
@@ -295,8 +297,10 @@ describe("HistoryPanel", () => {
     render(<HistoryPanel />);
 
     await user.click(await screen.findByRole("button", { name: "Discard the record" }));
-    const dialog = screen.getByRole("dialog", { name: "Discard the record of the interrupted change?" });
+    const dialog = await screen.findByRole("dialog", { name: "Discard the record of the interrupted change?" });
     expect(dialog).toHaveTextContent(/can no longer be rolled back or completed/);
+    expect(dialog).toHaveTextContent(/some may be from before the change and others from after/);
+    expect(dialog).toHaveTextContent(/the contents that were still to be written are deleted/);
     const states = within(dialog).getAllByRole("listitem").map((item) => item.textContent);
     expect(states).toEqual(["configNeither before nor after", "conf.d/10-home.confAs before"]);
     expect(configApi.discardPending).not.toHaveBeenCalled();
@@ -308,6 +312,66 @@ describe("HistoryPanel", () => {
     expect(screen.queryByText("Interrupted transactions")).toBeNull();
   });
 
+  it("済んだ削除と移動は、削除済み・移動済みと表示する", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.pendingRecovery).mockResolvedValue({
+      ...editedOutside,
+      files: [
+        { path: "config", action: "write", state: "changed" },
+        { path: "conf.d/old.conf", action: "remove", state: "after" },
+        { path: "keys/id_mirage", target: "keys/work/id_mirage", action: "move", state: "after" },
+        { path: "conf.d/10-home.conf", action: "write", state: "after" },
+      ],
+    });
+    render(<HistoryPanel />);
+
+    await user.click(await screen.findByRole("button", { name: "Discard the record" }));
+    const states = within(await screen.findByRole("dialog")).getAllByRole("listitem").map((item) => item.textContent);
+    expect(states).toEqual(["configNeither before nor after", "conf.d/old.confDeleted", "keys/id_mirage → keys/work/id_mirageMoved", "conf.d/10-home.confAs changed"]);
+  });
+
+  it("確認を開くまでに取り消せるようになっていたら、破棄の代わりに取り消しと完了を出す", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.pendingRecovery).mockResolvedValueOnce(editedOutside).mockResolvedValue(recoveryOf());
+    render(<HistoryPanel />);
+
+    await user.click(await screen.findByRole("button", { name: "Discard the record" }));
+
+    expect(await screen.findByRole("button", { name: "Roll back" })).toBeEnabled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Discard the record" })).toBeNull();
+  });
+
+  it("移動されたフォルダに一時ファイルが残っているかもしれないときは、名前を知らせる", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.pendingRecovery).mockResolvedValue(editedOutside);
+    vi.mocked(configApi.discardPending).mockResolvedValue(undefined);
+    render(<HistoryPanel />);
+    await user.click(await screen.findByRole("button", { name: "Discard the record" }));
+    const dialog = await screen.findByRole("dialog");
+
+    vi.mocked(configApi.overview).mockResolvedValue({ pending: [] } as never);
+    vi.mocked(configApi.history).mockResolvedValue([{
+      id: interruptedId, operation: "history.discard", status: "completed", startedAt: "2026-08-05T12:10:00Z", finishedAt: "2026-08-05T12:10:00Z",
+      paths: ["config", "work/id_mirage", "work/.sshc-20260805T115900.000-ffff-1a2b"],
+    }] as never);
+    await user.click(within(dialog).getByRole("button", { name: "Discard" }));
+
+    const notice = await screen.findByText(/could not check whether this temporary file was deleted/);
+    expect(notice.closest("[role]")).toHaveTextContent("work/.sshc-20260805T115900.000-ffff-1a2b");
+  });
+
+  it("空き容量が足りずに取り消せなかったときは、理由を出し、記録の破棄を出さない", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.recover).mockRejectedValue(new ApiError("recovery_storage_full", 507, { code: "recovery_storage_full", message: "" }));
+    render(<HistoryPanel />);
+
+    await user.click(await screen.findByRole("button", { name: "Roll back" }));
+
+    expect(await screen.findByText(/not enough free space/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Discard the record" })).toBeNull();
+  });
+
   it("破棄が失敗したら、確認を開いたまま理由を出す", async () => {
     const user = userEvent.setup();
     vi.mocked(configApi.pendingRecovery).mockResolvedValue(editedOutside);
@@ -315,7 +379,7 @@ describe("HistoryPanel", () => {
     render(<HistoryPanel />);
 
     await user.click(await screen.findByRole("button", { name: "Discard the record" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Discard" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Discard" }));
 
     expect(await within(screen.getByRole("dialog")).findByText(/Another sshc process has kept updating/)).toBeVisible();
   });
