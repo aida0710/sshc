@@ -279,6 +279,10 @@ func (v *Vault) Set(kind Kind, name, value string) error {
 	if !validCredentialName(name) {
 		return ErrUnsafeName
 	}
+	// 値の置き換えでは、名前は前に保存したものなので確かめない。
+	if _, stored := v.secrets[kind][name]; !stored && !validEnteredCredentialName(kind, name) {
+		return ErrUnsafeName
+	}
 	if value == "" {
 		return ErrEmptySecret
 	}
@@ -308,6 +312,9 @@ func (v *Vault) RenameCredential(kind Kind, from, to string) error {
 	}
 	if from == to {
 		return nil
+	}
+	if !validEnteredCredentialName(kind, to) {
+		return ErrUnsafeName
 	}
 	if _, exists := v.secrets[kind][to]; exists {
 		return ErrCredentialAlreadyExists
@@ -557,4 +564,14 @@ func validCredentialName(name string) bool {
 		return false
 	}
 	return !strings.ContainsAny(name, "\x00\r\n")
+}
+
+// validEnteredCredentialName は、ユーザーが今付けた共有の認証情報の名前（新しく作る名前と、変えたあとの名前）に、
+// 双方向制御文字が無いかを返す。
+//
+// validCredentialName では確かめない。値の置き換えと、名前を変える前の名前にも通るので、そこで断ると、双方向制御文字の
+// 入った名前を前に保存した認証情報で、値の更新も、直すための名前の変更もできなくなる。VPN のシークレットの名前は
+// プロファイルの名前で、決まりは internal/vpn が持つので、ここでは見ない。
+func validEnteredCredentialName(kind Kind, name string) bool {
+	return !ValidKind(kind) || !validate.HasBidirectionalControl(name)
 }

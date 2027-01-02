@@ -67,6 +67,9 @@ func (s *Service) Create(draft Draft) (Snippet, error) {
 	if err := validateDraft(draft); err != nil {
 		return Snippet{}, err
 	}
+	if err := checkEnteredName(draft.Name); err != nil {
+		return Snippet{}, err
+	}
 	s.mutation.Lock()
 	defer s.mutation.Unlock()
 	var snippet Snippet
@@ -106,6 +109,12 @@ func (s *Service) Update(id string, draft Draft) (Snippet, error) {
 			return ErrUnknownSnippet
 		}
 		updated = library.Snippets[index]
+		// 名前を変えない編集では確かめない。前に保存した名前に双方向制御文字があっても、コマンドと変数は直せる。
+		if draft.Name != updated.Name {
+			if err := checkEnteredName(draft.Name); err != nil {
+				return err
+			}
+		}
 		updated.Name = draft.Name
 		updated.Description = draft.Description
 		updated.Command = draft.Command

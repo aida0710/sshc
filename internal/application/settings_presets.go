@@ -100,6 +100,7 @@ const maxNotificationVolume = 100
 var namedPresetRules = presetLibraryRules[SettingsPreset]{
 	limit:    MaxPresets - 1,
 	id:       func(preset SettingsPreset) string { return preset.ID },
+	name:     func(preset SettingsPreset) string { return preset.Name },
 	valid:    func(preset SettingsPreset) bool { return preset.ID != DefaultPresetID && validatePreset(preset) == nil },
 	readable: func(preset SettingsPreset) SettingsPreset { return preset },
 }
@@ -231,6 +232,9 @@ func (s *Service) SetPresets(base, presets []SettingsPreset) (SaveResult, error)
 	return s.changeMetadata("settings.presets", func(stored *Metadata) error {
 		if !sameSettings(base, stored.Presets) {
 			return ErrSettingsChanged
+		}
+		if hasEnteredNameWithBidirectionalControl(stored.Presets, presets, namedPresetRules) {
+			return fmt.Errorf("%w: name", ErrPresets)
 		}
 		stored.Presets = presets
 		return nil

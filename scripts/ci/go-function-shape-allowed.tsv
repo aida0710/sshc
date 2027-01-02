@@ -122,7 +122,6 @@ internal/application/metadata.go	ValidateMetadata	depth	4
 internal/application/notice_wording_test.go	noticeCodesInThisPackage	depth	5
 internal/application/password_test_helpers_test.go	passwordForCurrentTarget	params	4
 internal/application/password_test_helpers_test.go	setPasswordForCurrentTarget	params	4
-internal/application/preset_library.go	replacePresetLibrary	params	6
 internal/application/service_test.go	writeGroupFile	params	5
 internal/application/service_test.go	writeServiceMetadata	params	4
 internal/application/validate.go	Service.validate	depth	4

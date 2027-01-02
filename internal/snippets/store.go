@@ -329,6 +329,16 @@ func validateDraft(draft Draft) error {
 
 var timeForValidation = time.Unix(1, 0).UTC()
 
+// checkEnteredName は、作成と名前の変更でユーザーが付けた名前に、双方向制御文字が無いことを確かめる。
+// validateSnippet では確かめない。validateSnippet は保存した文書を読むときにも通るので、そこで断ると、
+// 双方向制御文字の入った名前を前に保存した文書が、1件のために丸ごと読めなくなる。
+func checkEnteredName(name string) error {
+	if validate.HasBidirectionalControl(name) {
+		return ErrInvalidSnippet
+	}
+	return nil
+}
+
 func defaultsForValidation(variables []Variable) map[string]string {
 	inputs := make(map[string]string)
 	for _, variable := range variables {

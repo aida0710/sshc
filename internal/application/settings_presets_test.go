@@ -226,3 +226,52 @@ func TestPresetsThisBuildCannotReadAreDroppedAndTheStandardStaysFirst(t *testing
 		t.Fatalf("presets = %+v, want %+v", metadata.Presets, want)
 	}
 }
+
+func TestANewOrChangedSettingsPresetNameWithABidirectionalControlIsRefused(t *testing.T) {
+	service, _ := newTerminalService(t)
+	stored, _, _ := service.metadata.Load()
+	withPhone := append(slices.Clone(stored.Presets), SettingsPreset{ID: "phone", Name: "スマホ"})
+	if _, err := service.SetPresets(stored.Presets, withPhone); err != nil {
+		t.Fatal(err)
+	}
+
+	added := append(slices.Clone(withPhone), SettingsPreset{ID: "night", Name: nameWithBidirectionalControl})
+	if _, err := service.SetPresets(withPhone, added); !errors.Is(err, ErrPresets) {
+		t.Errorf("a new preset with the name was saved: %v", err)
+	}
+	renamed := slices.Clone(withPhone)
+	renamed[1].Name = nameWithBidirectionalControl
+	if _, err := service.SetPresets(withPhone, renamed); !errors.Is(err, ErrPresets) {
+		t.Errorf("a preset renamed to the name was saved: %v", err)
+	}
+}
+
+// 入口で断る前に保存した名前のプリセットは、読むときに捨てず、名前を変えない保存も断らない。
+func TestASettingsPresetNameSavedWithABidirectionalControlIsKeptUntilItIsRenamed(t *testing.T) {
+	service, _ := newTerminalService(t)
+	night := SettingsPreset{ID: "night", Name: nameWithBidirectionalControl}
+	_, err := service.changeMetadata("test.stored", func(metadata *Metadata) error {
+		metadata.Presets = append(metadata.Presets, night)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	read, _, err := service.metadata.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(read.Presets) != 2 || read.Presets[1].Name != nameWithBidirectionalControl {
+		t.Fatalf("read presets = %+v, want the stored one kept", read.Presets)
+	}
+	besideAnother := append(slices.Clone(read.Presets), SettingsPreset{ID: "phone", Name: "スマホ"})
+	if _, err := service.SetPresets(read.Presets, besideAnother); err != nil {
+		t.Fatalf("saving another preset beside the stored name: %v", err)
+	}
+	renamed := slices.Clone(besideAnother)
+	renamed[1].Name = "夜"
+	if _, err := service.SetPresets(besideAnother, renamed); err != nil {
+		t.Fatalf("renaming the stored name: %v", err)
+	}
+}
