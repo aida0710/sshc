@@ -2850,6 +2850,7 @@ export const ja = {
   "reveal.close": "閉じる",
 
   "orphan.heading": "接続先が存在しない設定",
+  "orphan.summary": "接続先が存在しない設定 {count}件",
   "orphan.explain":
     "これらのsshc固有の設定に対応するHostブロックは設定から削除されています。関連付け先の接続を指定してください。",
   "orphan.chooseTarget": "このsshc固有の設定が属する接続先を選んでください。",

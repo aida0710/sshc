@@ -4,6 +4,11 @@ import { hintText, sectionHeading, sizedControl } from "../ui/form";
 import type { HostEntry, HostMetadata, Metadata } from "../api/config";
 import { useTranslate, type Translate } from "../i18n/context";
 import { identityKey } from "./connectionBrowser";
+import { FoldedNotices } from "./FoldedNotices";
+
+// nameButtonWrapping は、接続名の入ったボタンの文を、枠の幅で折り返す。折り返さないと、長い接続名のボタンが枠から出て、
+// 幅の狭いスマホでは押す場所も画面の外に出る。
+const nameButtonWrapping = "max-w-full whitespace-normal! text-left [overflow-wrap:anywhere]";
 
 type OrphanPanelProps = {
   metadata: Metadata;
@@ -13,6 +18,9 @@ type OrphanPanelProps = {
   draftOpen: boolean;
   // onSave は、orphan の entry 1 件（base）を next に置き換える。next が null なら消す。
   onSave: (base: HostMetadata, next: HostMetadata | null) => void;
+  // collapsible なら、見出しと件数の1行に折りたたむ。幅の狭いスマホでは、1件の欄だけで画面の3分の1ほどになり、下の一覧や
+  // 編集欄が見えなくなるためである。
+  collapsible?: boolean;
 };
 
 function describe(entry: HostMetadata, t: Translate): string {
@@ -22,7 +30,7 @@ function describe(entry: HostMetadata, t: Translate): string {
   return parts.length === 0 ? t("orphan.noSettings") : parts.join(" · ");
 }
 
-export function OrphanPanel({ metadata, hosts, draftOpen, onSave }: OrphanPanelProps) {
+export function OrphanPanel({ metadata, hosts, draftOpen, onSave, collapsible = false }: OrphanPanelProps) {
   const t = useTranslate();
   const [targets, setTargets] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -72,11 +80,8 @@ export function OrphanPanel({ metadata, hosts, draftOpen, onSave }: OrphanPanelP
     onSave(entry, null);
   }
 
-  return (
-    <section aria-labelledby="orphan-heading" className="flex flex-col gap-3 rounded-inset border border-notice-line bg-notice p-4">
-      <h3 id="orphan-heading" className={sectionHeading}>
-        {t("orphan.heading")}
-      </h3>
+  const contents = (
+    <>
       <p className={hintText}>{t("orphan.explain")}</p>
       {draftOpen ? <p className="text-xs text-notice-ink">{t("settings.saveOrDiscardFirst")}</p> : null}
       {error === "" ? null : (
@@ -86,7 +91,7 @@ export function OrphanPanel({ metadata, hosts, draftOpen, onSave }: OrphanPanelP
         {orphans.map((entry) => {
           const key = identityKey(entry.identity);
           return (
-            <li key={key} className="flex flex-col gap-2 border-t border-hairline p-3 first:border-t-0">
+            <li key={key} className="flex flex-col gap-2 break-words border-t border-hairline p-3 first:border-t-0">
               <p className="text-sm text-ink">
                 {t("orphan.entry", { alias: entry.identity.alias, path: entry.identity.path })}
               </p>
@@ -110,12 +115,13 @@ export function OrphanPanel({ metadata, hosts, draftOpen, onSave }: OrphanPanelP
                   ))}
                 </select>
                 <Button
+                  className={nameButtonWrapping}
                   disabled={draftOpen}
                   onClick={() => reassociate(entry)}
                 >
                   {t("orphan.reassociate", { alias: entry.identity.alias })}
                 </Button>
-                <Button kind="danger" disabled={draftOpen} onClick={() => discard(entry)}>
+                <Button kind="danger" className={nameButtonWrapping} disabled={draftOpen} onClick={() => discard(entry)}>
                   {t("orphan.discard", { alias: entry.identity.alias })}
                 </Button>
               </div>
@@ -123,6 +129,21 @@ export function OrphanPanel({ metadata, hosts, draftOpen, onSave }: OrphanPanelP
           );
         })}
       </ul>
+    </>
+  );
+  if (collapsible) {
+    return (
+      <FoldedNotices summary={t("orphan.summary", { count: orphans.length })}>
+        <div className="flex flex-col gap-3">{contents}</div>
+      </FoldedNotices>
+    );
+  }
+  return (
+    <section aria-labelledby="orphan-heading" className="flex flex-col gap-3 rounded-inset border border-notice-line bg-notice p-4">
+      <h3 id="orphan-heading" className={sectionHeading}>
+        {t("orphan.heading")}
+      </h3>
+      {contents}
     </section>
   );
 }

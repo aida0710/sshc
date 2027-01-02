@@ -2852,6 +2852,7 @@ export const en = {
   "reveal.close": "Close",
 
   "orphan.heading": "Settings without a connection",
+  "orphan.summary": "Settings without a connection: {count}",
   "orphan.explain":
     "The Host blocks associated with these notes are no longer in the configuration. Choose the connection to which each note should be assigned.",
   "orphan.chooseTarget": "Choose the connection this note belongs to.",

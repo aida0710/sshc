@@ -2,7 +2,7 @@ import { shownFilePath } from "../android/shownFilePath";
 import type { Notice } from "../api/config";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
-import { DisclosureSummary } from "../ui/DisclosureSummary";
+import { FoldedNotices } from "./FoldedNotices";
 
 const noticeKeys: Record<string, MessageKey> = {
   complex_external_rule: "notice.complex_external_rule",
@@ -71,10 +71,5 @@ export function NoticeList({ notices, collapsible = false }: { notices: Notice[]
     </ul>
   );
   if (!collapsible) return list;
-  return (
-    <details className="rounded-inset border border-notice-line bg-notice px-3 py-2">
-      <DisclosureSummary className="text-xs font-medium text-ink">{t("notice.summary", { count: notices.length })}</DisclosureSummary>
-      <div className="mt-2">{list}</div>
-    </details>
-  );
+  return <FoldedNotices summary={t("notice.summary", { count: notices.length })}>{list}</FoldedNotices>;
 }
