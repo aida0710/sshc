@@ -17,6 +17,7 @@ var saveRefusalReasons = []struct {
 	{application.ErrEmptyKeyword, "keyword_invalid"},
 	{application.ErrInvalidKeyword, "keyword_invalid"},
 	{application.ErrInvalidAlias, "alias_invalid"},
+	{application.ErrReservedAlias, "alias_reserved"},
 	{application.ErrRawBlockHeader, "block_header"},
 	{application.ErrRawBlockStructure, "block_structure"},
 	{application.ErrInvalidGroupName, "group_name_invalid"},

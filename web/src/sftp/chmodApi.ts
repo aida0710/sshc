@@ -3,6 +3,7 @@ import { sendJSON } from "../api/guards";
 import type { components } from "../api/schema";
 import { validateOpenAPISchema } from "../api/validators.generated";
 import { vpnProblemCodes } from "../vpn/vpnRefusals";
+import { connectionRoute } from "./connectionRoute";
 
 export type ChmodOptions = components["schemas"]["SFTPChmodOptions"];
 export type ChmodSelection = components["schemas"]["SFTPChmodSelection"];
@@ -24,12 +25,12 @@ export const chmodRefusalCodes = [
 export function createChmodApi(base: string) {
   return {
     async plan(alias: string, selection: ChmodSelection): Promise<ChmodPlan> {
-      return validateOpenAPISchema<ChmodPlan>("SFTPChmodPlan", await sendJSON(`${base}/sftp/${encodeURIComponent(alias)}/mode-plan`, {
+      return validateOpenAPISchema<ChmodPlan>("SFTPChmodPlan", await sendJSON(`${connectionRoute(base, alias)}/mode-plan`, {
         method: "POST", body: selection, locallyHandledCodes: chmodRefusalCodes,
       }));
     },
     async apply({ alias, selection, plan }: { alias: string; selection: ChmodSelection; plan: ChmodPlan }): Promise<ChmodResult> {
-      return validateOpenAPISchema<ChmodResult>("SFTPChmodResult", await sendJSON(`${base}/sftp/${encodeURIComponent(alias)}/modes`, {
+      return validateOpenAPISchema<ChmodResult>("SFTPChmodResult", await sendJSON(`${connectionRoute(base, alias)}/modes`, {
         method: "PATCH", body: { ...selection, expectedRevision: plan.revision },
         actionToken: plan.actionToken, locallyHandledCodes: chmodRefusalCodes,
       }));

@@ -375,6 +375,8 @@ export const en = {
   "sftp.problem.transferState": "The transfer state changed. Check the transfer list.",
   "sftp.problem.transferNotFound": "The transfer was not found. It may have been removed from the list.",
   "sftp.problem.transferTooLarge": "The file exceeds the size that can be transferred.",
+  "sftp.problem.aliasReserved":
+    "sshc uses this connection's name inside SFTP, so its files cannot be opened. Rename the connection in Connections.",
   "sftp.problem.wrongType": "The entry is not the file or folder that was expected.",
   "sftp.problem.unsupportedEntry": "This operation is not supported for this kind of entry.",
   "sftp.problem.compareLimit": "The folders are too large to compare.",
@@ -2756,6 +2758,8 @@ export const en = {
     "The change was not accepted. Nothing was written. Reload the screen and make the change again.",
   "refusal.alias_invalid":
     "A connection name takes up to {count} letters, digits, dots, hyphens and underscores.",
+  "refusal.alias_reserved":
+    "sshc uses that name inside SFTP, so a connection cannot have it. Enter a different name.",
   "refusal.block_header":
     "Start the block with a Host or Match line. Nothing was written.",
   "refusal.block_structure":
@@ -3770,6 +3774,8 @@ export const en = {
   "nameProblem.tooLongInBytes": "The name is too long. A name is up to {count} characters, or {japaneseCount} in Japanese.",
   "nameProblem.reserved":
     "OpenSSH or sshc uses the name {name}, so a group cannot have it. Enter a different name.",
+  "nameProblem.reservedConnection":
+    "sshc uses the name {name} inside SFTP, so a connection cannot have it. Enter a different name.",
   "nameProblem.reservedKeyFile":
     "OpenSSH or sshc uses the name {name}, so a key file cannot have it. Enter a different name.",
   "nameProblem.publicKeyExtension":

@@ -1,4 +1,5 @@
 import { localApiBase } from "../api/remoteEngines";
+import { connectionRoute } from "./connectionRoute";
 import { localHostAlias } from "./localHost";
 import { apiClient, failureCode } from "../api/client";
 import { downloadConnections } from "../api/downloadConnections";
@@ -148,7 +149,7 @@ function transferJob(value: unknown): TransferJob {
 export function createSftpApi(base: string) {
   function pathFor(alias: string, suffix: string, remotePath: string): string {
     if (alias === localHostAlias && (suffix === "text" || suffix === "preview" || suffix === "thumbnail")) return `${base}/sftp/local/${suffix}?path=${encodeURIComponent(remotePath)}`;
-    return `${base}/sftp/${encodeURIComponent(alias)}/${suffix}?path=${encodeURIComponent(remotePath)}`;
+    return `${connectionRoute(base, alias)}/${suffix}?path=${encodeURIComponent(remotePath)}`;
   }
 
   return {
@@ -195,7 +196,7 @@ export function createSftpApi(base: string) {
     },
     async list(alias: string, remotePath = "", { attempt, signal }: SFTPListOptions = {}): Promise<{ path: string; entries: RemoteEntry[] }> {
       const listing = remotePath === ""
-        ? `${base}/sftp/${encodeURIComponent(alias)}/entries`
+        ? `${connectionRoute(base, alias)}/entries`
         : pathFor(alias, "entries", remotePath);
       const endpoint = attempt === undefined
         ? listing
@@ -208,7 +209,7 @@ export function createSftpApi(base: string) {
     // connectionAttempt returns the stage and connection log of the listing that
     // named this attempt, or null while that listing has not begun connecting.
     async connectionAttempt(alias: string, attempt: string): Promise<SFTPConnectionAttempt | null> {
-      const endpoint = `${base}/sftp/${encodeURIComponent(alias)}/connection-attempts/${encodeURIComponent(attempt)}`;
+      const endpoint = `${connectionRoute(base, alias)}/connection-attempts/${encodeURIComponent(attempt)}`;
       try {
         return validateOpenAPISchema<SFTPConnectionAttempt>("SFTPConnectionAttempt", await apiClient.read(endpoint, {
           locallyHandledCodes: [connectionAttemptNotFound],
@@ -222,7 +223,7 @@ export function createSftpApi(base: string) {
     // attempt, as the terminal's buttons answer theirs, and returns the attempt
     // as it is after the answer. Null when the question is no longer open.
     async answerHostKey(alias: string, attempt: string, answer: HostKeyAnswer): Promise<SFTPConnectionAttempt | null> {
-      const endpoint = `${base}/sftp/${encodeURIComponent(alias)}/connection-attempts/${encodeURIComponent(attempt)}/host-key`;
+      const endpoint = `${connectionRoute(base, alias)}/connection-attempts/${encodeURIComponent(attempt)}/host-key`;
       try {
         return validateOpenAPISchema<SFTPConnectionAttempt>("SFTPConnectionAttempt",
           await postJSON<unknown>(endpoint, answer, { locallyHandledCodes: [noHostKeyQuestion, connectionAttemptNotFound] }));
@@ -234,7 +235,7 @@ export function createSftpApi(base: string) {
     },
     async search({ alias, path, query, mode = "name", signal }: SearchOptions): Promise<RemoteSearchResult> {
       const parameters = new URLSearchParams({ path, query, mode });
-      const endpoint = `${base}/sftp/${encodeURIComponent(alias)}/search?${parameters.toString()}`;
+      const endpoint = `${connectionRoute(base, alias)}/search?${parameters.toString()}`;
       return validateOpenAPISchema<RemoteSearchResult>("SFTPSearchResult", await apiClient.read(endpoint, {
         ...(signal === undefined ? {} : { signal }),
         locallyHandledCodes: [...connectionProblems, "sftp_not_found", "invalid_request", "sftp_unsupported_entry", "sftp_wrong_type"],
@@ -285,20 +286,20 @@ export function createSftpApi(base: string) {
       return validateOpenAPISchema<RemoteTextFile>("SFTPTextFile", await putJSON<unknown>(pathFor(alias, "text", remotePath), { contents, expectedRevision }, [...connectionProblems, "sftp_conflict", "sftp_not_found", "sftp_unsupported_entry", "sftp_local_permission_denied", "sftp_local_privacy_protection"]));
     },
     async mkdir(alias: string, remotePath: string): Promise<RemoteEntry> {
-      return entry(await postJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/entries`, { path: remotePath, type: "directory" }));
+      return entry(await postJSON<unknown>(`${connectionRoute(base, alias)}/entries`, { path: remotePath, type: "directory" }));
     },
     async createEmptyFile(alias: string, remotePath: string): Promise<RemoteEntry> {
-      return entry(await postJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/entries`, { path: remotePath, type: "file" }, { locallyHandledCodes: ["sftp_exists", "sftp_failed"] }));
+      return entry(await postJSON<unknown>(`${connectionRoute(base, alias)}/entries`, { path: remotePath, type: "file" }, { locallyHandledCodes: ["sftp_exists", "sftp_failed"] }));
     },
     async rename(alias: string, from: string, to: string): Promise<RemoteEntry> {
-      return entry(await patchJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/entry`, { from, to }));
+      return entry(await patchJSON<unknown>(`${connectionRoute(base, alias)}/entry`, { from, to }));
     },
     async startUpload({ alias, id, remotePath, size, sourceFingerprint, signal }: UploadStart): Promise<ResumableUpload> {
-      return resumableUpload(await sendJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/uploads/${encodeURIComponent(id)}`, { method: "POST", body: { path: remotePath, size, sourceFingerprint }, locallyHandledCodes: runningTransferProblems, ...(signal === undefined ? {} : { signal }) }));
+      return resumableUpload(await sendJSON<unknown>(`${connectionRoute(base, alias)}/uploads/${encodeURIComponent(id)}`, { method: "POST", body: { path: remotePath, size, sourceFingerprint }, locallyHandledCodes: runningTransferProblems, ...(signal === undefined ? {} : { signal }) }));
     },
     async appendUpload({ alias, id, remotePath, offset, total, chunk, range, signal }: UploadChunk): Promise<ResumableUpload> {
       const rangeQuery = range ? `&range=true&length=${chunk.size}` : "";
-      const query = `${base}/sftp/${encodeURIComponent(alias)}/uploads/${encodeURIComponent(id)}?path=${encodeURIComponent(remotePath)}&offset=${offset}&total=${total}${rangeQuery}`;
+      const query = `${connectionRoute(base, alias)}/uploads/${encodeURIComponent(id)}?path=${encodeURIComponent(remotePath)}&offset=${offset}&total=${total}${rangeQuery}`;
       return resumableUpload(await apiClient.mutate<unknown>(query, {
         method: "PATCH",
         headers: { "Content-Type": "application/octet-stream" },
@@ -307,10 +308,10 @@ export function createSftpApi(base: string) {
       }, { locallyHandledCodes: runningTransferProblems }));
     },
     async completeUpload({ alias, id, remotePath, size, expectedRevision, sourceFingerprint, signal }: UploadCompletion): Promise<void> {
-      await sendJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/uploads/${encodeURIComponent(id)}/complete`, { method: "POST", body: { path: remotePath, size, expectedRevision, sourceFingerprint }, locallyHandledCodes: runningTransferProblems, ...(signal === undefined ? {} : { signal }) });
+      await sendJSON<unknown>(`${connectionRoute(base, alias)}/uploads/${encodeURIComponent(id)}/complete`, { method: "POST", body: { path: remotePath, size, expectedRevision, sourceFingerprint }, locallyHandledCodes: runningTransferProblems, ...(signal === undefined ? {} : { signal }) });
     },
     async cancelUpload({ alias, id, remotePath }: UploadTarget): Promise<void> {
-      await apiClient.mutate<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/uploads/${encodeURIComponent(id)}?path=${encodeURIComponent(remotePath)}`, {
+      await apiClient.mutate<unknown>(`${connectionRoute(base, alias)}/uploads/${encodeURIComponent(id)}?path=${encodeURIComponent(remotePath)}`, {
         method: "DELETE",
       }, { locallyHandledCodes: runningTransferProblems });
     },
@@ -360,7 +361,7 @@ export function createSftpApi(base: string) {
     async chmod({ alias, remotePath, mode, expectedRevision, recursive }: ModeChange): Promise<RemoteEntry> {
       const target = `${alias}:${remotePath}:${mode}${recursive ? ":recursive" : ""}`;
       const token = await issueAction("sftp.chmod", target, base);
-      return entry(await patchJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/mode`, { path: remotePath, mode, expectedRevision, recursive }, token));
+      return entry(await patchJSON<unknown>(`${connectionRoute(base, alias)}/mode`, { path: remotePath, mode, expectedRevision, recursive }, token));
     },
   };
 }

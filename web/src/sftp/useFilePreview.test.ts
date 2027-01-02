@@ -67,6 +67,13 @@ describe("useFilePreview", () => {
     expect(comingBack).not.toContainEqual({ kind: "media", element: "video", url: "/media/first-ticket" });
   });
 
+  it("says that the connection's name keeps its files from being read, when the name is one of a fixed route", async () => {
+    vi.mocked(sftpApi.previewFile).mockRejectedValue(new ApiError("sftp_alias_reserved", 0, null));
+    const { result } = renderPreview("/etc/hosts");
+
+    await waitFor(() => expect(result.current).toEqual({ kind: "unavailable", reason: "sftp.problem.aliasReserved" }));
+  });
+
   describe("a file the user may not read", () => {
     const refusals = [
       { code: "sftp_permission_denied", reason: "sftp.problem.permissionDenied" },

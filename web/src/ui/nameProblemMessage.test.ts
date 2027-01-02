@@ -19,6 +19,14 @@ describe("nameProblemMessage", () => {
     expect(nameProblemMessage(t, "connection", "config")).toBe("");
   });
 
+  it("SFTPのAPIの固定のルートの名前は、接続名にだけ断り、表記の違う名前とグループには使用できる", () => {
+    expect(nameProblemMessage(t, "connection", "media")).toBe("nameProblem.reservedConnection");
+    expect(nameProblemMessage(t, "connection", "local")).toBe("nameProblem.reservedConnection");
+    expect(nameProblemMessage(t, "connection", "Media")).toBe("");
+    expect(nameProblemMessage(t, "connection", "localhost")).toBe("");
+    expect(nameProblemMessage(t, "group", "media")).toBe("");
+  });
+
   it("公開鍵の名前は、鍵にだけ断り、グループには使用できる", () => {
     expect(nameProblemMessage(t, "keyFile", "id_work.pub")).toBe("nameProblem.publicKeyExtension");
     expect(nameProblemMessage(t, "group", "id_work.pub")).toBe("");

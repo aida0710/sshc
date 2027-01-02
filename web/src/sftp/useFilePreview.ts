@@ -4,6 +4,7 @@ import type { MessageKey } from "../i18n/messages";
 import type { SftpApi } from "./api";
 import { useEngineApis } from "../shell/engineApis";
 import { blobDataURL } from "../ui/blobDataURL";
+import { reservedAliasCode } from "./connectionRoute";
 import { playableMediaKind, type PlayableMediaKind } from "./playableMedia";
 
 export type FilePreviewState =
@@ -30,6 +31,8 @@ function unavailableReason(error: unknown): MessageKey {
       return "sftp.problem.localPermissionDenied";
     case "sftp_local_privacy_protection":
       return "sftp.problem.localPrivacyProtection";
+    case reservedAliasCode:
+      return "sftp.problem.aliasReserved";
     default:
       return "sftp.previewUnavailable";
   }

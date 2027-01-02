@@ -454,7 +454,8 @@ func serviceProblem(c *echo.Context, err error) error {
 		return problemWith(c, http.StatusBadRequest, problemPayload{Code: "invalid_request", Reason: saveRefusalReason(err)})
 	case errors.Is(err, application.ErrUnquotableValue), errors.Is(err, application.ErrStructuralKeyword),
 		errors.Is(err, application.ErrInvalidKeyword), errors.Is(err, application.ErrEmptyKeyword),
-		errors.Is(err, application.ErrInvalidAlias), errors.Is(err, application.ErrRawBlockHeader),
+		errors.Is(err, application.ErrInvalidAlias), errors.Is(err, application.ErrReservedAlias),
+		errors.Is(err, application.ErrRawBlockHeader),
 		errors.Is(err, application.ErrRawBlockStructure), errors.Is(err, application.ErrEditLineOutsideBlock),
 		errors.Is(err, application.ErrEditLineNotDirective), errors.Is(err, application.ErrDuplicateEditLine),
 		errors.Is(err, application.ErrUnknownEditAction):

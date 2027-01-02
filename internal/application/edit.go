@@ -31,6 +31,9 @@ var (
 	ErrRawBlockHeader       = errors.New("raw block must begin with a Host or Match line")
 	ErrRawBlockStructure    = errors.New("raw block must contain exactly one Host or Match header")
 	ErrInvalidAlias         = errors.New("alias must be 1-64 characters of letters, digits, dot, dash or underscore")
+	// ErrReservedAlias は、新しく付ける接続名が、SFTP の API の固定のルートの名前（validate.ReservedAliases）で
+	// あることを表す。
+	ErrReservedAlias = errors.New("alias is the name of a fixed SFTP route")
 )
 
 // structuralKeywords はファイルのブロック構造を変更する。
@@ -154,6 +157,19 @@ func validateKeyword(keyword string) error {
 func ValidateAlias(alias string) error {
 	if validate.Alias(alias) != nil {
 		return ErrInvalidAlias
+	}
+	return nil
+}
+
+// ValidateNewAlias は、接続先の作成・複製・名前の変更で新しく付ける接続名を確かめる。ValidateAlias の規則に加えて、
+// SFTP の API の固定のルートの名前を断る。前からある接続先を指す名前は、ValidateAlias で確かめる。手で書いた設定の
+// 接続先まで断ると、その接続先に接続も編集もできなくなる。
+func ValidateNewAlias(alias string) error {
+	if err := ValidateAlias(alias); err != nil {
+		return err
+	}
+	if validate.ReservedAlias(alias) {
+		return ErrReservedAlias
 	}
 	return nil
 }
@@ -343,7 +359,7 @@ func ReplaceBlock(file *config.File, block config.Block, raw string) error {
 }
 
 func RenameHostAlias(file *config.File, block config.Block, oldAlias, newAlias string) error {
-	if err := ValidateAlias(newAlias); err != nil {
+	if err := ValidateNewAlias(newAlias); err != nil {
 		return err
 	}
 	if block.Kind != config.BlockHost || block.Header < 0 || block.Header >= len(file.Lines) {

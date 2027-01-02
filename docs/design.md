@@ -599,6 +599,7 @@ VPNプロファイルを付けた接続は、プロファイルごとのDocker�
 
 ## SFTP、Workspace、Snippetsの境界
 
+- 接続名`local`・`media`・`media-tickets`は、接続先の作成・複製・名前の変更で断ります（`validate.ReservedAliases`、理由は`alias_reserved`）。SFTPのAPIは、接続名を入れる段（`/api/v1/sftp/{alias}/…`）に、同じ名前の固定のルート（このマシンのファイルの`local`、再生用の`media`と`media-tickets`）を置いていて、その名前の接続先への要求を固定のルートが受け取るためです。`local`では、接続先のファイルとしてこのマシンのファイルが返ります。ルートの側を変えないのは、リモートセッションの互換の番号が上がり、接続するすべてのマシンのsshcを更新することになるためです。手で書いた設定にあるこの名前の接続先は、SSHの接続と編集には使えます。SFTPとターミナルのパスのプレビューでは、画面が要求を送らずに理由を出します（`web/src/sftp/connectionRoute.ts`）。どの名前が重なるかは、登録したルートから`internal/httpserver/sftp_reserved_alias_test.go`が確かめます。
 - 名前検索は既定のまま維持し、内容モードではSFTPでUTF-8の通常ファイルを固定文字列検索します。1ファイル2MiB、総読取量64MiB、200行の一致、2万項目、深さ32段までです。省略理由と部分結果を返し、contextのキャンセルでtransportを閉じます。結果から開くときは検索時のmetadata revisionで通常ファイルを再検証し、新しいリンクを辿りません。
 - フォルダ比較の内容モードは通常ファイルのSHA256をstreamで計算し、両側の総読取量を256MiBへ制限します。未読のファイルを`unverified`として返し、同一とは扱いません。メタデータ比較を既定とし、既存の2万項目上限とローカルの128件ずつのReadDirを維持します。
 - 比較中はローカルのos.RootとSFTP接続を保持します。ローカルでは一覧時・open後・読取後のfile identityとmetadata revisionを照合し、両側のhash計算後にも確認します。リモートはLstatとFstatのrevisionを照合し、リンクを含むパスを拒否します。SFTP v3がinodeやO_NOFOLLOWを公開しないため、すべての属性を維持した差替えや一時的なリンク差替えの検出はbest-effortです。全フォルダの同時点snapshotは保証しません。

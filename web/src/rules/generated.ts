@@ -48,6 +48,14 @@ export const reservedNames: ReadonlySet<string> = new Set([
   "sshc",
 ]);
 
+// 新しく付ける接続名に使えない名前。SFTP の API が、接続名を入れる段に同じ名前の固定のルートを置いている。
+// ルーターは大文字と小文字を区別するので、同じ表記だけが重なる。
+export const reservedAliases: ReadonlySet<string> = new Set([
+  "local",
+  "media",
+  "media-tickets",
+]);
+
 // 値が行の残りそのものであるキーワード（小文字）。値を引数に分けず、引用し直さずに書く。
 // 値を読むのはシェルで、引用し直すとシェルが読む文字列が変わる。
 export const restOfLineKeywords: ReadonlySet<string> = new Set([
