@@ -47,7 +47,9 @@ func newConfigHarness(t *testing.T) *testHarness {
 	if err := os.WriteFile(filepath.Join(workspace.Root(), "config"), []byte(handlerConfig), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	manager := storage.NewManager(workspace, time.Now, bytes.NewReader(bytes.Repeat([]byte{0x5a}, 4096)))
+	// 変更の識別子は、時刻（ミリ秒）と乱数から作る。同じ値を返し続ける乱数を渡すと、同じミリ秒に続けて保存した2つの
+	// 変更の識別子が重なる。
+	manager := storage.NewManager(workspace, time.Now, rand.Reader)
 	service := application.NewService(workspace, manager)
 	// 本番と同じく Vault を渡す。Vault のファイルはまだ作らない。
 	service.SetVault(secret.NewService(workspace, manager, time.Now))
