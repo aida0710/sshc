@@ -68,8 +68,7 @@ type WorkspaceTreeProps = {
   onConnect?: (alias: string, workspaceId: string) => void;
   // directDestination is what the new session's search does with a user@host[:port] typed into it.
   directDestination?: DirectDestinationActions | undefined;
-  // runTarget is the SSH alias of the engine the shells open on, or null for
-  // this machine.
+  // runTarget は、シェルを開くリモートセッションの ID。null はこのマシン。
   runTarget?: string | null;
   // loading says the engine in use has not answered yet, so the tree does not show what it holds.
   loading?: boolean;

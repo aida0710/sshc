@@ -18,7 +18,7 @@ type UpdateControlsProps = {
   // sessions is this machine's terminal API: the update restarts this
   // machine's engine, whatever run target the terminal shows.
   sessions: EngineSessionsApi;
-  // runTarget は、api が更新するのがリモートセッションの sshc のときの、その接続名。null はこのマシン。
+  // runTarget は、api が更新するのがリモートセッションの sshc のときの、その ID。null はこのマシン。
   runTarget: string | null;
   onStart: (job: UpdateJob) => void;
 };

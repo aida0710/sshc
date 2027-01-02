@@ -29,6 +29,9 @@ import (
 	"sync/atomic"
 )
 
+// relayedRunTarget は、relayToEngine が取り次ぐただ1つの実行先の ID である。
+const relayedRunTarget = runTargetIDPrefix + "r100"
+
 // relayToEngine は、実行先の役のエンジンへ、このマシンのエンジンが受け取った認証情報で要求を送る
 // 偽物の RemoteEngineDirectory である。remoteengine.Manager が SSH の上で行うことを、同じ
 // プロセスの中で行う。
@@ -41,7 +44,10 @@ type relayToEngine struct {
 	relayed []remoteengine.APICall
 }
 
-func (r *relayToEngine) CallAPI(_ context.Context, _ string, call remoteengine.APICall) (remoteengine.APIAnswer, error) {
+func (r *relayToEngine) CallAPI(_ context.Context, runTarget string, call remoteengine.APICall) (remoteengine.APIAnswer, error) {
+	if runTarget != relayedRunTarget {
+		return remoteengine.APIAnswer{}, remoteengine.ErrNotAdded
+	}
 	r.relayed = append(r.relayed, call)
 	recorder := sendKeyRequest(r.t, r.remote, r.credentials, call.Method, call.Path, call.Body, call.ActionToken)
 	body, _ := io.ReadAll(recorder.Result().Body)
@@ -49,7 +55,10 @@ func (r *relayToEngine) CallAPI(_ context.Context, _ string, call remoteengine.A
 }
 
 // ForwardFileAPI は、本文を流して運ぶ取り次ぎ（ファイルの中身、画像）を、同じプロセスの中で行う。
-func (r *relayToEngine) ForwardFileAPI(w http.ResponseWriter, request *http.Request, _ string, remotePath string) error {
+func (r *relayToEngine) ForwardFileAPI(w http.ResponseWriter, request *http.Request, runTarget, remotePath string) error {
+	if runTarget != relayedRunTarget {
+		return remoteengine.ErrNotAdded
+	}
 	body, err := io.ReadAll(request.Body)
 	if err != nil {
 		return err
@@ -185,8 +194,8 @@ type relayWithLoopback struct {
 	gone atomic.Bool
 }
 
-func (r *relayWithLoopback) DialRunTargetLoopback(ctx context.Context, _ string, port int) (net.Conn, error) {
-	if r.gone.Load() {
+func (r *relayWithLoopback) DialRunTargetLoopback(ctx context.Context, runTarget string, port int) (net.Conn, error) {
+	if r.gone.Load() || runTarget != relayedRunTarget {
 		return nil, remoteengine.ErrNotAdded
 	}
 	var dialer net.Dialer
@@ -287,7 +296,7 @@ func startRunTargetLocalForward(t *testing.T, local *echo.Echo, credentials sess
 	port := free.Addr().(*net.TCPAddr).Port
 	_ = free.Close()
 	request := api.StartTerminalForwardRequest{Kind: "local", ListenPort: port, Destination: stringPointer("10.0.0.5:5432")}
-	started := sendKeyRequest(t, local, credentials, http.MethodPost, "/api/v1/engines/r100/terminal/sessions/"+sessionID+"/forwards", mustMarshal(t, request), "")
+	started := sendKeyRequest(t, local, credentials, http.MethodPost, "/api/v1/engines/id-of-r100/terminal/sessions/"+sessionID+"/forwards", mustMarshal(t, request), "")
 	if started.Code != http.StatusCreated {
 		t.Fatalf("start = %d: %s", started.Code, started.Body.String())
 	}
@@ -322,12 +331,12 @@ func TestARunTargetForwardListensHereAndReachesThePortTheRunTargetOpened(t *test
 		t.Fatalf("relayed reply = %q, %v", reply, err)
 	}
 
-	listedAgain := sendKeyRequest(t, local, credentials, http.MethodGet, "/api/v1/engines/r100/terminal/sessions", nil, "")
+	listedAgain := sendKeyRequest(t, local, credentials, http.MethodGet, "/api/v1/engines/id-of-r100/terminal/sessions", nil, "")
 	if !strings.Contains(listedAgain.Body.String(), want) {
 		t.Fatalf("the session list shows the run target's port instead of this machine's: %d %s", listedAgain.Code, listedAgain.Body.String())
 	}
 
-	stopped := sendKeyRequest(t, local, credentials, http.MethodDelete, "/api/v1/engines/r100/terminal/sessions/"+sessionID+"/forwards/pf-1", nil, "")
+	stopped := sendKeyRequest(t, local, credentials, http.MethodDelete, "/api/v1/engines/id-of-r100/terminal/sessions/"+sessionID+"/forwards/pf-1", nil, "")
 	if stopped.Code != http.StatusOK {
 		t.Fatalf("stop = %d: %s", stopped.Code, stopped.Body.String())
 	}
@@ -340,7 +349,7 @@ func TestARunTargetForwardAskedForPortZeroListensOnAFreePortHereAndReportsIt(t *
 	fixture := runTargetForwardFixture(t)
 	request := api.StartTerminalForwardRequest{Kind: "local", ListenPort: 0, Destination: stringPointer("localhost:5173")}
 	started := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodPost,
-		"/api/v1/engines/r100/terminal/sessions/"+fixture.sessionID+"/forwards", mustMarshal(t, request), "")
+		"/api/v1/engines/id-of-r100/terminal/sessions/"+fixture.sessionID+"/forwards", mustMarshal(t, request), "")
 	if started.Code != http.StatusCreated {
 		t.Fatalf("start = %d: %s", started.Code, started.Body.String())
 	}
@@ -375,7 +384,7 @@ func TestARunTargetForwardAskedToCheckItsDestinationAsksTheRunTargetToCheck(t *t
 	fixture := runTargetForwardFixture(t)
 	request := api.StartTerminalForwardRequest{Kind: "local", ListenPort: 0, Destination: stringPointer("localhost:5173")}
 	started := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodPost,
-		"/api/v1/engines/r100/terminal/sessions/"+fixture.sessionID+"/forwards?checkDestination=true", mustMarshal(t, request), "")
+		"/api/v1/engines/id-of-r100/terminal/sessions/"+fixture.sessionID+"/forwards?checkDestination=true", mustMarshal(t, request), "")
 	if started.Code != http.StatusCreated {
 		t.Fatalf("start = %d: %s", started.Code, started.Body.String())
 	}
@@ -394,7 +403,7 @@ func TestARunTargetRemoteForwardOpensOnTheRunTargetAsAsked(t *testing.T) {
 	port := free.Addr().(*net.TCPAddr).Port
 	_ = free.Close()
 	request := api.StartTerminalForwardRequest{Kind: "remote", ListenPort: port, Destination: stringPointer("127.0.0.1:3000")}
-	started := sendKeyRequest(t, local, credentials, http.MethodPost, "/api/v1/engines/r100/terminal/sessions/"+sessionID+"/forwards", mustMarshal(t, request), "")
+	started := sendKeyRequest(t, local, credentials, http.MethodPost, "/api/v1/engines/id-of-r100/terminal/sessions/"+sessionID+"/forwards", mustMarshal(t, request), "")
 	if started.Code != http.StatusCreated {
 		t.Fatalf("start = %d: %s", started.Code, started.Body.String())
 	}
@@ -411,7 +420,7 @@ func TestARunTargetRemoteForwardOpensOnTheRunTargetAsAsked(t *testing.T) {
 		t.Fatalf("forwards = %+v, want the listener the run target reported (%s)", forwards, reported)
 	}
 
-	stopped := sendKeyRequest(t, local, credentials, http.MethodDelete, "/api/v1/engines/r100/terminal/sessions/"+sessionID+"/forwards/pf-1", nil, "")
+	stopped := sendKeyRequest(t, local, credentials, http.MethodDelete, "/api/v1/engines/id-of-r100/terminal/sessions/"+sessionID+"/forwards/pf-1", nil, "")
 	if stopped.Code != http.StatusOK || len(process.Forwards()) != 0 {
 		t.Fatalf("stop = %d: %s, run target forwards %+v", stopped.Code, stopped.Body.String(), process.Forwards())
 	}
@@ -428,7 +437,7 @@ func TestAFailedSavedForwardOfARunTargetSessionIsStartedAgainOnTheRunTarget(t *t
 	fixture.process.mutex.Unlock()
 
 	retried := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodPost,
-		"/api/v1/engines/r100/terminal/sessions/"+fixture.sessionID+"/forwards/"+saved.ID+"/retry", nil, "")
+		"/api/v1/engines/id-of-r100/terminal/sessions/"+fixture.sessionID+"/forwards/"+saved.ID+"/retry", nil, "")
 	if retried.Code != http.StatusOK {
 		t.Fatalf("retry = %d: %s", retried.Code, retried.Body.String())
 	}
@@ -493,7 +502,7 @@ func TestARunTargetForwardThatNoLongerListensClosesThisMachinesListener(t *testi
 			fixture := runTargetForwardFixture(t)
 			listen := startRunTargetLocalForward(t, fixture.local, fixture.credentials, fixture.sessionID)
 			tc.end(t, fixture)
-			listed := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodGet, "/api/v1/engines/r100/terminal/sessions", nil, "")
+			listed := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodGet, "/api/v1/engines/id-of-r100/terminal/sessions", nil, "")
 			if listed.Code != http.StatusOK || strings.Contains(listed.Body.String(), listen) {
 				t.Fatalf("list = %d %s, want the forward without this machine's listener %s", listed.Code, listed.Body.String(), listen)
 			}
@@ -534,7 +543,7 @@ func TestRemovingARunTargetClosesItsForwardListeners(t *testing.T) {
 	fixture := runTargetForwardFixture(t)
 	local, credentials, sessionID := fixture.local, fixture.credentials, fixture.sessionID
 	listen := startRunTargetLocalForward(t, local, credentials, sessionID)
-	removed := sendKeyRequest(t, local, credentials, http.MethodDelete, "/api/v1/engines/r100", nil, "")
+	removed := sendKeyRequest(t, local, credentials, http.MethodDelete, "/api/v1/engines/id-of-r100", nil, "")
 	if removed.Code != http.StatusOK {
 		t.Fatalf("remove = %d: %s", removed.Code, removed.Body.String())
 	}
@@ -547,7 +556,7 @@ func TestTheRestoreOfferOfARunTargetWithAForwardPassesThroughAndKeepsTheListener
 	fixture := runTargetForwardFixture(t)
 	local, credentials, sessionID := fixture.local, fixture.credentials, fixture.sessionID
 	listen := startRunTargetLocalForward(t, local, credentials, sessionID)
-	offer := sendKeyRequest(t, local, credentials, http.MethodGet, "/api/v1/engines/r100/terminal/restore", nil, "")
+	offer := sendKeyRequest(t, local, credentials, http.MethodGet, "/api/v1/engines/id-of-r100/terminal/restore", nil, "")
 	if offer.Code != http.StatusOK || !strings.Contains(offer.Body.String(), `"pinnedTitle":"build"`) {
 		t.Fatalf("restore offer = %d: %s, want the offer as the run target wrote it", offer.Code, offer.Body.String())
 	}
@@ -565,7 +574,7 @@ func TestARunTargetRelayingAForwardStillReceivesTheConfirmationToken(t *testing.
 	startRunTargetLocalForward(t, fixture.local, fixture.credentials, fixture.sessionID)
 	fixture.directory.relayed = nil
 	command := []byte(`{"command":"uptime","targets":["` + fixture.sessionID + `"]}`)
-	sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodPost, "/api/v1/engines/r100/terminal/commands", command, "token-the-run-target-issued")
+	sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodPost, "/api/v1/engines/id-of-r100/terminal/commands", command, "token-the-run-target-issued")
 	relayed := fixture.directory.relayed
 	if len(relayed) != 1 {
 		t.Fatalf("relayed %+v, want the one command", relayed)
@@ -593,7 +602,7 @@ func TestTheConversationOfARunTargetSessionPassesThroughWithItsRevision(t *testi
 	writeFakeClaudeCode(t, transcript.String())
 	fixture := runTargetForwardFixture(t)
 	fixture.process.foreground.Store(fakeClaudeCodeProcess)
-	path := "/api/v1/engines/r100/terminal/sessions/" + fixture.sessionID + "/conversation"
+	path := "/api/v1/engines/id-of-r100/terminal/sessions/" + fixture.sessionID + "/conversation"
 
 	startRunTargetLocalForward(t, fixture.local, fixture.credentials, fixture.sessionID)
 	first := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodGet, path, nil, "")
@@ -621,7 +630,7 @@ func TestAnImageAttachedInARunTargetSessionIsWrittenOnTheRunTarget(t *testing.T)
 	fixture.process.foreground.Store(fakeClaudeCodeProcess)
 
 	picture := append([]byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"), bytes.Repeat([]byte{0}, 3<<20)...)
-	answer := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodPost, "/api/v1/engines/r100/terminal/sessions/"+fixture.sessionID+"/conversation/images", picture, "")
+	answer := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodPost, "/api/v1/engines/id-of-r100/terminal/sessions/"+fixture.sessionID+"/conversation/images", picture, "")
 	var attached api.TerminalConversationAttachedImage
 	if err := json.Unmarshal(answer.Body.Bytes(), &attached); answer.Code != http.StatusCreated || err != nil {
 		t.Fatalf("attached image = %d, %v: %.200s", answer.Code, err, answer.Body.String())
@@ -668,7 +677,7 @@ func TestAForwardOfARunTargetSessionClosedWithUndoKeepsThisMachinesListenerUntil
 	local, credentials, sessionID := fixture.local, fixture.credentials, fixture.sessionID
 	listen := startRunTargetLocalForward(t, local, credentials, sessionID)
 
-	closed := sendKeyRequest(t, local, credentials, http.MethodPost, "/api/v1/engines/r100/terminal/sessions/"+sessionID+"/close", nil, "")
+	closed := sendKeyRequest(t, local, credentials, http.MethodPost, "/api/v1/engines/id-of-r100/terminal/sessions/"+sessionID+"/close", nil, "")
 	if closed.Code != http.StatusOK || !strings.Contains(closed.Body.String(), `"closed"`) {
 		t.Fatalf("close = %d: %s", closed.Code, closed.Body.String())
 	}
@@ -678,7 +687,7 @@ func TestAForwardOfARunTargetSessionClosedWithUndoKeepsThisMachinesListenerUntil
 	}
 	_ = connection.Close()
 
-	back := sendKeyRequest(t, local, credentials, http.MethodPost, "/api/v1/engines/r100/terminal/sessions/"+sessionID+"/undo-close", nil, "")
+	back := sendKeyRequest(t, local, credentials, http.MethodPost, "/api/v1/engines/id-of-r100/terminal/sessions/"+sessionID+"/undo-close", nil, "")
 	if back.Code != http.StatusOK || !strings.Contains(back.Body.String(), listen) {
 		t.Fatalf("undo = %d %s, want the forward listed at this machine's listener %s", back.Code, back.Body.String(), listen)
 	}

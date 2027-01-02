@@ -213,7 +213,7 @@ func (m *Manager) AddEngine(ctx context.Context, alias string) (RunTarget, error
 func (m *Manager) startAdding(alias string) (*remoteHost, *remoteEngine, error) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
-	runTarget, err := m.options.Store.RunTargetFor(alias)
+	runTarget, err := m.runTargetToAdd(alias)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -223,6 +223,15 @@ func (m *Manager) startAdding(alias string) (*remoteHost, *remoteEngine, error) 
 	}
 	target.adding++
 	return target, target.engine, nil
+}
+
+// runTargetToAdd は、alias を足すときに使う実行先を返す。並んで走る追加には、先に始めたものと同じ ID を使わせる。mutex を
+// 持って呼ぶ。
+func (m *Manager) runTargetToAdd(alias string) (RunTarget, error) {
+	if target := m.hosts[alias]; target != nil && target.adding > 0 && target.engine != nil {
+		return RunTarget{ID: target.engine.id, Alias: alias}, nil
+	}
+	return m.options.Store.RunTargetFor(alias)
 }
 
 // finishAdding は、足せなかった接続先の SSH の接続を閉じる。持ち続けると、ユーザーが接続先の設定を直して足し直しても、
@@ -306,9 +315,15 @@ func (m *Manager) engine(runTarget string) (*remoteEngine, error) {
 
 // hostWithEngine は、runTarget の remoteEngine を持つ remoteHost を返す。無ければ作る。このマシンのエンジンが
 // 起動し直したあとは、保存した一覧から作り直す。mutex を持って呼ぶ。
+//
+// 同じ接続名で別の ID のものを持っていれば、閉じて作り直す。中断した接続名の変更を History で完了すると、持っている接続は
+// 前の接続名のまま残るので、その名前で足した別の接続先に使うと、前の接続先のマシンを操作する。
 func (m *Manager) hostWithEngine(runTarget RunTarget) (*remoteHost, error) {
 	if m.closed {
 		return nil, ErrClosed
+	}
+	if held := m.hosts[runTarget.Alias]; held != nil && held.engine != nil && held.engine.id != runTarget.ID {
+		m.closeHost(runTarget.Alias)
 	}
 	target := m.host(runTarget.Alias)
 	if target.engine == nil {

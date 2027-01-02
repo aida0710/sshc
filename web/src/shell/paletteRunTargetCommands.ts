@@ -11,19 +11,19 @@ export function paletteRunTargetCommands({ t, bindings, runTargets, selectedRunT
   bindings: Bindings;
   runTargets: readonly (string | null)[];
   selectedRunTarget: string | null;
-  chooseRunTarget: (alias: string | null) => void;
+  chooseRunTarget: (runTarget: string | null) => void;
 }): PaletteCommand[] {
   if (runTargets.length < 2) return [];
-  return runTargets.map((alias, index) => {
-    const name = runTargetName(alias) ?? t("runTarget.thisMachine");
+  return runTargets.map((runTarget, index) => {
+    const name = runTargetName(runTarget) ?? t("runTarget.thisMachine");
     const numberAction = runTargetNumberActions[index];
     return {
-      id: `run-target:${alias ?? ""}`,
+      id: `run-target:${runTarget ?? ""}`,
       label: t("palette.runTarget", { name }),
-      detail: alias === selectedRunTarget ? t("palette.inUse") : "",
+      detail: runTarget === selectedRunTarget ? t("palette.inUse") : "",
       search: `remote session engine switch リモートセッション sshcエンジン 切り替え ${name}`,
       keys: numberAction === undefined ? [] : bindings[numberAction],
-      run: () => chooseRunTarget(alias),
+      run: () => chooseRunTarget(runTarget),
     };
   });
 }

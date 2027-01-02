@@ -18,9 +18,9 @@ export type TerminalRestoreApi = {
   decline(): Promise<void>;
 };
 
-// `base` is the engine's terminal API: this machine's /api/v1/terminal, or a
-// run-target engine's /api/v1/engines/{alias}/terminal that this machine's
-// engine forwards. `reads` ends the read of the offer, as for sessions.
+// base は、そのエンジンのターミナルの API である。このマシンなら /api/v1/terminal、リモートセッションなら、このマシンの
+// エンジンが取り次ぐ /api/v1/engines/{runTarget}/terminal になる。reads は、セッションの一覧と同じく、開き直すかを聞く
+// ための読み取りを終わらせる。
 export function createTerminalRestoreApi(base: string, reads?: ReadScope): TerminalRestoreApi {
   const restorePath = `${base}/restore`;
   return {

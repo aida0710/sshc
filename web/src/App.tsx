@@ -424,15 +424,15 @@ export function App({
   // 設定の項目を開く求め。コマンドパレットの結果と、項目を指す URL（/settings/terminal?setting=font-size）から作る。
   const settingsItems = useSettingsItemRequest({ location, navigateLocation });
   const chooseRunTargetHere = useCallback(
-    (alias: string | null) => chooseRunTarget({ targets: runTargets, link: runTargetLink, showTerminal: showTerminalArea }, alias),
+    (runTarget: string | null) => chooseRunTarget({ targets: runTargets, link: runTargetLink, showTerminal: showTerminalArea }, runTarget),
     [runTargets, runTargetLink, showTerminalArea],
   );
 
   // 状態ごとの並びの行と、セッションの履歴の戻る・進むで、ほかのリモートセッションのセッションを開くときは、
   // そのエンジンを選んでから開く。接続の経過は、ターミナルの領域に出る。
-  const selectRunTargetForSession = useCallback((alias: string | null, whenSelected: () => void) => {
-    return runTargets.select(alias, () => {
-      if (alias !== null) showTerminalArea();
+  const selectRunTargetForSession = useCallback((runTarget: string | null, whenSelected: () => void) => {
+    return runTargets.select(runTarget, () => {
+      if (runTarget !== null) showTerminalArea();
       whenSelected();
     });
   }, [runTargets, showTerminalArea]);

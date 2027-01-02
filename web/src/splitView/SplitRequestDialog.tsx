@@ -19,7 +19,7 @@ type SplitRequestDialogProps = {
   sessions: TerminalSession[];
   aliases: string[];
   hosts: HostEntry[];
-  // runTarget is the SSH alias of the engine the shells open on, or null for this machine.
+  // runTarget は、シェルを開くリモートセッションの ID。null はこのマシン。
   runTarget: string | null;
   // directDestination names what a user@host[:port] typed into the search would be saved as.
   directDestination: Pick<DirectDestinationActions, "aliasFor">;

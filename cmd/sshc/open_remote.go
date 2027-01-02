@@ -62,6 +62,9 @@ func remoteEngineRefusal(alias string, refusal engineProblem) string {
 		return fmt.Sprintf("the process listening for the sshc engine on %s could not prove it owns ~/.ssh/sshc/cli there; run sshc status on %s to check its engine, then try again", alias, alias)
 	case "remote_engine_no_entrance":
 		return fmt.Sprintf("sshc on %s did not return a UI URL; run sshc open --no-browser on %s to see why", alias, alias)
+	case "workspace_pending_transaction":
+		// 中継のポートを覚えるために ~/.ssh へ書くので、中断した変更が残っていると断られる。
+		return pendingTransactionAdvice
 	}
 	return refusedRequestError(refusal).Error()
 }

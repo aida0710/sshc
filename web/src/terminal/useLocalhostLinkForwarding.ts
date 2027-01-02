@@ -46,7 +46,7 @@ export type LocalhostLinkOpener = {
 // 関数を持ち続けるので、返す関数は描き直しても替わらず、今のセッションと設定を読む。
 export function useLocalhostLinkForwarding({ session, runTarget, api, onForwardsChanged }: {
   session: TerminalSession;
-  // runTarget は、セッションが動いているリモートセッションの接続名である。このマシンで動いていれば undefined。
+  // runTarget は、セッションが動いているリモートセッションの ID である。このマシンで動いていれば undefined。
   runTarget: string | undefined;
   // api は、セッションの動いているエンジンの転送の API（forwardApi.ts の forwardApiFor）である。
   api: Pick<TerminalSessionsApi, "startTerminalForward" | "stopTerminalForward">;

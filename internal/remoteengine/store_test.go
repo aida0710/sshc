@@ -4,9 +4,12 @@ import (
 	"crypto/rand"
 	"errors"
 	"os"
+	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
+	"sshc/internal/platform/windowsacl/acltest"
 	"sshc/internal/storage"
 )
 
@@ -19,9 +22,15 @@ func newStore(t *testing.T) *Store {
 	return store
 }
 
+// 一時フォルダは、先にシンボリックリンクを解決しておく。macOS の一時フォルダはリンクの先にあり、Workspace は ~/.ssh が
+// あるときだけ解決するので、~/.ssh ができる前と後に開いた2つの Workspace のパスが食い違う。
 func newProductStore(t *testing.T) *Store {
 	t.Helper()
-	workspace, err := storage.NewWorkspace(storage.OSFileSystem{}, t.TempDir())
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspace, err := storage.NewWorkspace(storage.OSFileSystem{}, home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,5 +118,76 @@ func TestAScreenPresetIsKeptForAnAddedEngineAndForgottenWhenTheEngineIsRemoved(t
 	}
 	if engines, err := store.Engines(); err != nil || len(engines) != 2 || engines[0].ScreenPreset != "" || engines[1].ScreenPreset != "" {
 		t.Fatalf("engines after removing and adding r100 = %+v, %v", engines, err)
+	}
+}
+
+// 1件の ID が壊れているために一覧全体を読めなくすると、ほかのリモートセッションも使えず、画面から直すこともできない。
+func TestABrokenIDAffectsOnlyTheRemoteSessionsItNames(t *testing.T) {
+	dunlin := RunTarget{ID: "id-of-dunlin", Alias: "dunlin"}
+	for name, test := range map[string]struct {
+		engines, ids string
+		want         []RunTarget
+	}{
+		"an ID of a connection that is not listed is ignored": {
+			engines: `"r100","dunlin"`, ids: `"dunlin":"id-of-dunlin","pelican":"id-of-pelican"`,
+			want: []RunTarget{named("r100"), dunlin},
+		},
+		"an ID with unusable characters is replaced by the connection name": {
+			engines: `"r100","mirage","dunlin"`, ids: `"r100":"../r 100","mirage":"","dunlin":"id-of-dunlin"`,
+			want: []RunTarget{named("r100"), named("mirage"), dunlin},
+		},
+		"an ID that two connections share points to neither": {
+			engines: `"r100","mirage","dunlin"`, ids: `"r100":"shared","mirage":"shared","dunlin":"id-of-dunlin"`,
+			want: []RunTarget{named("r100"), named("mirage"), dunlin},
+		},
+		"a connection whose name is the ID of another is left out": {
+			engines: `"r100","mirage","dunlin"`, ids: `"mirage":"r100","dunlin":"id-of-dunlin"`,
+			want: []RunTarget{{ID: "r100", Alias: "mirage"}, dunlin},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := newProductStore(t)
+			acltest.WritePrivateFile(t, store.path(), []byte(
+				`{"schemaVersion":1,"engines":[`+test.engines+`],"ids":{`+test.ids+`},"ports":{},"screenPresets":{"r100":"phone"}}`))
+
+			engines, err := store.Engines()
+			var listed []RunTarget
+			for _, engine := range engines {
+				listed = append(listed, engine.RunTarget)
+			}
+			if err != nil || !slices.Equal(listed, test.want) {
+				t.Fatalf("remote sessions = %v, %v, want %v", listed, err, test.want)
+			}
+		})
+	}
+}
+
+func TestAConnectionLeftOutForItsIDCanBeAddedAgain(t *testing.T) {
+	store := newProductStore(t)
+	acltest.WritePrivateFile(t, store.path(), []byte(`{"schemaVersion":1,"engines":["r100","mirage"],"ids":{"mirage":"r100"},"ports":{}}`))
+
+	added, err := store.RunTargetFor("r100")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddEngine(added); err != nil {
+		t.Fatal(err)
+	}
+	engines, err := store.Engines()
+	if err != nil || len(engines) != 2 || engines[0].RunTarget != (RunTarget{ID: "r100", Alias: "mirage"}) || engines[1].RunTarget != added || added.ID == "r100" {
+		t.Fatalf("remote sessions = %+v, %v, added %+v", engines, err, added)
+	}
+}
+
+func TestAnIDInUseIsNotGivenToAnotherConnection(t *testing.T) {
+	store := newProductStore(t)
+	if err := store.AddEngine(RunTarget{ID: "id-of-r100", Alias: "r100"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddEngine(RunTarget{ID: "id-of-r100", Alias: "mirage"}); err == nil {
+		t.Error("two connections were given the same ID")
+	}
+	if engines, err := store.Engines(); err != nil || len(engines) != 1 || engines[0].RunTarget != (RunTarget{ID: "id-of-r100", Alias: "r100"}) {
+		t.Fatalf("remote sessions = %+v, %v", engines, err)
 	}
 }

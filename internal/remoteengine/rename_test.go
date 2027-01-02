@@ -246,6 +246,30 @@ func TestAFailedRenameLeavesTheRemoteSessionAndItsLinkUnderTheOldName(t *testing
 	}
 }
 
+// 中断した変更を History で完了すると、一覧だけが新しい名前になり、開いている接続は前の名前のまま残る。その名前で別の接続先を
+// 足したときに、残った接続とその ID を使うと、前の接続先のマシンを操作し、同じ ID の行が2つできる。
+func TestAddingUnderANameFreedByARecoveredRenameReachesTheNewMachineWithItsOwnID(t *testing.T) {
+	first, second := newMachine(t), newMachine(t)
+	engines := newRenamedEngines(t, map[string]*machine{"r100": first})
+	shownFirst := engines.add(t, "r100")
+	interrupted := errors.New("the process could not finish the change")
+	if _, err := engines.manager.WithRename("r100", "mirage", func(change *storage.Change) (storage.Result, error) {
+		if _, err := commitTo(engines.store)(change); err != nil {
+			t.Fatal(err)
+		}
+		return storage.Result{}, interrupted
+	}); !errors.Is(err, interrupted) {
+		t.Fatalf("WithRename = %v", err)
+	}
+	engines.names["mirage"], engines.names["r100"] = first, second
+
+	shownSecond := engines.add(t, "r100")
+
+	engines.expectListed(t, RunTarget{ID: shownFirst.ID, Alias: "mirage"}, shownSecond)
+	engines.expectReaches(t, shownFirst, first)
+	engines.expectReaches(t, shownSecond, second)
+}
+
 // 設定から消した接続先の行は、一覧に残る。その名前へ別の接続先の名前を変えたとき、行も接続も残すと、新しい名前の行が、
 // 消した接続先のマシンを操作する。変える側がリモートセッションでなくても同じである。
 func TestRenamingOntoALeftoverRemoteSessionDropsTheLeftoverAndItsLink(t *testing.T) {

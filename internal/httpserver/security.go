@@ -92,7 +92,7 @@ const (
 	MaxSFTPTextJSONBodyCeiling = 6*sshcSFTP.MaxEditableFileBytes + (16 << 10)
 )
 
-// requestBodyCeiling は、要求の本文の上限を返す。リモートセッションの操作（/api/v1/engines/<接続名>/…）は、
+// requestBodyCeiling は、要求の本文の上限を返す。リモートセッションの操作（/api/v1/engines/<実行先の ID>/…）は、
 // このマシンの同じ操作と同じ上限にする。取り次ぎは、大きい本文を溜めずに接続先へ流し、接続先のエンジンが
 // 自分の操作の上限で確かめる。
 func requestBodyCeiling(request *http.Request) int64 {

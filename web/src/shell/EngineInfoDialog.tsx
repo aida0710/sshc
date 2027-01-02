@@ -33,29 +33,29 @@ const actionLabels: Record<RemoteEngineAction, { button: MessageKey; busy: Messa
 // and stops, restarts or updates it. Each action stops every terminal on that
 // engine, so it is confirmed first.
 export function EngineInfoDialog({
-  alias,
+  runTarget,
   targets,
   onClose,
   returnFocusRef,
   terminalSessionsOf = runTargetTerminalSessionsApi,
 }: {
-  alias: string;
+  runTarget: string;
   targets: RunTargetsState;
   onClose: () => void;
   returnFocusRef?: RefObject<HTMLElement | null>;
   // terminalSessionsOf reads the sessions on the run target that the
   // confirmation lists.
-  terminalSessionsOf?: (alias: string) => EngineSessionsApi;
+  terminalSessionsOf?: (runTarget: string) => EngineSessionsApi;
 }) {
   const t = useTranslate();
-  const name = runTargetName(alias);
+  const name = runTargetName(runTarget);
   const headingId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const info = useEngineInfo({
-    alias, api: targets.api, translate: t, vaultRevision: targets.vaultUnlock.revision,
+    runTarget, api: targets.api, translate: t, vaultRevision: targets.vaultUnlock.revision,
   });
   const [confirming, setConfirming] = useState<RemoteEngineAction | null>(null);
-  const sessions = useMemo(() => terminalSessionsOf(alias), [terminalSessionsOf, alias]);
+  const sessions = useMemo(() => terminalSessionsOf(runTarget), [terminalSessionsOf, runTarget]);
   const busy = info.running !== null;
   // 古いのがこのマシンなら、接続先を更新しても使えるようにならないので、更新を主のボタンにしない。
   const thisMachineOlder = isThisMachineOlder(info.compatibility);
@@ -72,12 +72,12 @@ export function EngineInfoDialog({
       >
         <DialogHeading id={headingId} heading={t("engineInfo.heading", { alias: name })} />
         {info.status === null && info.remoteVersion === null ? null : (
-          <EngineFacts status={info.status} remoteVersion={info.remoteVersion} localVersion={targets.localVersion} t={t} onUnlock={busy ? undefined : () => targets.vaultUnlock.ask(alias)} />
+          <EngineFacts status={info.status} remoteVersion={info.remoteVersion} localVersion={targets.localVersion} t={t} onUnlock={busy ? undefined : () => targets.vaultUnlock.ask(runTarget)} />
         )}
         {info.remoteVersion === null ? null : (
           <Notice tone="danger" compact>{t(incompatibleNoticeKey(info.compatibility), { alias: name })}</Notice>
         )}
-        {info.problem === null ? null : <RunTargetProblemNotice problem={{ ...info.problem, alias }} showAlias={false} />}
+        {info.problem === null ? null : <RunTargetProblemNotice problem={{ ...info.problem, alias: name }} showAlias={false} />}
         <div className="flex flex-wrap gap-2">
           {engineActions.map((action) => (
             <Button key={action} kind={action === "update" && !thisMachineOlder ? "primary" : action === "stop" ? "danger" : "secondary"} busy={info.running === action} busyLabel={t(actionLabels[action].busy)} disabled={busy} onClick={() => setConfirming(action)}>
@@ -85,7 +85,7 @@ export function EngineInfoDialog({
             </Button>
           ))}
         </div>
-        {info.actionProblem === null ? null : <RunTargetProblemNotice problem={{ ...info.actionProblem, alias }} showAlias={false} />}
+        {info.actionProblem === null ? null : <RunTargetProblemNotice problem={{ ...info.actionProblem, alias: name }} showAlias={false} />}
         {info.lastResult === null ? null : (
           <Notice tone={info.lastResult.succeeded ? "success" : "danger"} compact>
             {info.lastResult.succeeded ? t(actionLabels[info.lastResult.action].done) : t("engineInfo.actionFailed")}

@@ -31,7 +31,7 @@ const sizes = {
 //
 // 画面を隠して出す。onDismiss を渡したときは、後ろのターミナルを残すモーダル（RunTargetDisconnectionModal）で出す。
 export function RunTargetRefusalPanel({
-  alias,
+  runTarget,
   refusal,
   refusedAt,
   api,
@@ -45,7 +45,7 @@ export function RunTargetRefusalPanel({
   onOpenThisMachineUpdate,
   onDismiss,
 }: {
-  alias: string;
+  runTarget: string;
   refusal: ApiError;
   // refusedAt is when the list was last refused.
   refusedAt: Date | null;
@@ -69,7 +69,7 @@ export function RunTargetRefusalPanel({
   const detailsId = useId();
   const [reconnecting, setReconnecting] = useState(false);
   const [detailsShown, setDetailsShown] = useState(false);
-  const { heading, reason } = runTargetRefusalText(t, refusal, runTargetName(alias));
+  const { heading, reason } = runTargetRefusalText(t, refusal, runTargetName(runTarget));
   const sides = compatibilitySidesOf(refusal);
 
   async function reconnect() {
@@ -85,7 +85,7 @@ export function RunTargetRefusalPanel({
   let actions;
   switch (refusal.code) {
     case "remote_engine_vault_locked":
-      actions = <RunTargetVaultUnlock alias={alias} api={api} onUnlocked={onUnlocked}>{useThisMachine}</RunTargetVaultUnlock>;
+      actions = <RunTargetVaultUnlock runTarget={runTarget} api={api} onUnlocked={onUnlocked}>{useThisMachine}</RunTargetVaultUnlock>;
       break;
     // Vault が無いことはエンジンが確かめてある（remoteengine の vaultRefusal）ので、パスワードは尋ねない。
     case "remote_engine_vault_missing":
@@ -98,11 +98,11 @@ export function RunTargetRefusalPanel({
       break;
     case "remote_engine_incompatible":
       actions = sides !== null && isThisMachineOlder(sides) ? (
-        <RunTargetThisMachineUpdate alias={alias} remoteVersion={refusal.problem?.detail ?? ""} localVersion={localVersion} sides={sides} onOpenThisMachineUpdate={onOpenThisMachineUpdate}>
+        <RunTargetThisMachineUpdate runTarget={runTarget} remoteVersion={refusal.problem?.detail ?? ""} localVersion={localVersion} sides={sides} onOpenThisMachineUpdate={onOpenThisMachineUpdate}>
           {useThisMachine}
         </RunTargetThisMachineUpdate>
       ) : (
-        <RunTargetEngineUpdate alias={alias} api={api} remoteVersion={refusal.problem?.detail ?? ""} localVersion={localVersion} sides={sides} vaultRevision={vaultRevision} onUpdated={() => void onReconnect()}>
+        <RunTargetEngineUpdate runTarget={runTarget} api={api} remoteVersion={refusal.problem?.detail ?? ""} localVersion={localVersion} sides={sides} vaultRevision={vaultRevision} onUpdated={() => void onReconnect()}>
           {useThisMachine}
         </RunTargetEngineUpdate>
       );

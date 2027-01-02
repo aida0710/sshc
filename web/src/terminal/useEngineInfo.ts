@@ -21,12 +21,12 @@ export type EngineInfoState = EngineActionState & {
 // useEngineInfo reads the state of a run-target engine and stops, restarts or
 // updates it with the host's own sshc command (see useEngineAction).
 export function useEngineInfo({
-  alias,
+  runTarget,
   api,
   translate,
   vaultRevision,
 }: {
-  alias: string;
+  runTarget: string;
   api: RemoteEnginesApi;
   translate: Translate;
   // vaultRevision changes when a run-target Vault is unlocked, which is when
@@ -40,7 +40,7 @@ export function useEngineInfo({
 
   const readStatus = useCallback(async () => {
     try {
-      setStatus(await api.status(alias));
+      setStatus(await api.status(runTarget));
       setProblem(null);
       setRemoteVersion(null);
       setCompatibility(null);
@@ -49,15 +49,15 @@ export function useEngineInfo({
       const incompatible = error instanceof ApiError && error.code === "remote_engine_incompatible";
       setRemoteVersion(incompatible ? error.problem?.detail ?? "" : null);
       setCompatibility(error instanceof ApiError ? compatibilitySidesOf(error) : null);
-      setProblem(incompatible ? null : runTargetFailure(translate, error, runTargetName(alias)));
+      setProblem(incompatible ? null : runTargetFailure(translate, error, runTargetName(runTarget)));
     }
-  }, [alias, api, translate]);
+  }, [runTarget, api, translate]);
 
   useEffect(() => { void readStatus(); }, [readStatus, vaultRevision]);
 
   // The status is read again once an action ends, as it changes the version
   // or stops the engine.
-  const engineAction = useEngineAction({ alias, api, translate, onEnded: () => void readStatus() });
+  const engineAction = useEngineAction({ runTarget, api, translate, onEnded: () => void readStatus() });
 
   return { status, problem, remoteVersion, compatibility, ...engineAction };
 }

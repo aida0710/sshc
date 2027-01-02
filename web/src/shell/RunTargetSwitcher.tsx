@@ -88,9 +88,9 @@ export function RunTargetSwitcher({
   const nameUnknown = targets.selected !== null && !targets.listed;
   const current = nameUnknown ? t("runTarget.stateLoading") : nameOf(targets.selected);
   const chosenState = linkStateWords();
-  const choose = (alias: string | null) => {
+  const choose = (runTarget: string | null) => {
     setOpen(false);
-    chooseRunTarget({ targets, link, showTerminal: onShowTerminal }, alias);
+    chooseRunTarget({ targets, link, showTerminal: onShowTerminal }, runTarget);
   };
   // linkStateWords says what is happening to the chosen one; null when nothing needs saying.
   function linkStateWords(): string | null {
@@ -104,70 +104,70 @@ export function RunTargetSwitcher({
   }
   // engineActions は、一覧の行の［…］のメニューの項目。メニューは上に重なる層なので、選んでもこの一覧は閉じず、
   // 別の画面やダイアログへ移る項目だけが一覧を閉じる。
-  function engineActions(alias: string, connection: HostEntry | undefined): ActionMenuItem[] {
+  function engineActions(runTarget: string, connection: HostEntry | undefined): ActionMenuItem[] {
     return [
-      { label: t("engineInfo.open"), onSelect: () => { setOpen(false); targets.engineInfo.ask(alias); } },
+      { label: t("engineInfo.open"), onSelect: () => { setOpen(false); targets.engineInfo.ask(runTarget); } },
       ...(connection === undefined ? [] : [{
         // リモートセッションを選んでいる間、Connections はリモートの接続先を出すので、localhost に戻って開く。
         label: t(targets.selected === null ? "runTarget.openConnectionSettings" : "runTarget.openConnectionSettingsLeaving"),
         onSelect: () => { setOpen(false); onOpenConnectionSettings(connection.identity); },
       }]),
-      { label: t("runTarget.remove"), tone: "danger", onSelect: () => void targets.remove(alias) },
+      { label: t("runTarget.remove"), tone: "danger", onSelect: () => void targets.remove(runTarget) },
     ];
   }
 
-  const row = (alias: string | null) => {
-    const name = nameOf(alias);
-    const chosen = targets.selected === alias;
-    const connected = alias !== null && link.connectedEngines.has(alias);
-    const settledNote = alias === null ? t("runTarget.thisMachineNote") : connected ? t("runTarget.stateConnected") : t("runTarget.stateNotConnected");
+  const row = (runTarget: string | null) => {
+    const name = nameOf(runTarget);
+    const chosen = targets.selected === runTarget;
+    const connected = runTarget !== null && link.connectedEngines.has(runTarget);
+    const settledNote = runTarget === null ? t("runTarget.thisMachineNote") : connected ? t("runTarget.stateConnected") : t("runTarget.stateNotConnected");
     const note = (chosen ? chosenState : null) ?? settledNote;
     // The note already says it could not connect; this adds why, when that is known.
     const refusalReason = chosen && link.refusal !== null ? runTargetRefusalCause(t, link.refusal, name) : "";
     // connection は、このマシンの SSH の設定にあるその接続先。消したものには、設定を開く項目を出さない。
-    const connection = alias === null ? undefined : hosts.find((host) => host.identity.alias === name);
+    const connection = runTarget === null ? undefined : hosts.find((host) => host.identity.alias === name);
     return (
-      <li key={alias ?? ""}
+      <li key={runTarget ?? ""}
         // 右クリックか長押しでも［…］のメニューを開く。PC の大きさの画面では［…］が乗せたときだけ出るため。
-        onContextMenu={alias === null ? undefined : (event) => {
-          if (menuFor === alias) return;
+        onContextMenu={runTarget === null ? undefined : (event) => {
+          if (menuFor === runTarget) return;
           event.preventDefault();
-          setMenuFor(alias);
+          setMenuFor(runTarget);
         }}
         className={`group/row relative flex flex-wrap items-center gap-1 rounded-md ${chosen ? "bg-select-fill" : "hover:bg-hover"}`}>
         <button
           type="button"
           {...{ [choiceAttribute]: "" }}
           aria-current={chosen ? "true" : undefined}
-          onClick={() => choose(alias)}
+          onClick={() => choose(runTarget)}
           className="flex min-h-10 min-w-0 grow basis-0 items-center gap-2 px-2 py-1 text-left md:min-h-7"
         >
-          <LinkMark mark={chosen ? chosenMark(link) : alias === null || connected ? "live" : "idle"} />
+          <LinkMark mark={chosen ? chosenMark(link) : runTarget === null || connected ? "live" : "idle"} />
           {/* サイドバーのセッションの行と同じく、接続名に1行目の幅を全部使わせ、状態の字は2行目に出す。
               状態の字を名前の横に並べると、長い接続名がその字に押されて切れ、どの接続先か見分けにくい。 */}
           <span className="min-w-0 grow">
             <span className="flex min-w-0 items-center gap-1.5">
               <span title={name} className={`min-w-0 truncate font-name text-sm ${chosen ? "font-semibold" : ""} text-ink`}>{name}</span>
-              {targets.unread.has(alias) ? <UnreadMark label={t("runTarget.unread")} /> : null}
+              {targets.unread.has(runTarget) ? <UnreadMark label={t("runTarget.unread")} /> : null}
             </span>
             <span className={`block truncate text-2xs leading-[14px] ${chosen && link.phase === "refused" ? "text-danger" : "text-ink-faint"}`}>{note}</span>
           </span>
         </button>
         {/* サイドバーのセッションの行と同じく、PC の大きさの画面では乗せた行（とキーボードで触れた行）にだけ［…］を出し、
             接続名の行の右端に重ねる。スマホの組み方では行の中に常に出す。 */}
-        {alias === null ? null : (
+        {runTarget === null ? null : (
           <div className={`flex shrink-0 items-center desktop-layout:absolute desktop-layout:right-1 desktop-layout:top-1 desktop-layout:rounded-md ${
             chosen ? "desktop-layout:bg-select-fill" : "desktop-layout:bg-hover"
-          } ${menuFor === alias ? "" : revealOnHoverAtPcSize}`}>
+          } ${menuFor === runTarget ? "" : revealOnHoverAtPcSize}`}>
             <ActionMenu
               label={t("runTarget.actions", { alias: name })}
-              items={engineActions(alias, connection)}
+              items={engineActions(runTarget, connection)}
               triggerSize="row"
               triggerTouchDense
               triggerClassName="focus:bg-select-fill"
               iconClassName="size-3.5"
-              open={menuFor === alias}
-              onOpenChange={(next) => setMenuFor(next ? alias : null)}
+              open={menuFor === runTarget}
+              onOpenChange={(next) => setMenuFor(next ? runTarget : null)}
             />
           </div>
         )}
@@ -184,7 +184,7 @@ export function RunTargetSwitcher({
         <div ref={panelRef} onKeyDown={moveAmongChoices} className="absolute bottom-full left-1 right-1 z-20 mb-1 rounded-lg border border-line bg-card p-1.5 shadow-float">
           <p className="px-2 pb-1 pt-0.5 text-2xs font-semibold text-ink-faint">{t("runTarget.heading")}</p>
           <ul aria-label={t("runTarget.heading")} className="flex flex-col gap-0.5">
-            {runTargetChoices(targets.engines).map((alias) => row(alias))}
+            {runTargetChoices(targets.engines).map((runTarget) => row(runTarget))}
           </ul>
           <div className="my-1 border-t border-line" />
           {/* busy-label-exempt: メニューの行の形のボタン。Button の busyLabel と同じく、足している間は「接続中…」に替える。 */}
@@ -252,12 +252,12 @@ export function RunTargetSwitcher({
         onClose={() => setPicking(false)}
       />
       {targets.engineInfo.openFor === null ? null : (
-        <EngineInfoDialog key={targets.engineInfo.openFor} alias={targets.engineInfo.openFor} targets={targets} returnFocusRef={triggerRef} onClose={targets.engineInfo.close} />
+        <EngineInfoDialog key={targets.engineInfo.openFor} runTarget={targets.engineInfo.openFor} targets={targets} returnFocusRef={triggerRef} onClose={targets.engineInfo.close} />
       )}
       {/* After the information dialog so that, asked from there, it opens above it. */}
       {targets.vaultUnlock.unlockFor === null ? null : (
         <RemoteVaultUnlockDialog
-          alias={targets.vaultUnlock.unlockFor}
+          runTarget={targets.vaultUnlock.unlockFor}
           api={targets.api}
           onUnlocked={targets.vaultUnlock.unlocked}
           onClose={targets.vaultUnlock.close}

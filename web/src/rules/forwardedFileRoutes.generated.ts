@@ -3,7 +3,7 @@
 // 出どころは internal/httpserver/remote_engine_forwards.go で、配っているのは cmd/rulegen である。
 // 変えるならあちらを変えて make generate を走らせること。
 
-// リモートセッションの操作のうち、ファイルの中身を運ぶもの。path は /api/v1/engines/<接続名> のあとの、ルートの型である。
+// リモートセッションの操作のうち、ファイルの中身を運ぶもの。path は /api/v1/engines/<実行先の ID> のあとの、ルートの型である。
 export const forwardedFileRoutes = [
   { method: "GET", path: "/sftp/local/text" },
   { method: "PUT", path: "/sftp/local/text" },

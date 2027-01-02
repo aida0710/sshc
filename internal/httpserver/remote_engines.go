@@ -53,7 +53,7 @@ type RemoteEngineHandlers struct {
 	forwards *runTargetForwardRelays
 }
 
-// enginesPrefix は、実行先のエンジンの受け口の頭である。:alias のあとのパスは、
+// enginesPrefix は、実行先のエンジンの受け口の頭である。:runTarget のあとのパスは、
 // 接続先のエンジンの /api/v1/… へそのまま取り次ぐ。
 const enginesPrefix = "/api/v1/engines"
 
@@ -68,57 +68,57 @@ func registerRemoteEngineRoutes(engine *echo.Echo, handlers RemoteEngineHandlers
 	}
 	engine.GET("/api/v1/engines", handlers.List)
 	engine.POST("/api/v1/engines", handlers.Add)
-	engine.DELETE("/api/v1/engines/:alias", handlers.Remove)
-	engine.PUT("/api/v1/engines/:alias/screen-preset", handlers.ChooseScreenPreset)
-	engine.GET("/api/v1/engines/:alias/status", handlers.Status)
-	engine.POST("/api/v1/engines/:alias/control", handlers.Control)
-	engine.GET("/api/v1/engines/:alias/control/log", handlers.ActionLog)
-	engine.POST("/api/v1/engines/:alias/vault/unlock", handlers.UnlockVault)
-	engine.GET("/api/v1/engines/:alias/terminal/sessions", handlers.ForwardTerminal)
-	engine.POST("/api/v1/engines/:alias/terminal/sessions", handlers.ForwardTerminal)
-	engine.GET("/api/v1/engines/:alias/terminal/kept-shells", handlers.ForwardTerminal)
-	engine.GET("/api/v1/engines/:alias/terminal/shell-profiles", handlers.ForwardTerminal)
-	engine.GET("/api/v1/engines/:alias/terminal/machine", handlers.ForwardTerminal)
-	engine.GET("/api/v1/engines/:alias/terminal/destinations/:connectionAlias", handlers.ForwardTerminal)
+	engine.DELETE("/api/v1/engines/:runTarget", handlers.Remove)
+	engine.PUT("/api/v1/engines/:runTarget/screen-preset", handlers.ChooseScreenPreset)
+	engine.GET("/api/v1/engines/:runTarget/status", handlers.Status)
+	engine.POST("/api/v1/engines/:runTarget/control", handlers.Control)
+	engine.GET("/api/v1/engines/:runTarget/control/log", handlers.ActionLog)
+	engine.POST("/api/v1/engines/:runTarget/vault/unlock", handlers.UnlockVault)
+	engine.GET("/api/v1/engines/:runTarget/terminal/sessions", handlers.ForwardTerminal)
+	engine.POST("/api/v1/engines/:runTarget/terminal/sessions", handlers.ForwardTerminal)
+	engine.GET("/api/v1/engines/:runTarget/terminal/kept-shells", handlers.ForwardTerminal)
+	engine.GET("/api/v1/engines/:runTarget/terminal/shell-profiles", handlers.ForwardTerminal)
+	engine.GET("/api/v1/engines/:runTarget/terminal/machine", handlers.ForwardTerminal)
+	engine.GET("/api/v1/engines/:runTarget/terminal/destinations/:connectionAlias", handlers.ForwardTerminal)
 	// クイックコマンドと一括送信。スニペットは実行先のもので、展開（変数・シークレット）と確認のトークンも
 	// 実行先のエンジンがする。
-	engine.POST("/api/v1/engines/:alias/terminal/commands/preview", handlers.ForwardTerminal)
-	engine.POST("/api/v1/engines/:alias/terminal/commands", handlers.ForwardTerminal)
+	engine.POST("/api/v1/engines/:runTarget/terminal/commands/preview", handlers.ForwardTerminal)
+	engine.POST("/api/v1/engines/:runTarget/terminal/commands", handlers.ForwardTerminal)
 	// 転送は取り次がない。このマシンで待ち受け、実行先のポートへ SSH の接続の上でつなぐ
 	// （remote_terminal_forwards.go）。
-	engine.POST("/api/v1/engines/:alias/terminal/sessions/:id/forwards", handlers.StartRunTargetForward)
-	engine.DELETE("/api/v1/engines/:alias/terminal/sessions/:id/forwards/:forwardId", handlers.StopRunTargetForward)
+	engine.POST("/api/v1/engines/:runTarget/terminal/sessions/:id/forwards", handlers.StartRunTargetForward)
+	engine.DELETE("/api/v1/engines/:runTarget/terminal/sessions/:id/forwards/:forwardId", handlers.StopRunTargetForward)
 	// 開き直すのは実行先の設定に保存した転送である。実行先で待ち受けるので、このマシンの中継は無い。
-	engine.POST("/api/v1/engines/:alias/terminal/sessions/:id/forwards/:forwardId/retry", handlers.ForwardTerminal)
-	engine.GET("/api/v1/engines/:alias/terminal/restore", handlers.ForwardTerminal)
-	engine.POST("/api/v1/engines/:alias/terminal/restore", handlers.ForwardTerminal)
-	engine.DELETE("/api/v1/engines/:alias/terminal/restore", handlers.ForwardTerminal)
-	engine.POST("/api/v1/engines/:alias/terminal/sessions/:id/stream", handlers.ForwardTerminal)
-	engine.POST("/api/v1/engines/:alias/terminal/sessions/:id/reconnect", handlers.ForwardTerminal)
-	engine.POST("/api/v1/engines/:alias/terminal/sessions/:id/reconnect/stop", handlers.ForwardTerminal)
-	engine.POST("/api/v1/engines/:alias/terminal/sessions/:id/host-key", handlers.ForwardTerminal)
-	engine.POST("/api/v1/engines/:alias/terminal/sessions/:id/password-save", handlers.ForwardTerminal)
-	engine.PUT("/api/v1/engines/:alias/terminal/sessions/:id/title", handlers.ForwardTerminal)
-	engine.PUT("/api/v1/engines/:alias/terminal/sessions/:id/workspace", handlers.ForwardTerminal)
-	engine.GET("/api/v1/engines/:alias/terminal/sessions/:id/directory", handlers.ForwardTerminal)
-	engine.GET("/api/v1/engines/:alias/terminal/sessions/:id/program-statuses", handlers.ForwardTerminal)
-	engine.GET("/api/v1/engines/:alias/terminal/sessions/:id/conversation", handlers.ForwardTerminal)
-	engine.GET("/api/v1/engines/:alias/terminal/sessions/:id/conversation/id", handlers.ForwardTerminal)
-	engine.DELETE("/api/v1/engines/:alias/terminal/sessions/:id", handlers.ForwardTerminal)
-	engine.POST("/api/v1/engines/:alias/terminal/sessions/:id/close", handlers.ForwardTerminal)
-	engine.POST("/api/v1/engines/:alias/terminal/sessions/:id/undo-close", handlers.ForwardTerminal)
-	engine.GET("/api/v1/engines/:alias/terminal/workspaces", handlers.ForwardTerminal)
-	engine.POST("/api/v1/engines/:alias/terminal/workspaces", handlers.ForwardTerminal)
-	engine.PATCH("/api/v1/engines/:alias/terminal/workspaces/:id", handlers.ForwardTerminal)
-	engine.DELETE("/api/v1/engines/:alias/terminal/workspaces/:id", handlers.ForwardTerminal)
-	engine.PUT("/api/v1/engines/:alias/terminal/workspaces/:id/position", handlers.ForwardTerminal)
+	engine.POST("/api/v1/engines/:runTarget/terminal/sessions/:id/forwards/:forwardId/retry", handlers.ForwardTerminal)
+	engine.GET("/api/v1/engines/:runTarget/terminal/restore", handlers.ForwardTerminal)
+	engine.POST("/api/v1/engines/:runTarget/terminal/restore", handlers.ForwardTerminal)
+	engine.DELETE("/api/v1/engines/:runTarget/terminal/restore", handlers.ForwardTerminal)
+	engine.POST("/api/v1/engines/:runTarget/terminal/sessions/:id/stream", handlers.ForwardTerminal)
+	engine.POST("/api/v1/engines/:runTarget/terminal/sessions/:id/reconnect", handlers.ForwardTerminal)
+	engine.POST("/api/v1/engines/:runTarget/terminal/sessions/:id/reconnect/stop", handlers.ForwardTerminal)
+	engine.POST("/api/v1/engines/:runTarget/terminal/sessions/:id/host-key", handlers.ForwardTerminal)
+	engine.POST("/api/v1/engines/:runTarget/terminal/sessions/:id/password-save", handlers.ForwardTerminal)
+	engine.PUT("/api/v1/engines/:runTarget/terminal/sessions/:id/title", handlers.ForwardTerminal)
+	engine.PUT("/api/v1/engines/:runTarget/terminal/sessions/:id/workspace", handlers.ForwardTerminal)
+	engine.GET("/api/v1/engines/:runTarget/terminal/sessions/:id/directory", handlers.ForwardTerminal)
+	engine.GET("/api/v1/engines/:runTarget/terminal/sessions/:id/program-statuses", handlers.ForwardTerminal)
+	engine.GET("/api/v1/engines/:runTarget/terminal/sessions/:id/conversation", handlers.ForwardTerminal)
+	engine.GET("/api/v1/engines/:runTarget/terminal/sessions/:id/conversation/id", handlers.ForwardTerminal)
+	engine.DELETE("/api/v1/engines/:runTarget/terminal/sessions/:id", handlers.ForwardTerminal)
+	engine.POST("/api/v1/engines/:runTarget/terminal/sessions/:id/close", handlers.ForwardTerminal)
+	engine.POST("/api/v1/engines/:runTarget/terminal/sessions/:id/undo-close", handlers.ForwardTerminal)
+	engine.GET("/api/v1/engines/:runTarget/terminal/workspaces", handlers.ForwardTerminal)
+	engine.POST("/api/v1/engines/:runTarget/terminal/workspaces", handlers.ForwardTerminal)
+	engine.PATCH("/api/v1/engines/:runTarget/terminal/workspaces/:id", handlers.ForwardTerminal)
+	engine.DELETE("/api/v1/engines/:runTarget/terminal/workspaces/:id", handlers.ForwardTerminal)
+	engine.PUT("/api/v1/engines/:runTarget/terminal/workspaces/:id/position", handlers.ForwardTerminal)
 	registerForwardedRoutes(engine, handlers)
 	engine.GET(remoteEngineStreamRoute, handlers.ForwardStream)
 }
 
 // remoteEngineStreamRoute は、実行先のエンジンのターミナルの入出力の WebSocket である。
 // /api/ の外にあるが、Security がこのマシンのセッションと Vault のロックの解除を求める。
-const remoteEngineStreamRoute = "/engines/:alias/terminal/stream"
+const remoteEngineStreamRoute = "/engines/:runTarget/terminal/stream"
 
 func (h RemoteEngineHandlers) engineList() (api.RemoteEngineList, error) {
 	added, err := h.Engines.Engines()
@@ -136,10 +136,9 @@ func (h RemoteEngineHandlers) engineList() (api.RemoteEngineList, error) {
 	return api.RemoteEngineList{Engines: engines}, nil
 }
 
-// runTargetParam は、パスの :alias から、実行先の ID（remoteengine.RunTarget）を返す。契約のパスの名前は alias だが、
-// 入るのは接続名ではない。ID に使えない文字なら false を返す。
+// runTargetParam は、パスの :runTarget にある実行先の ID（remoteengine.RunTarget）を返す。ID に使えない文字なら false を返す。
 func runTargetParam(c *echo.Context) (string, bool) {
-	runTarget := c.Param("alias")
+	runTarget := c.Param("runTarget")
 	return runTarget, validate.Alias(runTarget) == nil
 }
 

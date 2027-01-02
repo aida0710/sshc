@@ -270,7 +270,7 @@ final class NativeBridge {
         return value != null && value.matches("[A-Za-z0-9_-]{8,96}");
     }
 
-    /** リモートセッションのセッションの tag は、接続名（英数字と . _ -。64 文字まで）を @ のあとに持つ。 */
+    /** リモートセッションのセッションの tag は、リモートセッションの ID（英数字と . _ -。64 文字まで）を @ のあとに持つ。 */
     static boolean validNotificationTag(String value) {
         return value != null && value.matches("[A-Za-z0-9_-]{1,128}(@[A-Za-z0-9._-]{1,64})?");
     }

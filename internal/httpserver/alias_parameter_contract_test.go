@@ -15,8 +15,8 @@ import (
 // 上限（config_requests.go の maxAliasLength）まで受け付ける。
 const hostBlockAliasOperation = "GET /api/v1/config/host"
 
-// パスと query の alias は、handler が validate.Alias で確かめ、長すぎれば 400 unsafe_alias で
-// 断る。openapi.yaml がそれより長い alias を許すと、契約どおりの要求が断られる。
+// パスと query の alias と実行先の ID（runTarget）は、handler が validate.Alias で確かめ、長すぎれば 400 unsafe_alias で
+// 断る。openapi.yaml がそれより長いものを許すと、契約どおりの要求が断られる。
 func TestAliasParametersPromiseTheLengthTheHandlersAccept(t *testing.T) {
 	checked := 0
 	for operation, parameters := range aliasParametersByOperation(t) {
@@ -45,7 +45,7 @@ type openAPIParameter struct {
 	} `yaml:"schema"`
 }
 
-// aliasParametersByOperation は、名前に alias を含むパスと query の引数を、
+// aliasParametersByOperation は、名前に alias を含むか runTarget であるパスと query の引数を、
 // "GET /api/v1/..." の形の操作ごとに集める。パスの共通の引数も各操作に含める。
 func aliasParametersByOperation(t *testing.T) map[string][]openAPIParameter {
 	t.Helper()
@@ -65,7 +65,7 @@ func aliasParametersByOperation(t *testing.T) map[string][]openAPIParameter {
 			name := strings.ToUpper(method) + " " + path
 			for _, parameter := range slices.Concat(shared, decodeParameters(t, operation.Parameters)) {
 				if (parameter.In == "path" || parameter.In == "query") &&
-					strings.Contains(strings.ToLower(parameter.Name), "alias") {
+					(parameter.Name == "runTarget" || strings.Contains(strings.ToLower(parameter.Name), "alias")) {
 					found[name] = append(found[name], parameter)
 				}
 			}

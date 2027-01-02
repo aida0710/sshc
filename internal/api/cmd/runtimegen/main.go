@@ -363,7 +363,7 @@ function pathMatches(template: string, actual: string): boolean {
   );
 }
 
-// A request this machine's engine forwards to a run target's (/api/v1/engines/<alias>/…) is the same operation as
+// A request this machine's engine forwards to a run target's (/api/v1/engines/<run target>/…) is the same operation as
 // this machine's own: the document declares it once, and the forwarded request is checked against that.
 const forwardedPath = /^\/api\/v1\/engines\/[^/]+\/(.+)$/;
 

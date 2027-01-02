@@ -8,8 +8,8 @@ import { VersionCard } from "./RunTargetVersionCard";
 
 // RunTargetThisMachineUpdate は、古いのがこのマシンの sshc で、接続先と組み合わせて使えないときの案内。接続先を
 // 更新しても使えるようにならないので、接続先の更新は出さず、このマシンの更新の画面へ案内する。
-export function RunTargetThisMachineUpdate({ alias, remoteVersion, localVersion, sides, onOpenThisMachineUpdate, children }: {
-  alias: string;
+export function RunTargetThisMachineUpdate({ runTarget, remoteVersion, localVersion, sides, onOpenThisMachineUpdate, children }: {
+  runTarget: string;
   remoteVersion: string;
   localVersion: string;
   sides: CompatibilitySides;
@@ -19,7 +19,7 @@ export function RunTargetThisMachineUpdate({ alias, remoteVersion, localVersion,
   children: ReactNode;
 }) {
   const t = useTranslate();
-  const name = runTargetName(alias);
+  const name = runTargetName(runTarget);
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">

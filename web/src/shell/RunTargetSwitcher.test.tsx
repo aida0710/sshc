@@ -156,13 +156,14 @@ describe("useRunTargets", () => {
   it("tries a failed removal again on the same engine", async () => {
     const failing = vi.fn().mockRejectedValue(new ApiError("remote_engine_unreachable", 502, null));
     const api = enginesApi({ remove: failing });
+    learnRunTargetNames([{ id: "id-of-r100", alias: "r100" }]);
     const { result } = renderHook(() => useRunTargets({ translate, enabled: true, localVersion: "v0.53.0", api }));
-    await act(async () => { await result.current.remove("r100"); });
-    expect(result.current.problem).toMatchObject({ alias: "r100", action: "remove" });
+    await act(async () => { await result.current.remove("id-of-r100"); });
+    expect(result.current.problem).toMatchObject({ alias: "r100", action: "remove", runTarget: "id-of-r100" });
 
     await act(async () => { await result.current.retryProblem(); });
     expect(failing).toHaveBeenCalledTimes(2);
-    expect(failing).toHaveBeenLastCalledWith("r100");
+    expect(failing).toHaveBeenLastCalledWith("id-of-r100");
   });
 
 });
@@ -538,7 +539,7 @@ describe("EngineInfoDialog", () => {
       version: "v0.53.0", vault: true, unlocked: true, passwordless: true, sessions: 0,
     });
     const api = enginesApi({ status });
-    render(<EngineInfoDialog alias="r100" targets={targets({ api })} onClose={vi.fn()} />);
+    render(<EngineInfoDialog runTarget="r100" targets={targets({ api })} onClose={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
     const prompt = "Cannot connect to r100 because its sshc version does not work with the client’s. Update it?";
     expect(await within(dialog).findByText(prompt)).toBeInTheDocument();
@@ -561,7 +562,7 @@ describe("EngineInfoDialog", () => {
     const user = userEvent.setup();
     vi.mocked(readRunTargetCompatibility).mockResolvedValue({ current: 5, latest: { version: "v0.53.0", compatibility: 5 } });
     const api = enginesApi({ status: vi.fn().mockRejectedValue(incompatibleBy({ thisMachine: 5, remote: 4 })) });
-    render(<EngineInfoDialog alias="r100" targets={targets({ api })} onClose={vi.fn()} />);
+    render(<EngineInfoDialog runTarget="r100" targets={targets({ api })} onClose={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
     expect(await within(dialog).findByText(/its sshc is the older one .* Update it\?/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Update" }));
@@ -572,7 +573,7 @@ describe("EngineInfoDialog", () => {
 
   it("says to update this machine when this machine is the older side", async () => {
     const api = enginesApi({ status: vi.fn().mockRejectedValue(incompatibleBy({ thisMachine: 5, remote: 6 })) });
-    render(<EngineInfoDialog alias="r100" targets={targets({ api })} onClose={vi.fn()} />);
+    render(<EngineInfoDialog runTarget="r100" targets={targets({ api })} onClose={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
     expect(await within(dialog).findByText(/the client’s sshc is the older one .* Updating r100 does not help\./)).toBeInTheDocument();
   });
@@ -580,7 +581,7 @@ describe("EngineInfoDialog", () => {
   it("says the engine is not running with the commands that start it, without naming the host again", async () => {
     const user = userEvent.setup();
     const status = vi.fn().mockRejectedValue(new ApiError("remote_engine_not_running", 502, null));
-    render(<EngineInfoDialog alias="r100" targets={targets({ api: enginesApi({ status }) })} onClose={vi.fn()} />);
+    render(<EngineInfoDialog runTarget="r100" targets={targets({ api: enginesApi({ status }) })} onClose={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
     const notice = await within(dialog).findByRole("alert");
     expect(within(notice).getByText("The sshc engine is not running")).toBeVisible();
@@ -595,7 +596,7 @@ describe("EngineInfoDialog", () => {
     const running = { id: "one", kind: "ssh", alias: "orchid", workspaceId: "default", title: "deploy", startedAt: "2026-10-28T09:00:00Z", state: "connected", problem: "" } as const;
     const terminalSessions = vi.fn().mockResolvedValueOnce({ sessions: [running], maxSessions: 12 }).mockRejectedValueOnce(new Error("vault_locked"));
     const terminalSessionsOf = vi.fn(() => ({ terminalSessions, terminalKeptShells: vi.fn().mockResolvedValue(["one"]) }));
-    render(<EngineInfoDialog alias="r100" targets={targets({ api: enginesApi({ status }) })} onClose={vi.fn()} terminalSessionsOf={terminalSessionsOf} />);
+    render(<EngineInfoDialog runTarget="r100" targets={targets({ api: enginesApi({ status }) })} onClose={vi.fn()} terminalSessionsOf={terminalSessionsOf} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
     await within(dialog).findByText("v0.53.0");
 
@@ -621,7 +622,7 @@ describe("EngineInfoDialog", () => {
     const shell = { ...running, id: "two", kind: "shell", title: "notes" } as const;
     const terminalSessions = vi.fn().mockResolvedValueOnce({ sessions: [running, shell], maxSessions: 12 }).mockResolvedValueOnce({ sessions: [shell], maxSessions: 12 });
     const terminalSessionsOf = () => ({ terminalSessions, terminalKeptShells: vi.fn().mockResolvedValue(["two"]) });
-    render(<EngineInfoDialog alias="r100" targets={targets({ api: enginesApi({ status }) })} onClose={vi.fn()} terminalSessionsOf={terminalSessionsOf} />);
+    render(<EngineInfoDialog runTarget="r100" targets={targets({ api: enginesApi({ status }) })} onClose={vi.fn()} terminalSessionsOf={terminalSessionsOf} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
     await within(dialog).findByText("v0.53.0");
 
@@ -643,7 +644,7 @@ describe("EngineInfoDialog", () => {
   it("keeps the version prompt and allows another update when the update fails", async () => {
     const user = userEvent.setup();
     const api = enginesApi({ status: vi.fn().mockRejectedValue(incompatibleEngine()), actionLog: vi.fn().mockResolvedValue(engineActionLog({ succeeded: false, output: "update failed" })) });
-    render(<EngineInfoDialog alias="r100" targets={targets({ api })} onClose={vi.fn()} />);
+    render(<EngineInfoDialog runTarget="r100" targets={targets({ api })} onClose={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
     await within(dialog).findByText("v0.51.0");
     await user.click(within(dialog).getByRole("button", { name: "Update" }));

@@ -26,7 +26,7 @@ type forwardedRoute struct {
 // forwardedMediaRoute は、実行先のファイルを <audio> と <video> が読むルートである。このマシンの
 // sftpMediaRoute と同じく、CSRF のトークンの代わりに URL のチケットで確かめる。チケットは実行先の
 // エンジンが出し、実行先が確かめる。このマシンは、セッションの cookie と Vault のロックの解除を求める。
-const forwardedMediaRoute = enginesPrefix + "/:alias/sftp/media/:ticket"
+const forwardedMediaRoute = enginesPrefix + "/:runTarget/sftp/media/:ticket"
 
 // forwardedRoutes は、リモートセッションを選んでいる間、画面が実行先のものとして出す操作である。
 // 画面はまるごと実行先のものになる（設定、キー設定、スニペット、同期、更新も）。ここに無い操作は取り次がない。
@@ -227,7 +227,7 @@ var forwardedRoutes = []forwardedRoute{
 }
 
 // ForwardedFileOperation は、リモートセッションの操作のうち、ファイルの中身を運ぶもの1つである。Path は、
-// /api/v1/engines/:alias のあとのルートの型（/sftp/:alias/text）である。
+// /api/v1/engines/:runTarget のあとのルートの型（/sftp/:alias/text）である。
 type ForwardedFileOperation struct {
 	Method string
 	Path   string
@@ -246,7 +246,7 @@ func ForwardedFileOperations() []ForwardedFileOperation {
 	return operations
 }
 
-// registerForwardedRoutes は、forwardedRoutes を /api/v1/engines/:alias の下に登録する。
+// registerForwardedRoutes は、forwardedRoutes を /api/v1/engines/:runTarget の下に登録する。
 func registerForwardedRoutes(engine *echo.Echo, handlers RemoteEngineHandlers) {
 	for _, route := range forwardedRoutes {
 		forward := handlers.Engines.ForwardAPI
@@ -262,7 +262,7 @@ func registerForwardedRoutes(engine *echo.Echo, handlers RemoteEngineHandlers) {
 		if route.media || route.file {
 			handler = sandboxingAnswers(handler)
 		}
-		engine.Add(route.method, enginesPrefix+"/:alias"+route.path, handler)
+		engine.Add(route.method, enginesPrefix+"/:runTarget"+route.path, handler)
 	}
 }
 
@@ -290,9 +290,9 @@ func (h RemoteEngineHandlers) forwarding(forward func(http.ResponseWriter, *http
 	}
 }
 
-// thisMachinesPath は、リモートセッションの操作のパス（/api/v1/engines/<接続名>/…）を、このマシンの同じ操作の
+// thisMachinesPath は、リモートセッションの操作のパス（/api/v1/engines/<実行先の ID>/…）を、このマシンの同じ操作の
 // パス（/api/v1/…）にする。取り次ぐ先のパスと、入口で本文の上限を決めるパス（requestBodyCeiling）を、ここで
-// 1つにそろえる。接続名のあとにパスが無ければ（実行先を外す操作など）、path をそのまま返す。
+// 1つにそろえる。ID のあとにパスが無ければ（実行先を外す操作など）、path をそのまま返す。
 func thisMachinesPath(path string) string {
 	afterPrefix, found := strings.CutPrefix(path, enginesPrefix+"/")
 	if !found {

@@ -39,8 +39,8 @@ const waiting: ConnectionUse[] = [];
 let shownEngine: string | null = null;
 
 // showForwardedEngine は、画面に出しているエンジン（null はこのマシン）を伝える。取り次ぐ要求の最後の1本は、このエンジンに残す。
-export function showForwardedEngine(alias: string | null): void {
-  shownEngine = alias === null ? null : encodeURIComponent(alias);
+export function showForwardedEngine(runTarget: string | null): void {
+  shownEngine = runTarget === null ? null : encodeURIComponent(runTarget);
   startWaiting();
 }
 

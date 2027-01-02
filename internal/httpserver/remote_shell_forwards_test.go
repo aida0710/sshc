@@ -37,11 +37,11 @@ type listRefusingRelay struct {
 	refuseLists atomic.Bool
 }
 
-func (r *listRefusingRelay) CallAPI(ctx context.Context, alias string, call remoteengine.APICall) (remoteengine.APIAnswer, error) {
+func (r *listRefusingRelay) CallAPI(ctx context.Context, runTarget string, call remoteengine.APICall) (remoteengine.APIAnswer, error) {
 	if r.refuseLists.Load() && call.Method == http.MethodGet && call.Path == "/api/v1/terminal/sessions" {
 		return remoteengine.APIAnswer{Status: http.StatusServiceUnavailable, ContentType: "application/problem+json", Body: []byte(`{"code":"vault_locked"}`)}, nil
 	}
-	return r.relayWithLoopback.CallAPI(ctx, alias, call)
+	return r.relayWithLoopback.CallAPI(ctx, runTarget, call)
 }
 
 func runTargetShellFixture(t *testing.T) runTargetShell {
@@ -104,7 +104,7 @@ func (fixture runTargetShell) startForward(t *testing.T, destination string) (in
 	t.Helper()
 	request := api.StartTerminalForwardRequest{Kind: "local", ListenPort: 0, Destination: stringPointer(destination)}
 	started := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodPost,
-		"/api/v1/engines/r100/terminal/sessions/"+fixture.sessionID+"/forwards", mustMarshal(t, request), "")
+		"/api/v1/engines/id-of-r100/terminal/sessions/"+fixture.sessionID+"/forwards", mustMarshal(t, request), "")
 	return started.Code, started.Body.Bytes()
 }
 
@@ -112,7 +112,7 @@ func (fixture runTargetShell) startCheckedForward(t *testing.T, destination stri
 	t.Helper()
 	request := api.StartTerminalForwardRequest{Kind: "local", ListenPort: 0, Destination: stringPointer(destination)}
 	started := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodPost,
-		"/api/v1/engines/r100/terminal/sessions/"+fixture.sessionID+"/forwards?checkDestination=true", mustMarshal(t, request), "")
+		"/api/v1/engines/id-of-r100/terminal/sessions/"+fixture.sessionID+"/forwards?checkDestination=true", mustMarshal(t, request), "")
 	return started.Code, started.Body.Bytes()
 }
 
@@ -152,13 +152,13 @@ func TestALocalhostForwardOfARunTargetShellListensHereAndReachesTheRunTargetsLoo
 		t.Fatalf("relayed reply = %q, %v", reply, err)
 	}
 
-	listedAgain := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodGet, "/api/v1/engines/r100/terminal/sessions", nil, "")
+	listedAgain := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodGet, "/api/v1/engines/id-of-r100/terminal/sessions", nil, "")
 	if again := shellForwards(t, listedAgain.Body.Bytes()); len(again) != 1 || again[0].Listen != listen {
 		t.Fatalf("the session list does not show the shell's forward: %s", listedAgain.Body.String())
 	}
 
 	stopped := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodDelete,
-		"/api/v1/engines/r100/terminal/sessions/"+fixture.sessionID+"/forwards/"+forwards[0].Id, nil, "")
+		"/api/v1/engines/id-of-r100/terminal/sessions/"+fixture.sessionID+"/forwards/"+forwards[0].Id, nil, "")
 	if stopped.Code != http.StatusOK || len(shellForwards(t, stopped.Body.Bytes())) != 0 {
 		t.Fatalf("stop = %d: %s", stopped.Code, stopped.Body.String())
 	}
@@ -225,7 +225,7 @@ func TestStoppingAShellForwardWhileTheRunTargetRefusesItsListKeepsTheOtherForwar
 
 	fixture.directory.refuseLists.Store(true)
 	stopped := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodDelete,
-		"/api/v1/engines/r100/terminal/sessions/"+fixture.sessionID+"/forwards/"+forwards[0].Id, nil, "")
+		"/api/v1/engines/id-of-r100/terminal/sessions/"+fixture.sessionID+"/forwards/"+forwards[0].Id, nil, "")
 	if stopped.Code != http.StatusServiceUnavailable {
 		t.Fatalf("stop = %d: %s, want the run target's refusal passed on", stopped.Code, stopped.Body.String())
 	}

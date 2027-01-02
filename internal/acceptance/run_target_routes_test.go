@@ -13,7 +13,7 @@ const fontReason = "字を描くのは手元のブラウザで、画面の見た
 
 // thisMachineOnlyOperations は、リモートセッションを選んでいても実行先へ取り次がず、このマシンのエンジンが
 // 答える /api/v1 の操作と、その理由である。ここに無い操作は、httpserver の forwardedRoutes（ターミナルは
-// registerRemoteEngineRoutes）で /api/v1/engines/:alias の下にも登録する。
+// registerRemoteEngineRoutes）で /api/v1/engines/:runTarget の下にも登録する。
 var thisMachineOnlyOperations = map[string]string{
 	"POST /api/v1/session/bootstrap":            signInReason,
 	"POST /api/v1/session/recover":              signInReason,
@@ -51,7 +51,7 @@ func TestEveryOperationIsForwardedToTheRunTargetOrKeptOnThisMachineForAStatedRea
 			continue
 		}
 		classified++
-		forwarded := registered[method+" /api/v1/engines/:alias/"+rest]
+		forwarded := registered[method+" /api/v1/engines/:runTarget/"+rest]
 		_, kept := thisMachineOnlyOperations[operation]
 		switch {
 		case forwarded && kept:

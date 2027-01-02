@@ -18,7 +18,7 @@ export function keepChosenScreenPresets(listed: RemoteEngineList): void {
   const firstRead = !listRead;
   listRead = true;
   const next = Object.fromEntries(listed.engines.flatMap((engine) => engine.screenPreset === undefined ? [] : [[engine.id, engine.screenPreset]]));
-  const unchanged = Object.keys(next).length === Object.keys(chosen).length && Object.entries(next).every(([alias, presetId]) => chosen[alias] === presetId);
+  const unchanged = Object.keys(next).length === Object.keys(chosen).length && Object.entries(next).every(([runTarget, presetId]) => chosen[runTarget] === presetId);
   if (unchanged && !firstRead) return;
   if (!unchanged) chosen = next;
   for (const listener of listeners) listener();

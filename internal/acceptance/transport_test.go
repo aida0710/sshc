@@ -334,12 +334,12 @@ func TestRouteTableMatchesTheOpenAPIContract(t *testing.T) {
 	}
 }
 
-// forwardedOperation は、実行先のエンジンへ取り次ぐ操作（/api/v1/engines/:alias/…）が取り次ぐ先の、
+// forwardedOperation は、実行先のエンジンへ取り次ぐ操作（/api/v1/engines/:runTarget/…）が取り次ぐ先の、
 // このマシンの操作を返す。取り次ぐ操作は、契約にはこのマシンの操作として1度だけ書く
 // （httpserver の forwardedRoutes）。取り次ぐ操作でなければ空を返す。
 func forwardedOperation(operation string) string {
 	method, path, _ := strings.Cut(operation, " ")
-	rest, forwarded := strings.CutPrefix(path, "/api/v1/engines/:alias/")
+	rest, forwarded := strings.CutPrefix(path, "/api/v1/engines/:runTarget/")
 	if !forwarded {
 		return ""
 	}

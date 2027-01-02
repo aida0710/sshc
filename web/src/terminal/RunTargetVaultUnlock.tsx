@@ -11,23 +11,23 @@ import { useRemoteVaultUnlockForm } from "./useRemoteVaultUnlockForm";
 // is not focused by itself: the panel appears without being asked for, and
 // taking the focus would pull it away from wherever the user is typing.
 export function RunTargetVaultUnlock({
-  alias,
+  runTarget,
   api,
   onUnlocked,
   children,
 }: {
-  alias: string;
+  runTarget: string;
   api: RemoteEnginesApi;
   onUnlocked: () => void;
   // children are the panel's other actions, shown under the form.
   children: ReactNode;
 }) {
   const t = useTranslate();
-  const form = useRemoteVaultUnlockForm({ alias, api, translate: t, onUnlocked });
+  const form = useRemoteVaultUnlockForm({ runTarget, api, translate: t, onUnlocked });
 
   return (
     <form onSubmit={(event) => void form.unlock(event)} className="flex flex-col gap-3">
-      <PasswordField label={t("runTarget.unlockPassword", { alias: runTargetName(alias) })} value={form.password} onChange={form.setPassword} error={form.error} disabled={form.busy} />
+      <PasswordField label={t("runTarget.unlockPassword", { alias: runTargetName(runTarget) })} value={form.password} onChange={form.setPassword} error={form.error} disabled={form.busy} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" kind="primary" busy={form.busy} busyLabel={t("busy.unlocking")} disabled={form.password === ""}>{t("runTarget.unlock")}</Button>
         {children}

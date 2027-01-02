@@ -82,7 +82,7 @@ func TestAnAbandonedAdditionDoesNotCloseTheConnectionOfAnotherOne(t *testing.T) 
 	remote := newFakeRemoteEngine(t)
 	link := &handoffLink{fakeLink: newFakeLink("", 0), handoff: remote.handoffDocument("v9")}
 	connecting, answered := make(chan struct{}), make(chan struct{})
-	manager := NewManager(ManagerOptions{Store: newStore(t), LocalVersion: "v9", Connect: func(context.Context, string) (Link, error) {
+	manager := NewManager(ManagerOptions{Store: newProductStore(t), LocalVersion: "v9", Connect: func(context.Context, string) (Link, error) {
 		close(connecting)
 		<-answered
 		return link, nil

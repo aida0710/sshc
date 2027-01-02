@@ -37,12 +37,12 @@ type FollowedAction = { action: RemoteEngineAction; generation: number };
 // and follows the host's sshc output until it ends. The action runs on this
 // machine's engine, so leaving the screen stops only the following.
 export function useEngineAction({
-  alias,
+  runTarget,
   api,
   translate,
   onEnded,
 }: {
-  alias: string;
+  runTarget: string;
   api: RemoteEnginesApi;
   translate: Translate;
   // onEnded runs once an action has ended, however it ended.
@@ -68,37 +68,37 @@ export function useEngineAction({
     setLastResult(null);
     restart();
     try {
-      const started = await api.control(alias, action);
+      const started = await api.control(runTarget, action);
       setFollowed({ action, generation: started.generation });
     } catch (error) {
       setRunning(null);
-      setActionProblem(runTargetFailure(translate, error, runTargetName(alias)));
+      setActionProblem(runTargetFailure(translate, error, runTargetName(runTarget)));
     }
-  }, [alias, api, restart, translate]);
+  }, [runTarget, api, restart, translate]);
 
   usePolling(async (isCurrent) => {
     if (followed === null) return;
     let log: RemoteEngineActionLog;
     try {
-      log = await api.actionLog(alias, nextCursor());
+      log = await api.actionLog(runTarget, nextCursor());
     } catch (error) {
       // A request that never got an answer is retried on the next tick; an
       // answer refusing it means the progress is gone.
       if (!isCurrent() || !(error instanceof ApiError)) return;
-      end(null, runTargetFailure(translate, error, runTargetName(alias)));
+      end(null, runTargetFailure(translate, error, runTargetName(runTarget)));
       return;
     }
     if (!isCurrent()) return;
     if (log.generation !== followed.generation) {
       // Another screen started a later action, so this one's output is gone.
-      end(null, runTargetFailureOfCode(translate, "remote_engine_no_action", runTargetName(alias)));
+      end(null, runTargetFailureOfCode(translate, "remote_engine_no_action", runTargetName(runTarget)));
       return;
     }
     receive(log);
     // The end is read only once every byte before it has been shown.
     if (!log.done || log.cursor.next < log.cursor.end) return;
     if (log.problem !== undefined) {
-      end(null, runTargetFailureOfCode(translate, log.problem, runTargetName(alias)));
+      end(null, runTargetFailureOfCode(translate, log.problem, runTargetName(runTarget)));
       return;
     }
     end({ action: followed.action, succeeded: log.succeeded }, null);

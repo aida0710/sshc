@@ -1,6 +1,11 @@
 package application
 
-import "sshc/internal/storage"
+import (
+	"path/filepath"
+
+	"sshc/internal/remoteengine"
+	"sshc/internal/storage"
+)
 
 // connectionRename は、接続名の変更の前と後の名前である。
 type connectionRename struct{ from, to string }
@@ -33,4 +38,12 @@ func (s *Service) withRemoteSessionRenamed(
 		}
 		return commit(request)
 	})
+}
+
+// isRemoteSessionList は、absolute がリモートセッションの一覧のファイルかを返す。
+//
+// 一覧は、History からこのファイルだけを戻す対象にしない。一覧は ID と接続名の組を持ち、画面は ID で接続先を指す。接続名を
+// 変えたあとに同じ名前の接続先を足してから戻すと、ID が足した方の接続先を指し、画面の要求が別のマシンへ届く。
+func (s *Service) isRemoteSessionList(absolute string) bool {
+	return absolute == filepath.Join(s.workspace.Root(), filepath.FromSlash(remoteengine.PathRelative))
 }

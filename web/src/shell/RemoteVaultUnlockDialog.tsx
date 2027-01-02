@@ -13,13 +13,13 @@ import { DialogHeading } from "../ui/DialogHeading";
 // RemoteVaultUnlockDialog asks for the Vault password of a run-target engine
 // when the user chooses to unlock it from the engine information dialog.
 export function RemoteVaultUnlockDialog({
-  alias,
+  runTarget,
   api,
   onUnlocked,
   onClose,
   returnFocusRef,
 }: {
-  alias: string;
+  runTarget: string;
   api: RemoteEnginesApi;
   onUnlocked: () => void;
   onClose: () => void;
@@ -27,9 +27,9 @@ export function RemoteVaultUnlockDialog({
 }) {
   const t = useTranslate();
   const headingId = useId();
-  const form = useRemoteVaultUnlockForm({ alias, api, translate: t, onUnlocked });
+  const form = useRemoteVaultUnlockForm({ runTarget, api, translate: t, onUnlocked });
   const { busy } = form;
-  const name = runTargetName(alias);
+  const name = runTargetName(runTarget);
 
   return (
     <ModalShell

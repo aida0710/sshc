@@ -28,6 +28,9 @@ const (
 // ErrInvalidStore は、覚えておくファイルが読めない形であることを表す。
 var ErrInvalidStore = errors.New("the saved remote engines are invalid")
 
+// errIDInUse は、足す実行先の ID を、一覧のほかの実行先が持っていることを表す。
+var errIDInUse = errors.New("another remote engine uses this ID")
+
 type storeDocument struct {
 	SchemaVersion int `json:"schemaVersion"`
 	// Engines は、実行先に足したエンジンの alias を、足した順に並べる。
@@ -143,13 +146,12 @@ func (s *Store) RunTargetFor(alias string) (RunTarget, error) {
 	if slices.Contains(stored.Engines, alias) {
 		return RunTarget{ID: stored.id(alias), Alias: alias}, nil
 	}
-	id, err := s.newID(alias, func(id string) bool {
-		return slices.ContainsFunc(stored.Engines, func(listed string) bool { return stored.id(listed) == id })
-	})
+	id, err := s.newID(alias, stored.usesID)
 	return RunTarget{ID: id, Alias: alias}, err
 }
 
-// AddEngine は、実行先に target を足す。同じ接続名のものを足してあれば何もしない。
+// AddEngine は、実行先に target を足す。同じ接続名のものを足してあれば何もしない。ほかの接続名が target の ID を使って
+// いれば断る。1つの ID が2つの接続先を指すと、画面の要求がどちらに届くか決まらない。
 func (s *Store) AddEngine(target RunTarget) error {
 	if validate.Alias(target.Alias) != nil || validate.Alias(target.ID) != nil {
 		return ErrInvalidStore
@@ -162,6 +164,9 @@ func (s *Store) AddEngine(target RunTarget) error {
 	}
 	if slices.Contains(stored.Engines, target.Alias) {
 		return nil
+	}
+	if stored.usesID(target.ID) {
+		return errIDInUse
 	}
 	stored.Engines = append(stored.Engines, target.Alias)
 	stored.setID(target.Alias, target.ID)
@@ -240,6 +245,11 @@ func (d *storeDocument) id(alias string) string {
 		return id
 	}
 	return alias
+}
+
+// usesID は、一覧の実行先のどれかが id を ID に持つかを返す。
+func (d *storeDocument) usesID(id string) bool {
+	return slices.ContainsFunc(d.Engines, func(alias string) bool { return d.id(alias) == id })
 }
 
 func (d *storeDocument) setID(alias, id string) {
@@ -328,34 +338,36 @@ func decodeStore(contents []byte) (storeDocument, error) {
 		}
 		empty.Engines = append(empty.Engines, alias)
 	}
-	for alias, id := range stored.IDs {
-		if !slices.Contains(empty.Engines, alias) || validate.Alias(id) != nil {
-			return storeDocument{}, ErrInvalidStore
-		}
-		empty.IDs[alias] = id
-	}
-	if empty.hasSharedID() {
-		return storeDocument{}, ErrInvalidStore
-	}
 	for alias, presetID := range stored.ScreenPresets {
 		if !slices.Contains(empty.Engines, alias) || !validate.PresetID(presetID) {
 			return storeDocument{}, ErrInvalidStore
 		}
 		empty.ScreenPresets[alias] = presetID
 	}
+	empty.adoptIDs(stored.IDs)
 	return empty, nil
 }
 
-// hasSharedID は、2つの実行先が同じ ID を持つかを返す。
-func (d *storeDocument) hasSharedID() bool {
-	seen := map[string]bool{}
+// adoptIDs は、保存された ID のうち使えるものを、一覧の実行先に付ける。使えない ID があっても、一覧全体は断らない。断ると、
+// ほかの実行先も使えず、画面から直すこともできない。
+//
+// ID として使えない値と、2つ以上の実行先が持つ値は、どれにも付けず、その実行先は ID の無い実行先と同じく接続名を ID とする。
+// その接続名をほかの実行先が ID に持っていれば、一覧から外す。画面が残した ID がどの接続先のものかを決められないので、
+// 別のマシンへ届くより、届かない方を選ぶ。外した接続先は、画面から足し直せる。
+func (d *storeDocument) adoptIDs(saved map[string]string) {
+	holders := map[string]int{}
 	for _, alias := range d.Engines {
-		if seen[d.id(alias)] {
-			return true
-		}
-		seen[d.id(alias)] = true
+		holders[saved[alias]]++
 	}
-	return false
+	for _, alias := range slices.Clone(d.Engines) {
+		id := saved[alias]
+		switch {
+		case validate.Alias(id) == nil && holders[id] == 1:
+			d.setID(alias, id)
+		case holders[alias] > 0:
+			d.removeEngine(alias)
+		}
+	}
 }
 
 // write は stored を書く。接続名の変更は、設定と同じトランザクションでこのファイルを書く（WithRename）。その書き込みが

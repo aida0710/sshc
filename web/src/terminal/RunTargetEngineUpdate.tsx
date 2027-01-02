@@ -19,7 +19,7 @@ import { hintText } from "../ui/form";
 // update ends is said next to the button before it is pressed, and nothing on
 // that engine can be used from here until it is updated anyway.
 export function RunTargetEngineUpdate({
-  alias,
+  runTarget,
   api,
   remoteVersion,
   localVersion,
@@ -28,7 +28,7 @@ export function RunTargetEngineUpdate({
   onUpdated,
   children,
 }: {
-  alias: string;
+  runTarget: string;
   api: RemoteEnginesApi;
   // remoteVersion is the version the engine was refused with.
   remoteVersion: string;
@@ -43,8 +43,8 @@ export function RunTargetEngineUpdate({
   children: ReactNode;
 }) {
   const t = useTranslate();
-  const name = runTargetName(alias);
-  const info = useEngineInfo({ alias, api, translate: t, vaultRevision });
+  const name = runTargetName(runTarget);
+  const info = useEngineInfo({ runTarget, api, translate: t, vaultRevision });
   const updating = info.running === "update";
   const elapsed = useElapsedSeconds(updating);
   const succeeded = info.lastResult?.succeeded === true;
@@ -67,7 +67,7 @@ export function RunTargetEngineUpdate({
           {t("runTarget.updateProgress", { alias: name, seconds: String(elapsed) })}
         </p>
       ) : null}
-      {info.actionProblem === null ? null : <RunTargetProblemNotice problem={{ ...info.actionProblem, alias }} showAlias={false} />}
+      {info.actionProblem === null ? null : <RunTargetProblemNotice problem={{ ...info.actionProblem, alias: name }} showAlias={false} />}
       {info.lastResult === null ? null : (
         <Notice tone={succeeded ? "success" : "danger"}>{t(succeeded ? "engineInfo.updated" : "engineInfo.actionFailed")}</Notice>
       )}
