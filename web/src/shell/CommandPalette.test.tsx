@@ -447,6 +447,53 @@ describe("CommandPalette", () => {
     });
   });
 
+  describe("接続先の2行目", () => {
+    const connection = ({ alias, path, line = 1 }: { alias: string; path: string; line?: number }) => ({
+      identity: { path, alias }, file: { path, absolute: `/home/tester/.ssh/${path}` }, line, patterns: [alias], editable: true,
+      hostName: "birds.example.com", user: "ops", port: "2222",
+    });
+    // secondLines は、接続先の行の、種類と「Connect to …」の後ろに出している文である。
+    const secondLines = () => screen.getAllByRole("option", { name: /Connect to/ }).map((option) => option.lastElementChild?.textContent);
+
+    it.each([
+      { address: { port: "2222" }, shown: "ops@birds.example.com:2222" },
+      { address: { port: "22" }, shown: "ops@birds.example.com" },
+      { address: { user: "", port: "22" }, shown: "birds.example.com" },
+    ])("$address の接続先には、アドレスの $shown を表示する", ({ address, shown }) => {
+      renderPalette({ hosts: [{ ...connection({ alias: "pelican", path: "conf.d/birds.conf" }), ...address }] });
+
+      expect(secondLines()).toEqual([shown]);
+    });
+
+    it("アドレスが分からない接続先には、設定ファイルのパスを表示する", () => {
+      renderPalette({ hosts: [{ ...connection({ alias: "pelican", path: "conf.d/birds.conf" }), hostName: "" }] });
+
+      expect(secondLines()).toEqual(["conf.d/birds.conf"]);
+    });
+
+    it("同じ接続名が2つのファイルにあるときは、アドレスの後ろに、書いてあるファイルと行を表示する", () => {
+      renderPalette({ hosts: [
+        connection({ alias: "pelican", path: "conf.d/birds.conf", line: 4 }),
+        connection({ alias: "dunlin", path: "conf.d/birds.conf", line: 9 }),
+        connection({ alias: "pelican", path: "config", line: 12 }),
+      ] });
+
+      expect(secondLines()).toEqual([
+        "ops@birds.example.com:2222 · conf.d/birds.conf:4",
+        "ops@birds.example.com:2222",
+        "ops@birds.example.com:2222 · config:12",
+      ]);
+    });
+
+    it("設定ファイルのパスは、表示していなくても、入力すると接続先が見つかる", () => {
+      renderPalette({ hosts: [connection({ alias: "pelican", path: "conf.d/birds.conf" }), connection({ alias: "dunlin", path: "config" })] });
+
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value: "conf.d/birds" } });
+
+      expect(screen.getAllByRole("option", { name: /Connect to/ }).map((option) => option.textContent)).toEqual([expect.stringContaining("Connect to pelican")]);
+    });
+  });
+
   it("opens the selected result with the keyboard and closes", async () => {
     const user = userEvent.setup();
     const onConnect = vi.fn();

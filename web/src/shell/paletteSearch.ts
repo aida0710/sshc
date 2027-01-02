@@ -1,15 +1,17 @@
-// コマンド検索の、探し方と並べ方。打った語がすべて名前・詳細・検索の語にある項目を、種類の順（コマンド、接続先、
-// セッション、ファイル、…）に並べ、同じ種類の中では名前が近いものを先にする（「web」なら、orchid-web-01 より web-01 が
-// 先）。fallbackSearch が無ければ見つからない項目は、種類によらず、ほかの結果の後ろに並べる。
+// コマンド検索の、探し方と並べ方。打った語がすべて名前・2行目（接続先では比べない）・検索の語にある項目を、種類の順
+// （コマンド、接続先、セッション、ファイル、…）に並べ、同じ種類の中では名前が近いものを先にする（「web」なら、
+// orchid-web-01 より web-01 が先）。fallbackSearch が無ければ見つからない項目は、種類によらず、ほかの結果の後ろに並べる。
 
 export type SearchableItem = {
   kind: string;
   // name is what the person calls the item (a connection's alias, a session's title); it decides the order.
   name: string;
   label: string;
+  // detail は、行の2行目に出す文。fallbackSearch のある項目では比べない。接続先は2行目にアドレスを出すので、比べると、
+  // アドレスだけで見つけた接続先が先に並ぶ。
   detail: string;
   search: string;
-  // fallbackSearch は、行に出していない値（接続先のアドレスなど）で探すための語。ここだけで見つけた項目を先に並べると、
+  // fallbackSearch は、名前ではない値（接続先のアドレスなど）で探すための語。ここだけで見つけた項目を先に並べると、
   // 名前が打ったとおりのほかの項目を押しのけて、Enter で実行される。
   fallbackSearch?: string;
 };
@@ -18,8 +20,9 @@ function words(query: string): string[] {
   return query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
 }
 
-function found({ label, detail, search }: SearchableItem, tokens: string[]): boolean {
-  const haystack = `${label} ${detail} ${search}`.toLocaleLowerCase();
+function found({ label, detail, search, fallbackSearch }: SearchableItem, tokens: string[]): boolean {
+  const searchedDetail = fallbackSearch === undefined ? detail : "";
+  const haystack = `${label} ${searchedDetail} ${search}`.toLocaleLowerCase();
   return tokens.every((token) => haystack.includes(token));
 }
 
