@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { claudeCodeProgram } from "../conversation/conversationView";
 import { useTranslate } from "../i18n/context";
@@ -9,6 +9,7 @@ import { activityRowKey, type ActivitySession } from "./sessionActivity";
 import { sessionHoverCardContent } from "./sessionHoverCardContent";
 import { SessionHoverCard } from "./SessionHoverCard";
 import { SessionHoverCardContext } from "./sessionHoverCardContext";
+import { SessionNumbersContext } from "./sessionNumbersContext";
 import { sessionShowsDestination } from "./sessionStatus";
 import { useConversationId } from "./useConversationId";
 import { useProgramStatusRecords } from "./useProgramStatusRecords";
@@ -28,6 +29,7 @@ export function SessionHoverCardLayer({ runTarget, entries, onSelect, children }
   children: ReactNode;
 }) {
   const t = useTranslate();
+  const numbers = useContext(SessionNumbersContext);
   const card = useHoverCard();
   const enabled = !useMediaQuery(mobileViewportQuery);
   const rows = useMemo(() => (enabled ? { runTarget, card } : null), [card, enabled, runTarget]);
@@ -58,7 +60,7 @@ export function SessionHoverCardLayer({ runTarget, entries, onSelect, children }
         <Presence>
           {visible === null ? null : (
             <SessionHoverCard
-              content={sessionHoverCardContent({ t, entry: visible.entry, records, conversationId })}
+              content={sessionHoverCardContent({ t, entry: visible.entry, sessionNumber: numbers.get(visible.shown.key), records, conversationId })}
               anchor={visible.shown.anchor}
               onPointerEnter={card.keep}
               onPointerLeave={card.leave}

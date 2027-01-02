@@ -17,6 +17,7 @@ import (
 	"sshc/internal/session"
 	"sshc/internal/snippets"
 	"sshc/internal/terminal"
+	"sshc/internal/testwait"
 )
 
 type commandRepository struct {
@@ -319,6 +320,101 @@ func TestTerminalCommandRefusesAnActionWhenTheDisplayedPreviewChanged(t *testing
 	}
 	if got := process.keystrokes(); got != "" {
 		t.Fatalf("changed review wrote %q", got)
+	}
+}
+
+// terminalCommandClient は、コマンドの送信を頼む、ログイン済みのブラウザの代わりである。
+type terminalCommandClient struct {
+	engine      *echo.Echo
+	credentials session.Credentials
+}
+
+// preview は、request の確認を求め、答えを返す。確認できなければテストを失敗させる。
+func (client terminalCommandClient) preview(t *testing.T, request terminalCommandPreviewRequest) terminalCommandPreviewResponse {
+	t.Helper()
+	response := sendKeyRequest(t, client.engine, client.credentials, http.MethodPost,
+		"/api/v1/terminal/commands/preview", mustMarshal(t, request), "")
+	if response.Code != http.StatusOK {
+		t.Fatalf("preview = %d: %s", response.Code, response.Body.String())
+	}
+	var preview terminalCommandPreviewResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &preview); err != nil {
+		t.Fatal(err)
+	}
+	return preview
+}
+
+// 作業中の Claude Code は、タイトルを書き換え続ける。送信先は変わっていないので、確認したコマンドを送れる。
+func TestTerminalCommandIsSentWhenOnlyTheTitleChangedAfterThePreview(t *testing.T) {
+	engine, credentials, registry, process, _ := newTerminalCommandServer(t)
+	client := terminalCommandClient{engine: engine, credentials: credentials}
+	changeTitle := func(title string) {
+		process.feed("\x1b]0;" + title + "\a")
+		testwait.Until(t, func() bool { return registry.Sessions()[0].Title == title })
+	}
+	changeTitle("⠐ task")
+	passive := false
+	request := terminalCommandPreviewRequest{
+		Command: stringPointer("pwd"), Inputs: map[string]string{}, IssueAction: &passive,
+		Targets: []terminalCommandTargetRequest{{TargetId: "pane-a", SessionId: registry.Sessions()[0].ID}},
+	}
+	reviewed := client.preview(t, request)
+
+	changeTitle("⠂ task")
+	request.IssueAction = nil
+	request.ExpectedReviewEvidence = &reviewed.ReviewEvidence
+	confirmed := client.preview(t, request)
+	if confirmed.Targets[0].Title != "⠂ task" {
+		t.Fatalf("previewed title = %q, want the current one", confirmed.Targets[0].Title)
+	}
+
+	changeTitle("✳ task")
+	dispatched := sendKeyRequest(t, engine, credentials, http.MethodPost, "/api/v1/terminal/commands",
+		mustMarshal(t, terminalCommandDispatchRequest{
+			Command: request.Command, Inputs: request.Inputs, Targets: request.Targets, Evidence: confirmed.Evidence,
+		}), confirmed.ActionToken)
+	if dispatched.Code != http.StatusOK {
+		t.Fatalf("dispatch = %d: %s", dispatched.Code, dispatched.Body.String())
+	}
+	if got := process.keystrokes(); got != "pwd\r" {
+		t.Fatalf("input = %q", got)
+	}
+}
+
+func TestTerminalCommandIsRefusedWhenTheSessionReconnectedAfterThePreview(t *testing.T) {
+	engine, credentials, registry, _, _ := newTerminalCommandServer(t)
+	client := terminalCommandClient{engine: engine, credentials: credentials}
+	previewed, reconnected := newScriptedPTY(), newScriptedPTY()
+	opening := make(chan *scriptedPTY, 2)
+	opening <- previewed
+	opening <- reconnected
+	opened, err := registry.Open(context.Background(), terminal.Spec{
+		Kind: terminal.KindSSH, Alias: "pelican", Title: "pelican",
+		Open: func(context.Context, terminal.Size) (terminal.Process, error) { return <-opening, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := terminalCommandPreviewRequest{
+		Command: stringPointer("pwd"), Inputs: map[string]string{},
+		Targets: []terminalCommandTargetRequest{{TargetId: "pane-a", SessionId: opened.ID()}},
+	}
+	preview := client.preview(t, request)
+
+	previewed.exit(terminal.ExitInfo{Code: 0})
+	testwait.Until(t, func() bool { return !opened.Live() })
+	if _, err := registry.Reconnect(context.Background(), opened.ID()); err != nil {
+		t.Fatal(err)
+	}
+	refused := sendKeyRequest(t, engine, credentials, http.MethodPost, "/api/v1/terminal/commands",
+		mustMarshal(t, terminalCommandDispatchRequest{
+			Command: request.Command, Inputs: request.Inputs, Targets: request.Targets, Evidence: preview.Evidence,
+		}), preview.ActionToken)
+	if refused.Code != http.StatusConflict || problemCode(t, refused.Body.Bytes()) != "terminal_command_preview_changed" {
+		t.Fatalf("dispatch after a reconnect = %d: %s", refused.Code, refused.Body.String())
+	}
+	if got := reconnected.keystrokes(); got != "" {
+		t.Fatalf("the new shell received %q", got)
 	}
 }
 

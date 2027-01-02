@@ -43,6 +43,22 @@ func TestEveryInProcessVariantCanActuallyBeGenerated(t *testing.T) {
 	}
 }
 
+// 画面は、選ぶまでは先頭の種類で鍵を作る。だから先頭が、鍵の作成の既定である。
+func TestKeyCreationDefaultsToECDSAP384WithOrWithoutKeygen(t *testing.T) {
+	t.Parallel()
+	for name, reader := range map[string]CatalogueReader{
+		"with ssh-keygen":    {Toolchain: fakeToolchain{}},
+		"without ssh-keygen": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			first := reader.Read(context.Background()).Variants[0]
+			if first.Algorithm != AlgorithmECDSA || first.Bits != 384 {
+				t.Fatalf("the first variant is %s/%d, want ecdsa/384", first.Algorithm, first.Bits)
+			}
+		})
+	}
+}
+
 // インストール済みの OpenSSH には尋ねない。ここが並べているのは
 // 「ここで生成できる鍵」であり、あちらが何に対応しているかは別の問いである。
 func TestTheCatalogueDoesNotDependOnTheInstalledOpenSSH(t *testing.T) {

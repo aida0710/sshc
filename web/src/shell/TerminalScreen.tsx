@@ -2,6 +2,9 @@ import { useEffect, useRef } from "react";
 import type { TerminalAppearance, TerminalSettings } from "../api/settings";
 import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
+import { activityRowKey, type ActivitySession } from "../terminal/sessionActivity";
+import { numberedTitle, sessionNumbers } from "../terminal/sessionNumbers";
+import { SessionNumbersContext } from "../terminal/sessionNumbersContext";
 import { terminalDisplayTitle } from "../terminal/terminalPresentation";
 import { resolveAppearance } from "../terminal/appearance";
 import { terminalLookOf } from "../terminal/terminalLook";
@@ -33,7 +36,6 @@ import { useKeepScreenAwake } from "../terminal/keepScreenAwake";
 import { useScreenWakeLock } from "../terminal/useScreenWakeLock";
 import { useChangeCount } from "../ui/useChangeCount";
 import { useDelayedFlag } from "../ui/useDelayedFlag";
-import type { ActivitySession } from "../terminal/sessionActivity";
 import { ScreenPreviewStoreContext } from "../terminal/screenPreviewStoreContext";
 import { SessionOverview } from "../terminal/SessionOverview";
 import { useTerminalScreenOverview } from "../terminal/useTerminalScreenOverview";
@@ -136,6 +138,9 @@ export function TerminalScreen({
   for (const keptRunTarget of kept.keys()) {
     if (keptRunTarget !== null && keptRunTarget !== runTarget && !runTargets.engines.includes(keptRunTarget)) kept.delete(keptRunTarget);
   }
+  // 名前と接続先が同じセッションの番号は、ターミナルを描くのと同じ一覧から数える。戻ってきた実行先の一覧を読み終える
+  // まで、ターミナルは最後に読んだ一覧で描くので、今の一覧から数えると、そのあいだだけ番号が消える。
+  const numbers = sessionNumbers([...kept.values()]);
   // usable は、今の実行先のターミナルに打てるかである。
   const usable = listed || (refusal === null && keptTerminalUsable({ kept: kept.get(runTarget), jumpingTo }));
   // 一覧を待つことでターミナルを覆うのは、待つあいだに使えるものが無いときだけにする。あるときは、サイドバーだけが言う。
@@ -157,10 +162,11 @@ export function TerminalScreen({
   const keepScreenAwake = useKeepScreenAwake();
   // Only while a terminal is on the screen: other sections let the screen turn off as usual.
   useScreenWakeLock(keepScreenAwake && visible && session !== null);
+  const shownTitle = session === null ? null : numberedTitle(terminalDisplayTitle(session), numbers.get(activityRowKey({ runTarget, session })));
   useEffect(() => {
-    document.title = session === null ? "sshc" : `${terminalDisplayTitle(session)} · sshc`;
+    document.title = shownTitle === null ? "sshc" : `${shownTitle} · sshc`;
     return () => { document.title = "sshc"; };
-  }, [session]);
+  }, [shownTitle]);
   // splitRefusalText は、ターミナルの［…］で、セッションの edge の側に分割できない理由（押せない項目に出す）。
   // 分割できるときは undefined。
   function splitRefusalText(view: SplitViewController, sessionId: string, edge: PaneEdge): string | undefined {
@@ -234,7 +240,7 @@ export function TerminalScreen({
 
   const retainedTerminals = settings.retainedTerminals ?? defaultRetainedTerminals;
   const overview = useTerminalScreenOverview({ runTarget, visible, session, listed: [...kept.values()], entries: overviewEntries, onShowSession });
-  return <ScreenPreviewStoreContext.Provider value={overview.previews}><div ref={overview.frame} className="relative h-full">
+  return <ScreenPreviewStoreContext.Provider value={overview.previews}><SessionNumbersContext.Provider value={numbers}><div ref={overview.frame} className="relative h-full">
     {/* One list, keyed by run target: a run target's terminals keep their place in the tree when it goes behind
         another and when it comes back, so React does not mount them again. */}
     {[...kept.values()].map((shown) => shown.runTarget === runTarget ? (
@@ -276,5 +282,5 @@ export function TerminalScreen({
       onOpenEngineInfo={() => runTargets.engineInfo.ask(runTarget)}
       onOpenThisMachineUpdate={onOpenThisMachineUpdate} />}
     <SessionOverview controls={overview.controls} entries={overviewEntries} previews={overview.previews} />
-  </div></ScreenPreviewStoreContext.Provider>;
+  </div></SessionNumbersContext.Provider></ScreenPreviewStoreContext.Provider>;
 }

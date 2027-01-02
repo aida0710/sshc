@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { holdDraftsForLock } from "../routing/draftsAcrossLock";
@@ -8,6 +8,7 @@ import { vaultStatus } from "../testing/vaultStatus";
 import { captureNavigationBlocker } from "../testing/navigationBlocker";
 import { SecretsPanel } from "./SecretsPanel";
 import { ApiError } from "../api/client";
+import type { CredentialList } from "../api/credentials";
 import type { SecretsApi } from "./SecretsPanel";
 
 function buildApi(overrides: Partial<SecretsApi> = {}): SecretsApi {
@@ -139,6 +140,25 @@ describe("SecretsPanel", () => {
 
     await waitFor(() => expect(api.storeCredential).toHaveBeenCalledWith("password", "pelican-vm", "s3cret"));
     await waitFor(() => expect(screen.queryByRole("region", { name: "Add an account password" })).not.toBeInTheDocument());
+  });
+
+  it("値の欄でEnterを押すと保存し、保存中にもう一度押しても、2回目は保存しない", async () => {
+    const user = userEvent.setup();
+    let finish: (list: CredentialList) => void = () => undefined;
+    const api = buildApi({ storeCredential: vi.fn(() => new Promise<CredentialList>((resolve) => { finish = resolve; })) });
+    render(<SecretsPanel api={api} kind="password" />);
+
+    await user.click(await screen.findByRole("button", { name: "Add" }));
+    const form = screen.getByRole("region", { name: "Add an account password" });
+    await user.type(within(form).getByLabelText("Name"), "pelican-vm");
+    await user.type(within(form).getByLabelText("Password"), "s3cret{Enter}");
+    await waitFor(() => expect(api.storeCredential).toHaveBeenCalledWith("password", "pelican-vm", "s3cret"));
+
+    await user.type(within(form).getByLabelText("Name"), "{Enter}");
+    await act(async () => finish({ credentials: [], dedicatedKeyPassphrases: [], keyHostUsageComplete: true }));
+
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Add an account password" })).not.toBeInTheDocument());
+    expect(api.storeCredential).toHaveBeenCalledTimes(1);
   });
 
   it("双方向制御文字のある名前では追加せず、理由を出す", async () => {

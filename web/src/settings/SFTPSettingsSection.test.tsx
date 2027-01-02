@@ -20,11 +20,11 @@ describe("Settings > SFTP", () => {
 
     const transfers = screen.getByRole("region", { name: "Transfers" });
     const exclusions = screen.getByRole("region", { name: "Transfer exclusions" });
-    expect(within(transfers).getByRole("spinbutton", { name: "Speed limit" })).toHaveValue(0);
+    expect(within(transfers).getByRole("textbox", { name: "Speed limit" })).toHaveValue("0");
     expect(within(transfers).getByRole("combobox", { name: "Concurrent transfers" })).toHaveValue("2");
-    expect(screen.getByRole("spinbutton", { name: "Split at" })).toHaveValue(100);
-    expect(screen.getByRole("spinbutton", { name: "Streams" })).toHaveValue(4);
-    expect(screen.getByRole("spinbutton", { name: "Chunk" })).toHaveValue(32);
+    expect(screen.getByRole("textbox", { name: "Split at" })).toHaveValue("100");
+    expect(screen.getByRole("textbox", { name: "Streams" })).toHaveValue("4");
+    expect(screen.getByRole("textbox", { name: "Chunk" })).toHaveValue("32");
     expect(within(exclusions).getByRole("textbox", { name: "Exclusion patterns (one per line)" })).toBeVisible();
     // 一覧にサムネイルを出すかは画面の設定で、Appearance のページにある。
     expect(screen.queryByRole("checkbox", { name: "Show thumbnails of images" })).toBeNull();
@@ -35,7 +35,7 @@ describe("Settings > SFTP", () => {
     renderSettings(<SFTPSettingsSection presetId="phone" showHeading={false} />);
 
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Concurrent transfers" }), "5");
-    const speed = screen.getByRole("spinbutton", { name: "Speed limit" });
+    const speed = screen.getByRole("textbox", { name: "Speed limit" });
     fireEvent.change(speed, { target: { value: "2048" } });
     expect(fileTransfersOf(server, "phone")).toBeUndefined();
     await saveSettings();
@@ -50,14 +50,14 @@ describe("Settings > SFTP", () => {
   it("offers to save from the first character typed, and not while a number is out of range", async () => {
     fakeSettingsServer();
     renderSettings(<SFTPSettingsSection presetId="default" showHeading={false} />);
-    const streams = screen.getByRole("spinbutton", { name: "Streams" });
+    const streams = screen.getByRole("textbox", { name: "Streams" });
     expect(saveBar()).toBeNull();
 
     fireEvent.change(streams, { target: { value: "8" } });
     expect(saveButton()).toBeEnabled();
 
     fireEvent.change(streams, { target: { value: "800" } });
-    expect(streams).toHaveValue(800);
+    expect(streams).toHaveValue("800");
     expect(streams).toHaveAccessibleDescription("Streams: enter a whole number from 1 to 128.");
     expect(saveButton()).toBeDisabled();
   });
@@ -75,7 +75,7 @@ describe("Settings > SFTP", () => {
   });
 
   describe("the reconnect limit", () => {
-    const limitField = () => screen.getByRole("spinbutton", { name: "Reconnect limit" });
+    const limitField = () => screen.getByRole("textbox", { name: "Reconnect limit" });
     const sharedTransfersOf = (server: ReturnType<typeof fakeSettingsServer>) => server.document().global.fileTransfers;
 
     it("takes no zero while transfers resume by themselves, since zero would never resume them", () => {
@@ -92,7 +92,7 @@ describe("Settings > SFTP", () => {
       renderSettings(<SFTPSettingsSection presetId="default" showHeading={false} />);
 
       await userEvent.click(screen.getByRole("button", { name: "Reset Reconnect limit to default" }));
-      expect(limitField()).toHaveValue(3);
+      expect(limitField()).toHaveValue("3");
       expect(screen.queryByRole("button", { name: "Reset Reconnect limit to default" })).toBeNull();
       await saveSettings();
       expect(sharedTransfersOf(server)).toEqual({ autoReconnect: true, maxReconnectAttempts: 3 });
@@ -102,7 +102,7 @@ describe("Settings > SFTP", () => {
       fakeSettingsServer({ global: { fileTransfers: { autoReconnect: true } } });
       renderSettings(<SFTPSettingsSection presetId="default" showHeading={false} />);
 
-      expect(limitField()).toHaveValue(3);
+      expect(limitField()).toHaveValue("3");
       expect(saveBar()).toBeNull();
     });
 
@@ -112,7 +112,7 @@ describe("Settings > SFTP", () => {
 
       fireEvent.change(limitField(), { target: { value: "0" } });
       await userEvent.click(screen.getByRole("checkbox", { name: "Resume automatically" }));
-      expect(limitField()).toHaveValue(5);
+      expect(limitField()).toHaveValue("5");
       expect(saveButton()).toBeEnabled();
     });
   });

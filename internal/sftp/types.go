@@ -55,6 +55,9 @@ var (
 	ErrUnsupportedEntry = errors.New("remote entry type cannot be copied")
 	ErrCompareLimit     = errors.New("directory comparison exceeded its safety limit")
 	ErrTraversalLimit   = errors.New("directory traversal exceeded its safety limit")
+	// ErrPathThroughLink は、途中のフォルダがシンボリックリンクになっているパスの変更を断る。リンク先は確認と実行の間に
+	// 変えられるので、確認した項目とは別の項目を変えうる。
+	ErrPathThroughLink = errors.New("remote path goes through a symbolic link")
 	// ErrTargetInsideSource is a folder copy or move whose target is the
 	// source folder itself or lies inside it.
 	ErrTargetInsideSource = errors.New("target is the source folder or inside it")

@@ -10,8 +10,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 # staticcheck を組み立てる Go と、解析する package の型の情報（export data）を書き出す Go を、
-# go.mod の版にそろえる。新しい版の Go（手元の Go 1.27 など）が書いた型の情報を、この版の
-# staticcheck は読めず、どのファイルも解析できないまま内部エラーを報告する。
+# go.mod の版にそろえる。go.mod より新しい Go が書いた型の情報を、この版の staticcheck は
+# 読めないことがあり、そのときはどのファイルも解析できないまま内部エラーを報告する。
 GOTOOLCHAIN="go$(sed -n 's/^go //p' go.mod)"
 export GOTOOLCHAIN
 

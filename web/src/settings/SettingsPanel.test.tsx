@@ -352,7 +352,7 @@ describe("SettingsPanel", () => {
     const mode = within(region).getByLabelText("Vault auto-lock");
     await waitFor(() => expect(mode).toBeEnabled());
     expect(mode).toHaveValue("idle");
-    expect(within(region).getByLabelText("Time until lock")).toHaveValue(12);
+    expect(within(region).getByLabelText("Time until lock")).toHaveValue("12");
     expect(within(region).getByLabelText("Unit")).toHaveValue("hours");
 
     await user.clear(within(region).getByLabelText("Time until lock"));
@@ -377,6 +377,19 @@ describe("SettingsPanel", () => {
     expect(within(region).getByText(/remains unlocked until sshc is restarted/i)).toBeVisible();
     await saveSettings(user);
     expect(presetSaved()?.vaultAutoLock).toEqual({ mode: "restart" });
+  });
+
+  it.each(["12-", "1e1", "1.5"])("自動ロックの時間に整数として読めない「%s」を入力すると、範囲外の数と同じ誤りを出し、保存させない", async (typed) => {
+    const user = userEvent.setup();
+    render(<SettingsPanel api={buildApi()} page="Vault" />);
+    const time = within(screen.getByRole("region", { name: "Vault auto-lock" })).getByLabelText("Time until lock");
+
+    await user.clear(time);
+    await user.type(time, typed);
+
+    expect(time).toHaveDisplayValue(typed);
+    expect(time).toHaveAccessibleDescription(/whole number from 1 to 999/i);
+    expect(saveButton()).toBeDisabled();
   });
 
   it("restores restart-only locking and refuses to save a duration outside 1 to 999", async () => {
@@ -405,7 +418,7 @@ describe("SettingsPanel", () => {
 
     const region = screen.getByRole("region", { name: "Vault auto-lock" });
     expect(within(region).getByLabelText("Vault auto-lock")).toBeDisabled();
-    expect(within(region).getByLabelText("Time until lock")).toHaveValue(30);
+    expect(within(region).getByLabelText("Time until lock")).toHaveValue("30");
     expect(within(region).getByLabelText("Time until lock")).toBeDisabled();
     expect(within(region).getByLabelText("Unit")).toBeDisabled();
     expect(within(region).getByText(/without a master password never locks automatically/i)).toBeVisible();
@@ -451,7 +464,7 @@ describe("SettingsPanel", () => {
 
     await discardSettings(user);
 
-    expect(time).toHaveValue(12);
+    expect(time).toHaveValue("12");
     expect(within(region).getByLabelText("Unit")).toHaveValue("hours");
     expect(saveBar()).toBeNull();
     expect(server.requests).toEqual([]);
@@ -473,19 +486,19 @@ describe("SettingsPanel", () => {
     withSettings({ presets: [{ id: "default" }, { id: "phone", name: "Phone" }] });
     render(<SettingsPanel api={buildApi()} page="SFTP" onNavigatePage={vi.fn()} />);
     const picker = screen.getByRole("combobox", { name: "Preset to edit" });
-    const speed = screen.getByRole("spinbutton", { name: "Speed limit" });
+    const speed = screen.getByRole("textbox", { name: "Speed limit" });
     await user.clear(speed);
     await user.type(speed, "64");
 
     await user.selectOptions(picker, "phone");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Keep editing" }));
     expect(picker).toHaveValue("default");
-    expect(speed).toHaveValue(64);
+    expect(speed).toHaveValue("64");
 
     await user.selectOptions(picker, "phone");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Discard" }));
     expect(picker).toHaveValue("phone");
-    expect(screen.getByRole("spinbutton", { name: "Speed limit" })).toHaveValue(0);
+    expect(screen.getByRole("textbox", { name: "Speed limit" })).toHaveValue("0");
     expect(server.requests).toEqual([]);
   });
 
@@ -535,7 +548,7 @@ describe("SettingsPanel", () => {
     const user = userEvent.setup();
     await showRemoteSession();
     render(<SettingsPanel api={buildApi()} page="SFTP" />);
-    const speed = screen.getByRole("spinbutton", { name: "Speed limit" });
+    const speed = screen.getByRole("textbox", { name: "Speed limit" });
     await user.clear(speed);
     await user.type(speed, "500");
     const unreachable = new ApiError("remote_engine_unreachable", 502, null);
@@ -546,7 +559,7 @@ describe("SettingsPanel", () => {
 
     await waitFor(() => expect(saveBar()).toHaveTextContent("The settings could not be saved."));
     expect(saveButton()).toBeEnabled();
-    expect(speed).toHaveValue(500);
+    expect(speed).toHaveValue("500");
   });
 
   it("keeps the notification sound and volume in the preset being edited", async () => {
@@ -892,14 +905,14 @@ describe("SettingsPanel", () => {
     const release = holdWrites();
     await user.selectOptions(screen.getByRole("combobox", { name: "Concurrent transfers" }), "5");
     await user.click(saveButton());
-    const speed = screen.getByRole("spinbutton", { name: "Speed limit" });
+    const speed = screen.getByRole("textbox", { name: "Speed limit" });
     await user.clear(speed);
     await user.type(speed, "64");
 
     release();
 
     await waitFor(() => expect(presetSaved()?.fileTransfers).toEqual({ maxConcurrent: 5 }));
-    expect(speed).toHaveValue(64);
+    expect(speed).toHaveValue("64");
     expect(saveBar()).toHaveTextContent("Unsaved changes");
   });
 
