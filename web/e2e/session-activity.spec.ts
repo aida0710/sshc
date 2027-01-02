@@ -105,16 +105,16 @@ test("状態ごとの並びは、ほかのリモートセッションのセッ�
   await sidebar(page).getByRole("button", { name: "Group by status" }).click();
 
   const waiting = sidebar(page).getByRole("list", { name: "Waiting" });
-  const onPelican = waiting.getByRole("listitem").filter({ hasText: "Main · pelican" });
+  const onPelican = waiting.getByRole("listitem").filter({ hasText: "pelican · Main" });
   await expect(onPelican).toBeVisible({ timeout: 15_000 });
-  await expect(waiting.getByRole("listitem").filter({ hasText: "Main · localhost" })).toBeVisible();
+  await expect(waiting.getByRole("listitem").filter({ hasText: "localhost · Main" })).toBeVisible();
 
   await onPelican.getByRole("button").click();
   await expect(sidebar(page).getByRole("button", { name: /^Choose the remote session engine/ })).toContainText("pelican");
   await expect(onPelican.getByRole("button")).toHaveAttribute("aria-current", "true", { timeout: 15_000 });
   await expect(page.getByRole("region", { name: /^Terminal for / })).toBeVisible();
   // pelican を選んだあとは、このマシンのセッションが、ほかのエンジンの行として並ぶ。
-  await expect(waiting.getByRole("listitem").filter({ hasText: "Main · localhost" })).toBeVisible({ timeout: 15_000 });
+  await expect(waiting.getByRole("listitem").filter({ hasText: "localhost · Main" })).toBeVisible({ timeout: 15_000 });
   await expect(waiting.getByRole("listitem")).toHaveCount(2);
 });
 

@@ -7,13 +7,14 @@ import { activityChangedAt, activityGroupOf, activityMessage, type ActivitySessi
 import type { ShownActivityRow } from "./sessionActivityPresence";
 import { useSessionHoverCardEnabled, useSessionHoverCardRows } from "./sessionHoverCardContext";
 import { SessionMarker } from "./SessionMarker";
+import { sessionRowPlace } from "./sessionPlace";
 import { SessionTitle } from "./SessionTitle";
 import { terminalDisplayTitle } from "./terminalPresentation";
 
 const millisecondsPerSecond = 1_000;
 
 // SessionActivityRow は、状態ごとの並びの行1つである。1行目にタイトルと、状態が変わってからの時間、2行目に
-// ワークスペース（ほかのエンジンのセッションもあるときは、エンジンの名前も）、その下にプログラムの最新の文を出す。
+// 接続先とワークスペース（sessionRowPlace）、その下にプログラムの最新の文を出す。
 // 行の先頭の印は、ワークスペースごとの並びの行と同じもの（11px）を同じ位置に置く。
 export function SessionActivityRow({ row, entry, selected, showRunTarget, now, onSelect }: {
   row: ShownActivityRow;
@@ -30,7 +31,7 @@ export function SessionActivityRow({ row, entry, selected, showRunTarget, now, o
   const title = terminalDisplayTitle(session);
   const changedAt = activityChangedAt(entry);
   const elapsedSeconds = changedAt === undefined ? Number.NaN : (now - Date.parse(changedAt)) / millisecondsPerSecond;
-  const place = showRunTarget ? `${entry.workspaceName} · ${entry.runTarget ?? t("runTarget.thisMachine")}` : entry.workspaceName;
+  const place = sessionRowPlace({ t, entry, showRunTarget });
   const message = activityMessage(t, entry);
   const hoverCardRow = useSessionHoverCardRows();
   // 行に載せたときのカードが全文を出す画面では、title を付けない（SessionList と同じ理由）。
