@@ -151,6 +151,7 @@ The Group by status button beside the session list's heading switches the list f
 | Other | Everything else |
 
 - The list spans workspaces and the remote sessions you are connected to. Choosing a row of another remote session switches to that remote session and opens it.
+- The second line of a row shows the connection name and the workspace, such as `mirage · Main`; a local shell shows `localhost` in place of the connection name. A session named after its connection shows only the workspace. When sessions of two or more sshc engines are listed, the rows of a remote session also show its connection name.
 - Each row shows how long ago its state changed and the program's latest words. The words of a waiting or failed program sit in a box.
 - Alt+Shift+Home goes to the next session under **Waiting** with each press, also while the list is grouped by workspace. Change the key under **Settings → Keyboard shortcuts** ([Keyboard shortcuts](/en/reference/settings#keyboard-shortcuts)).
 - On a PC with the sidebar hidden, the button that shows the sidebar gets a dot while a session is waiting or has failed.

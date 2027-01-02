@@ -14,6 +14,21 @@ function session(id: string, programStatus?: TerminalSession["programStatus"]): 
   };
 }
 
+const bashInHome: NonNullable<TerminalSession["presentation"]> = { displayTitle: "bash ~", titleSource: "program", titlePinned: false, program: "bash", directory: "~" };
+
+// bashSession は、ホームで待っている bash の SSH のセッション。sshc エンジンが付ける名前は、どの接続先でも同じになる。
+function bashSession(alias: string): TerminalSession {
+  return { ...session(alias), presentation: bashInHome };
+}
+
+function localShell(id: string): TerminalSession {
+  const { alias: _alias, ...shell } = session(id);
+  return { ...shell, kind: "shell", title: "bash", presentation: bashInHome };
+}
+
+const working = (shown: TerminalSession): TerminalSession => ({ ...shown, programStatus: { state: "working", version: 1, changedAt: "2026-12-08T09:10:00Z" } });
+const blocked = (shown: TerminalSession): TerminalSession => ({ ...shown, programStatus: { state: "blocked", version: 1, changedAt: "2026-12-08T09:10:00Z" } });
+
 function source(sessions: TerminalSession[], runTarget: string | null = null): RunTargetActivitySource {
   return { runTarget, sessions, workspaces, unread: new Set(), seenProgramStatus: new Map() };
 }
@@ -62,14 +77,53 @@ describe("SessionActivityList", () => {
     }
   });
 
-  it("ほかのエンジンのセッションもあるときは、行にエンジンの名前を添える", () => {
+  it("名前が同じセッションでも、2行目の接続先で見分けられる", () => {
+    renderList([source([bashSession("r100"), bashSession("pelican"), localShell("local")])]);
+
+    const [onR100, onPelican, local] = screen.getAllByRole("button", { name: "bash ~" });
+    expect(onR100).toHaveAccessibleDescription("r100 · Main");
+    expect(onPelican).toHaveAccessibleDescription("pelican · Main");
+    expect(local).toHaveAccessibleDescription("localhost · Main");
+  });
+
+  it("名前が接続名と同じ行では、2行目の接続先を省いてワークスペースだけにする", () => {
+    const named: TerminalSession = { ...bashSession("mirage"), presentation: { displayTitle: "mirage", titleSource: "user", titlePinned: true } };
+    renderList([source([session("r100"), named])]);
+
+    expect(screen.getByRole("button", { name: "r100" })).toHaveAccessibleDescription("Main");
+    expect(screen.getByRole("button", { name: "mirage" })).toHaveAccessibleDescription("Main");
+  });
+
+  it("名前と接続名とワークスペースが同じ行でも、2行目は空にならない", () => {
+    const sameName: TerminalWorkspace[] = [{ id: "default", name: "r100", hidden: false, builtIn: true }];
+    renderList([{ ...source([session("r100")]), workspaces: sameName }]);
+
+    expect(screen.getByRole("button", { name: "r100" })).toHaveAccessibleDescription("r100");
+  });
+
+  it("ほかのエンジンのセッションもあるときは、そのエンジンの行に、カードと同じ順でエンジンの名前を添える", () => {
     renderList([
-      source([session("r100")]),
-      source([session("mirage", { state: "blocked", version: 1, changedAt: "2026-12-08T09:10:00Z" })], "pelican"),
+      source([bashSession("r100")]),
+      source([working(bashSession("mirage")), blocked(session("dunlin"))], "pelican"),
     ]);
 
-    expect(within(screen.getByRole("list", { name: "Waiting" })).getByRole("button", { name: "mirage" })).toHaveAccessibleDescription(/Main · pelican/);
-    expect(screen.getByRole("button", { name: "r100" })).toHaveAccessibleDescription(/Main · localhost/);
+    expect(within(screen.getByRole("list", { name: "Other" })).getByRole("button", { name: "bash ~" })).toHaveAccessibleDescription("r100 · Main");
+    expect(within(screen.getByRole("list", { name: "Working" })).getByRole("button", { name: "bash ~" })).toHaveAccessibleDescription("mirage · Main · pelican");
+    expect(screen.getByRole("button", { name: "dunlin" })).toHaveAccessibleDescription(/^Main · pelican/);
+  });
+
+  it("ほかのエンジンのローカルシェルは、接続先がエンジンの名前なので、同じ名前を2度書かない", () => {
+    const renamed: TerminalSession = { ...localShell("renamed"), presentation: { displayTitle: "pelican", titleSource: "user", titlePinned: true } };
+    renderList([source([session("r100")]), source([localShell("shell"), renamed], "pelican")]);
+
+    expect(screen.getByRole("button", { name: "bash ~" })).toHaveAccessibleDescription("pelican · Main");
+    expect(screen.getByRole("button", { name: "pelican" })).toHaveAccessibleDescription("Main");
+  });
+
+  it("セッションのあるエンジンが1つだけなら、行にエンジンの名前を添えない", () => {
+    renderList([source([]), source([bashSession("mirage")], "pelican")]);
+
+    expect(screen.getByRole("button", { name: "bash ~" })).toHaveAccessibleDescription("mirage · Main");
   });
 
   it("行が消えると、動きの無い所ではすぐに一覧から除く", () => {
