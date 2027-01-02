@@ -53,7 +53,10 @@ export type FileTarget = { path: string; line: number; request: number };
 
 // ConfigOperation は、SSH Config の画面が走らせるプレビューと書き込みである。一度に一つだけ
 // 走らせ、押したボタンだけに回転の印を出し、ほかの操作のボタンは終わるまで止める。
-type ConfigOperation = "preview" | "save" | "delete" | ConfigPathTask;
+type ConfigOperation = "preview" | "save" | "delete" | "previewIncludeAdd" | ConfigPathTask;
+
+// includeAddOperation は、Include に追加する保存のプレビューに、sshc エンジンが付ける操作の名前（operation）である。
+const includeAddOperation = "config.include_add";
 
 // FileMenuTask は、開いたファイルの「…」メニューから始める、パスを入れる操作である。
 type FileMenuTask = Exclude<ConfigPathTask, "createFile">;
@@ -173,9 +176,14 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
     setPathProblem("");
   }
 
-  function beginFileMenuTask(task: FileMenuTask) {
+  // closePathForm は、［ファイルを作成］の欄も含めて、パスを入れる欄を閉じる。
+  function closePathForm() {
     if (creatingFile) leaveCreation();
     closePathTask();
+  }
+
+  function beginFileMenuTask(task: FileMenuTask) {
+    closePathForm();
     setFileMenuTask(task);
   }
 
@@ -318,6 +326,25 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
     });
   }
 
+  // 書き換えるのは開いているファイルではなく ~/.ssh/config なので、差分を見せてから保存させる。
+  async function previewIncludeAdd(path: string) {
+    closePathForm();
+    await perform("previewIncludeAdd", async () => {
+      const includeAddPreview = await configApi.preview({ kind: "include_add", path });
+      // 待つあいだに別のファイルへ移っていたら、その画面の［保存］が、見せた差分と違うファイルを追加してしまう。
+      if (requestedPath.current === path) setPreview(includeAddPreview);
+    });
+  }
+
+  async function saveIncludeAdd(path: string) {
+    await perform("save", async () => {
+      await configApi.save({ kind: "include_add", path });
+      reportWritten(t("explorer.addedToInclude", { path }));
+      setPreview(null);
+      await reload();
+    });
+  }
+
   // 作ったファイルを開くので、いまの下書きは消える。呼び手が先に破棄を確かめる。
   async function createFile() {
     const path = typedPath();
@@ -390,6 +417,8 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
 
   const saveBar = useSaveBarSlot();
   const modified = file !== null && draft !== file.contents;
+  // addingToInclude は、Include に追加する差分を見せて、保存するかを待っているか。
+  const addingToInclude = preview?.operation === includeAddOperation;
   useDraftHeldOnLock(fileDraftName, modified ? { file, draft } satisfies FileDraft : null);
   const editing = useRef({ file, draft });
   editing.current = { file, draft };
@@ -421,6 +450,12 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
     } catch (error) {
       setProblem(toProblem(error));
     }
+  }
+
+  // 下の帯の［保存］は1つなので、本文を編集し始めたら、Include に追加する保存は取りやめる。
+  function editDraft(edited: string) {
+    setDraft(edited);
+    if (addingToInclude && edited !== file?.contents) setPreview(null);
   }
 
   function discardDraft() {
@@ -476,7 +511,12 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
   const editableFiles = overview.files.filter((node) => node.editable).length;
   const fileLocked = file === null || file.file.path === undefined || !file.editable || modified;
   const fileLockedReason = modified ? t("explorer.saveOrDiscardFirst") : undefined;
+  const openRelativePath = file?.file.path;
+  const addToIncludeActions: ActionMenuItem[] = openRelativePath === undefined || !unincludedFiles.includes(openRelativePath) ? [] : [
+    { label: t("explorer.addToInclude"), onSelect: () => void previewIncludeAdd(openRelativePath), disabled: fileLocked || busy, title: fileLockedReason },
+  ];
   const fileActions: ActionMenuItem[] = [
+    ...addToIncludeActions,
     { label: t("explorer.renameFile"), onSelect: () => beginFileMenuTask("rename"), disabled: fileLocked || busy, title: fileLockedReason },
     { label: t("explorer.createDirectory"), onSelect: () => beginFileMenuTask("createDirectory"), disabled: busy },
     {
@@ -569,7 +609,7 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
                     language="ssh-config"
                     fill
                     value={draft}
-                    onChange={setDraft}
+                    onChange={editDraft}
                     disabled={!file.editable}
                     markers={diagnosticMarkers}
                     selectedLine={selectedLine}
@@ -583,6 +623,15 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
                     discardDisabled={busy}
                     onDiscard={discardDraft}
                     onSave={() => void run("save")}
+                  />
+                ) : addingToInclude && openRelativePath !== undefined ? (
+                  <DraftSaveBar
+                    saving={busyWith("save")}
+                    saveDisabled={busy}
+                    discardDisabled={busy}
+                    note={t("explorer.addToIncludePending")}
+                    onDiscard={() => setPreview(null)}
+                    onSave={() => void saveIncludeAdd(openRelativePath)}
                   />
                 ) : null}
               </>

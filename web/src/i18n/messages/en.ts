@@ -2719,6 +2719,10 @@ export const en = {
   "refusal.authentication_routes_changed": "You cancelled the destination check, so nothing was saved.",
   "refusal.entry_file_protected":
     "~/.ssh/config cannot be renamed, moved or deleted. sshc starts reading the configuration from it.",
+  "refusal.unincluded_file_not_found":
+    "This file is no longer among the files not included. It may have been added to an Include, renamed, or deleted. Reload the screen.",
+  "refusal.include_path_not_literal":
+    "The path of this file contains a character that an Include line reads differently (*, ?, [, \\, %, $, or a leading ~), so it cannot be added. Rename the file or its directory, then try again.",
   "refusal.external_change":
     "The settings changed in another window, the CLI or sync after this screen loaded them. Nothing was written. Reload the screen and make the change again.",
   "refusal.connection_changed":
@@ -3516,7 +3520,10 @@ export const en = {
   "explorer.renameTo": "New path",
   "explorer.undoneOverDraft": "Undoing the deletion restored lines that overlap your edit.",
   "explorer.saveOrDiscardFirst":
-    "There are unsaved edits. Save them or reopen the file before renaming or deleting it.",
+    "There are unsaved edits. Save them or reopen the file first.",
+  "explorer.addToInclude": "Add to Include",
+  "explorer.addToIncludePending": "Saving adds an Include line to ~/.ssh/config.",
+  "explorer.addedToInclude": "Added {path} to Include.",
   "explorer.renameFile": "Rename file",
   "explorer.deleteFile": "Delete file",
   "explorer.confirmDelete": "Delete it",
@@ -3525,6 +3532,7 @@ export const en = {
     "Deleting this file also removes it from the Include lines that directly reference it. A backup is kept so the file can be restored from History.",
   "explorer.newFileNote":
     "To make OpenSSH read a new file, reference it with an Include directive in ~/.ssh/config. Move connections between groups on the Connections screen.",
+  "explorer.newFileNameNote": "If the name ends in .conf, the file is listed even before it is included.",
   "configDiagnostic.includeNoMatch": "No file matches this Include: {detail} ({where})",
   "configDiagnostic.includeNoMatchMany": "{count} Include lines match no file",
   "configDiagnostic.includeUnreadable": "A file this Include names cannot be read: {detail} ({where})",

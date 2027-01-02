@@ -8,11 +8,11 @@ import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 // ConfigPathTask は、~/.ssh の中のパスを1つ入れて行う操作である。［ファイルを作成］と「…」のメニューから始める。
 export type ConfigPathTask = "createFile" | "createDirectory" | "deleteDirectory" | "rename";
 
-const taskTexts: Record<ConfigPathTask, { label: MessageKey; submit: MessageKey; busy: MessageKey; note: MessageKey }> = {
-  createFile: { label: "explorer.newFilePath", submit: "explorer.submitCreate", busy: "busy.creating", note: "explorer.newFileNote" },
-  createDirectory: { label: "explorer.directoryPath", submit: "explorer.submitCreate", busy: "busy.creating", note: "explorer.createDirectoryNote" },
-  deleteDirectory: { label: "explorer.directoryPath", submit: "explorer.submitDelete", busy: "busy.deleting", note: "explorer.deleteDirectoryNote" },
-  rename: { label: "explorer.renameTo", submit: "explorer.submitRename", busy: "busy.renaming", note: "explorer.renameNote" },
+const taskTexts: Record<ConfigPathTask, { label: MessageKey; submit: MessageKey; busy: MessageKey; notes: readonly MessageKey[] }> = {
+  createFile: { label: "explorer.newFilePath", submit: "explorer.submitCreate", busy: "busy.creating", notes: ["explorer.newFileNote", "explorer.newFileNameNote"] },
+  createDirectory: { label: "explorer.directoryPath", submit: "explorer.submitCreate", busy: "busy.creating", notes: ["explorer.createDirectoryNote"] },
+  deleteDirectory: { label: "explorer.directoryPath", submit: "explorer.submitDelete", busy: "busy.deleting", notes: ["explorer.deleteDirectoryNote"] },
+  rename: { label: "explorer.renameTo", submit: "explorer.submitRename", busy: "busy.renaming", notes: ["explorer.renameNote"] },
 };
 
 // ConfigPathForm は、開いているファイルの見出しの下に開く、パスを入れる欄である。入力のために画面を
@@ -72,7 +72,9 @@ export function ConfigPathForm({
         </Button>
       </div>
       {problem === "" ? null : <p id="config-path-problem" role="alert" className={fieldErrorText}>{problem}</p>}
-      <p id="config-path-note" className="text-xs leading-[18px] text-ink-faint">{t(texts.note)}</p>
+      <div id="config-path-note" className="flex flex-col gap-1 text-xs leading-[18px] text-ink-faint">
+        {texts.notes.map((note) => <p key={note}>{t(note)}</p>)}
+      </div>
     </form>
   );
 }

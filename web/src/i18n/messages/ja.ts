@@ -2717,6 +2717,10 @@ export const ja = {
   "refusal.authentication_routes_changed": "行き先の確認をキャンセルしたため、保存していません。",
   "refusal.entry_file_protected":
     "~/.ssh/configの名前の変更、移動、削除はできません。sshcはこのファイルから設定を読み始めます。",
+  "refusal.unincluded_file_not_found":
+    "このファイルは、Includeされていないファイルの一覧にありません。すでにIncludeに追加されたか、ファイル名の変更や削除をされた可能性があります。画面を再読み込みしてください。",
+  "refusal.include_path_not_literal":
+    "ファイルのパスに、Includeの行では別の意味になる文字（*、?、[、\\、%、$と、先頭の~）があるため、Includeに追加できません。ファイル名かフォルダの名前を変更してから、もう一度実行してください。",
   "refusal.external_change":
     "この画面を開いた後に、ほかの画面、CLI、同期のいずれかで設定が変更されました。何も書き込んでいません。画面を再読み込みしてから、もう一度変更してください。",
   "refusal.connection_changed":
@@ -3501,7 +3505,10 @@ export const ja = {
   "explorer.renameTo": "新しいパス",
   "explorer.undoneOverDraft": "削除の取り消しで戻った内容が、編集中の行と重なっています。",
   "explorer.saveOrDiscardFirst":
-    "未保存の編集があります。名前の変更や削除の前に保存するか、ファイルをもう一度開いてください。",
+    "未保存の編集があります。この操作の前に保存するか、ファイルをもう一度開いてください。",
+  "explorer.addToInclude": "Includeに追加",
+  "explorer.addToIncludePending": "保存すると、~/.ssh/configにIncludeの行を追加します。",
+  "explorer.addedToInclude": "{path}をIncludeに追加しました。",
   "explorer.renameFile": "ファイル名を変更",
   "explorer.deleteFile": "ファイルを削除",
   "explorer.confirmDelete": "削除する",
@@ -3510,6 +3517,7 @@ export const ja = {
     "削除すると、このファイルを直接参照するIncludeの指定も削除します。バックアップは保存されるため、履歴から復元できます。",
   "explorer.newFileNote":
     "新しいファイルをOpenSSHに読み込ませるには、~/.ssh/configのIncludeから参照してください。接続をグループ間で移動するには、［Connections］を使用します。",
+  "explorer.newFileNameNote": "名前を.confで終えると、Includeする前でも一覧に表示されます。",
   "configDiagnostic.includeNoMatch": "Includeに一致するファイルがありません：{detail}（{where}）",
   "configDiagnostic.includeNoMatchMany": "一致するファイルがないIncludeが{count}件あります",
   "configDiagnostic.includeUnreadable": "Includeのファイルを読み込めません：{detail}（{where}）",

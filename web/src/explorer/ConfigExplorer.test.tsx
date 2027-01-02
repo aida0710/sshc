@@ -186,6 +186,131 @@ describe("ConfigExplorer", () => {
     expect(within(section).getByRole("button", { name: "drafts/30-lab.conf" })).toHaveAttribute("aria-current", "true");
   });
 
+  // openUnincludedFile は、どの Include からも読まれない drafts/30-lab.conf を開いて、Include に追加する操作を待つ。
+  async function openUnincludedFile(user: ReturnType<typeof userEvent.setup>) {
+    vi.mocked(configApi.unincludedFiles).mockResolvedValue(["drafts/30-lab.conf", "old.conf"]);
+    vi.mocked(configApi.preview).mockResolvedValue({
+      operation: "config.include_add",
+      diffs: [{ path: "config", lines: [{ op: "insert", text: "Include drafts/30-lab.conf", newLine: 2 }] }],
+    });
+    render(<ToastProvider><ConfigExplorer /></ToastProvider>);
+    await user.click(await screen.findByRole("button", { name: "drafts/30-lab.conf" }));
+    return screen.findByLabelText(/File text.*drafts\/30-lab\.conf/);
+  }
+
+  it("Includeされていないファイルは、~/.ssh/configの差分を確かめてから保存すると、Include階層へ移る", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.save).mockImplementation(async () => {
+      vi.mocked(configApi.unincludedFiles).mockResolvedValue(["old.conf"]);
+      return { transactionId: "t1", written: ["config"], preview: { operation: "config.include_add", diffs: [] } };
+    });
+    await openUnincludedFile(user);
+
+    await chooseFileAction(user, "drafts/30-lab.conf", "Add to Include");
+
+    expect(await screen.findByText("+ Include drafts/30-lab.conf")).toBeInTheDocument();
+    expect(configApi.preview).toHaveBeenCalledWith({ kind: "include_add", path: "drafts/30-lab.conf" });
+    expect(configApi.save).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Added drafts/30-lab.conf to Include.")).toBeInTheDocument();
+    expect(configApi.save).toHaveBeenCalledWith({ kind: "include_add", path: "drafts/30-lab.conf" });
+    expect(await screen.findByText("Files not included: 1")).toBeInTheDocument();
+    expect(screen.queryByText("+ Include drafts/30-lab.conf")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Actions for drafts/30-lab.conf" }));
+    expect(screen.queryByRole("menuitem", { name: "Add to Include" })).not.toBeInTheDocument();
+  });
+
+  it("Includeに追加する差分を破棄すると、何も保存せずに閉じる", async () => {
+    const user = userEvent.setup();
+    await openUnincludedFile(user);
+    await chooseFileAction(user, "drafts/30-lab.conf", "Add to Include");
+    await screen.findByText("+ Include drafts/30-lab.conf");
+
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
+
+    expect(screen.queryByText("+ Include drafts/30-lab.conf")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(configApi.save).not.toHaveBeenCalled();
+  });
+
+  it("Includeに追加する差分を見ているあいだに本文を編集すると、［保存］は本文の保存になる", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.save).mockResolvedValue({ transactionId: "t1", written: [], preview: { operation: "config.file_raw", diffs: [] } });
+    const editor = await openUnincludedFile(user);
+    await chooseFileAction(user, "drafts/30-lab.conf", "Add to Include");
+    await screen.findByText("+ Include drafts/30-lab.conf");
+
+    await user.type(editor, "x");
+    expect(screen.queryByText("+ Include drafts/30-lab.conf")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(configApi.save).toHaveBeenCalledWith(expect.objectContaining({ kind: "file_raw", path: "drafts/30-lab.conf" }));
+  });
+
+  it("Includeに追加する差分を待つあいだに別のファイルを開くと、差分を出さない", async () => {
+    const user = userEvent.setup();
+    await openUnincludedFile(user);
+    const includeAddPreview = await configApi.preview({ kind: "include_add" });
+    let answer = () => {};
+    vi.mocked(configApi.preview).mockImplementation(() => new Promise((resolve) => {
+      answer = () => resolve(includeAddPreview);
+    }));
+    await chooseFileAction(user, "drafts/30-lab.conf", "Add to Include");
+
+    await user.click(screen.getByRole("button", { name: "old.conf" }));
+    await screen.findByLabelText(/File text.*old\.conf/);
+    answer();
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Preview" })).toBeEnabled());
+    expect(screen.queryByText("+ Include drafts/30-lab.conf")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
+
+  it("保存していない下書きがあるあいだは、Includeに追加できない", async () => {
+    const user = userEvent.setup();
+    await user.type(await openUnincludedFile(user), "x");
+
+    await user.click(screen.getByRole("button", { name: "Actions for drafts/30-lab.conf" }));
+
+    const addToInclude = screen.getByRole("menuitem", { name: "Add to Include" });
+    expect(addToInclude).toBeDisabled();
+    expect(addToInclude).toHaveAttribute("title", expect.stringContaining("unsaved edits"));
+  });
+
+  it("Includeに追加できない理由を、画面の文で出す", async () => {
+    const user = userEvent.setup();
+    await openUnincludedFile(user);
+    vi.mocked(configApi.preview).mockRejectedValue(new ApiError("unincluded_file_not_found", 409, {
+      code: "unincluded_file_not_found", message: "request rejected",
+    }));
+
+    await chooseFileAction(user, "drafts/30-lab.conf", "Add to Include");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/no longer among the files not included/);
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
+
+  it("Includeされているファイルの操作に、Includeへの追加を出さない", async () => {
+    const user = userEvent.setup();
+    render(<ConfigExplorer />);
+
+    await user.click(await screen.findByRole("button", { name: "Actions for config" }));
+
+    expect(screen.queryByRole("menuitem", { name: "Add to Include" })).not.toBeInTheDocument();
+  });
+
+  it("新しいファイルのパスの欄に、一覧に表示される名前の条件を添える", async () => {
+    const user = userEvent.setup();
+    render(<ConfigExplorer />);
+
+    await user.click(await screen.findByRole("button", { name: "Create file" }));
+
+    expect(screen.getByLabelText("New file path")).toHaveAccessibleDescription(/If the name ends in \.conf/);
+  });
+
   it("Includeされていないファイルが無ければ、その節を出さない", async () => {
     render(<ConfigExplorer />);
 
@@ -608,7 +733,7 @@ describe("ConfigExplorer", () => {
     await user.type(screen.getByLabelText("New path"), "conf.d/11-home.conf");
     await user.click(screen.getByRole("button", { name: "Rename" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Save them or reopen the file before renaming");
+    expect(screen.getByRole("alert")).toHaveTextContent("Save them or reopen the file first");
     expect(configApi.save).not.toHaveBeenCalled();
     expect(editor).toHaveValue("Host nas\n\tUser aida\n  Port 2222");
   });
