@@ -1199,6 +1199,11 @@ type DiffLine struct {
 	Text    string `json:"text"`
 }
 
+// DiscardPendingRequest defines model for DiscardPendingRequest.
+type DiscardPendingRequest struct {
+	TransactionId string `json:"transactionId"`
+}
+
 // DownloadableFont defines model for DownloadableFont.
 type DownloadableFont struct {
 	Bytes         int64                    `json:"bytes"`
@@ -1605,6 +1610,23 @@ type PendingFileChange struct {
 	Contents     string  `json:"contents"`
 	Path         string  `json:"path"`
 	Target       *string `json:"target,omitempty"`
+}
+
+// PendingFileState defines model for PendingFileState.
+type PendingFileState struct {
+	Action string  `json:"action"`
+	Path   string  `json:"path"`
+	State  string  `json:"state"`
+	Target *string `json:"target,omitempty"`
+}
+
+// PendingRecovery defines model for PendingRecovery.
+type PendingRecovery struct {
+	CanComplete bool               `json:"canComplete"`
+	CanDiscard  bool               `json:"canDiscard"`
+	CanRollback bool               `json:"canRollback"`
+	Files       []PendingFileState `json:"files"`
+	Id          string             `json:"id"`
 }
 
 // Problem defines model for Problem.

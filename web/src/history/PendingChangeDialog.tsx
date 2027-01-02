@@ -9,9 +9,11 @@ import type { MessageKey } from "../i18n/messages";
 import { formatDateTime } from "../ui/format";
 import { ModalShell } from "../ui/ModalShell";
 import { PanelState } from "../ui/PanelState";
+import { saveProblemMessage } from "../ui/saveProblemMessage";
 import { Button, Notice } from "../ui/surface";
 import { Tag } from "../ui/Tag";
 import { historyOperationLabelKey } from "./historyLabels";
+import type { RecoveryChoices } from "./recoveryChoices";
 import { ActionArea } from "../ui/ActionArea";
 import { hintText } from "../ui/form";
 import { CodeSuspense } from "../ui/CodeSuspense";
@@ -41,10 +43,12 @@ const actionMessages: Record<Exclude<PendingFileChange["action"], "write" | "rem
 
 export function PendingChangeDialog({
   transaction,
+  choices,
   onRecover,
   onDismiss,
 }: {
   transaction: PendingTransaction;
+  choices: Pick<RecoveryChoices, "complete" | "rollBack">;
   onRecover: (action: "complete" | "rollback") => void;
   onDismiss: () => void;
 }) {
@@ -99,7 +103,9 @@ export function PendingChangeDialog({
 
   function body() {
     if (problem !== null) {
-      return <div className="p-3"><Notice tone="danger">{t("history.readFailed")}</Notice></div>;
+      // 一覧を出したあとにファイルが書き換えられると、変更前と変更後を並べられない。
+      const message = problem.code === "recovery_target_changed" ? saveProblemMessage(problem, t) : t("history.readFailed");
+      return <div className="p-3"><Notice tone="danger">{message}</Notice></div>;
     }
     if (changes === null) return <PanelState tone="loading" title={t("history.change.loading")} />;
     if (file === undefined) return <PanelState tone="empty" title={t("history.change.empty")} />;
@@ -142,8 +148,8 @@ export function PendingChangeDialog({
       </div>
       <ActionArea placement="band" className="px-4 py-3" start={<p className={hintText}>{t("history.change.choice")}</p>}>
         <Button onClick={onDismiss}>{t("history.close")}</Button>
-        <Button onClick={() => onRecover("rollback")}>{t("history.rollBack")}</Button>
-        <Button disabled={!transaction.canComplete} onClick={() => onRecover("complete")}>{t("history.complete")}</Button>
+        <Button disabled={!choices.rollBack} onClick={() => onRecover("rollback")}>{t("history.rollBack")}</Button>
+        <Button disabled={!choices.complete} onClick={() => onRecover("complete")}>{t("history.complete")}</Button>
       </ActionArea>
     </ModalShell>
   );

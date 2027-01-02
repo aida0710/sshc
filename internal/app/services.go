@@ -78,6 +78,11 @@ func newEngineServices(dependencies Dependencies) (*engineServices, error) {
 		return nil, fmt.Errorf("workspace state: %w", err)
 	}
 	transactions := storage.NewManager(workspace, time.Now, dependencies.Random)
+	// 途中で止まった、中断した変更の破棄を終える。保留記録を読むほかの処理（履歴の片付け、Vault の自動の
+	// 復旧）より先に行う。終えられなくても起動は止めず、History からやり直せるようにする。
+	if err := transactions.FinishInterruptedDiscards(); err != nil && dependencies.Logger != nil {
+		dependencies.Logger.Error("finish discarding an interrupted change", "error", err)
+	}
 	// 保持の上限を超えた変更の履歴と控えを消す。変更が完了するたびにも消すが、長く
 	// 変更の無かったワークスペースで期間を過ぎたものは、ここで消す。消せなくても
 	// 起動は止めない。

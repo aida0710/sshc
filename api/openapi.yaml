@@ -4708,6 +4708,27 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/history/discard:
+    post:
+      operationId: discardPendingChange
+      description: Removes the record of an interrupted transaction together with its backups and staged files, and leaves the target files as they are. It cannot be undone.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DiscardPendingRequest" }
+      responses:
+        "200":
+          description: Record discarded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecoverResponse" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
   /api/v1/history/pending/{id}:
     get:
       operationId: getPendingChanges
@@ -4722,6 +4743,26 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PendingChanges" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+  /api/v1/history/pending/{id}/recovery:
+    get:
+      operationId: getPendingRecovery
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "200":
+          description: What can be done with an interrupted transaction, and which state each of its files is in now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PendingRecovery" }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
@@ -9322,6 +9363,33 @@ components:
         afterExists: { type: boolean }
         before: { type: string }
         after: { type: string }
+    DiscardPendingRequest:
+      type: object
+      additionalProperties: false
+      required: [transactionId]
+      properties:
+        transactionId: { type: string, minLength: 1, maxLength: 128 }
+    PendingRecovery:
+      type: object
+      additionalProperties: false
+      required: [id, canComplete, canRollback, canDiscard, files]
+      properties:
+        id: { type: string }
+        canComplete: { type: boolean }
+        canRollback: { type: boolean }
+        canDiscard: { type: boolean }
+        files: { type: array, items: { $ref: "#/components/schemas/PendingFileState" } }
+    # state は、ファイルが変更前のまま（before）、変更後になっている（after）、どちらとも違う（changed）、
+    # 読めない（unreadable）のどれか。
+    PendingFileState:
+      type: object
+      additionalProperties: false
+      required: [path, action, state]
+      properties:
+        path: { type: string }
+        target: { type: string }
+        action: { type: string, enum: [write, move, remove, mkdir, rmdir, note], x-go-type: string }
+        state: { type: string, enum: [before, after, changed, unreadable], x-go-type: string }
     RecoverResponse:
       type: object
       additionalProperties: false

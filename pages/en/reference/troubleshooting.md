@@ -24,6 +24,17 @@ If saving shows that an interrupted transaction must be completed or rolled back
 2. Compare the before and after of each file. Private keys and Vault files are listed without their contents.
 3. Choose **Roll back** to return every file to before, or **Complete** to bring every file to after.
 
+If one of the files was changed after the interruption, for example in an editor, the change can be neither rolled back nor completed. In that case, and when rolling back or completing fails with an engine error, **Discard the record** appears.
+
+1. Press **Discard the record** and check the state each file is in now.
+2. Press **Discard**. Other changes can be saved again.
+
+Before discarding a record:
+
+- The files stay as they are now. If the change covered several files, some may be from before it and others from after, so check their contents.
+- The backups from before the change and the contents that were still to be written are deleted. Discarding cannot be undone.
+- The record of a vault creation or a master password change cannot be discarded, because encrypted files might no longer open without it.
+
 If startup stops with `was recorded by an sshc release before v0.24.0`, an interrupted change recorded by sshc before v0.24.0 is still in `~/.ssh/sshc/journal/`. This release can neither complete nor roll back that change.
 
 1. Start the sshc release you used before.

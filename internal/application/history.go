@@ -89,14 +89,14 @@ func (s *Service) History() ([]HistoryEntry, error) {
 	return entries, nil
 }
 
-// reloadVaultAfterRestore は、書き戻した written に保管庫があれば、この実行へ読み直す。古い中身を配り
-// 続けると、次の保存もディスクとの食い違いで断られる。いまの鍵で開けないときは閉じて、次のロック解除に
-// ディスクから読ませる。
-func (s *Service) reloadVaultAfterRestore(written []string) {
+// reloadVaultFromDisk は、touched（書き戻したファイルか、記録を破棄した変更のファイル）に保管庫があれば、この
+// 実行へ読み直す。古い中身を配り続けると、次の保存もディスクとの食い違いで断られる。いまの鍵で開けないときは
+// 閉じて、次のロック解除にディスクから読ませる。
+func (s *Service) reloadVaultFromDisk(touched []string) {
 	if s.vault == nil {
 		return
 	}
-	if err := s.vault.ReloadAfterRecovery(written); err != nil {
+	if err := s.vault.ReloadAfterRecovery(touched); err != nil {
 		s.vault.Lock()
 	}
 }
@@ -120,7 +120,7 @@ func (s *Service) Restore(request RestoreRequest) (SaveResult, error) {
 		return SaveResult{}, err
 	}
 	s.applyVaultAutoLock()
-	s.reloadVaultAfterRestore([]string{prepared.changes[0].Path})
+	s.reloadVaultFromDisk([]string{prepared.changes[0].Path})
 	return SaveResult{TransactionID: result.ID, Written: []string{request.Path}, Preview: prepared.preview}, nil
 }
 

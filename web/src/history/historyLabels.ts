@@ -46,6 +46,7 @@ export function historyOperationLabelKey(operation: string, paths: readonly stri
     if (kind !== null) return restoredOwnFileLabels[kind];
     if (paths[0] === "known_hosts") return "history.operation.knownHosts";
   }
+  if (operation === "history.discard") return "history.operation.discard";
   if (operation.startsWith("connection.")) return "history.operation.connection";
   if (operation.startsWith("key.")) return "history.operation.key";
   if (operation.startsWith("terminal.")) return "history.operation.terminal";

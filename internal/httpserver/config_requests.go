@@ -387,6 +387,11 @@ func serviceProblem(c *echo.Context, err error) error {
 	case errors.Is(err, application.ErrChangedAfterDeletion):
 		// 何も書いていない。画面は、履歴から1つずつ復元できることを伝える。
 		return problemWith(c, http.StatusConflict, problemPayload{Code: "changed_after_deletion"})
+	case errors.Is(err, application.ErrRecoveryTargetChanged):
+		// 何も書いていない。Historyは、どのファイルが書き換えられたかを示し、記録を破棄するかを尋ねる。
+		return problemWith(c, http.StatusConflict, problemPayload{Code: "recovery_target_changed"})
+	case application.IsRecoveryRefusal(err):
+		return problemWith(c, http.StatusConflict, problemPayload{Code: "recovery_refused"})
 	case errors.Is(err, application.ErrChangeNotUndoable):
 		return problemWith(c, http.StatusConflict, problemPayload{Code: "undo_unavailable"})
 	case declaredGroup(err) != "":

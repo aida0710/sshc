@@ -2856,6 +2856,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/history/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Removes the record of an interrupted transaction together with its backups and staged files, and leaves the target files as they are. It cannot be undone. */
+        post: operations["discardPendingChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/history/pending/{id}": {
         parameters: {
             query?: never;
@@ -2864,6 +2881,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getPendingChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/history/pending/{id}/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPendingRecovery"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5871,6 +5904,24 @@ export interface components {
             afterExists: boolean;
             before?: string;
             after?: string;
+        };
+        DiscardPendingRequest: {
+            transactionId: string;
+        };
+        PendingRecovery: {
+            id: string;
+            canComplete: boolean;
+            canRollback: boolean;
+            canDiscard: boolean;
+            files: components["schemas"]["PendingFileState"][];
+        };
+        PendingFileState: {
+            path: string;
+            target?: string;
+            /** @enum {string} */
+            action: "write" | "move" | "remove" | "mkdir" | "rmdir" | "note";
+            /** @enum {string} */
+            state: "before" | "after" | "changed" | "unreadable";
         };
         RecoverResponse: {
             /** @enum {string} */
@@ -12104,6 +12155,36 @@ export interface operations {
             409: components["responses"]["Problem"];
         };
     };
+    discardPendingChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscardPendingRequest"];
+            };
+        };
+        responses: {
+            /** @description Record discarded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoverResponse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+        };
+    };
     getPendingChanges: {
         parameters: {
             query?: never;
@@ -12122,6 +12203,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PendingChanges"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+        };
+    };
+    getPendingRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What can be done with an interrupted transaction, and which state each of its files is in now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingRecovery"];
                 };
             };
             400: components["responses"]["Problem"];

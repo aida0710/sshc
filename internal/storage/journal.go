@@ -26,6 +26,8 @@ const (
 	statusApplied    = "applied"
 	statusCompleted  = "completed"
 	statusRolledBack = "rolled_back"
+	// statusDiscarding は、ユーザーが記録の破棄を選び、控えと一時ファイルを消し始めたこと（Discard）。
+	statusDiscarding = "discarding"
 )
 
 const (
@@ -309,7 +311,7 @@ func (m *Manager) validateLoadedJournalRecord(record journalRecord, name, direct
 		return invalidJournal("unexpected journal directory")
 	}
 	if pending {
-		if record.Status != statusStaging && record.Status != statusStaged && record.Status != statusApplied {
+		if record.Status != statusStaging && record.Status != statusStaged && record.Status != statusApplied && record.Status != statusDiscarding {
 			return invalidJournal("unexpected pending status")
 		}
 	} else {
@@ -317,7 +319,7 @@ func (m *Manager) validateLoadedJournalRecord(record journalRecord, name, direct
 			return invalidJournal("unexpected history status")
 		}
 	}
-	if record.Status == statusStaging || record.Status == statusStaged || record.Status == statusApplied {
+	if pending {
 		if record.FinishedAt != nil {
 			return invalidJournal("unfinished record has a finish time")
 		}
@@ -472,7 +474,8 @@ func (m *Manager) validateLoadedBackup(record journalRecord, entry journalEntry,
 		if record.DiscardBackups && (record.Status == statusApplied || record.Status == statusCompleted || record.Status == statusRolledBack) {
 			return nil
 		}
-		if (pending && record.Status == statusStaging) || record.Status == statusRolledBack {
+		// 破棄の途中の記録は、staging で止まった記録を破棄したときに控えの場所を持たない。
+		if (pending && (record.Status == statusStaging || record.Status == statusDiscarding)) || record.Status == statusRolledBack {
 			return nil
 		}
 		return invalidJournal("required backup path is missing")

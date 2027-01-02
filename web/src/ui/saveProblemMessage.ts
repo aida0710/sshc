@@ -35,6 +35,8 @@ const refusalKeys: Record<string, MessageKey> = {
   metadata_changed: "refusal.metadata_changed",
   not_a_directory: "refusal.not_a_directory",
   not_found: "refusal.not_found",
+  recovery_refused: "refusal.recovery_refused",
+  recovery_target_changed: "refusal.recovery_target_changed",
   region_damaged: "refusal.region_damaged",
   undo_unavailable: "deletionUndo.unavailable",
   ungrouped_alias_exists: "refusal.ungrouped_alias_exists",

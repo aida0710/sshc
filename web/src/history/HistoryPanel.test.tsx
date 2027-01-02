@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HistoryPanel } from "./HistoryPanel";
-import { configApi } from "../api/config";
+import { configApi, type PendingRecovery } from "../api/config";
 import { ApiError } from "../api/client";
 import { fakeAndroidBridge } from "../android/fakeAndroidBridge";
 import { LanguageProvider } from "../i18n/context";
@@ -10,7 +10,7 @@ import { UndoneDeletionsContext } from "../undo/deletionUndoContext";
 
 vi.mock("../api/config", async () => {
   const actual = await vi.importActual<typeof import("../api/config")>("../api/config");
-  return { ...actual, configApi: { overview: vi.fn(), history: vi.fn(), restore: vi.fn(), recover: vi.fn(), pendingChanges: vi.fn() } };
+  return { ...actual, configApi: { overview: vi.fn(), history: vi.fn(), restore: vi.fn(), recover: vi.fn(), pendingChanges: vi.fn(), pendingRecovery: vi.fn(), discardPending: vi.fn() } };
 });
 
 // Monaco does not run in jsdom. The stand-in shows both sides as text so a test can read what is compared.
@@ -22,7 +22,32 @@ vi.mock("../editor/loadMonacoEditor", () => ({
   }),
 }));
 
+const interruptedId = "20260805T115900.000-ffff";
+
+// recoveryOf は、中断した変更をどう片付けられるかの答えを作る。何も渡さなければ、完了も取り消しもできる。
+function recoveryOf(overrides: Partial<PendingRecovery> = {}): PendingRecovery {
+  return {
+    id: interruptedId, canComplete: true, canRollback: true, canDiscard: true,
+    files: [
+      { path: "config", action: "write", state: "after" },
+      { path: "conf.d/10-home.conf", action: "write", state: "before" },
+    ],
+    ...overrides,
+  };
+}
+
+const editedOutside = recoveryOf({
+  canComplete: false, canRollback: false,
+  files: [
+    { path: "config", action: "write", state: "changed" },
+    { path: "conf.d/10-home.conf", action: "write", state: "before" },
+  ],
+});
+
 beforeEach(() => {
+  vi.mocked(configApi.recover).mockReset();
+  vi.mocked(configApi.discardPending).mockReset();
+  vi.mocked(configApi.pendingRecovery).mockReset().mockResolvedValue(recoveryOf());
   vi.mocked(configApi.history).mockResolvedValue([{
     id: "20260805T120000.000-abcd",
     operation: "config.host_fields",
@@ -242,5 +267,110 @@ describe("HistoryPanel", () => {
     expect(screen.getByText("The history could not be read. Open the page again."))
       .toBeInTheDocument();
     expect(screen.queryByText("Loading history…")).not.toBeInTheDocument();
+  });
+
+  it("中断したあとにファイルが書き換えられた変更は、取り消しと完了の代わりに、理由と記録の破棄を出す", async () => {
+    vi.mocked(configApi.pendingRecovery).mockResolvedValue(editedOutside);
+
+    render(<HistoryPanel />);
+
+    expect(await screen.findByRole("button", { name: "Discard the record" })).toBeEnabled();
+    expect(screen.getByText(/A file was changed after the interruption/)).toBeVisible();
+    for (const name of ["View changes", "Complete", "Roll back"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+  });
+
+  it("取り消しか完了ができる変更には、記録の破棄を出さない", async () => {
+    render(<HistoryPanel />);
+
+    expect(await screen.findByRole("button", { name: "Roll back" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Discard the record" })).toBeNull();
+  });
+
+  it("破棄の前に、ファイルごとの現在の状態と、取り消しも完了もできなくなることを確認する", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.pendingRecovery).mockResolvedValue(editedOutside);
+    vi.mocked(configApi.discardPending).mockResolvedValue(undefined);
+    render(<HistoryPanel />);
+
+    await user.click(await screen.findByRole("button", { name: "Discard the record" }));
+    const dialog = screen.getByRole("dialog", { name: "Discard the record of the interrupted change?" });
+    expect(dialog).toHaveTextContent(/can no longer be rolled back or completed/);
+    const states = within(dialog).getAllByRole("listitem").map((item) => item.textContent);
+    expect(states).toEqual(["configNeither before nor after", "conf.d/10-home.confAs before"]);
+    expect(configApi.discardPending).not.toHaveBeenCalled();
+
+    vi.mocked(configApi.overview).mockResolvedValue({ pending: [] } as never);
+    await user.click(within(dialog).getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(configApi.discardPending).toHaveBeenCalledExactlyOnceWith(interruptedId);
+    expect(screen.queryByText("Interrupted transactions")).toBeNull();
+  });
+
+  it("破棄が失敗したら、確認を開いたまま理由を出す", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.pendingRecovery).mockResolvedValue(editedOutside);
+    vi.mocked(configApi.discardPending).mockRejectedValue(new ApiError("workspace_busy", 409, { code: "workspace_busy", message: "" }));
+    render(<HistoryPanel />);
+
+    await user.click(await screen.findByRole("button", { name: "Discard the record" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Discard" }));
+
+    expect(await within(screen.getByRole("dialog")).findByText(/Another sshc process has kept updating/)).toBeVisible();
+  });
+
+  it("取り消しがsshcエンジンの中で失敗したら、記録の破棄も選べるようにする", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.recover).mockRejectedValue(new ApiError("internal_error", 500, { code: "internal_error", message: "" }));
+    render(<HistoryPanel />);
+
+    await user.click(await screen.findByRole("button", { name: "Roll back" }));
+
+    expect(await screen.findByRole("button", { name: "Discard the record" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Roll back" })).toBeEnabled();
+  });
+
+  it("時間をおけば通る断りでは、記録の破棄を出さない", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.recover).mockRejectedValue(new ApiError("workspace_busy", 409, { code: "workspace_busy", message: "" }));
+    render(<HistoryPanel />);
+
+    await user.click(await screen.findByRole("button", { name: "Roll back" }));
+
+    expect(await screen.findByText(/Another sshc process has kept updating/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Discard the record" })).toBeNull();
+  });
+
+  it("破棄できない変更では、できない理由だけを出す", async () => {
+    vi.mocked(configApi.pendingRecovery).mockResolvedValue({ ...editedOutside, canDiscard: false });
+    render(<HistoryPanel />);
+
+    expect(await screen.findByText(/a master password change cannot be discarded/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Discard the record" })).toBeNull();
+  });
+
+  it("途中で停止した破棄は、もう一度破棄できる", async () => {
+    const pending = (await vi.mocked(configApi.overview)()).pending!;
+    vi.mocked(configApi.overview).mockResolvedValue({ pending: [{ ...pending[0]!, status: "discarding", canComplete: false }] } as never);
+    vi.mocked(configApi.pendingRecovery).mockResolvedValue(recoveryOf({ canComplete: false, canRollback: false }));
+    render(<HistoryPanel />);
+
+    expect(await screen.findByText(/Discarding the record stopped partway/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Discard the record" })).toBeEnabled();
+  });
+
+  it("片付け方を答えない古いsshcエンジンでは、これまでどおり取り消しと完了を出し、失敗しても破棄は出さない", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.pendingRecovery).mockRejectedValue(new ApiError("invalid_request", 400, { code: "invalid_request", message: "" }));
+    vi.mocked(configApi.recover).mockRejectedValue(new ApiError("internal_error", 500, { code: "internal_error", message: "" }));
+    render(<HistoryPanel />);
+
+    expect(await screen.findByRole("button", { name: "View changes" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Complete" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Roll back" }));
+    expect(await screen.findByText(/The sshc engine failed unexpectedly/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Discard the record" })).toBeNull();
+    expect(screen.queryByText("The history could not be read. Open the page again.")).toBeNull();
   });
 });

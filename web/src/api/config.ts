@@ -25,6 +25,8 @@ export type HistoryEntry = components["schemas"]["HistoryEntry"];
 export type PendingTransaction = components["schemas"]["PendingTransaction"];
 export type PendingChanges = components["schemas"]["PendingChanges"];
 export type PendingFileChange = components["schemas"]["PendingFileChange"];
+export type PendingRecovery = components["schemas"]["PendingRecovery"];
+export type PendingFileState = components["schemas"]["PendingFileState"];
 export type Metadata = components["schemas"]["Metadata"];
 export type GroupMetadata = components["schemas"]["GroupMetadata"];
 export type GroupView = components["schemas"]["GroupView"];
@@ -90,6 +92,10 @@ function validateUndoChangeResult(value: unknown): UndoChangeResult {
 
 function validateCreateConnectionResponse(value: unknown): CreateConnectionResponse {
   return validateOpenAPISchema<CreateConnectionResponse>("CreateConnectionResponse", value);
+}
+
+function validatePendingRecovery(value: unknown): PendingRecovery {
+  return validateOpenAPISchema<PendingRecovery>("PendingRecovery", value);
 }
 
 function validatePendingChanges(value: unknown): PendingChanges {
@@ -158,6 +164,17 @@ export function createConfigApi(base: string, reads?: ReadScope) {
     },
     async pendingChanges(transactionId: string): Promise<PendingChanges> {
       return validatePendingChanges(await apiClient.read(`${base}/history/pending/${encodeURIComponent(transactionId)}`, readOptions(reads)));
+    },
+    // pendingRecovery は、中断した変更をどう片付けられるかと、ファイルごとの現在の状態を読む。この操作より古い sshc
+    // エンジンは、パスを ID の形の誤りと読んで400を返す。ほかの sshc が書き込み中なら workspace_busy で断る。読めなくても
+    // 画面は前からの操作を出すので、共通の通知には出さない。
+    async pendingRecovery(transactionId: string): Promise<PendingRecovery> {
+      return validatePendingRecovery(await apiClient.read(`${base}/history/pending/${encodeURIComponent(transactionId)}/recovery`,
+        { ...readOptions(reads), locallyHandledCodes: ["workspace_busy"] }));
+    },
+    // discardPending は、中断した変更の記録を破棄する。断られた理由は、確認のダイアログが出す。
+    async discardPending(transactionId: string): Promise<void> {
+      await postJSON<unknown>(`${base}/history/discard`, { transactionId }, { locallyHandledCodes: ["workspace_busy", "internal_error"] });
     },
     async recover(transactionId: string, action: "complete" | "rollback"): Promise<void> {
       await postJSON<unknown>(`${base}/history/recover`, { transactionId, action });
