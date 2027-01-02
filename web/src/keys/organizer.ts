@@ -45,6 +45,11 @@ export function sameFolder(left: Folder, right: Folder): boolean {
   return true;
 }
 
+// undeclaredFolderOf は、行がグループとして宣言していないフォルダなら、そのフォルダの名前を返す。ほかの行では null。
+export function undeclaredFolderOf(row: FolderRow | undefined): string | null {
+  return row?.folder.kind === "group" && row.moveTarget === null ? row.folder.name : null;
+}
+
 export function itemsInFolder(items: KeyItem[], folder: Folder): KeyItem[] {
   if (folder.kind === "all") return items;
   if (folder.kind === "trash") return [];

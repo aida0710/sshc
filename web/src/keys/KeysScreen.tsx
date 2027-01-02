@@ -22,6 +22,7 @@ import { AgentSection } from "./AgentSection";
 import { useEngineOS } from "../about/useEngineOS";
 import { runsInAndroidApp } from "../android/native";
 import { aboutApi, type AboutApi } from "../api/about";
+import type { ConfigApi, Overview } from "../api/config";
 import { KeyTrashConfirmation } from "./KeyTrashConfirmation";
 import { KeyTrashTable } from "./KeyTrashTable";
 import { KeyGenerationSection } from "./KeyGenerationSection";
@@ -55,6 +56,7 @@ import {
 import { searchKeyItems } from "./keySearch";
 import { useKeyInventory } from "./useKeyInventory";
 import { useKeyTrash } from "./useKeyTrash";
+import { useGroupFromFolder } from "./useGroupFromFolder";
 import { createKeyPassphraseActions } from "./keyPassphraseActions";
 import { KeyRowPanel, type KeyRowPanelState } from "./KeyRowPanel";
 import { ChosenKeysBar, KeyMoveOutcomeNotice } from "./KeyMoveControls";
@@ -72,6 +74,9 @@ type KeysScreenProps = {
   onShowInspector?: () => void;
   groups?: string[];
   secrets?: KeySecretsApi;
+  config?: Pick<ConfigApi, "overview" | "save">;
+  // onOverviewRead は、フォルダをグループにしたあとに読み直した設定を渡す。groups は、その設定から作り直して渡す。
+  onOverviewRead?: (overview: Overview) => void;
   onAssignGeneratedKey?: (key: GeneratedPrivateKeyHandoff) => void;
   onInstallGeneratedKey?: (key: GeneratedPublicKeyHandoff) => void;
   // about tells which system the engine runs on, for the ssh-agent advice.
@@ -90,6 +95,8 @@ export function KeysScreen({
   api: apiOverride,
   groups = [],
   secrets: secretsOverride,
+  config: configOverride,
+  onOverviewRead,
   onAssignGeneratedKey,
   onInstallGeneratedKey,
   about = aboutApi,
@@ -98,6 +105,7 @@ export function KeysScreen({
   const engineApis = useEngineApis();
   const api = apiOverride ?? engineApis.keys;
   const secrets = secretsOverride ?? engineApis.secrets;
+  const config = configOverride ?? engineApis.config;
   const engineOS = useEngineOS({ runTarget: engineApis.runTarget, about });
   const [rowPanel, setRowPanel] = useState<KeyRowPanelState | null>(null);
   // The form to create a key, opened from the heading's button.
@@ -168,6 +176,8 @@ export function KeysScreen({
     runKeyOperation,
     clearFailure,
   });
+
+  const groupFromFolder = useGroupFromFolder({ config, refreshKeys: refresh, onOverviewRead });
 
   const now = useCurrentTime(certificateClockRefreshMs);
 
@@ -487,6 +497,9 @@ export function KeysScreen({
               onDropInto={(target) => {
                 if (dragged !== null) startMove(dragged, target);
               }}
+              groupNames={groups}
+              groupFromFolder={groupFromFolder}
+              groupCreationDisabled={moving}
             />
             <div className="@container/keytable min-w-0 grow">
               {openFolder.kind === "trash" ? (

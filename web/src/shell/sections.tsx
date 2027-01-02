@@ -313,6 +313,7 @@ function SectionPage({
         onInspector={onInspector}
         onShowInspector={onShowInspector}
         groups={declared.groups}
+        onOverviewRead={shell.onOverviewRead}
         onAssignGeneratedKey={handoff.onAssignGeneratedKey}
         onInstallGeneratedKey={handoff.onInstallGeneratedKey}
         onOpenSync={() => navigation.onNavigate("Sync")}

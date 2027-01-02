@@ -3,8 +3,8 @@ import { groupBaseName, isGroupOrDescendant, parentGroupName } from "../rules/gr
 import { useTranslate } from "../i18n/context";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { control, fieldLabel } from "../ui/form";
+import { groupFieldProblem, joinGroup } from "../ui/groupNameProblem";
 import { InputDialog } from "../ui/InputDialog";
-import { groupFieldProblem, joinGroup } from "./groupNameRules";
 
 // グループの「…」から開くダイアログ。どれを開いているかを Connections 画面が持つ。
 export type GroupDialogState =
@@ -26,10 +26,9 @@ type GroupDialogsProps = {
 export function GroupDialogs({ dialog, groupNames, onCreate, onRename, onDelete, onClose, error = "" }: GroupDialogsProps) {
   const t = useTranslate();
   const [destination, setDestination] = useState("");
-  const taken = new Set(groupNames.map((name) => name.toLowerCase()));
 
   function validateSegment(parent: string, current: string | null) {
-    return (value: string) => groupFieldProblem(t, { parent, value, current, taken });
+    return (value: string) => groupFieldProblem(t, { parent, value, current, groupNames });
   }
 
   if (dialog.kind === "create") {

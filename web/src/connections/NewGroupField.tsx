@@ -1,11 +1,11 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import { useTranslate } from "../i18n/context";
 import { control, fieldErrorText } from "../ui/form";
+import { groupFieldProblem } from "../ui/groupNameProblem";
 import { Icon } from "../ui/icons";
 import { Button } from "../ui/surface";
 import { keyboardOwnerProps } from "../ui/useDismissibleLayer";
 import { usePendingResult } from "../ui/usePendingResult";
-import { groupFieldProblem } from "./groupNameRules";
 
 type NewGroupFieldProps = {
   groupNames: readonly string[];
@@ -32,8 +32,7 @@ export function NewGroupField({ groupNames, onCreate, onCreated }: NewGroupField
   }
 
   async function create() {
-    const taken = new Set(groupNames.map((group) => group.toLowerCase()));
-    const found = groupFieldProblem(t, { parent: "", value: name, current: null, taken });
+    const found = groupFieldProblem(t, { parent: "", value: name, current: null, groupNames });
     if (found !== "") {
       setProblem(found);
       return;

@@ -11,6 +11,15 @@ Keys generated with a group selected are saved under `~/.ssh/keys/<group>/`; wit
 
 **Algorithm** sets the kind of key to generate. The default is `ECDSA 384` (the NIST P-384 curve), the same as `ssh-keygen` in OpenSSH 10.7. You can also choose Ed25519, RSA, or ECDSA in another size. If a server does not support this kind of key, choose one it does support.
 
+### Turn a key folder into a group
+
+A folder you made yourself under `~/.ssh/keys/` also appears in the group list once it holds a key. Until it is a group, keys cannot be moved into it. **Make it a group** under the folder's name creates a group of the same name, and the folder becomes a destination for keys.
+
+- On a narrow screen such as a phone, choose the folder in the group select; **Make it a group** appears below it.
+- This adds `~/.ssh/connections/<folder>/` and the `Include` line that reads it. The key files stay where they are.
+- For a nested folder such as `work/ci`, the parent group `work` is created too if it does not exist.
+- A folder whose name a group cannot have shows **Cannot be a group** instead. Open it to see why, such as a character that cannot be used or a group that already has the name.
+
 ### Trash
 
 **Move to trash** in a key's "…" menu moves the key into `~/.ssh/sshc/trash/` instead of deleting it. Files that belong to the same key, such as its public key and certificate, move with it. Before the move, sshc shows the configuration lines that reference the key. Those `IdentityFile` lines stay, so those connections no longer find the key and ssh tries other authentication methods. Right after the move, **Undo** in the notice puts the key back where it was ([Undo a deletion](/en/connections/manage#undo-a-deletion)).

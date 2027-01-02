@@ -4281,6 +4281,9 @@ export const ja = {
   "keys.folderUngrouped": "グループなし",
   "keys.folderTrash": "ゴミ箱",
   "keys.folderOption": "{name}（{count}）",
+  "keys.folderMadeGroup": "{name}をグループとして追加しました。",
+  "keys.folderCannotBeGroup": "グループにできません",
+  "keys.folderNameProblem": "フォルダ名を確認してください。{reason}",
   "keys.relocate": "名前・グループを変更",
   "keys.relocateHeading": "名前・グループの変更：{path}",
   "keys.relocateNote":

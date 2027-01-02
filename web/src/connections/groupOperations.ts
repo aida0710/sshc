@@ -1,4 +1,4 @@
-import type { ConfigApi, GroupMetadata, Overview } from "../api/config";
+import { groupCreationRequest, groupsEditRequest, type ConfigApi, type EditRequest, type GroupMetadata, type Overview } from "../api/config";
 import { toProblem } from "../api/guards";
 import type { SaveFeedback } from "./pageState";
 
@@ -20,11 +20,10 @@ export function createGroupOperations({ config: configApi, overview, feedback, r
 
   // 作成と設定の保存は、読み込んだときのグループの設定を base に送る。ほかで変わっていればサーバーが断る。
   // 作成と並べ替えは入口のファイルの Include の並びも変えるので、そのファイルの接続先を開いていれば読み直す。
-  async function saveGroups(next: (current: GroupMetadata[]) => GroupMetadata[]): Promise<boolean> {
+  async function saveGroups(requestFor: (read: Overview) => EditRequest): Promise<boolean> {
     if (overview === null) return false;
-    const base = overview.metadata.groups ?? [];
     try {
-      const result = await configApi.save({ kind: "groups", groupsBase: base, groups: next(base) });
+      const result = await configApi.save(requestFor(overview));
       setPreview(result.preview);
       setProblem(null);
       await reload();
@@ -39,15 +38,15 @@ export function createGroupOperations({ config: configApi, overview, feedback, r
 
   // 宣言だけあって metadata に設定が無いグループは、変えるときに足す。
   function changeGroups(changes: ReadonlyMap<string, Partial<GroupMetadata>>): Promise<boolean> {
-    return saveGroups((current) => {
+    return saveGroups((read) => groupsEditRequest(read, (current) => {
       const known = new Set(current.map((group) => group.name));
       const added = [...changes.keys()].filter((name) => !known.has(name)).map((name) => ({ name }));
       return [...current, ...added].map((group) => ({ ...group, ...changes.get(group.name) }));
-    });
+    }));
   }
 
   return {
-    createGroup: (name: string) => saveGroups((current) => [...current, { name }]),
+    createGroup: (name: string) => saveGroups((read) => groupCreationRequest(read, [name])),
     saveGroup: (updated: GroupMetadata) => changeGroups(new Map([[updated.name, updated]])),
     // reorderGroups は、ordersAfterMove が返した兄弟の表示順を書く。
     reorderGroups: (orders: ReadonlyMap<string, number>) =>
