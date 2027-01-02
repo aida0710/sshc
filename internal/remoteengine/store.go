@@ -159,15 +159,79 @@ func (s *Store) RemoveEngine(alias string) error {
 	return s.write(stored)
 }
 
-func (s *Store) load() (storeDocument, error) {
-	empty := storeDocument{SchemaVersion: storeSchemaVersion, Engines: []string{}, Ports: map[string]int{}, ScreenPresets: map[string]string{}}
+// WithRename は、接続名 from で覚えているもの（一覧の位置、画面のプリセット、中継のポート）を to へ移す変更を
+// commit へ渡し、設定の中の接続名を変えるトランザクションに載せる。from を覚えていなければ nil を渡す。commit が
+// 返るまで錠を持ち、別の書き込みを間に挟ませない。
+//
+// 覚えているファイルが読めない形なら、移せるものが無いので nil を渡す。断ると、リモートセッションと関係なく、接続先の
+// 名前を変えられなくなる。
+func (s *Store) WithRename(from, to string, commit func(*storage.Change) (storage.Result, error)) (storage.Result, error) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
 	contents, err := s.workspace.FileSystem().ReadFile(s.path())
 	if errors.Is(err, fs.ErrNotExist) {
-		return empty, nil
+		return commit(nil)
+	}
+	if err != nil {
+		return storage.Result{}, err
+	}
+	stored, err := decodeStore(contents)
+	if err != nil || !stored.rename(from, to) {
+		return commit(nil)
+	}
+	renamed, err := encodeStore(stored)
+	if err != nil {
+		return storage.Result{}, err
+	}
+	return commit(&storage.Change{
+		Path: s.path(), Contents: renamed,
+		Precondition: storage.Precondition{Exists: true, Digest: storage.Digest(contents)},
+	})
+}
+
+// rename は、from で覚えているものを to へ移し、変わったかを返す。to の名前で残っていたもの（設定から消した接続先の
+// もの）は、from から移ってくるものがあれば捨てる。残すと、同じ接続名が一覧に2つ並び、ファイルごと読めなくなる。
+func (d *storeDocument) rename(from, to string) bool {
+	port, hasPort := d.Ports[from]
+	listed := slices.Contains(d.Engines, from)
+	if from == to || (!hasPort && !listed) {
+		return false
+	}
+	delete(d.Ports, to)
+	if hasPort {
+		delete(d.Ports, from)
+		d.Ports[to] = port
+	}
+	if !listed {
+		return true
+	}
+	d.Engines = slices.DeleteFunc(d.Engines, func(alias string) bool { return alias == to })
+	d.Engines[slices.Index(d.Engines, from)] = to
+	delete(d.ScreenPresets, to)
+	if presetID, chosen := d.ScreenPresets[from]; chosen {
+		delete(d.ScreenPresets, from)
+		d.ScreenPresets[to] = presetID
+	}
+	return true
+}
+
+func (s *Store) load() (storeDocument, error) {
+	contents, err := s.workspace.FileSystem().ReadFile(s.path())
+	if errors.Is(err, fs.ErrNotExist) {
+		return emptyStore(), nil
 	}
 	if err != nil {
 		return storeDocument{}, err
 	}
+	return decodeStore(contents)
+}
+
+func emptyStore() storeDocument {
+	return storeDocument{SchemaVersion: storeSchemaVersion, Engines: []string{}, Ports: map[string]int{}, ScreenPresets: map[string]string{}}
+}
+
+func decodeStore(contents []byte) (storeDocument, error) {
+	empty := emptyStore()
 	var stored storeDocument
 	if err := json.Unmarshal(contents, &stored); err != nil {
 		return storeDocument{}, fmt.Errorf("%w: %v", ErrInvalidStore, err)
@@ -200,12 +264,19 @@ func (s *Store) write(stored storeDocument) error {
 	if err := s.workspace.EnsureDirectory(s.workspace.StateDir()); err != nil {
 		return err
 	}
-	contents, err := json.MarshalIndent(stored, "", "  ")
+	contents, err := encodeStore(stored)
 	if err != nil {
 		return err
 	}
-	contents = append(contents, '\n')
 	return storage.WriteAtomicFile(s.workspace.FileSystem(), s.path(), storeTemporaryName, storage.FilePermission, contents)
+}
+
+func encodeStore(stored storeDocument) ([]byte, error) {
+	contents, err := json.MarshalIndent(stored, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(contents, '\n'), nil
 }
 
 func validPort(port int) bool {

@@ -29,6 +29,7 @@ import { SessionDetailsColumnContext, sessionDetailsFitQuery, sessionDetailsShow
 import { useLocationBeforeSettings } from "./shell/useLocationBeforeSettings";
 import { AppNavigation } from "./shell/AppNavigation";
 import { configApi } from "./api/config";
+import { runTargetName } from "./api/runTargetNames";
 import { EngineApisProvider, useEngineApisOf } from "./shell/engineApis";
 import { useAuthenticationRouteGate } from "./connections/useAuthenticationRouteGate";
 import { RemoteSessionFrame, remoteSessionTagRoom } from "./shell/RemoteSessionFrame";
@@ -46,6 +47,7 @@ import { useRunTargetApis } from "./terminal/useRunTargetApis";
 import { useSessionProblemToast } from "./terminal/useSessionProblemToast";
 import { useRunTargetLink, waitNoticeDelayMs } from "./terminal/useRunTargetLink";
 import { useRunTargets } from "./terminal/useRunTargets";
+import { useRenamedRunTargets } from "./terminal/useRenamedRunTargets";
 import { TransferNotifications } from "./sftp/TransferNotifications";
 import { useTransferQueuePolling } from "./sftp/useTransferQueuePolling";
 import { localHostAlias } from "./sftp/localHost";
@@ -178,13 +180,17 @@ export function App({
   const { shown: declared, thisMachine: thisMachineDeclared } = useDeclaredConfigs({
     enabled: state === "ready", section, thisMachine: configApi, shown: engineApis.config,
   });
+  useRenamedRunTargets({
+    engines: runTargets.engines, knownAliases: thisMachineDeclared.knownAliases,
+    readEnginesAgain: runTargets.readAgain, readDeclaredAgain: thisMachineDeclared.readAgain,
+  });
   // リモートセッションの枠とラベルの色。その接続先（このマシンの Connections）の色、設定（Appearance。画面が描く
   // リモートセッションのエンジンの設定）の色の順で、どちらも無ければさし色。
   const screenPreset = useScreenPreset();
   useInterfaceFont();
   const remoteFrameColor = runTargets.selected === null
     ? null
-    : remoteSessionFrameColor(thisMachineDeclared.hostColour.get(runTargets.selected), remoteSessionColorOf(screenPreset));
+    : remoteSessionFrameColor(thisMachineDeclared.hostColour.get(runTargetName(runTargets.selected)), remoteSessionColorOf(screenPreset));
   // リモートセッションを選んでいる間に画面へ出すもの（枠とラベル、ラベルだけ）。選んでいないときと、画面が読む
   // プリセットがまだ決まっていないときは、何も出さない設定と同じ none。何も出さないと選んだ画面に、起動して
   // すぐ枠が出て消えるのを避ける。
@@ -617,7 +623,7 @@ export function App({
   const app = (
     <EngineApisProvider apis={gatedApis}>
     <div className={`sshc-app flex h-screen flex-col bg-canvas text-ink ${remoteIndicator === "none" ? "" : remoteSessionTagRoom}`} data-mobile={mobileLayout} data-navigation-pinned={mobileLayout && navigationPinned} data-navigation-hidden={navigationHidden}>
-      {runTargets.selected === null || remoteIndicator === "none" ? null : <RemoteSessionFrame alias={runTargets.selected} color={remoteFrameColor} indicator={remoteIndicator} connecting={runTargetLink.phase === "connecting" || runTargetLink.phase === "awaitingEngine"} />}
+      {runTargets.selected === null || remoteIndicator === "none" ? null : <RemoteSessionFrame alias={runTargetName(runTargets.selected)} color={remoteFrameColor} indicator={remoteIndicator} connecting={runTargetLink.phase === "connecting" || runTargetLink.phase === "awaitingEngine"} />}
       <div
         ref={rechecked}
         className="contents"
@@ -860,7 +866,7 @@ export function App({
           <TerminalRestorePrompt
             key={`${runTargets.selected ?? ""}:${terminalSessions.restoreOffer ?? ""}`}
             api={runTargetApis.restore}
-            host={runTargets.selected}
+            host={runTargets.selected === null ? null : runTargetName(runTargets.selected)}
             onRestored={terminalSessions.refresh}
           />
         ) : null}

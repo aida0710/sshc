@@ -70,7 +70,8 @@ func (w waitingProgramWire) change() terminal.BlockedProgramChange {
 
 // waitingProgramWatcher は、実行先ひとつの、待っているプログラムを見続ける。
 type waitingProgramWatcher struct {
-	alias string
+	// name は、実行先の今の接続名である。見ているあいだに変わる。
+	name  *hostName
 	watch WaitingProgramWatch
 	// ask は、after のあとに変わった一覧を返す。変わらないあいだ、実行先が答えを待たせる。
 	ask           func(ctx context.Context, after string) (waitingProgramsWire, error)
@@ -79,8 +80,16 @@ type waitingProgramWatcher struct {
 	reached <-chan struct{}
 
 	revision string
-	// waiting は、知らせた待ちが始まった時刻を、セッションの ID から引く。
-	waiting map[string]time.Time
+	// waiting は、知らせた待ちを、セッションの ID から引く。
+	waiting map[string]reportedWait
+}
+
+// reportedWait は、知らせた待ち1つである。
+type reportedWait struct {
+	// alias は、知らせたときの接続名である。受け手は接続名とセッションの ID で待ちを見分けるので、終わったことも同じ
+	// 接続名で知らせる。
+	alias string
+	began time.Time
 }
 
 // run は、ctx が終わるまで見続ける。終わるときは、知らせた待ちが終わったと知らせる。もう見ていない実行先の通知を
@@ -170,33 +179,44 @@ func (w *waitingProgramWatcher) needsPerson(err error) bool {
 
 // accept は、前に知らせた待ちと list を比べ、始まった待ちと終わった待ちを知らせる。
 func (w *waitingProgramWatcher) accept(list waitingProgramsWire) {
-	listed := map[string]time.Time{}
+	alias := w.name.current()
+	listed := map[string]reportedWait{}
 	for _, program := range list.Programs {
 		if !sessionIDPattern.MatchString(program.SessionID) {
 			continue
 		}
-		listed[program.SessionID] = program.Status.ChangedAt
-		if known, waits := w.waiting[program.SessionID]; !waits || !known.Equal(program.Status.ChangedAt) {
-			w.watch.Changed(w.alias, program.change())
+		known, waits := w.waiting[program.SessionID]
+		if waits && known.began.Equal(program.Status.ChangedAt) {
+			listed[program.SessionID] = known
+			continue
 		}
+		if waits && known.alias != alias {
+			w.reportEnd(program.SessionID, known)
+		}
+		listed[program.SessionID] = reportedWait{alias: alias, began: program.Status.ChangedAt}
+		w.watch.Changed(alias, program.change())
 	}
-	for id := range w.waiting {
+	for id, known := range w.waiting {
 		if _, waits := listed[id]; !waits {
-			w.watch.Changed(w.alias, terminal.BlockedProgramChange{SessionID: id})
+			w.reportEnd(id, known)
 		}
 	}
 	w.waiting = listed
 }
 
-// watchWaitingPrograms は、engine の待っているプログラムを見始める。engine を閉じると終わる。
-func (m *Manager) watchWaitingPrograms(alias string, engine *remoteEngine) {
+func (w *waitingProgramWatcher) reportEnd(sessionID string, known reportedWait) {
+	w.watch.Changed(known.alias, terminal.BlockedProgramChange{SessionID: sessionID})
+}
+
+// watchWaitingPrograms は、target の engine の待っているプログラムを見始める。engine を閉じると終わる。
+func (m *Manager) watchWaitingPrograms(target *remoteHost, engine *remoteEngine) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 	if m.closed {
 		return
 	}
 	watcher := &waitingProgramWatcher{
-		alias: alias, watch: *m.options.WaitingPrograms, retryInterval: m.waitingProgramsRetryInterval, reached: engine.reached,
+		name: &target.name, watch: *m.options.WaitingPrograms, retryInterval: m.waitingProgramsRetryInterval, reached: engine.reached,
 		ask: func(ctx context.Context, after string) (waitingProgramsWire, error) {
 			return m.askWaitingPrograms(ctx, engine, after)
 		},

@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef, useState, type RefObject } from "react";
 import type { RemoteEngineAction, RemoteEngineStatus } from "../api/remoteEngines";
+import { runTargetName } from "../api/runTargetNames";
 import { runTargetTerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate, type Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
@@ -47,6 +48,7 @@ export function EngineInfoDialog({
   terminalSessionsOf?: (alias: string) => EngineSessionsApi;
 }) {
   const t = useTranslate();
+  const name = runTargetName(alias);
   const headingId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const info = useEngineInfo({
@@ -68,12 +70,12 @@ export function EngineInfoDialog({
         {...(returnFocusRef === undefined ? {} : { returnFocusRef })}
         panelClassName="w-full max-w-md"
       >
-        <DialogHeading id={headingId} heading={t("engineInfo.heading", { alias })} />
+        <DialogHeading id={headingId} heading={t("engineInfo.heading", { alias: name })} />
         {info.status === null && info.remoteVersion === null ? null : (
           <EngineFacts status={info.status} remoteVersion={info.remoteVersion} localVersion={targets.localVersion} t={t} onUnlock={busy ? undefined : () => targets.vaultUnlock.ask(alias)} />
         )}
         {info.remoteVersion === null ? null : (
-          <Notice tone="danger" compact>{t(incompatibleNoticeKey(info.compatibility), { alias })}</Notice>
+          <Notice tone="danger" compact>{t(incompatibleNoticeKey(info.compatibility), { alias: name })}</Notice>
         )}
         {info.problem === null ? null : <RunTargetProblemNotice problem={{ ...info.problem, alias }} showAlias={false} />}
         <div className="flex flex-wrap gap-2">
@@ -97,12 +99,12 @@ export function EngineInfoDialog({
       {confirming === null ? null : (
         <ConfirmDialog
           id={`${headingId}-confirm`}
-          heading={t(actionLabels[confirming].confirm, { alias })}
+          heading={t(actionLabels[confirming].confirm, { alias: name })}
           body={(
-            <EngineActionEffects action={confirming} alias={alias} status={info.status} api={sessions}>
+            <EngineActionEffects action={confirming} alias={name} status={info.status} api={sessions}>
               {confirming !== "update" ? null : (
                 <div className="text-sm text-ink-muted">
-                  <RunTargetCompatibilityChange target={null} side={{ kind: "remote", alias, sides: info.compatibility }} />
+                  <RunTargetCompatibilityChange target={null} side={{ kind: "remote", alias: name, sides: info.compatibility }} />
                 </div>
               )}
             </EngineActionEffects>

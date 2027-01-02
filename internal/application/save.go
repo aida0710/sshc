@@ -80,9 +80,9 @@ type planned struct {
 	// previewAliases は、plan が実効値の差分をプレビューに載せる接続名である。差分は、
 	// グループ設定の書き直しまで入れた後のグラフで作る。
 	previewAliases []previewAlias
-	// renamesConnection は、接続に使われる名前が変わる計画かである。同じ接続名のブロックが 2 つ以上あるときに、使われていない方の
-	// 名前を変えても、その名前の接続先は残る。
-	renamesConnection bool
+	// renamedConnection は、接続に使われる名前が変わる計画の、前と後の名前である。変わらなければ nil である。同じ接続名の
+	// ブロックが 2 つ以上あるときに、使われていない方の名前を変えても、その名前の接続先は残る。
+	renamedConnection *connectionRename
 	keyRelocations    []RelocatedKeyFile
 	// withholdsConflictBytes は、書く直前にファイルが変わっていても、食い違いの中身を画面へ返さないことを表す。
 	// 履歴から戻すファイルは、設定のファイルとは限らない（Vault など）。

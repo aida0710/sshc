@@ -1,3 +1,4 @@
+import { runTargetName } from "../api/runTargetNames";
 import type { Translate } from "../i18n/context";
 import type { Bindings } from "../keyconfig/bindings";
 import type { PaletteCommand } from "./CommandPalette";
@@ -14,7 +15,7 @@ export function paletteRunTargetCommands({ t, bindings, runTargets, selectedRunT
 }): PaletteCommand[] {
   if (runTargets.length < 2) return [];
   return runTargets.map((alias, index) => {
-    const name = alias ?? t("runTarget.thisMachine");
+    const name = alias === null ? t("runTarget.thisMachine") : runTargetName(alias);
     const numberAction = runTargetNumberActions[index];
     return {
       id: `run-target:${alias ?? ""}`,

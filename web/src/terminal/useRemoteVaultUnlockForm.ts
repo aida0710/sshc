@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
+import { runTargetName } from "../api/runTargetNames";
 import type { Translate } from "../i18n/context";
 import { runTargetProblemText } from "./runTargetProblem";
 import { useAsyncOperation } from "../ui/useAsyncOperation";
@@ -46,7 +47,7 @@ export function useRemoteVaultUnlockForm({
         setPassword("");
         onUnlocked();
       },
-      describe: (caught) => runTargetProblemText(translate, caught, alias),
+      describe: (caught) => runTargetProblemText(translate, caught, runTargetName(alias)),
     });
   }
 

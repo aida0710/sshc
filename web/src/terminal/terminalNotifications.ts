@@ -1,4 +1,5 @@
 import type { components } from "../api/schema";
+import { runTargetName } from "../api/runTargetNames";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { Translate } from "../i18n/context";
 import { programStatusText } from "./programStatus";
@@ -60,7 +61,7 @@ const connectionSeparator = " › ";
 // と同じ形にする。
 function notificationSubject({ runTarget, session }: NotifiedSession): string {
   const displayTitle = terminalDisplayTitle(session);
-  const connections = [runTarget, session.kind === "ssh" ? session.alias : undefined].filter((name) => typeof name === "string");
+  const connections = [runTarget === null ? null : runTargetName(runTarget), session.kind === "ssh" ? session.alias : undefined].filter((name) => typeof name === "string");
   if (connections.length === 0) return displayTitle;
   const connection = connections.join(connectionSeparator);
   return connections.at(-1) === displayTitle ? connection : `${connection}（${displayTitle}）`;

@@ -2,10 +2,9 @@ import { useCallback, useEffect, useRef } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { Translate } from "../i18n/context";
 import { isUserAway } from "../ui/userAway";
-import { terminalNotificationTag } from "./notificationTags";
 import { claimProgramWait } from "./programWaitClaim";
 import type { ProgramStatus } from "./programStatus";
-import type { RunTargetActivitySource } from "./sessionActivity";
+import { activityRowKey, type RunTargetActivitySource } from "./sessionActivity";
 import { announceSessionNotification, closeSessionNotification, type OpenNotifiedSession } from "./sessionNotificationAnnouncement";
 import { blockedProgramNotification } from "./terminalNotifications";
 import type { SessionOnRunTarget } from "./useShowSessionOnRunTarget";
@@ -54,7 +53,7 @@ export function useBlockedProgramNotifications(
 
   // handle は、待ちをこのタブが受け持つ。もう扱った待ちなら何もしない。
   const handle = useCallback(({ source, session, status }: WaitingSession, claimed: () => void) => {
-    const entry = known.current.get(terminalNotificationTag({ runTarget: source.runTarget, sessionId: session.id }));
+    const entry = known.current.get(activityRowKey({ runTarget: source.runTarget, session }));
     if (entry === undefined || entry.handled?.changedAt === status.changedAt) return;
     entry.handled?.release();
     entry.handled = { changedAt: status.changedAt, release: claimProgramWait({ session: entry.notified, changedAt: status.changedAt }, claimed) };
@@ -103,18 +102,18 @@ function noteSessions(known: Map<string, KnownSession>, sources: readonly Progra
   const startedWaiting = new Set<TerminalSession>();
   for (const { runTarget, sessions } of sources) {
     const listed = new Set(sessions.map((session) => session.id));
-    for (const [tag, entry] of known) {
+    for (const [key, entry] of known) {
       if (entry.notified.runTarget !== runTarget || listed.has(entry.notified.sessionId)) continue;
       endWait(entry);
-      known.delete(tag);
+      known.delete(key);
     }
     for (const session of sessions) {
       const notified = { runTarget, sessionId: session.id };
-      const tag = terminalNotificationTag(notified);
-      const before = known.get(tag);
+      const key = activityRowKey({ runTarget, session });
+      const before = known.get(key);
       const blocked = session.mainProgramStatus?.state === "blocked";
       if (!blocked && before !== undefined) endWait(before);
-      known.set(tag, { notified, blocked, handled: blocked ? before?.handled ?? null : null });
+      known.set(key, { notified, blocked, handled: blocked ? before?.handled ?? null : null });
       if (blocked && before?.blocked === false) startedWaiting.add(session);
     }
   }

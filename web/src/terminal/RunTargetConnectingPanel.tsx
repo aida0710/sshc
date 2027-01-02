@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { runTargetName } from "../api/runTargetNames";
 import { useTranslate } from "../i18n/context";
 import { Button } from "../ui/surface";
 import { WorkingMark } from "../ui/WorkingMark";
@@ -21,11 +22,12 @@ export function RunTargetConnectingPanel({ alias, awaitingEngine, onUseThisMachi
   const shown = useDelayedFlag(true, waitNoticeDelayMs);
   const elapsedSeconds = useElapsedSeconds();
   if (!shown) return null;
+  const name = alias === null ? "" : runTargetName(alias);
   const text = alias === null
     ? { heading: t("runTarget.loadingThisMachine"), detail: "" }
     : awaitingEngine
-      ? { heading: t("runTarget.awaitingEngine", { alias }), detail: t("runTarget.awaitingEngineDetail") }
-      : { heading: t("runTarget.connecting", { alias }), detail: t("runTarget.connectingDetail") };
+      ? { heading: t("runTarget.awaitingEngine", { alias: name }), detail: t("runTarget.awaitingEngineDetail") }
+      : { heading: t("runTarget.connecting", { alias: name }), detail: t("runTarget.connectingDetail") };
   return (
     <div className="absolute inset-x-0 top-0 bottom-(--mobile-navigation-inset) z-30 flex items-center justify-center bg-canvas p-4">
       <section className="flex w-full max-w-lg items-start gap-3 rounded-lg border border-line bg-card p-5 shadow-card">

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { runTargetName, runTargetOfKeptName } from "../api/runTargetNames";
 import { readTabValue, writeTabValue } from "../ui/browserStorage";
 import { sessionStorageKeys } from "../ui/browserStorageKeys";
 import { keepMachineState } from "./machineState";
@@ -12,14 +13,19 @@ import { currentThisMachineSettings, interfaceState, subscribeThisMachineSetting
 //
 // 再読み込みしても同じものを出すよう、sessionStorage に写しを置く。""（このマシンを選んでいる）と、写しが無いこと
 // （まだ決めていない）は別のものである。
+//
+// 保存するのは今の接続名で、このページの run target ではない（runTargetNames.ts）。接続名が変わったら保存し直す。
 
-// chosen は、このタブの選択。"" はこのマシン、undefined はまだ決めていない。
+// chosen は、このタブの選択（run target）。"" はこのマシン、undefined はまだ決めていない。
 let chosen: string | undefined;
 const listeners = new Set<() => void>();
 
-function keepInTab(alias: string): void {
-  chosen = alias;
-  writeTabValue(sessionStorageKeys.runTarget, alias);
+// keptName は、選択 runTarget の、保存する名前である。
+const keptName = (runTarget: string) => runTarget === "" ? "" : runTargetName(runTarget);
+
+function keepInTab(runTarget: string): void {
+  chosen = runTarget;
+  writeTabValue(sessionStorageKeys.runTarget, keptName(runTarget));
 }
 
 // firstChoice は、開いたばかりのタブの選択を決める。再読み込みなら前の選択、新しいタブなら最後に選んだもの。
@@ -27,11 +33,11 @@ function keepInTab(alias: string): void {
 function firstChoice(): void {
   const kept = readTabValue(sessionStorageKeys.runTarget);
   if (kept !== null) {
-    chosen = kept;
+    chosen = runTargetOfKeptName(kept);
     return;
   }
   const { document, loadFailed } = thisMachineSettingsState();
-  if (document !== null) keepInTab(interfaceState(document, "runTarget"));
+  if (document !== null) keepInTab(runTargetOfKeptName(interfaceState(document, "runTarget")));
   // 読めなかったタブは、このマシンの画面で始まる。あとで読めたときに、使っている画面を替えない。
   else if (loadFailed) keepInTab("");
 }
@@ -57,16 +63,27 @@ export function useTabRunTarget(): string | null {
 }
 
 // chooseTabRunTarget は、このタブで使う sshc エンジンを替え、次に新しく開くタブの最初の選択にもする。
-export function chooseTabRunTarget(alias: string | null): void {
-  keepInTab(alias ?? "");
+export function chooseTabRunTarget(runTarget: string | null): void {
+  keepInTab(runTarget ?? "");
   listeners.forEach((listener) => listener());
-  keepMachineState("runTarget", alias ?? "");
+  keepMachineState("runTarget", keptName(runTarget ?? ""));
 }
 
 // forgetRemovedRunTarget は、外したリモートセッションを、新しく開くタブの最初の選択から外す。このタブの選択は
 // 変えない。
-export function forgetRemovedRunTarget(alias: string): void {
-  if (interfaceState(currentThisMachineSettings(), "runTarget") === alias) keepMachineState("runTarget", "");
+export function forgetRemovedRunTarget(runTarget: string): void {
+  if (interfaceState(currentThisMachineSettings(), "runTarget") === runTargetName(runTarget)) keepMachineState("runTarget", "");
+}
+
+// keepRenamedTabRunTarget は、接続名が変わったあと、このタブの選択を今の接続名で保存し直す。再読み込みしたときに、
+// 同じリモートセッションから始めるためである。
+export function keepRenamedTabRunTarget(): void {
+  if (chosen !== undefined) keepInTab(chosen);
+}
+
+// keepRenamedLastRunTarget は、新しく開くタブの最初の選択が前の接続名 from なら、今の接続名 to にする。
+export function keepRenamedLastRunTarget(from: string, to: string): void {
+  if (interfaceState(currentThisMachineSettings(), "runTarget") === from) keepMachineState("runTarget", to);
 }
 
 // forgetTabRunTargetForTests は、テストで、再読み込みしたあとのタブにする。sessionStorage も空にすれば、新しく開いた

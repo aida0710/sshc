@@ -12,7 +12,6 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"sshc/internal/api"
-	"sshc/internal/netaccept"
 	"sshc/internal/remoteengine"
 	"sshc/internal/sshclient"
 )
@@ -64,12 +63,11 @@ func (h RemoteEngineHandlers) startRunTargetShellForward(c *echo.Context, forwar
 			})
 		}
 	}
+	// 確かめているあいだに接続名が変わっていれば、新しい名前で覚える。
+	forward.alias = h.Engines.CurrentName(forward.alias)
 	h.forwards.addShellForward(runTargetShellRelay{alias: forward.alias, sessionID: forward.session.Id, destination: destination, listener: forward.listener})
-	alias := forward.alias
-	go netaccept.Serve(forward.listener, runTargetForwardConnectionLimit, func(local net.Conn) {
-		h.relayRunTargetConnection(alias, port, local)
-	})
-	return c.JSON(http.StatusCreated, h.withLocalListens(alias, forward.listed))
+	h.serveForward(forward.listener, port)
+	return c.JSON(http.StatusCreated, h.withLocalListens(forward.alias, forward.listed))
 }
 
 // checkRunTargetLoopback は、取り次ぎに使っている SSH の接続で、実行先の 127.0.0.1 の port へ1度つないでみて、

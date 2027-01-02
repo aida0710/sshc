@@ -1780,9 +1780,10 @@ type RelocatedKeyFile struct {
 
 // RemoteEngine defines model for RemoteEngine.
 type RemoteEngine struct {
-	Alias        string  `json:"alias"`
-	Connected    bool    `json:"connected"`
-	ScreenPreset *string `json:"screenPreset,omitempty"`
+	Alias         string    `json:"alias"`
+	Connected     bool      `json:"connected"`
+	FormerAliases *[]string `json:"formerAliases,omitempty"`
+	ScreenPreset  *string   `json:"screenPreset,omitempty"`
 }
 
 // RemoteEngineAction defines model for RemoteEngineAction.

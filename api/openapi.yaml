@@ -6797,6 +6797,9 @@ components:
         # screenPreset は、このリモートセッションで、画面だけが読む設定（見た目、ターミナルの表示と操作、
         # タッチ操作など）を読む、このマシンのプリセットの id。選んでいなければ無く、このマシンが使うプリセットを読む。
         screenPreset: { type: string, pattern: '^[a-zA-Z0-9-]{1,64}$' }
+        # formerAliases は、このマシンのエンジンが起動してから、この実行先が使っていた接続名を、古い順に並べたもの。
+        # 前の接続名で実行先を選んでいる画面が、同じ実行先の新しい接続名を見つける。接続名を変えていなければ無い。
+        formerAliases: { type: array, minItems: 1, items: { type: string, minLength: 1, maxLength: 64 } }
     ChooseRemoteEngineScreenPresetRequest:
       type: object
       additionalProperties: false

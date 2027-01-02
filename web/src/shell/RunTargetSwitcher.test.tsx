@@ -8,6 +8,8 @@ import { ApiError } from "../api/client";
 import { readRunTargetCompatibility } from "../api/runTargetCompatibility";
 import type { HostEntry } from "../api/config";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
+import { runTargetsOf } from "../api/runTargetNames";
+import { LanguageProvider } from "../i18n/context";
 import { engineActionLog } from "../testing/engineActionLog";
 import { useRemoteVaultUnlock, type RemoteVaultUnlockState } from "../terminal/useRemoteVaultUnlock";
 import type { RunTargetLink } from "../terminal/useRunTargetLink";
@@ -34,7 +36,7 @@ function enginesApi(overrides: Partial<RemoteEnginesApi> = {}): RemoteEnginesApi
 function targets(overrides: Partial<RunTargetsState> = {}): RunTargetsState {
   return {
     engines: ["r100"], listed: true, selected: null, problem: null, dismissProblem: vi.fn(), retryProblem: vi.fn(async () => undefined), adding: null,
-    select: vi.fn(), add: vi.fn(async () => true), remove: vi.fn(async () => undefined),
+    select: vi.fn(), add: vi.fn(async () => true), remove: vi.fn(async () => undefined), readAgain: vi.fn(),
     api: enginesApi(), localVersion: "v0.53.0", vaultUnlock: vaultUnlockState(),
     engineInfo: { openFor: null, ask: vi.fn(), close: vi.fn() },
     unread: new Set(),
@@ -267,6 +269,27 @@ describe("RunTargetSwitcher says how the connection is going", () => {
 });
 
 describe("RunTargetSwitcher", () => {
+  it("ほかのタブで接続名を変えると、選んでいる名前、未読の印の付いた行、接続設定を開く項目が、新しい接続名になる", async () => {
+    runTargetsOf([{ alias: "r100" }, { alias: "dunlin" }]);
+    const onOpenConnectionSettings = vi.fn();
+    const connection = { identity: { path: "config", alias: "mirage" } } as HostEntry;
+    render(
+      <LanguageProvider initial="en">
+        <RunTargetSwitcher targets={targets({ engines: ["r100", "dunlin"], selected: "dunlin", unread: new Set(["r100"]) })} link={linkState()} aliases={[]} hosts={[connection]} onShowTerminal={vi.fn()} onOpenConnectionSettings={onOpenConnectionSettings} />
+      </LanguageProvider>,
+    );
+    const user = userEvent.setup();
+
+    act(() => { runTargetsOf([{ alias: "mirage", formerAliases: ["r100"] }, { alias: "pelican", formerAliases: ["dunlin"] }]); });
+
+    await user.click(screen.getByRole("button", { name: /now: pelican/ }));
+    const row = within(screen.getByRole("list", { name: "Engines" })).getByRole("button", { name: /^mirage.*New notifications/ });
+    expect(row).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Actions for engine mirage" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Open connection settings (back to localhost)" }));
+    expect(onOpenConnectionSettings).toHaveBeenCalledWith(connection.identity);
+  });
+
   it("marks the switch and the engine whose terminals sent a notification nobody has seen", async () => {
     const user = userEvent.setup();
     render(<RunTargetSwitcher targets={targets({ unread: new Set(["r100"]) })} link={linkState()} aliases={["r100"]} hosts={[]} onShowTerminal={vi.fn()} onOpenConnectionSettings={vi.fn()} />);

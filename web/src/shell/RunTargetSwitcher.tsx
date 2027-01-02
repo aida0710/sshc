@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { HostEntry, HostIdentity } from "../api/config";
+import { runTargetName } from "../api/runTargetNames";
 import { useTranslate } from "../i18n/context";
 import { runTargetRefusalCause, runTargetRefusalState } from "../terminal/runTargetProblem";
 import type { RunTargetLink } from "../terminal/useRunTargetLink";
@@ -82,7 +83,8 @@ export function RunTargetSwitcher({
     returnFocusRef: triggerRef,
   });
 
-  const current = targets.selected ?? t("runTarget.thisMachine");
+  const nameOf = (alias: string | null) => alias === null ? t("runTarget.thisMachine") : runTargetName(alias);
+  const current = nameOf(targets.selected);
   const chosenState = linkStateWords();
   const choose = (alias: string | null) => {
     setOpen(false);
@@ -113,7 +115,7 @@ export function RunTargetSwitcher({
   }
 
   const row = (alias: string | null) => {
-    const name = alias ?? t("runTarget.thisMachine");
+    const name = nameOf(alias);
     const chosen = targets.selected === alias;
     const connected = alias !== null && link.connectedEngines.has(alias);
     const settledNote = alias === null ? t("runTarget.thisMachineNote") : connected ? t("runTarget.stateConnected") : t("runTarget.stateNotConnected");
@@ -121,7 +123,7 @@ export function RunTargetSwitcher({
     // The note already says it could not connect; this adds why, when that is known.
     const refusalReason = chosen && link.refusal !== null ? runTargetRefusalCause(t, link.refusal, name) : "";
     // connection は、このマシンの SSH の設定にあるその接続先。消したものには、設定を開く項目を出さない。
-    const connection = alias === null ? undefined : hosts.find((host) => host.identity.alias === alias);
+    const connection = alias === null ? undefined : hosts.find((host) => host.identity.alias === name);
     return (
       <li key={alias ?? ""}
         // 右クリックか長押しでも［…］のメニューを開く。PC の大きさの画面では［…］が乗せたときだけ出るため。
@@ -156,7 +158,7 @@ export function RunTargetSwitcher({
             chosen ? "desktop-layout:bg-select-fill" : "desktop-layout:bg-hover"
           } ${menuFor === alias ? "" : revealOnHoverAtPcSize}`}>
             <ActionMenu
-              label={t("runTarget.actions", { alias })}
+              label={t("runTarget.actions", { alias: name })}
               items={engineActions(alias, connection)}
               triggerSize="row"
               triggerTouchDense

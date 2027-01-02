@@ -23,7 +23,7 @@ func (s *Service) commitPlannedRequestWith(
 	commit func(storage.Request) (storage.Result, error),
 ) (storage.Result, error) {
 	request.Validation = configurationEdit{base: prepared.base, baseline: prepared.baseline}
-	result, err := commit(request)
+	result, err := s.withRemoteSessionRenamed(prepared.renamedConnection, request, commit)
 	var conflict *storage.ConflictError
 	if errors.As(err, &conflict) {
 		cleaned := filepath.Clean(conflict.Path)

@@ -21,6 +21,12 @@ type RemoteEngineDirectory interface {
 	// ScreenPresets は、実行先の alias から、その実行先で画面が読むプリセットの ID を引く。
 	ScreenPresets() (map[string]string, error)
 	ChooseScreenPreset(alias, presetID string) error
+	// CurrentName は、前の接続名を指した要求の実行先の、今の接続名を返す。
+	CurrentName(alias string) string
+	// FormerNames は、実行先 alias の前の接続名を、古い順に返す。
+	FormerNames(alias string) []string
+	// WhenRenamed は、接続先の接続名が変わるたびに呼ぶ処理を足す。
+	WhenRenamed(action func(from, to string))
 	// Connected は、alias の実行先へ今接続しているかを、接続を始めずに答える。
 	Connected(alias string) bool
 	AddEngine(ctx context.Context, alias string) error
@@ -67,6 +73,7 @@ func registerRemoteEngineRoutes(engine *echo.Echo, handlers RemoteEngineHandlers
 	if handlers.forwards == nil {
 		handlers.forwards = newRunTargetForwardRelays()
 	}
+	handlers.Engines.WhenRenamed(handlers.forwards.rename)
 	engine.GET("/api/v1/engines", handlers.List)
 	engine.POST("/api/v1/engines", handlers.Add)
 	engine.DELETE("/api/v1/engines/:alias", handlers.Remove)
@@ -136,15 +143,22 @@ func (h RemoteEngineHandlers) engineList() (api.RemoteEngineList, error) {
 		if presetID, chosen := screenPresets[alias]; chosen {
 			listed.ScreenPreset = &presetID
 		}
+		if former := h.Engines.FormerNames(alias); len(former) > 0 {
+			listed.FormerAliases = &former
+		}
 		engines = append(engines, listed)
 	}
 	return api.RemoteEngineList{Engines: engines}, nil
 }
 
-// aliasParam は、パスの :alias を、接続先として使ってよい alias として返す。
-func aliasParam(c *echo.Context) (string, bool) {
+// runTargetParam は、パスの :alias が指す実行先の、今の接続名を返す。接続名が変わったことをまだ知らない画面は、前の
+// 接続名で要求を送ってくる。接続名に使えない文字なら false を返す。
+func (h RemoteEngineHandlers) runTargetParam(c *echo.Context) (string, bool) {
 	alias := c.Param("alias")
-	return alias, validate.Alias(alias) == nil
+	if validate.Alias(alias) != nil {
+		return "", false
+	}
+	return h.Engines.CurrentName(alias), true
 }
 
 func (h RemoteEngineHandlers) List(c *echo.Context) error {
@@ -174,7 +188,7 @@ func (h RemoteEngineHandlers) Add(c *echo.Context) error {
 
 // Remove は、実行先からエンジンを外す。接続先のエンジンとそのターミナルは止めない。
 func (h RemoteEngineHandlers) Remove(c *echo.Context) error {
-	alias, ok := aliasParam(c)
+	alias, ok := h.runTargetParam(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "unsafe_alias")
 	}
@@ -191,7 +205,7 @@ func (h RemoteEngineHandlers) Remove(c *echo.Context) error {
 
 // ChooseScreenPreset は、alias の実行先で、このマシンの画面が読むプリセットを選ぶ。接続先には何も送らない。
 func (h RemoteEngineHandlers) ChooseScreenPreset(c *echo.Context) error {
-	alias, ok := aliasParam(c)
+	alias, ok := h.runTargetParam(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "unsafe_alias")
 	}
@@ -210,7 +224,7 @@ func (h RemoteEngineHandlers) ChooseScreenPreset(c *echo.Context) error {
 }
 
 func (h RemoteEngineHandlers) Status(c *echo.Context) error {
-	alias, ok := aliasParam(c)
+	alias, ok := h.runTargetParam(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "unsafe_alias")
 	}
@@ -227,7 +241,7 @@ func (h RemoteEngineHandlers) Status(c *echo.Context) error {
 // Control は、実行先のエンジンを止める・起動し直す・更新する操作を始める。どれも接続先の
 // ターミナルをすべて止めるので、画面が尋ねてから送る。操作の経過と出力は ActionLog で読む。
 func (h RemoteEngineHandlers) Control(c *echo.Context) error {
-	alias, ok := aliasParam(c)
+	alias, ok := h.runTargetParam(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "unsafe_alias")
 	}
@@ -250,7 +264,7 @@ func (h RemoteEngineHandlers) Control(c *echo.Context) error {
 // ActionLog は、実行先のエンジンへの最後の操作の経過と、接続先の sshc が書いたものを
 // cursor から返す。cursor と limit の決まりはターミナルの Control と同じである。
 func (h RemoteEngineHandlers) ActionLog(c *echo.Context) error {
-	alias, ok := aliasParam(c)
+	alias, ok := h.runTargetParam(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "unsafe_alias")
 	}
@@ -291,7 +305,7 @@ func actionFailureCode(failure error) *string {
 // UnlockVault は、実行先のエンジンの Vault のロックを解除する。パスワードは接続先へ
 // 渡すだけで、このマシンには残さない。
 func (h RemoteEngineHandlers) UnlockVault(c *echo.Context) error {
-	alias, ok := aliasParam(c)
+	alias, ok := h.runTargetParam(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "unsafe_alias")
 	}
@@ -308,7 +322,7 @@ func (h RemoteEngineHandlers) UnlockVault(c *echo.Context) error {
 // ForwardTerminal は、実行先のエンジンのターミナルの操作を取り次ぐ。このマシンの
 // セッションと CSRF は、ここへ届く前にこのマシンの規則で確かめてある。
 func (h RemoteEngineHandlers) ForwardTerminal(c *echo.Context) error {
-	alias, ok := aliasParam(c)
+	alias, ok := h.runTargetParam(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "unsafe_alias")
 	}
@@ -334,7 +348,7 @@ func (h RemoteEngineHandlers) ForwardStream(c *echo.Context) error {
 	if site := request.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" {
 		return c.NoContent(http.StatusForbidden)
 	}
-	alias, ok := aliasParam(c)
+	alias, ok := h.runTargetParam(c)
 	if !ok {
 		return c.NoContent(http.StatusForbidden)
 	}

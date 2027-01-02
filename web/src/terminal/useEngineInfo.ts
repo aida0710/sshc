@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../api/client";
+import { runTargetName } from "../api/runTargetNames";
 import type { RemoteEnginesApi, RemoteEngineStatus } from "../api/remoteEngines";
 import type { Translate } from "../i18n/context";
 import { compatibilitySidesOf, type CompatibilitySides } from "./runTargetCompatibility";
@@ -48,7 +49,7 @@ export function useEngineInfo({
       const incompatible = error instanceof ApiError && error.code === "remote_engine_incompatible";
       setRemoteVersion(incompatible ? error.problem?.detail ?? "" : null);
       setCompatibility(error instanceof ApiError ? compatibilitySidesOf(error) : null);
-      setProblem(incompatible ? null : runTargetFailure(translate, error, alias));
+      setProblem(incompatible ? null : runTargetFailure(translate, error, runTargetName(alias)));
     }
   }, [alias, api, translate]);
 

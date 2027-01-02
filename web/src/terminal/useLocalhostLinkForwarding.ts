@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessions";
+import { runTargetName } from "../api/runTargetNames";
 import { useTranslate } from "../i18n/context";
 import { useScreenInterface } from "../settings/presetInterface";
 import { useToast } from "../ui/useToast";
@@ -76,7 +77,7 @@ export function useLocalhostLinkForwarding({ session, runTarget, api, onForwards
     const { session: shown, runTarget: sessionEngine, api: forwardApi, t: translate } = current.current;
     const id = ++nextId.current;
     // localhost があるマシンは、SSH のセッションなら接続先、リモートセッションのローカルシェルならそのエンジンのマシンである。
-    const about = { id, machine: shown.alias ?? sessionEngine ?? shown.title, destination: link.destination };
+    const about = { id, machine: shown.alias ?? (sessionEngine === undefined ? shown.title : runTargetName(sessionEngine)), destination: link.destination };
     // タブは押したこの場で開けておき、転送ができてから行き先を入れる（reservedBrowserTab.ts）。
     const tab = reserveBrowserTab();
     const forwards = shown.forwards ?? [];

@@ -9,14 +9,15 @@ import (
 	"testing"
 	"time"
 
+	"sshc/internal/remoteengine"
 	"sshc/internal/secret"
 	"sshc/internal/snippets"
 	"sshc/internal/storage"
 )
 
-func TestFailedAliasRenameRestoresConfigSecretsAndStartup(t *testing.T) {
+func TestFailedAliasRenameRestoresConfigSecretsStartupAndRemoteSessions(t *testing.T) {
 	const before = "Host edge\n\tHostName edge.example\n\tPort 22\n"
-	for _, failedPath := range []string{secret.WorkspacePath, "sshc/snippets.json"} {
+	for _, failedPath := range []string{secret.WorkspacePath, "sshc/snippets.json", remoteengine.PathRelative} {
 		t.Run(failedPath, func(t *testing.T) {
 			harness := newConnectionUpdateHarness(t, before)
 			setPasswordForCurrentTarget(t, harness, "edge", "original-password")
@@ -39,6 +40,11 @@ func TestFailedAliasRenameRestoresConfigSecretsAndStartup(t *testing.T) {
 				WithMutation: secrets.WithStableSnapshot,
 			})
 			service.SetStartupSnippets(store)
+			remoteSessions := remoteengine.NewStore(workspace)
+			if err := remoteSessions.AddEngine("edge"); err != nil {
+				t.Fatal(err)
+			}
+			service.SetRemoteSessions(remoteSessions)
 			library := snippets.NewService(snippets.Options{
 				Repository: store, Now: time.Now, Random: rand.Reader,
 				Resolve: func(alias string) (snippets.Resolution, error) {
@@ -56,7 +62,7 @@ func TestFailedAliasRenameRestoresConfigSecretsAndStartup(t *testing.T) {
 				t.Fatal(err)
 			}
 			baselines := make(map[string][]byte)
-			for _, relative := range []string{"config", secret.WorkspacePath, "sshc/snippets.json"} {
+			for _, relative := range []string{"config", secret.WorkspacePath, "sshc/snippets.json", remoteengine.PathRelative} {
 				path := filepath.Join(workspace.Root(), filepath.FromSlash(relative))
 				baselines[path], err = os.ReadFile(path)
 				if err != nil {

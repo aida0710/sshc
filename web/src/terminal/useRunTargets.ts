@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { remoteEnginesApi, type RemoteEngineList, type RemoteEnginesApi } from "../api/remoteEngines";
+import { runTargetName, runTargetOfName } from "../api/runTargetNames";
 import type { Translate } from "../i18n/context";
 import { finishReadingChosenScreenPresets, keepChosenScreenPresets } from "../settings/remoteSessionScreenPresets";
 import { chooseTabRunTarget, forgetRemovedRunTarget, useTabRunTarget } from "../settings/tabRunTarget";
@@ -8,6 +9,8 @@ import { runTargetFailure, type RunTargetFailure } from "./runTargetProblem";
 import { useRemoteVaultUnlock, type RemoteVaultUnlockState } from "./useRemoteVaultUnlock";
 import { useOtherRunTargetSessions, type OtherRunTargetSessions, type RunTargetSessions } from "./useOtherRunTargetSessions";
 
+// 接続先を指す文字は、add と adding と、足せなかったときの problem だけが接続名で、ほかはこのページの run target である
+// （runTargetNames.ts）。
 export type RunTargetsState = {
   // engines are the SSH hosts whose engine was added as a run target.
   engines: string[];
@@ -32,6 +35,8 @@ export type RunTargetsState = {
   // remove は、一覧から外す。選んでいるものを外すときに保存していない下書きがあれば、外さずに終わる。画面が破棄してよいかを
   // 確かめ、破棄すると決めたら、そのとき外す。
   remove: (alias: string) => Promise<void>;
+  // readAgain は、一覧を読み直す。接続名が変わったことを、次の定期の読み取りを待たずに知るのに使う。
+  readAgain: () => void;
   // api and localVersion are what the engine information dialog asks with.
   api: RemoteEnginesApi;
   localVersion: string;
@@ -98,6 +103,13 @@ export function useRunTargets({
     keepChosenScreenPresets(listed);
   }, []);
 
+  // adoptKeeping は、読み直した一覧を持つ。shown（このタブが出しているもの）は、ほかのタブが外していても残す。消すと、
+  // 打っている途中のターミナルが localhost のものに替わる。
+  const adoptKeeping = useCallback((listed: RemoteEngineList, shown: string | null) => {
+    adopt(listed);
+    if (shown !== null && engines.includes(shown)) setEngines((current) => current.includes(shown) ? current : [...current, shown]);
+  }, [adopt, engines]);
+
   useEffect(() => {
     if (!enabled) return;
     let active = true;
@@ -111,6 +123,10 @@ export function useRunTargets({
       });
     return () => { active = false; };
   }, [adopt, api, enabled]);
+
+  const readAgain = useCallback(() => {
+    void api.list().then((listed) => adoptKeeping(listed, chosen)).catch(() => undefined);
+  }, [adoptKeeping, api, chosen]);
 
   // A remembered engine that is no longer a run target falls back to this
   // machine once the list is known.
@@ -134,27 +150,33 @@ export function useRunTargets({
   const report = useCallback((error: unknown, alias: string, action: RunTargetProblem["action"]) => {
     if (failureCode(error) === "remote_engine_incompatible") {
       setProblem(null);
-      setEngineInfoFor(alias);
+      setEngineInfoFor(action === "add" ? runTargetOfName(alias) : alias);
       return;
     }
-    setProblem({ ...runTargetFailure(translate, error, alias), alias, action });
+    const name = action === "add" ? alias : runTargetName(alias);
+    setProblem({ ...runTargetFailure(translate, error, name), alias, action });
   }, [translate]);
 
-  const add = useCallback(async (alias: string, whenSelected?: () => void) => {
-    setAdding(alias);
+  const add = useCallback(async (name: string, whenSelected?: () => void) => {
+    setAdding(name);
     try {
-      await api.add(alias);
-      setEngines((current) => current.includes(alias) ? current : [...current, alias]);
+      await api.add(name);
+      // 足したものの run target は、一覧を読んで決める。前にこの接続名だった接続先をこのページが出していると、その
+      // run target が接続名と同じ字なので、字だけでは取り違える。
+      const listed = await api.list().catch(() => null);
+      if (listed !== null) adoptKeeping(listed, chosen);
+      const runTarget = runTargetOfName(name);
+      setEngines((current) => current.includes(runTarget) ? current : [...current, runTarget]);
       setProblem(null);
-      select(alias, whenSelected);
+      select(runTarget, whenSelected);
       return true;
     } catch (error) {
-      report(error, alias, "add");
+      report(error, name, "add");
       return false;
     } finally {
       setAdding(null);
     }
-  }, [api, report, select]);
+  }, [adoptKeeping, api, chosen, report, select]);
 
   const remove = useCallback(async (alias: string) => {
     // 画面が使っているものを外すと、画面は localhost のものに作り直される。select と同じく、保存していない下書きが
@@ -162,12 +184,7 @@ export function useRunTargets({
     const removeUnlessDrafted = async (): Promise<void> => {
       if (alias === selected && !mayChange(() => void removeUnlessDrafted())) return;
       try {
-        adopt(await api.remove(alias));
-        // このタブが出しているものをほかのタブが外していても、一覧に残す。消すと、打っている途中のターミナルが
-        // localhost のものに替わる。
-        if (chosen !== null && chosen !== alias && engines.includes(chosen)) {
-          setEngines((current) => current.includes(chosen) ? current : [...current, chosen]);
-        }
+        adoptKeeping(await api.remove(alias), chosen === alias ? null : chosen);
         setProblem(null);
         // もう外れているので、ここでは尋ねない。答えを待つあいだに下書きができて断られると、外したものがこのタブの選択に
         // 残る。
@@ -178,7 +195,7 @@ export function useRunTargets({
       }
     };
     await removeUnlessDrafted();
-  }, [adopt, api, chosen, engines, mayChange, report, selected]);
+  }, [adoptKeeping, api, chosen, mayChange, report, selected]);
 
   const dismissProblem = useCallback(() => setProblem(null), []);
   const retryProblem = useCallback(async () => {
@@ -187,7 +204,7 @@ export function useRunTargets({
     if (action === "add") await add(alias);
     else await remove(alias);
   }, [add, problem, remove]);
-  return { engines, listed: loaded, selected, problem, dismissProblem, retryProblem, adding, select, add, remove, api, localVersion, vaultUnlock, unread, others,
+  return { engines, listed: loaded, selected, problem, dismissProblem, retryProblem, adding, select, add, remove, readAgain, api, localVersion, vaultUnlock, unread, others,
     engineInfo: { openFor: engineInfoFor, ask: setEngineInfoFor, close: closeEngineInfo },
   };
 }

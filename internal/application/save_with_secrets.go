@@ -91,7 +91,7 @@ func (s *Service) reviewedTransition(request EditRequest) (sealedTransition, []A
 // keepDeclaredAliases は、保存のあとも同じ名前の接続先が残る alias の変更を、transition から外す。割り当ては alias で
 // 引くので、使われていないブロックの名前を変えても消しても、割り当ては残る接続先のものである。
 func (s *Service) keepDeclaredAliases(transition *sealedTransition, prepared planned) error {
-	if !prepared.renamesConnection {
+	if prepared.renamedConnection == nil {
 		transition.secrets.Rename, transition.startup.Rename = nil, nil
 	}
 	if len(transition.startup.Removed) == 0 {

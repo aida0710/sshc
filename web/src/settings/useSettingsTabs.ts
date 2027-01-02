@@ -1,3 +1,4 @@
+import { runTargetName } from "../api/runTargetNames";
 import { useTranslate } from "../i18n/context";
 import type { IconName } from "../ui/icons";
 import type { SettingsTab } from "./settingsRoute";
@@ -22,6 +23,6 @@ export function useSettingsTabs(): { tabs: SettingsTabLabel[]; remoteShown: bool
       icon: "engine",
     },
   ];
-  if (runTarget !== null) tabs.push({ tab: "remote", label: runTarget, caption: t("settings.tabRemoteCaption"), icon: "global" });
+  if (runTarget !== null) tabs.push({ tab: "remote", label: runTargetName(runTarget), caption: t("settings.tabRemoteCaption"), icon: "global" });
   return { tabs, remoteShown: runTarget !== null };
 }

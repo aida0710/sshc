@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
+import { runTargetName } from "../api/runTargetNames";
 import { useTranslate } from "../i18n/context";
 import { savedConnectionOf, terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
 
@@ -7,8 +8,8 @@ import { savedConnectionOf, terminalDisplayTitle, terminalSubtitle } from "./ter
 // run on, by alias.
 export const SessionAddressesContext = createContext<ReadonlyMap<string, string>>(new Map());
 
-// SessionEngineContext is the remote session's engine the sessions below run on, by its alias; null is this machine.
-// A shell is named after the machine it runs on.
+// SessionEngineContext は、この下のセッションが動いているリモートセッション（run target）である。null はこのマシン。
+// シェルには、動いているマシンの名前を出す。
 export const SessionEngineContext = createContext<string | null>(null);
 
 // SessionDestination は、行き先の字と字体。接続名は名前の字体、アドレスと localhost は等幅の字体で出す。
@@ -21,7 +22,7 @@ export function useSessionDestination(session: TerminalSession): SessionDestinat
   const addresses = useContext(SessionAddressesContext);
   const engine = useContext(SessionEngineContext);
   const destination = terminalSubtitle(session, t, engine);
-  const connectionName = session.kind === "ssh" ? savedConnectionOf(session) : engine;
+  const connectionName = session.kind === "ssh" ? savedConnectionOf(session) : engine === null ? null : runTargetName(engine);
   const address = session.kind === "ssh" && terminalDisplayTitle(session) === destination ? addresses.get(destination) : undefined;
   if (address !== undefined) return { text: address, font: "font-mono" };
   return { text: destination, font: destination === connectionName ? "font-name" : "font-mono" };

@@ -47,6 +47,31 @@ type fakeEngineDirectory struct {
 	logAsked   []string
 	unlocked   []string
 	connected  map[string]bool
+	// formerNames は、今の接続名から、前の接続名を引く。
+	formerNames map[string][]string
+	whenRenamed []func(from, to string)
+}
+
+// rename は、実行先 from の接続名を to に変える。
+func (f *fakeEngineDirectory) rename(from, to string) {
+	f.engines[slices.Index(f.engines, from)] = to
+	f.formerNames = map[string][]string{to: append(f.formerNames[from], from)}
+	for _, renamed := range f.whenRenamed {
+		renamed(from, to)
+	}
+}
+
+func (f *fakeEngineDirectory) WhenRenamed(action func(from, to string)) {
+	f.whenRenamed = append(f.whenRenamed, action)
+}
+func (f *fakeEngineDirectory) FormerNames(alias string) []string { return f.formerNames[alias] }
+func (f *fakeEngineDirectory) CurrentName(alias string) string {
+	for current, former := range f.formerNames {
+		if slices.Contains(former, alias) {
+			return current
+		}
+	}
+	return alias
 }
 
 func (f *fakeEngineDirectory) Engines() ([]string, error)  { return f.engines, nil }
@@ -187,6 +212,24 @@ func TestAScreenPresetChosenForAnEngineIsListedWithItAndIsNotSentToTheEngine(t *
 	recorder = send(t, engine, http.MethodPut, "/api/v1/engines/pelican/screen-preset", `{"presetId":"phone"}`, json)
 	if problem := decodeAs[api.Problem](t, recorder.Body.String()); recorder.Code != http.StatusNotFound || problem.Code != "remote_engine_not_added" {
 		t.Fatalf("an engine that was not added = %d %s", recorder.Code, recorder.Body.String())
+	}
+}
+
+// 接続名が変わったことをまだ知らない画面は、前の接続名で要求を送る。一覧の前の接続名を見て、選んでいる実行先の
+// 新しい接続名を見つける。
+func TestARenamedEngineIsListedWithItsFormerNameAndStillAnswersToIt(t *testing.T) {
+	directory := &fakeEngineDirectory{engines: []string{"r100"}}
+	engine, credentials := localEngineForRunTarget(t, directory)
+	directory.rename("r100", "mirage")
+
+	listed := sendKeyRequest(t, engine, credentials, http.MethodGet, "/api/v1/engines", nil, "")
+	if body := strings.TrimSpace(listed.Body.String()); body != `{"engines":[{"alias":"mirage","connected":false,"formerAliases":["r100"]}]}` {
+		t.Errorf("listed %s", body)
+	}
+	sendKeyRequest(t, engine, credentials, http.MethodGet, "/api/v1/engines/r100/terminal/sessions", nil, "")
+	sendKeyRequest(t, engine, credentials, http.MethodGet, "/api/v1/engines/r100/config/overview", nil, "")
+	if want := []string{"mirage /api/v1/terminal/sessions", "mirage /api/v1/config/overview"}; !slices.Equal(directory.forwarded, want) {
+		t.Errorf("forwarded %q, want %q", directory.forwarded, want)
 	}
 }
 

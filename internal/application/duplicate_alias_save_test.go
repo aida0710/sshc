@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"sshc/internal/remoteengine"
 )
 
 // unusedR100 と usedR100 は、どちらも r100 を宣言する。接続には、Include で先に読まれる usedR100 の値が使われる。
@@ -56,6 +58,36 @@ func TestRenamingAnUnusedDuplicateLeavesTheJumpsAndAssignmentsOfTheConnectionInU
 	harness.assertAssigned(t, "r100")
 	if harness.hasStartup(t, "r100-old") {
 		t.Error("the unused connection took over the startup snippet")
+	}
+}
+
+// リモートセッションの一覧も、割り当てと同じく、接続に使われるブロックの名前に付いていく。
+func TestTheRemoteSessionFollowsOnlyTheDuplicateInUse(t *testing.T) {
+	for name, test := range map[string]struct {
+		path, base string
+		want       string
+	}{
+		"the unused one": {path: "config", base: unusedR100, want: "r100"},
+		"the one in use": {path: "conf.d/lab.conf", base: usedR100, want: "mirage"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			harness := newDuplicateAliasHarness(t)
+			remoteSessions := remoteengine.NewStore(harness.workspace)
+			if err := remoteSessions.AddEngine("r100"); err != nil {
+				t.Fatal(err)
+			}
+			harness.service.SetRemoteSessions(remoteSessions)
+
+			if _, err := harness.service.SaveWithSecrets(EditRequest{
+				Kind: EditRename, Path: test.path, Base: test.base, Alias: "r100", NewAlias: "mirage",
+			}); err != nil {
+				t.Fatal(err)
+			}
+
+			if listed, err := remoteSessions.Engines(); err != nil || len(listed) != 1 || listed[0] != test.want {
+				t.Errorf("remote sessions = %v, %v, want %s", listed, err, test.want)
+			}
+		})
 	}
 }
 

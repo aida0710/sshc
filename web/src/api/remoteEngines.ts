@@ -1,9 +1,12 @@
 import { apiClient } from "./client";
 import { postJSON, putJSON } from "./guards";
+import { runTargetsOf } from "./runTargetNames";
 import type { components } from "./schema";
 import { unattendedRequest } from "./unattendedRequest";
 import { validateOpenAPISchema } from "./validators.generated";
 
+// RemoteEngineList は、リモートセッションの一覧である。画面の部品に渡す alias は、今の接続名ではなく、このページの
+// run target にそろえてある（runTargetNames.ts）。
 export type RemoteEngineList = components["schemas"]["RemoteEngineList"];
 export type RemoteEngineStatus = components["schemas"]["RemoteEngineStatus"];
 export type RemoteEngineAction = components["schemas"]["RemoteEngineAction"];
@@ -11,6 +14,7 @@ export type RemoteEngineActionStarted = components["schemas"]["RemoteEngineActio
 export type RemoteEngineActionLog = components["schemas"]["RemoteEngineActionLog"];
 
 export type RemoteEnginesApi = {
+  // add だけは、接続先の一覧で選んだ接続名を受け取る。ほかの alias は run target である。
   list(): Promise<RemoteEngineList>;
   add(alias: string): Promise<void>;
   remove(alias: string): Promise<RemoteEngineList>;
@@ -24,17 +28,23 @@ export type RemoteEnginesApi = {
 
 const enginePath = (alias: string) => `/api/v1/engines/${encodeURIComponent(alias)}`;
 
+function remoteEngineList(answer: unknown): RemoteEngineList {
+  const { engines } = validateOpenAPISchema<RemoteEngineList>("RemoteEngineList", answer);
+  const runTargets = runTargetsOf(engines);
+  return { engines: engines.map((engine, index) => ({ ...engine, alias: runTargets[index] ?? engine.alias })) };
+}
+
 // The engines on SSH hosts added as run targets. This machine's engine
 // forwards their terminal API (see engineTerminalBase).
 export const remoteEnginesApi: RemoteEnginesApi = {
   async list() {
-    return validateOpenAPISchema<RemoteEngineList>("RemoteEngineList", await apiClient.read("/api/v1/engines", unattendedRequest));
+    return remoteEngineList(await apiClient.read("/api/v1/engines", unattendedRequest));
   },
   async add(alias) {
     validateOpenAPISchema("RemoteEngine", await postJSON<unknown>("/api/v1/engines", { alias }));
   },
   async remove(alias) {
-    return validateOpenAPISchema<RemoteEngineList>("RemoteEngineList", await apiClient.mutate<unknown>(enginePath(alias), { method: "DELETE" }));
+    return remoteEngineList(await apiClient.mutate<unknown>(enginePath(alias), { method: "DELETE" }));
   },
   async status(alias) {
     return validateOpenAPISchema<RemoteEngineStatus>("RemoteEngineStatus", await apiClient.read(`${enginePath(alias)}/status`));
@@ -53,7 +63,7 @@ export const remoteEnginesApi: RemoteEnginesApi = {
 // chooseRemoteEngineScreenPreset は、alias のリモートセッションで、このマシンの画面が読むこのマシンのプリセットを選び、
 // 選んだものの入った一覧を返す。選んだものはこのマシンに残り、接続先には送らない。
 export async function chooseRemoteEngineScreenPreset(alias: string, presetId: string): Promise<RemoteEngineList> {
-  return validateOpenAPISchema<RemoteEngineList>("RemoteEngineList", await putJSON<unknown>(`${enginePath(alias)}/screen-preset`, { presetId }));
+  return remoteEngineList(await putJSON<unknown>(`${enginePath(alias)}/screen-preset`, { presetId }));
 }
 
 // localApiBase is the API of this machine's engine. engineApiBase is the API of the engine a screen works with:
@@ -64,7 +74,7 @@ export function engineApiBase(runTarget: string | null): string {
   return runTarget === null ? localApiBase : enginePath(runTarget);
 }
 
-// runTargetOfPath は、path の要求が相手にした sshcエンジンである。リモートセッションへ取り次ぐ要求なら接続名、ほかは
+// runTargetOfPath は、path の要求が相手にした sshcエンジンである。リモートセッションへ取り次ぐ要求なら run target、ほかは
 // null（クライアントのエンジン）。失敗した要求が、どのマシンの話かを言うのに使う。
 export function runTargetOfPath(path: string): string | null {
   const forwarded = /^\/api\/v1\/engines\/([^/]+)\//u.exec(path);

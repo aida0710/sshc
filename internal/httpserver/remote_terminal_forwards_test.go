@@ -181,9 +181,12 @@ func (p *echoForwardProcess) StopForward(id string) error {
 // マシンの 127.0.0.1 へのつなぎで代わりにする。
 type relayWithLoopback struct {
 	relayToEngine
+	// dialled は、最後につないだ実行先の接続名である。
+	dialled atomic.Value
 }
 
-func (r *relayWithLoopback) DialRunTargetLoopback(ctx context.Context, _ string, port int) (net.Conn, error) {
+func (r *relayWithLoopback) DialRunTargetLoopback(ctx context.Context, alias string, port int) (net.Conn, error) {
+	r.dialled.Store(alias)
 	var dialer net.Dialer
 	connection, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if err != nil {
@@ -297,6 +300,23 @@ func startRunTargetLocalForward(t *testing.T, local *echo.Echo, credentials sess
 	return want
 }
 
+// askForward は、転送の待ち受け listen へ1行送り、転送先の答えを返す。
+func askForward(t *testing.T, listen string) string {
+	t.Helper()
+	connection, err := net.DialTimeout("tcp", listen, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer connection.Close()
+	_ = connection.SetDeadline(time.Now().Add(5 * time.Second))
+	_, _ = io.WriteString(connection, "hello\n")
+	reply, err := bufio.NewReader(connection).ReadString('\n')
+	if err != nil {
+		t.Fatalf("the forward answered %q, %v", reply, err)
+	}
+	return reply
+}
+
 func TestARunTargetForwardListensHereAndReachesThePortTheRunTargetOpened(t *testing.T) {
 	fixture := runTargetForwardFixture(t)
 	local, credentials, sessionID, process := fixture.local, fixture.credentials, fixture.sessionID, fixture.process
@@ -305,16 +325,8 @@ func TestARunTargetForwardListensHereAndReachesThePortTheRunTargetOpened(t *test
 		t.Fatalf("the run target was asked %q, want a forward on any free port to the same destination", got)
 	}
 
-	connection, err := net.DialTimeout("tcp", want, 5*time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = connection.SetDeadline(time.Now().Add(5 * time.Second))
-	_, _ = io.WriteString(connection, "hello\n")
-	reply, err := bufio.NewReader(connection).ReadString('\n')
-	_ = connection.Close()
-	if err != nil || reply != "echo:hello\n" {
-		t.Fatalf("relayed reply = %q, %v", reply, err)
+	if reply := askForward(t, want); reply != "echo:hello\n" {
+		t.Fatalf("relayed reply = %q", reply)
 	}
 
 	listedAgain := sendKeyRequest(t, local, credentials, http.MethodGet, "/api/v1/engines/r100/terminal/sessions", nil, "")
@@ -328,6 +340,33 @@ func TestARunTargetForwardListensHereAndReachesThePortTheRunTargetOpened(t *test
 	}
 	if _, err := net.DialTimeout("tcp", want, time.Second); err == nil {
 		t.Fatal("this machine still listens after the forward stopped")
+	}
+}
+
+// 接続名を変えたあとの接続を前の接続名でつなぐと、その名前を別の接続先が使い始めたときに、そちらへつながる。
+func TestAForwardKeepsListeningAndReachesTheRunTargetUnderItsNewNameAfterARename(t *testing.T) {
+	fixture := runTargetForwardFixture(t)
+	listen := startRunTargetLocalForward(t, fixture.local, fixture.credentials, fixture.sessionID)
+
+	fixture.directory.rename("r100", "mirage")
+
+	if reply := askForward(t, listen); reply != "echo:hello\n" {
+		t.Errorf("relayed reply after the rename = %q", reply)
+	}
+	if alias := fixture.directory.dialled.Load(); alias != "mirage" {
+		t.Errorf("the forward connected to %v, want mirage", alias)
+	}
+	listed := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodGet, "/api/v1/engines/mirage/terminal/sessions", nil, "")
+	if !strings.Contains(listed.Body.String(), listen) {
+		t.Errorf("the session list no longer shows this machine's listener: %s", listed.Body.String())
+	}
+	stopped := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodDelete, "/api/v1/engines/mirage/terminal/sessions/"+fixture.sessionID+"/forwards/pf-1", nil, "")
+	if stopped.Code != http.StatusOK {
+		t.Errorf("stop after the rename = %d: %s", stopped.Code, stopped.Body.String())
+	}
+	if connection, err := net.DialTimeout("tcp", listen, time.Second); err == nil {
+		_ = connection.Close()
+		t.Error("this machine still listens after the forward stopped")
 	}
 }
 

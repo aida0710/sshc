@@ -1,3 +1,4 @@
+import { runTargetName } from "../api/runTargetNames";
 import { forgetTabValue, readTabValue, writeTabValue } from "../ui/browserStorage";
 import { sessionStorageKeys } from "../ui/browserStorageKeys";
 
@@ -14,12 +15,15 @@ export const composerDraftsLimit = 200_000;
 // ComposerDraftOwner は、書きかけの文がどのマシンのどのセッションのものかである。セッションの ID はエンジンごとに
 // 付くので、マシンと組にする。
 export type ComposerDraftOwner = {
-  // runTarget は、セッションが動いているリモートセッションの接続名である。このマシンなら null。
+  // runTarget は、セッションが動いているリモートセッションである。このマシンなら null。
   runTarget: string | null;
   sessionId: string;
 };
 
+// ComposerDraft は、残した文である。再読み込みしたあとも引けるよう、runTarget には今の接続名を書く（runTargetNames.ts）。
 type ComposerDraft = ComposerDraftOwner & { text: string };
+
+const keptName = (runTarget: string | null) => runTarget === null ? null : runTargetName(runTarget);
 
 function isComposerDraft(value: unknown): value is ComposerDraft {
   if (typeof value !== "object" || value === null) return false;
@@ -45,7 +49,7 @@ function writeDrafts(drafts: readonly ComposerDraft[]): void {
 }
 
 function belongsTo(draft: ComposerDraft, { runTarget, sessionId }: ComposerDraftOwner): boolean {
-  return draft.runTarget === runTarget && draft.sessionId === sessionId;
+  return draft.runTarget === keptName(runTarget) && draft.sessionId === sessionId;
 }
 
 // withinLimit は、長さの合計が上限に収まるまで、書いてから時間のたったものを除く。
@@ -71,14 +75,20 @@ export function hasComposerDrafts(): boolean {
 export function keepComposerDraft(owner: ComposerDraftOwner, text: string): void {
   const others = readDrafts().filter((draft) => !belongsTo(draft, owner));
   const keeps = text !== "" && text.length <= composerDraftsLimit;
-  writeDrafts(keeps ? withinLimit([...others, { runTarget: owner.runTarget, sessionId: owner.sessionId, text }]) : others);
+  writeDrafts(keeps ? withinLimit([...others, { runTarget: keptName(owner.runTarget), sessionId: owner.sessionId, text }]) : others);
 }
 
 // forgetComposerDraftsOfClosedSessions は、runTarget のマシンのセッションのうち、もう開いていないものの文を消す。
 export function forgetComposerDraftsOfClosedSessions({ runTarget, openSessionIds }: { runTarget: string | null; openSessionIds: readonly string[] }): void {
   const drafts = readDrafts();
-  const kept = drafts.filter((draft) => draft.runTarget !== runTarget || openSessionIds.includes(draft.sessionId));
+  const kept = drafts.filter((draft) => draft.runTarget !== keptName(runTarget) || openSessionIds.includes(draft.sessionId));
   if (kept.length !== drafts.length) writeDrafts(kept);
+}
+
+// keepRenamedComposerDrafts は、前の接続名 from で残した文を、今の接続名 to のものにする。
+export function keepRenamedComposerDrafts(from: string, to: string): void {
+  const drafts = readDrafts();
+  if (drafts.some((draft) => draft.runTarget === from)) writeDrafts(drafts.map((draft) => draft.runTarget === from ? { ...draft, runTarget: to } : draft));
 }
 
 export function forgetAllComposerDrafts(): void {

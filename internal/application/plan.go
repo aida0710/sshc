@@ -55,8 +55,9 @@ func (s *Service) planFileEdit(graph *config.Graph, request EditRequest) (planne
 			renameTo = HostIdentity{Path: request.Path, Alias: request.NewAlias}
 		}
 	}
-	renamesConnection := request.Kind == EditRename && effective.FirstDeclaringFile(graph, request.Alias) == absolute
-	if renamesConnection {
+	var renamedConnection *connectionRename
+	if request.Kind == EditRename && effective.FirstDeclaringFile(graph, request.Alias) == absolute {
+		renamedConnection = &connectionRename{from: request.Alias, to: request.NewAlias}
 		if _, err := renameJumpHops(file, request.Alias, request.NewAlias); err != nil {
 			return planned{}, err
 		}
@@ -81,10 +82,10 @@ func (s *Service) planFileEdit(graph *config.Graph, request EditRequest) (planne
 			Operation: "config." + string(request.Kind),
 			Diffs:     []FileDiff{BuildFileDiff(request.Path, diskOrNil(disk, exists), updated)},
 		},
-		renamesConnection: renamesConnection,
+		renamedConnection: renamedConnection,
 	}
 
-	if renamesConnection {
+	if renamedConnection != nil {
 		if err := s.addJumpRenames(graph, &prepared, absolute, request.Alias, request.NewAlias); err != nil {
 			return planned{}, err
 		}
@@ -114,7 +115,7 @@ func (s *Service) planFileEdit(graph *config.Graph, request EditRequest) (planne
 	}
 
 	switch {
-	case request.Kind == EditRename && !renamesConnection:
+	case request.Kind == EditRename && renamedConnection == nil:
 		// 使われていなかったブロックは、新しい名前の接続先になる。元の名前の接続先は、ほかのブロックの値で残る。
 		prepared.previewAliases = appendUnrenamed(nil, request.Alias, request.NewAlias)
 	case request.Kind == EditRename || request.Kind == EditDuplicate:

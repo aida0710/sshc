@@ -134,11 +134,38 @@ func (r *runTargetForwardRelays) keepOnly(alias string, listening map[runTargetF
 	}
 }
 
+// rename は、from の中継を to のものにする。to の名前で残っていた中継は、設定から消した接続先のものなので閉じる。
+func (r *runTargetForwardRelays) rename(from, to string) {
+	r.keepOnly(to, nil, nil)
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+	for key, relay := range r.relays {
+		if key.alias != from {
+			continue
+		}
+		delete(r.relays, key)
+		key.alias = to
+		r.relays[key] = relay
+	}
+}
+
+// aliasServing は、listener で待ち受けている中継の、実行先の今の接続名を返す。中継をもう閉じていれば false を返す。
+func (r *runTargetForwardRelays) aliasServing(listener net.Listener) (string, bool) {
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+	for key, relay := range r.relays {
+		if relay.listener == listener {
+			return key.alias, true
+		}
+	}
+	return "", false
+}
+
 var errRunTargetForwardMissing = errors.New("the run target did not report the forward it opened")
 
 // StartRunTargetForward は、実行先のセッションに転送を開き、このマシンの待ち受けからつなぐ。
 func (h RemoteEngineHandlers) StartRunTargetForward(c *echo.Context) error {
-	alias, ok := aliasParam(c)
+	alias, ok := h.runTargetParam(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "unsafe_alias")
 	}
@@ -213,11 +240,11 @@ func (h RemoteEngineHandlers) StartRunTargetForward(c *echo.Context) error {
 		_ = listener.Close()
 		return unexpectedProblem(c, "terminal_forward_failed", errRunTargetForwardMissing)
 	}
+	// 実行先の答えを待つあいだに接続名が変わっていれば、新しい名前で覚える。前の名前のままだと、止める操作で見つからない。
+	alias = h.Engines.CurrentName(alias)
 	key := runTargetForwardKey{alias: alias, sessionID: sessionID, forwardID: opened.Id}
 	h.forwards.add(key, runTargetForwardRelay{listener: listener, remoteListen: opened.Listen})
-	go netaccept.Serve(listener, runTargetForwardConnectionLimit, func(local net.Conn) {
-		h.relayRunTargetConnection(alias, remotePort, local)
-	})
+	h.serveForward(listener, remotePort)
 	return c.JSON(http.StatusCreated, h.withLocalListens(alias, listed))
 }
 
@@ -247,7 +274,7 @@ func (h RemoteEngineHandlers) startRunTargetRemoteForward(c *echo.Context, alias
 
 // StopRunTargetForward は、このマシンの待ち受けを閉じ、実行先の転送も止める。
 func (h RemoteEngineHandlers) StopRunTargetForward(c *echo.Context) error {
-	alias, ok := aliasParam(c)
+	alias, ok := h.runTargetParam(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "unsafe_alias")
 	}
@@ -335,9 +362,22 @@ func openedRunTargetForward(listed api.TerminalSessionList, sessionID string, be
 	return api.TerminalForward{}, 0, false
 }
 
-// relayRunTargetConnection は、このマシンの待ち受けに来た接続を、実行先の 127.0.0.1:remotePort へつなぐ。
-func (h RemoteEngineHandlers) relayRunTargetConnection(alias string, remotePort int, local net.Conn) {
+// serveForward は、覚えた中継の listener に来た接続を、実行先の 127.0.0.1:remotePort へつなぎ始める。
+func (h RemoteEngineHandlers) serveForward(listener net.Listener, remotePort int) {
+	go netaccept.Serve(listener, runTargetForwardConnectionLimit, func(local net.Conn) {
+		h.relayRunTargetConnection(listener, remotePort, local)
+	})
+}
+
+// relayRunTargetConnection は、このマシンの listener に来た接続を、実行先の 127.0.0.1:remotePort へつなぐ。接続名は
+// 接続が来るたびに引く。転送を開いたときの接続名を使い続けると、接続名を変えたあとにその名前を別の接続先が使ったとき、
+// そちらへつなぐ。
+func (h RemoteEngineHandlers) relayRunTargetConnection(listener net.Listener, remotePort int, local net.Conn) {
 	defer func() { _ = local.Close() }()
+	alias, serving := h.forwards.aliasServing(listener)
+	if !serving {
+		return
+	}
 	remote, err := h.Engines.DialRunTargetLoopback(context.Background(), alias, remotePort)
 	if err != nil {
 		return

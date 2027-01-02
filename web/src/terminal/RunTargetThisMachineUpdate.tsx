@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { runTargetName } from "../api/runTargetNames";
 import { useTranslate } from "../i18n/context";
 import { hintText } from "../ui/form";
 import { Button } from "../ui/surface";
@@ -18,18 +19,19 @@ export function RunTargetThisMachineUpdate({ alias, remoteVersion, localVersion,
   children: ReactNode;
 }) {
   const t = useTranslate();
+  const name = runTargetName(alias);
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
         <VersionCard label={t("runTarget.thisMachineNote")} version={localVersion} compatibility={sides.thisMachine} differs />
         <span aria-hidden="true" className="text-ink-faint">→</span>
-        <VersionCard label={alias} version={remoteVersion} compatibility={sides.remote} differs={false} />
+        <VersionCard label={name} version={remoteVersion} compatibility={sides.remote} differs={false} />
       </div>
       <div className="flex flex-wrap gap-2">
         <Button kind="primary" onClick={onOpenThisMachineUpdate}>{t("runTarget.updateThisMachine")}</Button>
         {children}
       </div>
-      <p className={hintText}>{t("runTarget.updateThisMachineHint", { alias })}</p>
+      <p className={hintText}>{t("runTarget.updateThisMachineHint", { alias: name })}</p>
     </div>
   );
 }

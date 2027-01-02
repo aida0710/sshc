@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { failureCode } from "../api/client";
+import { runTargetName } from "../api/runTargetNames";
 import type { UpdateApi, UpdateJob, UpdatePreview, UpdateStatus } from "../api/update";
 import { useTranslate } from "../i18n/context";
 import { EngineRestartSessionsList } from "../terminal/EndingSessionsList";
@@ -83,7 +84,7 @@ export function UpdateControls({ status, api, sessions, runTarget, onStart }: Up
                     manager: preview.manager === "homebrew" ? "Homebrew" : preview.manager,
                   })}</p>
                   <RunTargetCompatibilityChange target={preview.target}
-                    side={runTarget === null ? { kind: "thisMachine" } : { kind: "remote", alias: runTarget, sides: null }} />
+                    side={runTarget === null ? { kind: "thisMachine" } : { kind: "remote", alias: runTargetName(runTarget), sides: null }} />
                 </>
               )}
               <p>{t("update.disconnectWarning")}</p>

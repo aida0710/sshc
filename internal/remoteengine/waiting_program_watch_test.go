@@ -221,8 +221,10 @@ func watchAnsweredByHand(t *testing.T, retryInterval time.Duration, watch Waitin
 	t.Helper()
 	asks, reaches := make(chan asking), make(chan struct{})
 	watch.Changed = func(string, terminal.BlockedProgramChange) {}
+	var name hostName
+	name.set("r100")
 	watcher := &waitingProgramWatcher{
-		alias: "r100", watch: watch, retryInterval: retryInterval, reached: reaches,
+		name: &name, watch: watch, retryInterval: retryInterval, reached: reaches,
 		ask: func(ctx context.Context, _ string) (waitingProgramsWire, error) {
 			request := asking{ctx: ctx, answer: make(chan error, 1)}
 			select {

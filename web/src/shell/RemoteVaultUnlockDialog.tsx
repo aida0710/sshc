@@ -1,5 +1,6 @@
 import { useId, type RefObject } from "react";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
+import { runTargetName } from "../api/runTargetNames";
 import { useTranslate } from "../i18n/context";
 import { useRemoteVaultUnlockForm } from "../terminal/useRemoteVaultUnlockForm";
 import { ModalShell } from "../ui/ModalShell";
@@ -28,6 +29,7 @@ export function RemoteVaultUnlockDialog({
   const headingId = useId();
   const form = useRemoteVaultUnlockForm({ alias, api, translate: t, onUnlocked });
   const { busy } = form;
+  const name = runTargetName(alias);
 
   return (
     <ModalShell
@@ -38,9 +40,9 @@ export function RemoteVaultUnlockDialog({
       panelClassName="w-full max-w-sm"
     >
       <form onSubmit={(event) => void form.unlock(event)} className="flex flex-col gap-3">
-        <DialogHeading id={headingId} heading={t("runTarget.unlockHeading", { alias })} />
-        <p className="text-sm text-ink-muted">{t("runTarget.unlockBody", { alias })}</p>
-        <PasswordField label={t("runTarget.unlockPassword", { alias })} value={form.password} onChange={form.setPassword} error={form.error} disabled={busy} autoFocus={!hasOnScreenKeyboard()} />
+        <DialogHeading id={headingId} heading={t("runTarget.unlockHeading", { alias: name })} />
+        <p className="text-sm text-ink-muted">{t("runTarget.unlockBody", { alias: name })}</p>
+        <PasswordField label={t("runTarget.unlockPassword", { alias: name })} value={form.password} onChange={form.setPassword} error={form.error} disabled={busy} autoFocus={!hasOnScreenKeyboard()} />
         <ActionArea placement="inline">
           <Button disabled={busy} onClick={onClose}>{t("runTarget.unlockCancel")}</Button>
           <Button type="submit" kind="primary" busy={busy} busyLabel={t("busy.unlocking")} disabled={form.password === ""}>

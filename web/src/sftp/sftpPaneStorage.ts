@@ -1,3 +1,4 @@
+import { runTargetName } from "../api/runTargetNames";
 import { sftpSortColumns, type SFTPSort, type SFTPSortState } from "./sftpEntrySort";
 import { isLocalPath, localHostAlias } from "./localHost";
 import { blankPane, maxPanes, maxTabsPerPane, paneOf, type SFTPEntryView, type SFTPPane, type SFTPTab } from "./sftpPanes";
@@ -43,12 +44,15 @@ function restorePane(value: unknown): SFTPPane[] {
   return tabs.length === 0 ? [] : [paneOf(tabs, restoreActiveId(value.activeIndex, tabs))];
 }
 
-// The tabs of this machine's own SFTP are kept under sftpPanes. Those of a remote session's engine name that
-// engine's connections and folders, so each engine keeps its own, by alias, under sftpPanesByRunTarget.
+// このマシンの SFTP のタブは sftpPanes に残す。リモートセッションのタブは、そのエンジンの接続先とフォルダを指すので、
+// エンジンごとに分け、今の接続名で sftpPanesByRunTarget に残す。
+function storedPanesByName(): Record<string, unknown> {
+  const byName = readMachineStateJSON("sftpPanesByRunTarget", {});
+  return isRecord(byName) ? byName : {};
+}
+
 function storedPanesOf(runTarget: string | null): unknown {
-  if (runTarget === null) return readMachineStateJSON("sftpPanes", []);
-  const byRunTarget = readMachineStateJSON("sftpPanesByRunTarget", {});
-  return isRecord(byRunTarget) ? byRunTarget[runTarget] ?? [] : [];
+  return runTarget === null ? readMachineStateJSON("sftpPanes", []) : storedPanesByName()[runTargetName(runTarget)] ?? [];
 }
 
 export function restorePanes(runTarget: string | null): SFTPPane[] {
@@ -70,8 +74,13 @@ export function rememberPanes(runTarget: string | null, panes: SFTPPane[]): void
     keepMachineStateJSON("sftpPanes", panes.map(storedPane));
     return;
   }
-  const byRunTarget = readMachineStateJSON("sftpPanesByRunTarget", {});
-  keepMachineStateJSON("sftpPanesByRunTarget", { ...(isRecord(byRunTarget) ? byRunTarget : {}), [runTarget]: panes.map(storedPane) });
+  keepMachineStateJSON("sftpPanesByRunTarget", { ...storedPanesByName(), [runTargetName(runTarget)]: panes.map(storedPane) });
+}
+
+// keepRenamedPanes は、前の接続名 from で残したタブを、今の接続名 to のものにする。
+export function keepRenamedPanes(from: string, to: string): void {
+  const { [from]: panes, ...others } = storedPanesByName();
+  if (panes !== undefined) keepMachineStateJSON("sftpPanesByRunTarget", { ...others, [to]: panes });
 }
 
 // sftpSplitRatio is the left pane's share of a split workspace, which each browser keeps for its own screen.

@@ -1,3 +1,4 @@
+import { runTargetName } from "../api/runTargetNames";
 import { SettingsLoadState } from "./SettingsLoadState";
 import { useState, type ReactNode } from "react";
 import { useLanguage } from "../i18n/context";
@@ -56,7 +57,7 @@ export function MachinesSettingsSection({ showHeading, library }: { showHeading:
   const runTarget = useShownRunTarget();
   // 一覧のどのマシンもクライアントになり得るので、クライアントの一覧では、いま使っているマシンに「使用中」と付ける。
   // リモートセッションの一覧では、その sshc エンジンが動くマシンに接続名を付ける。
-  const ownMachineTag = library === "shownEngine" && runTarget !== null ? runTarget : t("settings.thisMachine");
+  const ownMachineTag = library === "shownEngine" && runTarget !== null ? runTargetName(runTarget) : t("settings.thisMachine");
   const [failure, setFailure] = useState("");
   const [renaming, setRenaming] = useState<Machine | null>(null);
   const [choosingLogFolder, setChoosingLogFolder] = useState<Machine | null>(null);

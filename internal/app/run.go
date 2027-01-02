@@ -211,6 +211,7 @@ func build(dependencies Dependencies, version string) (runtime, error) {
 		Logger:                     dependencies.Logger,
 		WaitingPrograms:            waitingProgramWatch(dependencies),
 	})
+	services.config.SetRemoteSessions(remoteEngines)
 	wanted := dependencies.Port
 	if wanted == 0 {
 		wanted = services.config.ThisMachineSettings().Port

@@ -240,6 +240,7 @@ func (m *Manager) actionLog(alias string) (*actionLog, error) {
 	if m.closed {
 		return nil, ErrClosed
 	}
+	alias = m.listedName(alias)
 	log := m.actions[alias]
 	if log == nil {
 		log = &actionLog{}

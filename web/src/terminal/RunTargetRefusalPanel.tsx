@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import type { ApiError } from "../api/client";
+import { runTargetName } from "../api/runTargetNames";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
 import { useLanguage } from "../i18n/context";
 import { DotSeparatedLine } from "../ui/DotSeparatedLine";
@@ -68,7 +69,7 @@ export function RunTargetRefusalPanel({
   const detailsId = useId();
   const [reconnecting, setReconnecting] = useState(false);
   const [detailsShown, setDetailsShown] = useState(false);
-  const { heading, reason } = runTargetRefusalText(t, refusal, alias);
+  const { heading, reason } = runTargetRefusalText(t, refusal, runTargetName(alias));
   const sides = compatibilitySidesOf(refusal);
 
   async function reconnect() {

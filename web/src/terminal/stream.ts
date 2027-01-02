@@ -1,4 +1,6 @@
 
+import { currentEnginePath } from "../api/runTargetNames";
+
 // connectionLost is set when the SSH connection, not the program, ended; the
 // code is then -1 and means nothing.
 export type ExitReport = { code: number; signal: string; connectionLost?: boolean };
@@ -57,7 +59,7 @@ const acknowledgementStepBytes = 64 * 1024;
 // machine's /terminal/stream, or the forwarded stream of a run-target engine.
 export function streamURL(ticket: string, streamPath = "/terminal/stream", location: Location = window.location): string {
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-  return `${scheme}//${location.host}${streamPath}?ticket=${encodeURIComponent(ticket)}`;
+  return `${scheme}//${location.host}${currentEnginePath(streamPath)}?ticket=${encodeURIComponent(ticket)}`;
 }
 
 export function openStream(ticket: string, streamPath: string, handlers: StreamHandlers): TerminalStream {

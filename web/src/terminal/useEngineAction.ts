@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { ApiError } from "../api/client";
+import { runTargetName } from "../api/runTargetNames";
 import type { RemoteEngineAction, RemoteEngineActionLog, RemoteEnginesApi } from "../api/remoteEngines";
 import type { Translate } from "../i18n/context";
 import { useCommandOutput } from "../ui/useCommandOutput";
@@ -71,7 +72,7 @@ export function useEngineAction({
       setFollowed({ action, generation: started.generation });
     } catch (error) {
       setRunning(null);
-      setActionProblem(runTargetFailure(translate, error, alias));
+      setActionProblem(runTargetFailure(translate, error, runTargetName(alias)));
     }
   }, [alias, api, restart, translate]);
 
@@ -84,20 +85,20 @@ export function useEngineAction({
       // A request that never got an answer is retried on the next tick; an
       // answer refusing it means the progress is gone.
       if (!isCurrent() || !(error instanceof ApiError)) return;
-      end(null, runTargetFailure(translate, error, alias));
+      end(null, runTargetFailure(translate, error, runTargetName(alias)));
       return;
     }
     if (!isCurrent()) return;
     if (log.generation !== followed.generation) {
       // Another screen started a later action, so this one's output is gone.
-      end(null, runTargetFailureOfCode(translate, "remote_engine_no_action", alias));
+      end(null, runTargetFailureOfCode(translate, "remote_engine_no_action", runTargetName(alias)));
       return;
     }
     receive(log);
     // The end is read only once every byte before it has been shown.
     if (!log.done || log.cursor.next < log.cursor.end) return;
     if (log.problem !== undefined) {
-      end(null, runTargetFailureOfCode(translate, log.problem, alias));
+      end(null, runTargetFailureOfCode(translate, log.problem, runTargetName(alias)));
       return;
     }
     end({ action: followed.action, succeeded: log.succeeded }, null);

@@ -1,3 +1,4 @@
+import { runTargetName } from "../api/runTargetNames";
 import type { Translate } from "../i18n/context";
 import type { ActivitySession } from "./sessionActivity";
 import { terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
@@ -8,7 +9,7 @@ import { terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
 
 // sessionPlace は、カードに出す全部の文である。
 export function sessionPlace(t: Translate, entry: ActivitySession): string {
-  return joinDistinct([terminalSubtitle(entry.session, t, entry.runTarget), entry.workspaceName, entry.runTarget]);
+  return joinDistinct([terminalSubtitle(entry.session, t, entry.runTarget), entry.workspaceName, connectionNameOf(entry)]);
 }
 
 // sessionRowPlace は、行の2行目に出す文である。すぐ上の名前が接続先と同じ行では、同じ語が2行続かないよう接続先を省く。
@@ -18,8 +19,14 @@ export function sessionRowPlace({ t, entry, showRunTarget }: { t: Translate; ent
   const destination = terminalSubtitle(entry.session, t, entry.runTarget);
   const shownDestination = destination === terminalDisplayTitle(entry.session) ? null : destination;
   // ローカルシェルの接続先は、リモートセッションの接続名そのものなので、接続先を省いた行でも添え直さない。
-  const shownRunTarget = showRunTarget && entry.runTarget !== destination ? entry.runTarget : null;
+  const connectionName = connectionNameOf(entry);
+  const shownRunTarget = showRunTarget && connectionName !== destination ? connectionName : null;
   return joinDistinct([shownDestination, entry.workspaceName, shownRunTarget]);
+}
+
+// connectionNameOf は、セッションが動いているリモートセッションの接続名である。このマシンなら null。
+function connectionNameOf({ runTarget }: ActivitySession): string | null {
+  return runTarget === null ? null : runTargetName(runTarget);
 }
 
 // joinDistinct は、同じ名前を2度書かずに並べる。

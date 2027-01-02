@@ -4,6 +4,7 @@ import { localHostAlias } from "./localHost";
 import { apiClient, failureCode } from "../api/client";
 import { downloadConnections } from "../api/downloadConnections";
 import { issueAction, patchJSON, postJSON, putJSON, sendJSON } from "../api/guards";
+import { currentEnginePath } from "../api/runTargetNames";
 import type { components } from "../api/schema";
 import { unattendedRequest } from "../api/unattendedRequest";
 import { validateOpenAPISchema } from "../api/validators.generated";
@@ -262,7 +263,7 @@ export function createSftpApi(base: string) {
       await apiClient.mutate<unknown>(`${base}/sftp/media-tickets/${encodeURIComponent(ticket)}`, { method: "DELETE" }, { locallyHandledCodes: previewProblems });
     },
     mediaURL(ticket: string): string {
-      return `${base}/sftp/media/${encodeURIComponent(ticket)}`;
+      return currentEnginePath(`${base}/sftp/media/${encodeURIComponent(ticket)}`);
     },
     async previewFile(alias: string, remotePath: string): Promise<RemotePreview> {
       const response = await apiClient.readResponse(pathFor(alias, "preview", remotePath), { locallyHandledCodes: previewProblems });

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
+import { runTargetName } from "../api/runTargetNames";
 import { useTranslate } from "../i18n/context";
 import { PasswordField } from "../ui/PasswordField";
 import { Button } from "../ui/surface";
@@ -26,7 +27,7 @@ export function RunTargetVaultUnlock({
 
   return (
     <form onSubmit={(event) => void form.unlock(event)} className="flex flex-col gap-3">
-      <PasswordField label={t("runTarget.unlockPassword", { alias })} value={form.password} onChange={form.setPassword} error={form.error} disabled={form.busy} />
+      <PasswordField label={t("runTarget.unlockPassword", { alias: runTargetName(alias) })} value={form.password} onChange={form.setPassword} error={form.error} disabled={form.busy} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" kind="primary" busy={form.busy} busyLabel={t("busy.unlocking")} disabled={form.password === ""}>{t("runTarget.unlock")}</Button>
         {children}

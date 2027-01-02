@@ -4404,6 +4404,7 @@ export interface components {
             alias: string;
             connected: boolean;
             screenPreset?: string;
+            formerAliases?: string[];
         };
         ChooseRemoteEngineScreenPresetRequest: {
             presetId: string;

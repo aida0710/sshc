@@ -1,5 +1,5 @@
 import { closeBrowserNotification, showBrowserNotification } from "../ui/browserNotifications";
-import { terminalNotificationTag } from "./notificationTags";
+import { terminalNotificationTags } from "./notificationTags";
 import { playNotificationSound } from "./notificationSound";
 import type { TerminalNotification } from "./terminalNotifications";
 import type { SessionOnRunTarget } from "./useShowSessionOnRunTarget";
@@ -21,10 +21,13 @@ export type SessionAnnouncement = {
 // Android のアプリは、プログラムがユーザーを待っていることを自分で知らせるので（BlockedProgramWatcher）、それには使わない。
 export function announceSessionNotification({ notified, notification, openNotifiedSession }: SessionAnnouncement): void {
   playNotificationSound();
-  showBrowserNotification({ ...notification, tag: terminalNotificationTag(notified), onClick: () => openNotifiedSession(notified) });
+  const [tag = "", ...formerTags] = terminalNotificationTags(notified);
+  // 前の接続名で出したものは、新しい通知に置き換わらずに残るので、取り下げる。
+  formerTags.forEach((formerTag) => closeBrowserNotification(formerTag));
+  showBrowserNotification({ ...notification, tag, onClick: () => openNotifiedSession(notified) });
 }
 
 // セッションの通知を取り下げる。Android では、アプリが出した、プログラムの待ちの通知も取り下げる。
 export function closeSessionNotification(notified: SessionOnRunTarget): void {
-  closeBrowserNotification(terminalNotificationTag(notified));
+  for (const tag of terminalNotificationTags(notified)) closeBrowserNotification(tag);
 }

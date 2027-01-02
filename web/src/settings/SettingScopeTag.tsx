@@ -1,3 +1,4 @@
+import { runTargetName } from "../api/runTargetNames";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { Tag } from "../ui/Tag";
@@ -32,7 +33,7 @@ export function useSettingScopeLabel(): (scope: SettingScope, presetId?: string,
   const onScreen = useScreenPreset();
   return (scope, presetId, engineName) => {
     if (scope === "engine" && engineName !== undefined) return t("settings.scopeEngineNamed", { name: engineName });
-    if (scope === "engine") return runTarget === null ? t("settings.scopeThisMachine") : t("settings.scopeEngineNamed", { name: runTarget });
+    if (scope === "engine") return runTarget === null ? t("settings.scopeThisMachine") : t("settings.scopeEngineNamed", { name: runTargetName(runTarget) });
     if (scope !== "preset") return t(scopeLabels[scope]);
     const preset = presetId === undefined ? onScreen : settingsDocument?.presets.find((candidate) => candidate.id === presetId);
     const name = preset === undefined ? t("settings.presetStandard") : presetName(preset, t("settings.presetStandard"));
