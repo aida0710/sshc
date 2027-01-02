@@ -324,6 +324,10 @@ func TestAMachineNameSavedWithABidirectionalControlIsKeptUntilItIsRenamed(t *tes
 		t.Fatalf("changing the port beside the stored name: %v", err)
 	}
 	renamed := withPort
+	renamed.Name = "desk\u202e2"
+	if _, err := restarted.SetMachineSettings(restarted.MachineID(), withPort, renamed); !errors.Is(err, ErrMachineSettings) {
+		t.Fatalf("the stored name was changed to another name with a control: %v", err)
+	}
 	renamed.Name = "desk"
 	if _, err := restarted.SetMachineSettings(restarted.MachineID(), withPort, renamed); err != nil {
 		t.Fatalf("renaming the stored name: %v", err)

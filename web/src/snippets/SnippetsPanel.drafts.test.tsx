@@ -100,6 +100,27 @@ it("ロックの前から残した下書きを破棄したあとは、ほかの�
   expect(screen.getByRole("textbox", { name: "Command" })).toHaveValue("free -h");
 });
 
+it("保存済みの名前に双方向制御文字があるスニペットの下書きは、ロックを解除して一覧を読み終える前も、名前を誤りにしない", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue({
+    snippets: [{ id: "one", name: "Check\u202edisk", command: "df -h", variables: [] }],
+    startup: [],
+  } as never);
+  const user = userEvent.setup();
+  const { rerender } = render(<LockableSnippetsPanel aliases={["test-host"]} locked={false} />);
+  await user.click(await screen.findByRole("button", { name: /disk/ }));
+  await user.type(screen.getByRole("textbox", { name: "Command" }), " /var");
+  holdDraftsForLock();
+  rerender(<LockableSnippetsPanel aliases={["test-host"]} locked />);
+  // 解除のあとの一覧の読み込みを、終わらないままにする。
+  vi.mocked(snippetsApi.library).mockReturnValue(new Promise(() => {}));
+
+  rerender(<LockableSnippetsPanel aliases={["test-host"]} locked={false} />);
+
+  expect(await screen.findByRole("textbox", { name: "Name" })).toHaveValue("Check\u202edisk");
+  expect(screen.getByRole("textbox", { name: "Command" })).toHaveValue("df -h /var");
+  expect(screen.queryByText(/bidirectional control characters/)).toBeNull();
+});
+
 it.each([
   { type: "secret", lost: "secrets" },
   { type: "string", lost: "changes" },

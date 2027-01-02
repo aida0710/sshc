@@ -148,6 +148,10 @@ export function SnippetsPanel({
     () => snippets.find((snippet) => snippet.id === selected) ?? null,
     [snippets, selected],
   );
+  // 保存済みのスニペットを開いていても、一覧を読めるまでは保存済みの名前が分からない（ロックを解除した直後など）。
+  // そのあいだは下書きの名前を保存済みの名前とみなし、変えていない名前を誤りにしない。変えた名前は、保存のときに
+  // sshc エンジンが確かめる。
+  const savedName = opened.kind === "saved" ? (current?.name ?? draft.name.trim()) : undefined;
   const staleStartupAliases = startupAssignments
     .filter((assignment) => assignment.stale && !isUnlisted(assignment.alias))
     .map((assignment) => assignment.alias);
@@ -467,7 +471,7 @@ export function SnippetsPanel({
               <div className={compact ? "flex flex-col gap-3" : "flex flex-col gap-5 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0"}>
                 <SnippetEditor
                   heading={current?.name ?? t("snippets.newHeading")}
-                  savedName={current?.name}
+                  savedName={savedName}
                   draft={draft}
                   variables={draftVariables}
                   inputs={inputs}

@@ -2,6 +2,7 @@ package application
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 )
@@ -11,17 +12,23 @@ const nameWithBidirectionalControl = "夜\u202e港"
 
 // presetLibraryUnderTest は、名前の付いたプリセットの一覧1種類を、テストから読み書きする仕方である。
 type presetLibraryUnderTest[T any] struct {
-	sample  func(id, name string) T
-	name    func(T) string
-	library func(*Metadata) *[]T
-	set     func(service *Service, base, presets []T) (SaveResult, error)
-	invalid error
+	sample func(id, name string) T
+	// withOtherContents は、名前のほかの中身を変えたプリセットを返す。
+	withOtherContents func(T) T
+	name              func(T) string
+	library           func(*Metadata) *[]T
+	set               func(service *Service, base, presets []T) (SaveResult, error)
+	invalid           error
 }
 
 var terminalPalettesUnderTest = presetLibraryUnderTest[TerminalPalette]{
 	sample: func(id, name string) TerminalPalette {
 		palette := testTerminalPalette()
 		palette.ID, palette.Name = id, name
+		return palette
+	},
+	withOtherContents: func(palette TerminalPalette) TerminalPalette {
+		palette.Colors.Red = "#ff0000"
 		return palette
 	},
 	name:    func(palette TerminalPalette) string { return palette.Name },
@@ -38,6 +45,11 @@ var shortcutPresetsUnderTest = presetLibraryUnderTest[ShortcutPreset]{
 		preset.ID, preset.Name = id, name
 		return preset
 	},
+	withOtherContents: func(preset ShortcutPreset) ShortcutPreset {
+		preset.Bindings = maps.Clone(preset.Bindings)
+		preset.Bindings["palette"] = []string{"Ctrl+P"}
+		return preset
+	},
 	name:    func(preset ShortcutPreset) string { return preset.Name },
 	library: func(metadata *Metadata) *[]ShortcutPreset { return &metadata.ShortcutPresets },
 	set: func(service *Service, base, presets []ShortcutPreset) (SaveResult, error) {
@@ -50,6 +62,10 @@ var keyBarPresetsUnderTest = presetLibraryUnderTest[KeyBarPreset]{
 	sample: func(id, name string) KeyBarPreset {
 		preset := testKeyBarPreset()
 		preset.ID, preset.Name = id, name
+		return preset
+	},
+	withOtherContents: func(preset KeyBarPreset) KeyBarPreset {
+		preset.Keys = []KeyBarKey{{Key: "Escape"}}
 		return preset
 	},
 	name:    func(preset KeyBarPreset) string { return preset.Name },
@@ -111,9 +127,13 @@ func checkStoredPresetNameIsKept[T any](t *testing.T, library presetLibraryUnder
 	if kept := *library.library(&read); len(kept) != 1 || library.name(kept[0]) != nameWithBidirectionalControl {
 		t.Fatalf("read presets = %#v, want the stored one kept", kept)
 	}
-	besideAnother := append(slices.Clone(stored), library.sample("harbor", "港"))
+	besideAnother := []T{library.withOtherContents(stored[0]), library.sample("harbor", "港")}
 	if _, err := library.set(service, stored, besideAnother); err != nil {
-		t.Fatalf("saving another preset beside the stored name: %v", err)
+		t.Fatalf("editing the preset under the stored name and adding another: %v", err)
+	}
+	withAnotherControl := []T{library.sample("night", "港\u202e夜"), library.sample("harbor", "港")}
+	if _, err := library.set(service, besideAnother, withAnotherControl); !errors.Is(err, library.invalid) {
+		t.Fatalf("the stored name was changed to another name with a control: %v", err)
 	}
 	renamed := []T{library.sample("night", "夜"), library.sample("harbor", "港")}
 	if _, err := library.set(service, besideAnother, renamed); err != nil {

@@ -29,6 +29,7 @@ const reasonKeys: Record<string, MessageKey> = {
   variable_not_integer: "snippets.refusal.variableNotInteger",
   variable_out_of_range: "snippets.refusal.variableOutOfRange",
   variable_not_boolean: "snippets.refusal.variableNotBoolean",
+  name_bidirectional_control: "nameProblem.bidirectionalControl",
 };
 
 // snippetRefusalMessage は、受け取れない理由を、画面に出す文にする。知らない理由なら "" を返す。

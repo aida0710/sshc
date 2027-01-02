@@ -332,9 +332,12 @@ var timeForValidation = time.Unix(1, 0).UTC()
 // checkEnteredName は、作成と名前の変更でユーザーが付けた名前に、双方向制御文字が無いことを確かめる。
 // validateSnippet では確かめない。validateSnippet は保存した文書を読むときにも通るので、そこで断ると、
 // 双方向制御文字の入った名前を前に保存した文書が、1件のために丸ごと読めなくなる。
+//
+// 画面は送る前に同じことを確かめるが、ほかの画面や同期が名前を直したあとの古い一覧からの保存は、ここで初めて
+// 名前の変更になる。どの欄が理由かが伝わるように、理由の語を付ける。
 func checkEnteredName(name string) error {
 	if validate.HasBidirectionalControl(name) {
-		return ErrInvalidSnippet
+		return &Refusal{Reason: ReasonNameBidirectionalControl, kind: ErrInvalidSnippet}
 	}
 	return nil
 }

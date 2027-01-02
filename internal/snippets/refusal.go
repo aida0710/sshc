@@ -22,6 +22,8 @@ const (
 	ReasonVariableNotInteger RefusalReason = "variable_not_integer"
 	ReasonVariableOutOfRange RefusalReason = "variable_out_of_range"
 	ReasonVariableNotBoolean RefusalReason = "variable_not_boolean"
+	// ReasonNameBidirectionalControl は、新しく付けた名前か、変えたあとの名前に、双方向制御文字があることを表す。
+	ReasonNameBidirectionalControl RefusalReason = "name_bidirectional_control"
 )
 
 // InputFieldPrefix は、断った変数を Problem の field で示すときの頭で、後ろに変数の名前が続く。要求の JSON で値を渡す

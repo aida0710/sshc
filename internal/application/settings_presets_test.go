@@ -269,7 +269,18 @@ func TestASettingsPresetNameSavedWithABidirectionalControlIsKeptUntilItIsRenamed
 	if _, err := service.SetPresets(read.Presets, besideAnother); err != nil {
 		t.Fatalf("saving another preset beside the stored name: %v", err)
 	}
+	// 中身だけの保存（SetPreset）は名前を変えられないので、保存してある名前のまま通る。
+	edited := besideAnother[1]
+	edited.Terminal = &EmbeddedTerminal{FontSize: 12}
+	if _, err := service.SetPreset(besideAnother[1], edited); err != nil {
+		t.Fatalf("editing the preset under the stored name: %v", err)
+	}
+	besideAnother[1] = edited
 	renamed := slices.Clone(besideAnother)
+	renamed[1].Name = "港\u202e夜"
+	if _, err := service.SetPresets(besideAnother, renamed); !errors.Is(err, ErrPresets) {
+		t.Fatalf("the stored name was changed to another name with a control: %v", err)
+	}
 	renamed[1].Name = "夜"
 	if _, err := service.SetPresets(besideAnother, renamed); err != nil {
 		t.Fatalf("renaming the stored name: %v", err)

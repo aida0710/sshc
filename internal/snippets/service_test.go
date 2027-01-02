@@ -814,8 +814,10 @@ const nameWithBidirectionalControl = "Check\u202edisk"
 
 func TestASnippetNamedWithABidirectionalControlIsRefused(t *testing.T) {
 	service := testService(&memoryRepository{}, nil)
-	if _, err := service.Create(Draft{Name: nameWithBidirectionalControl, Command: "uptime"}); !errors.Is(err, ErrInvalidSnippet) {
-		t.Errorf("a new snippet with the name was saved: %v", err)
+	_, err := service.Create(Draft{Name: nameWithBidirectionalControl, Command: "uptime"})
+	var refusal *Refusal
+	if !errors.As(err, &refusal) || refusal.Reason != ReasonNameBidirectionalControl || !errors.Is(err, ErrInvalidSnippet) {
+		t.Errorf("a new snippet with the name: %v, want it refused for the name", err)
 	}
 	created, err := service.Create(Draft{Name: "Check", Command: "uptime"})
 	if err != nil {
@@ -844,6 +846,9 @@ func TestASnippetNameSavedWithABidirectionalControlIsKeptUntilItIsRenamed(t *tes
 	}
 	if _, err := service.Update(id, Draft{Name: nameWithBidirectionalControl, Command: "uptime -p"}); err != nil {
 		t.Fatalf("editing the command under the stored name: %v", err)
+	}
+	if _, err := service.Update(id, Draft{Name: "disk\u202eCheck", Command: "uptime -p"}); !errors.Is(err, ErrInvalidSnippet) {
+		t.Fatalf("the stored name was changed to another name with a control: %v", err)
 	}
 	if _, err := service.Update(id, Draft{Name: "Check", Command: "uptime -p"}); err != nil {
 		t.Fatalf("renaming the stored name: %v", err)

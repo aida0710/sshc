@@ -43,7 +43,7 @@ func TestACredentialNamedWithABidirectionalControlIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, kind := range []Kind{KindPassword, KindKeyPassphrase} {
+	for _, kind := range []Kind{KindPassword, KindKeyPassphrase, KindTOTP} {
 		if err := vault.Set(kind, nameWithBidirectionalControl, "hunter2"); !errors.Is(err, ErrUnsafeName) {
 			t.Errorf("a new %s with the name was saved: %v", kind, err)
 		}
@@ -76,6 +76,13 @@ func TestACredentialNameSavedWithABidirectionalControlIsKeptUntilItIsRenamed(t *
 	}
 	if err := vault.Set(KindPassword, nameWithBidirectionalControl, "rotated"); err != nil {
 		t.Fatalf("replacing the value under the stored name: %v", err)
+	}
+	// 画面の編集は、名前を変えないときも、同じ名前への変更と値の置き換えを続けて送る（Service.UpdateCredential）。
+	if err := vault.RenameCredential(KindPassword, nameWithBidirectionalControl, nameWithBidirectionalControl); err != nil {
+		t.Fatalf("keeping the stored name: %v", err)
+	}
+	if err := vault.RenameCredential(KindPassword, nameWithBidirectionalControl, "vms\u202eoffice"); !errors.Is(err, ErrUnsafeName) {
+		t.Fatalf("the stored name was changed to another name with a control: %v", err)
 	}
 	if err := vault.RenameCredential(KindPassword, nameWithBidirectionalControl, "office vms"); err != nil {
 		t.Fatalf("renaming the stored name: %v", err)
