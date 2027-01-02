@@ -12,6 +12,8 @@ export const longConnectionName = "customer-acme-corporation-production-kubernet
 const unbreakableConnectionName = "a".repeat(96);
 const japaneseConnectionName = "本番環境の東京リージョンにある踏み台サーバーのうちデータベースの移行に使っている第二世代のもの";
 export const longGroupName = "customer-acme-corporation-production-environment";
+// unincludedFile is a file no Include reads. It holds a connection of a name in use, so adding it changes what that one resolves to.
+export const unincludedFile = `drafts/${longConnectionName}.conf`;
 const japaneseGroupName = "東京リージョンの本番環境";
 const longHostName = "ip-10-200-31-187.ap-northeast-1.compute.internal.customer-acme-corporation.example.com";
 const longUserName = "ec2-user-with-a-very-long-account-name-for-the-deployment-robot";
@@ -87,6 +89,7 @@ export async function writeWorstCaseHome(installation: Installation): Promise<vo
         hostBlock(`${region}-${role}-${String(number).padStart(2, "0")}`, [`HostName 10.${regionIndex}.${roleIndex}.${number}`, "User deploy", "ProxyJump bastion"])));
     await installation.write(groupFolder(`fleet-${region}`), blocks.join("\n"));
   }
+  await installation.write(unincludedFile, hostBlock(longConnectionName, ["HostName 192.0.2.6", "User admin"]));
   await installation.write("known_hosts", worstCaseKnownHosts());
   const keyFiles = [longKeyFileName, ...Array.from({ length: 8 }, (_, index) => `id_ed25519_automation_${String(index + 1).padStart(2, "0")}`)];
   for (const file of keyFiles) {

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { messages } from "../src/i18n/messages";
 import type { MessageKey } from "../src/i18n/messages";
+import { configFileLocation } from "../src/routing/configFileRoute";
 import {
   changeDisplayLanguage,
   expect,
@@ -25,6 +26,7 @@ import {
   answerWorstCaseVPN,
   longConnectionName,
   longGroupName,
+  unincludedFile,
   writeEmptyHome,
   writeWorstCaseHome,
 } from "./support/worstCaseData";
@@ -247,6 +249,24 @@ async function lookAtGroups(page: Page, walk: Walk, size: WindowSize): Promise<v
   await walk.look("group-editor");
 }
 
+async function lookAtConfigFiles(page: Page, walk: Walk): Promise<void> {
+  await goTo(page, configFileLocation({ kind: "list" }));
+  await settle(page);
+  await page.getByRole("button", { name: "hosts.conf" }).first().click();
+  await walk.look("config-file");
+
+  await goTo(page, configFileLocation({ kind: "file", path: unincludedFile }));
+  await settle(page);
+  await page.getByRole("button", { name: ja("explorer.fileActions").replace("{path}", unincludedFile) }).click();
+  await walk.look("config-file-actions");
+  await page.getByRole("menuitem", { name: ja("explorer.addToInclude"), exact: true }).click();
+  await expect(page.getByText(ja("explorer.addToIncludePending"))).toBeVisible();
+  await walk.look("config-include-add");
+
+  await goTo(page, configFileLocation({ kind: "createFile" }));
+  await walk.look("config-create-file");
+}
+
 async function lookAtPageForms(page: Page, walk: Walk): Promise<void> {
   await goTo(page, "/keys");
   await settle(page);
@@ -290,11 +310,6 @@ async function lookAtPageForms(page: Page, walk: Walk): Promise<void> {
   if (await backToSnippets.isVisible()) await backToSnippets.click();
   await page.getByRole("button", { name: ja("snippets.new"), exact: true }).first().click();
   await walk.look("snippets-add");
-
-  await goTo(page, "/config");
-  await settle(page);
-  await page.getByRole("button", { name: "hosts.conf" }).first().click();
-  await walk.look("config-file");
 
   await goTo(page, "/diagnostics");
   await settle(page);
@@ -401,6 +416,7 @@ for (const size of windowSizes) {
       await lookAtConnectionEditor(page, walk);
       await lookAtConnectionForms(page, walk, size);
       await lookAtGroups(page, walk, size);
+      await lookAtConfigFiles(page, walk);
       await lookAtPageForms(page, walk);
       await lookWithAnUpdateOut(page, walk);
       await walk.finish();
