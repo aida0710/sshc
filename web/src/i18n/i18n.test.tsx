@@ -45,6 +45,7 @@ describe("the catalogue", () => {
         "connection.vpnLabel",
         "desktop.closeAllHeading",
         "engineInfo.vault",
+        "history.discard.moved",
         "history.pageTitle",
         "home.heading",
         "keyBar.backspace",

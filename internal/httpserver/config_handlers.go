@@ -48,7 +48,9 @@ func registerConfigRoutes(engine *echo.Echo, handlers ConfigHandlers) {
 	engine.POST("/api/v1/history/restore", handlers.Restore)
 	engine.POST("/api/v1/history/undo", handlers.Undo)
 	engine.POST("/api/v1/history/recover", handlers.Recover)
+	engine.POST("/api/v1/history/discard", handlers.DiscardPending)
 	engine.GET("/api/v1/history/pending/:id", handlers.PendingChanges)
+	engine.GET("/api/v1/history/pending/:id/recovery", handlers.PendingRecovery)
 }
 
 func (h ConfigHandlers) Overview(c *echo.Context) error {
@@ -269,7 +271,7 @@ func (h ConfigHandlers) Recover(c *echo.Context) error {
 		return serviceProblem(c, errInvalidEdit)
 	}
 	if err := h.Service.Recover(request.TransactionId, request.Action); err != nil {
-		return serviceProblem(c, err)
+		return recoveryProblem(c, err)
 	}
 	return c.JSON(http.StatusOK, api.RecoverResponse{Status: "ok"})
 }

@@ -2,6 +2,7 @@ package secret
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -636,6 +637,31 @@ func (s *Service) ReloadAfterRecovery(paths []string) error {
 		return nil
 	}
 	return s.Reload()
+}
+
+// CheckStoredVault は、losing に vault のファイルがあれば、ディスクの vault を、いま使っている鍵で開けることを確かめる。
+// 中断した変更の控えを捨てる前に使い、losing には控えを失うファイルを渡す。ディスクの vault が壊れていると、シークレットは、この実行のメモリと、その変更の
+// 控えにしか無い。ロック中は確かめられないので ErrLocked を返す。
+func (s *Service) CheckStoredVault(losing []string) error {
+	if !slices.Contains(losing, s.path()) {
+		return nil
+	}
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	vault := s.open()
+	if vault == nil {
+		return ErrLocked
+	}
+	sealed, err := s.workspace.FileSystem().ReadFile(s.path())
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrStoredVaultUnopenable, err)
+	}
+	stored, err := OpenWith(sealed, vault.key)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrStoredVaultUnopenable, err)
+	}
+	stored.Destroy()
+	return nil
 }
 
 // Reload は、ディスク上の保管庫を読み直す。

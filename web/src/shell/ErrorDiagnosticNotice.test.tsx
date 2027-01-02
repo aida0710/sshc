@@ -44,7 +44,7 @@ describe("ErrorDiagnosticNotice", () => {
       </LanguageProvider>,
     );
 
-    expect(screen.getByText(/Complete or roll it back in History/)).toBeInTheDocument();
+    expect(screen.getByText(/Complete it, roll it back, or discard its record in History/)).toBeInTheDocument();
   });
 
   // リモートセッションを選んでいるあいだも、クライアントのエンジンへの要求は失敗する。

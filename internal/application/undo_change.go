@@ -69,7 +69,7 @@ func (s *Service) UndoChange(identifier string) (SaveResult, error) {
 		return SaveResult{}, err
 	}
 	s.applyVaultAutoLock()
-	s.reloadVaultAfterRestore(result.Written)
+	s.reloadVaultFromDisk(result.Written)
 	written := make([]string, 0, len(result.Written))
 	for _, path := range result.Written {
 		written = append(written, s.displayPath(path))

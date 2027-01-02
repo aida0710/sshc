@@ -10,7 +10,8 @@ import (
 var (
 	ErrUnknownTransaction = errors.New("no pending transaction with that identifier")
 	ErrCannotComplete     = errors.New("staged contents are missing or altered")
-	ErrCannotRollback     = errors.New("the transaction has crossed its durable commit point")
+	// ErrCannotRollback は、変更後が確定した記録と、破棄を始めて控えを消し始めた記録の巻き戻しを断る。
+	ErrCannotRollback = errors.New("the transaction has crossed its durable commit point")
 	// ErrRecoveryStateUnknown は、中断されたトランザクションの対象が、記録された
 	// 変更前でも変更後でもない状態にあることを述べる。復旧はそこから先を推測しない。
 	ErrRecoveryStateUnknown = errors.New("an interrupted transaction target no longer matches its recorded before or after state")
@@ -42,6 +43,9 @@ type Pending struct {
 	Entries     []PendingEntry
 	CanComplete bool
 	CanRollback bool
+	// Discarding は、記録の破棄（Discard）が途中で止まっていること。完了も巻き戻しもできず、破棄を
+	// やり直すことだけができる。
+	Discarding bool
 }
 
 // Pending は、中断されたトランザクションを古いものから順に列挙する。
@@ -80,7 +84,8 @@ func (m *Manager) pendingItem(record journalRecord) Pending {
 		StartedAt:   record.StartedAt,
 		Committed:   record.Committed,
 		CanComplete: !unresolved && ((record.Status == statusStaged && !record.Atomic) || (record.Status == statusApplied && record.DiscardBackups)),
-		CanRollback: !unresolved && record.Status != statusApplied,
+		CanRollback: !unresolved && record.Status != statusApplied && record.Status != statusDiscarding,
+		Discarding:  record.Status == statusDiscarding,
 	}
 	for index, entry := range record.Entries {
 		pendingEntry := PendingEntry{
@@ -175,10 +180,16 @@ func (m *Manager) rollback(identifier string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if record.Status == statusApplied {
+	if record.Status == statusApplied || record.Status == statusDiscarding {
 		return nil, ErrCannotRollback
 	}
-	return record.touchedPaths(), m.rollbackRecord(record, journalPath)
+	rollbackErr := m.rollbackRecord(record, journalPath)
+	if rollbackErr != nil && record.Status == statusStaged {
+		// 一時ファイルは、控えを書き戻す前に消してある。消した名前を記録に残すと、あとの破棄が、見つからない一時ファイル
+		// として知らせてしまう。書けなくても、前の記録のままやり直せる。
+		_ = m.writeRecord(journalPath, *record)
+	}
+	return record.touchedPaths(), rollbackErr
 }
 
 // rollbackRecord は CommitAtomic でも使用する。その場合は、対象の rename 後に
@@ -400,8 +411,10 @@ func (m *Manager) readPendingRecord(identifier string) (journalRecord, string, e
 //
 // 非 atomic の staging 記録は対象外とする。commitStaged に達しておらず、対象は未変更である。
 // 進捗はディレクトリ作成だけで、これは永続文書に記録しない（巻き戻しは rollbackRecord が見直す）。
+//
+// 破棄の途中の記録も対象外とする。完了も巻き戻しもしないので、進捗を使わない。
 func (m *Manager) reconcileRecord(record *journalRecord) (bool, error) {
-	if record.Status == statusCompleted || record.Status == statusRolledBack {
+	if record.Status == statusCompleted || record.Status == statusRolledBack || record.Status == statusDiscarding {
 		return false, nil
 	}
 	statusChanged := false

@@ -26,6 +26,8 @@ const (
 	statusApplied    = "applied"
 	statusCompleted  = "completed"
 	statusRolledBack = "rolled_back"
+	// statusDiscarding は、ユーザーが記録の破棄を選び、控えと一時ファイルを消し始めたこと（Discard）。
+	statusDiscarding = "discarding"
 )
 
 const (
@@ -309,7 +311,7 @@ func (m *Manager) validateLoadedJournalRecord(record journalRecord, name, direct
 		return invalidJournal("unexpected journal directory")
 	}
 	if pending {
-		if record.Status != statusStaging && record.Status != statusStaged && record.Status != statusApplied {
+		if record.Status != statusStaging && record.Status != statusStaged && record.Status != statusApplied && record.Status != statusDiscarding {
 			return invalidJournal("unexpected pending status")
 		}
 	} else {
@@ -317,12 +319,17 @@ func (m *Manager) validateLoadedJournalRecord(record journalRecord, name, direct
 			return invalidJournal("unexpected history status")
 		}
 	}
-	if record.Status == statusStaging || record.Status == statusStaged || record.Status == statusApplied {
+	if pending {
 		if record.FinishedAt != nil {
 			return invalidJournal("unfinished record has a finish time")
 		}
 		if record.Status == statusApplied && (!record.Atomic || !record.DiscardBackups || record.Committed != len(record.Entries)) {
 			return invalidJournal("applied record is not a complete discard-backup transaction")
+		}
+		// 控えを捨てる変更の記録は破棄できない（ErrCannotDiscard）。印があれば sshc の書いたものではなく、起動時の
+		// 片付けに渡すと、ファイルを開ける唯一の控えを消してしまう。
+		if record.Status == statusDiscarding && record.DiscardBackups {
+			return invalidJournal("discard-backup record cannot be discarding")
 		}
 		if record.Status == statusStaging && !record.Atomic && record.Committed != 0 {
 			return invalidJournal("non-atomic staging progress is not durable")
@@ -472,20 +479,26 @@ func (m *Manager) validateLoadedBackup(record journalRecord, entry journalEntry,
 		if record.DiscardBackups && (record.Status == statusApplied || record.Status == statusCompleted || record.Status == statusRolledBack) {
 			return nil
 		}
-		if (pending && record.Status == statusStaging) || record.Status == statusRolledBack {
+		// 破棄の途中の記録は、staging で止まった記録を破棄したときに控えの場所を持たない。
+		if (pending && (record.Status == statusStaging || record.Status == statusDiscarding)) || record.Status == statusRolledBack {
 			return nil
 		}
 		return invalidJournal("required backup path is missing")
 	}
-	relative, ok := nativepath.RelativeBelow(m.workspace.Root(), entry.Path)
+	expected, ok := m.backupPathOf(record.ID, entry.Path)
 	if !ok {
 		return invalidJournal("backup target is invalid")
 	}
-	expected := filepath.Join(m.workspace.StateDir(), backupDirectoryName, record.ID, relative)
 	if !sameJournalPath(entry.Backup, expected) {
 		return invalidJournal("backup path does not match its entry")
 	}
 	return nil
+}
+
+// backupPathOf は、変更 identifier が対象 target の変更前の中身を控える場所を返す。target がワークスペースの外なら false。
+func (m *Manager) backupPathOf(identifier, target string) (string, bool) {
+	relative, ok := nativepath.RelativeBelow(m.workspace.Root(), target)
+	return filepath.Join(m.backupsDirectory(), identifier, relative), ok
 }
 
 func (m *Manager) validLoadedWorkspacePath(path string) bool {

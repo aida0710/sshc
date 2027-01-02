@@ -435,7 +435,6 @@ func (m *Manager) sourceState(path string, precondition Precondition) (string, f
 }
 
 func (m *Manager) finish(record *journalRecord, journalPath, status string) error {
-	fileSystem := m.workspace.FileSystem()
 	// ステージ済みファイルを手放すのは、錠を持ったここと、staging のまま失敗した
 	// commit だけである。完了なら rename が使い切っており、巻き戻しなら捨てる。
 	// どちらでも、記録が履歴になる前に名前と対象の両方が消える。復旧がこれを読む
@@ -455,8 +454,14 @@ func (m *Manager) finish(record *journalRecord, journalPath, status string) erro
 	finished := m.now().UTC()
 	record.FinishedAt = &finished
 	record.Status = status
-	historyPath := filepath.Join(m.workspace.StateDir(), historyDirectoryName, record.ID+".json")
-	if err := m.writeRecord(historyPath, *record); err != nil {
+	return m.publishHistory(*record, journalPath)
+}
+
+// publishHistory は、片付いた変更の記録を履歴に書いてから、journalPath の保留記録を消す。この順なので、あいだで
+// 止まっても保留記録が残り、片付けをやり直せる。
+func (m *Manager) publishHistory(finished journalRecord, journalPath string) error {
+	fileSystem := m.workspace.FileSystem()
+	if err := m.writeRecord(filepath.Join(m.historyDirectory(), finished.ID+".json"), finished); err != nil {
 		return err
 	}
 	if err := fileSystem.Remove(journalPath); err != nil {
@@ -467,7 +472,7 @@ func (m *Manager) finish(record *journalRecord, journalPath, status string) erro
 	}
 	// 保持の上限を超えた記録と控えは、変更が完了したこの時点で消す。消せなくても
 	// この変更の結果は変えない。次の完了か sshcエンジンの起動で、もう一度消す。
-	_ = m.pruneHistory(record.ID)
+	_ = m.pruneHistory(finished.ID)
 	return nil
 }
 
@@ -487,38 +492,49 @@ func (m *Manager) removeStagedTemps(record *journalRecord) error {
 	return nil
 }
 
-// removeLeftoverTemps は、この記録の ID で始まる一時ファイルのうち、記録に名前が
-// 載らなかったものを消す。ステージの途中でプロセスが落ちると、staging の記録は
+// removeLeftoverTemps は、leftoverTemps が見つけた一時ファイルを消す。
+func (m *Manager) removeLeftoverTemps(record *journalRecord) error {
+	leftovers, err := m.leftoverTemps(record)
+	if err != nil {
+		return err
+	}
+	for _, path := range leftovers {
+		if err := m.workspace.FileSystem().Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
+// leftoverTemps は、対象の隣にある、この記録の ID で始まる一時ファイルを返す。記録に名前が
+// 載らなかったものも見つける。ステージの途中でプロセスが落ちると、staging の記録は
 // 一時ファイルの名前を持たないまま残る。巻き戻しの書き戻しの途中で落ちたときも、
 // 書き込みか削除の対象の隣に残る。ID はトランザクションごとに一意なので、
-// 走っている別のトランザクションの一時ファイルは消さない。
-func (m *Manager) removeLeftoverTemps(record *journalRecord) error {
-	fileSystem := m.workspace.FileSystem()
+// 走っている別のトランザクションの一時ファイルは含まない。
+func (m *Manager) leftoverTemps(record *journalRecord) ([]string, error) {
 	prefix := temporaryPrefix + record.ID + "-"
 	scanned := map[string]bool{}
+	var leftovers []string
 	for _, entry := range record.Entries {
 		directory := filepath.Dir(entry.Path)
 		if (entry.Action != actionWrite && entry.Action != actionRemove) || scanned[directory] {
 			continue
 		}
 		scanned[directory] = true
-		children, err := fileSystem.ReadDir(directory)
+		children, err := m.workspace.FileSystem().ReadDir(directory)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		if err != nil {
-			return err
+			return nil, err
 		}
 		for _, child := range children {
-			if !strings.HasPrefix(child.Name(), prefix) {
-				continue
-			}
-			if err := fileSystem.Remove(filepath.Join(directory, child.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return err
+			if strings.HasPrefix(child.Name(), prefix) {
+				leftovers = append(leftovers, filepath.Join(directory, child.Name()))
 			}
 		}
 	}
-	return nil
+	return leftovers, nil
 }
 
 func (m *Manager) finishApplied(record *journalRecord, journalPath string) error {

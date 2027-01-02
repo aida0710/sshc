@@ -138,14 +138,15 @@ func (s *Service) autoUnlockHeld() error {
 	})
 }
 
-// recoverPending は、recoverable が選んだ保留記録を、完了か巻き戻しで片付ける。
+// recoverPending は、recoverable が選んだ保留記録を、完了か巻き戻しで片付ける。途中で止まった破棄の記録は、
+// どちらもできず、起動を断っても片付かないので、History からの破棄のやり直しに残す。
 func (s *Service) recoverPending(recoverable func(storage.Pending) bool) error {
 	pending, err := s.transactions.Pending()
 	if err != nil {
 		return err
 	}
 	for _, item := range pending {
-		if !recoverable(item) {
+		if item.Discarding || !recoverable(item) {
 			continue
 		}
 		switch {

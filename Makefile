@@ -94,7 +94,7 @@ e2e: build
 # ~/.ssh への書き込みのトランザクションを、復旧の途中でもう一度止まる場合も含めて、止まるすべての位置で
 # 確かめる（.claude/skills/verify-storage-crash-recovery/SKILL.md）。make test は復旧の途中では止めない分だけを流す。
 verify-storage-crash:
-	SSHC_STORAGE_CRASH_EXHAUSTIVE=1 go test -count=1 -run '^TestATransactionStoppedAnywhereRecoversToTheOldOrTheNewContents$$' ./internal/storage
+	SSHC_STORAGE_CRASH_EXHAUSTIVE=1 go test -count=1 -run '^(TestATransactionStoppedAnywhereRecoversToTheOldOrTheNewContents|TestADiscardStoppedAnywhereKeepsTheFilesAndFinishesAtTheNextStart|TestFinishingADiscardAtTheStartMayStopAnywhereAndTheNextStartFinishesIt)$$' ./internal/storage
 
 # エンジンの起動・停止・再起動・更新を、実際の systemd のユーザーサービスで確かめる（qa/lifecycle/doc.go）。
 # systemd が PID 1 のコンテナを起動し、状態と操作のすべての組み合わせを、今のソースの sshc で実行する。

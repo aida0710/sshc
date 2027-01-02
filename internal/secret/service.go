@@ -15,6 +15,8 @@ var (
 	// 呼ばれたことを報告する。上書きすれば、保存済みのパスワードがすべて破壊され、
 	// 元に戻す手段はない。
 	ErrAlreadyExists = errors.New("this workspace already has a password vault")
+	// ErrStoredVaultUnopenable は、ディスクの vault のファイルを、いま使っている鍵で開けないことを報告する。
+	ErrStoredVaultUnopenable = errors.New("the stored vault does not open with the key in use")
 	// ErrNoVault は、まだ何も作られていないことを報告する。
 	ErrNoVault = errors.New("this workspace has no password vault yet")
 	// ErrNoPassword は、その alias に何も保存されていないことを報告する。

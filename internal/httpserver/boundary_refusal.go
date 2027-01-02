@@ -23,7 +23,7 @@ func boundaryRefusalFor(err error) (problemReply, bool) {
 	case errors.Is(err, application.ErrPendingTransaction):
 		return problemReply{
 			status: http.StatusConflict, code: "workspace_pending_transaction",
-			detail: "an interrupted change must be completed or rolled back from History before sshc can save again",
+			detail: "an interrupted change must be completed, rolled back, or discarded from History before sshc can save again",
 		}, true
 	case errors.Is(err, application.ErrWorkspaceBusy):
 		return problemReply{

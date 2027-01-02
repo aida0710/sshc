@@ -238,6 +238,8 @@ func TestATerminalOperationIsForwardedToTheSamePathOnTheRemoteEngine(t *testing.
 		{http.MethodPost, "/api/v1/engines/r100/config/save", "r100 /api/v1/config/save"},
 		{http.MethodPatch, "/api/v1/engines/r100/connections", "r100 /api/v1/connections"},
 		{http.MethodGet, "/api/v1/engines/r100/history/pending/tx-1", "r100 /api/v1/history/pending/tx-1"},
+		{http.MethodGet, "/api/v1/engines/r100/history/pending/tx-1/recovery", "r100 /api/v1/history/pending/tx-1/recovery"},
+		{http.MethodPost, "/api/v1/engines/r100/history/discard", "r100 /api/v1/history/discard"},
 		{http.MethodGet, "/api/v1/engines/r100/known-hosts", "r100 /api/v1/known-hosts"},
 		{http.MethodPost, "/api/v1/engines/r100/known-hosts/delete", "r100 /api/v1/known-hosts/delete"},
 		{http.MethodPost, "/api/v1/engines/r100/known-hosts/scan", "r100 /api/v1/known-hosts/scan"},

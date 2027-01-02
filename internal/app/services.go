@@ -114,6 +114,12 @@ func newEngineServices(dependencies Dependencies) (*engineServices, error) {
 	// 管理対象ファイルのひとつにすぎないので、ジャーナルはひとつで足りる。
 	vault := secret.NewService(workspace, transactions, time.Now)
 	configService.SetVault(vault)
+	// 途中で止まった、中断した変更の破棄を終える。Vault の自動の復旧（AutoUnlock）より先に行う。Vault の控えが残る破棄は、
+	// ロック中の今はディスクの Vault を開けるか確かめられず、断られて残る。終えられなくても起動は止めない。どちらも
+	// History から続けられる。
+	if err := transactions.FinishInterruptedDiscards(vault.CheckStoredVault); err != nil && dependencies.Logger != nil {
+		dependencies.Logger.Error("finish discarding an interrupted change", "error", err)
+	}
 	recentStore := recent.NewStore(workspace, time.Now)
 
 	// ProxyCommand と docker は、ログインシェルの PATH で起動する。launchd や

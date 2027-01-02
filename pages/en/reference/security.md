@@ -71,7 +71,7 @@ sshc keeps the backups and records of changes that are within all of these limit
 - no older than 90 days
 - 512 backup files in total, counted from the newest change. This limit is reached when changes that rewrite many files at once, such as receiving a sync or deleting a folder, follow one another. The newest change is kept even if its backups alone exceed 512 files.
 
-The backups and records of changes outside these limits are deleted automatically the next time a change is saved or the engine starts. The backups and record of an interrupted change are kept until it is completed or rolled back. If a change interrupted more than 90 days ago is completed, its backups and record are deleted the next time a change is saved or the engine starts.
+The backups and records of changes outside these limits are deleted automatically the next time a change is saved or the engine starts. The backups and record of an interrupted change are kept until it is completed or rolled back, or its record is discarded. Discarding the record deletes the backups of that change right away. If a change interrupted more than 90 days ago is completed, its backups and record are deleted the next time a change is saved or the engine starts.
 
 ## SSH host keys
 
