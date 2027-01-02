@@ -49,6 +49,9 @@ type ManagerOptions struct {
 // remoteHost は、接続先ひとつについてこのエンジンが持つものである。SSH の接続はひとつで、
 // 別タブの中継と、実行先としての取り次ぎが共有する。
 type remoteHost struct {
+	// name は、この接続先の今の接続名である。接続名を変えると替わる（moveHost）ので、接続し直すときも、覚えるときも、
+	// 始めたときの名前ではなくこれを読む。
+	name   hostName
 	link   *hostLink
 	relay  *relay
 	engine *remoteEngine
@@ -70,10 +73,11 @@ type Manager struct {
 	// waitingProgramsRetryInterval は、同じ名前の定数である。試験だけが短くする。
 	waitingProgramsRetryInterval time.Duration
 
-	mutex  sync.Mutex
+	mutex sync.Mutex
+	// hosts は、今の接続名から接続先を引く。
 	hosts  map[string]*remoteHost
 	closed bool
-	// actions は、接続先ごとの、最後に始めた操作の記録である。SSH の接続を閉じても残し、
+	// actions は、実行先の ID から引く、最後に始めた操作の記録である。SSH の接続を閉じても残し、
 	// 終わった操作の出力も読めるようにする。
 	actions map[string]*actionLog
 	// actionContext は、走っている操作の寿命である。Close が stopActions で取り消す。
@@ -99,9 +103,11 @@ func NewManager(options ManagerOptions) *Manager {
 func (m *Manager) host(alias string) *remoteHost {
 	target := m.hosts[alias]
 	if target == nil {
-		target = &remoteHost{link: newHostLink(func(ctx context.Context) (Link, error) {
-			return m.connect(ctx, alias)
-		}, m.linkLimits)}
+		target = &remoteHost{}
+		target.name.set(alias)
+		target.link = newHostLink(func(ctx context.Context) (Link, error) {
+			return m.connect(ctx, target.name.current())
+		}, m.linkLimits)
 		m.hosts[alias] = target
 	}
 	return target
@@ -124,27 +130,45 @@ func (m *Manager) connect(ctx context.Context, alias string) (Link, error) {
 	return link, err
 }
 
-// Engines は、実行先に足したエンジンの alias を、足した順に返す。
-func (m *Manager) Engines() ([]string, error) {
+// 実行先に足したエンジンへの操作は、どれも RunTarget.ID（引数の runTarget）で実行先を指す。
+
+// Engines は、実行先に足したエンジンを、足した順に返す。
+func (m *Manager) Engines() ([]Engine, error) {
 	return m.options.Store.Engines()
 }
 
-// ScreenPresets は、実行先の alias から、その実行先で画面が読むプリセットの ID を引く。
-func (m *Manager) ScreenPresets() (map[string]string, error) {
-	return m.options.Store.ScreenPresets()
+// listed は、一覧から runTarget を引く。無ければ ErrNotAdded を返す。今の接続名を読んでから使うまでに接続名が変わらない
+// よう、mutex を持って呼ぶ。
+func (m *Manager) listed(runTarget string) (Engine, error) {
+	engines, err := m.options.Store.Engines()
+	if err != nil {
+		return Engine{}, err
+	}
+	index := slices.IndexFunc(engines, func(engine Engine) bool { return engine.ID == runTarget })
+	if index < 0 {
+		return Engine{}, ErrNotAdded
+	}
+	return engines[index], nil
 }
 
-// ChooseScreenPreset は、alias の実行先で画面が読むプリセットを presetID にする。
-func (m *Manager) ChooseScreenPreset(alias, presetID string) error {
-	return m.options.Store.ChooseScreenPreset(alias, presetID)
-}
-
-// Connected は、alias の実行先へ、SSH の接続と接続先のエンジンの認証情報の両方を今持っているかを
-// 答える。持っていれば、取り次ぎは接続し直しも認証もせずに届く。接続はしない。
-func (m *Manager) Connected(alias string) bool {
+// ChooseScreenPreset は、runTarget で画面が読むプリセットを presetID にする。
+func (m *Manager) ChooseScreenPreset(runTarget, presetID string) error {
 	m.mutex.Lock()
-	target := m.hosts[alias]
-	if target == nil || target.engine == nil {
+	defer m.mutex.Unlock()
+	engine, err := m.listed(runTarget)
+	if err != nil {
+		return err
+	}
+	return m.options.Store.ChooseScreenPreset(engine.Alias, presetID)
+}
+
+// Connected は、runTarget へ、SSH の接続と接続先のエンジンの認証情報の両方を今持っているかを
+// 答える。持っていれば、取り次ぎは接続し直しも認証もせずに届く。接続はしない。
+func (m *Manager) Connected(runTarget string) bool {
+	m.mutex.Lock()
+	engineListed, err := m.listed(runTarget)
+	target := m.hosts[engineListed.Alias]
+	if err != nil || target == nil || target.engine == nil {
 		m.mutex.Unlock()
 		return false
 	}
@@ -153,11 +177,11 @@ func (m *Manager) Connected(alias string) bool {
 	return link.connected() && engine.attached()
 }
 
-// DialRunTargetLoopback は、実行先 alias の 127.0.0.1:port へ、取り次ぎに使う SSH の接続の上で
+// DialRunTargetLoopback は、実行先 runTarget の 127.0.0.1:port へ、取り次ぎに使う SSH の接続の上で
 // TCP を開く。実行先のセッションのポート転送を、このマシンの待ち受けからつなぐのに使う。
 // SSH の接続が切れていれば接続し直す。
-func (m *Manager) DialRunTargetLoopback(ctx context.Context, alias string, port int) (net.Conn, error) {
-	engine, err := m.engine(alias)
+func (m *Manager) DialRunTargetLoopback(ctx context.Context, runTarget string, port int) (net.Conn, error) {
+	engine, err := m.engine(runTarget)
 	if err != nil {
 		return nil, err
 	}
@@ -167,24 +191,33 @@ func (m *Manager) DialRunTargetLoopback(ctx context.Context, alias string, port 
 // AddEngine は、alias で動いているエンジンを実行先に足す。足す前に、接続できること、
 // 接続先のエンジンが動いていることを確かめる。互換でないエンジンも足す。
 // 画面から更新できるのは、実行先に足したエンジンだけだからである。
-func (m *Manager) AddEngine(ctx context.Context, alias string) error {
+func (m *Manager) AddEngine(ctx context.Context, alias string) (RunTarget, error) {
 	target, engine, err := m.startAdding(alias)
 	if err != nil {
-		return err
+		return RunTarget{}, err
 	}
-	defer m.finishAdding(alias, target)
+	defer m.finishAdding(target)
 	var incompatible *IncompatibleEngineError
 	if _, err := engine.current(ctx); err != nil && !errors.As(err, &incompatible) {
-		return err
+		return RunTarget{}, err
 	}
-	return m.options.Store.AddEngine(alias)
+	// 接続を待つあいだに接続名が変わっていれば、新しい名前で足す。mutex を持つのは、読んだ名前が、足す前に
+	// 変わらないようにするためである。
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+	added := RunTarget{ID: engine.id, Alias: target.name.current()}
+	return added, m.options.Store.AddEngine(added)
 }
 
 // startAdding は、alias を足し始め、使う remoteHost と remoteEngine を返す。終わったら finishAdding を呼ぶ。
 func (m *Manager) startAdding(alias string) (*remoteHost, *remoteEngine, error) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
-	target, err := m.hostWithEngine(alias)
+	runTarget, err := m.runTargetToAdd(alias)
+	if err != nil {
+		return nil, nil, err
+	}
+	target, err := m.hostWithEngine(runTarget)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -192,20 +225,29 @@ func (m *Manager) startAdding(alias string) (*remoteHost, *remoteEngine, error) 
 	return target, target.engine, nil
 }
 
+// runTargetToAdd は、alias を足すときに使う実行先を返す。並んで走る追加には、先に始めたものと同じ ID を使わせる。mutex を
+// 持って呼ぶ。
+func (m *Manager) runTargetToAdd(alias string) (RunTarget, error) {
+	if target := m.hosts[alias]; target != nil && target.adding > 0 && target.engine != nil {
+		return RunTarget{ID: target.engine.id, Alias: alias}, nil
+	}
+	return m.options.Store.RunTargetFor(alias)
+}
+
 // finishAdding は、足せなかった接続先の SSH の接続を閉じる。持ち続けると、ユーザーが接続先の設定を直して足し直しても、
 // 直す前の設定で開いた接続を使い、同じ失敗を繰り返す。
 //
 // 前から足してある接続先は、足し直しに失敗しても閉じない。その接続の上のセッションを切らないためである。足してあるかを
 // 読めないときも閉じない。
-func (m *Manager) finishAdding(alias string, target *remoteHost) {
+func (m *Manager) finishAdding(target *remoteHost) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
+	alias := target.name.current()
 	target.adding--
-	if target.adding > 0 || m.hosts[alias] != target {
+	if target.adding > 0 || m.hosts[alias] != target || target.engine == nil {
 		return
 	}
-	engines, err := m.options.Store.Engines()
-	if err != nil || slices.Contains(engines, alias) {
+	if _, err := m.listed(target.engine.id); !errors.Is(err, ErrNotAdded) {
 		return
 	}
 	m.releaseEngine(alias, target)
@@ -213,14 +255,21 @@ func (m *Manager) finishAdding(alias string, target *remoteHost) {
 
 // RemoveEngine は、実行先からエンジンを外す。接続先のエンジンとそのターミナルは止めない。
 // 別タブの中継が使っていなければ、SSH の接続も閉じる。
-func (m *Manager) RemoveEngine(alias string) error {
-	if err := m.options.Store.RemoveEngine(alias); err != nil {
-		return err
-	}
+func (m *Manager) RemoveEngine(runTarget string) error {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
-	if target := m.hosts[alias]; target != nil {
-		m.releaseEngine(alias, target)
+	engine, err := m.listed(runTarget)
+	if errors.Is(err, ErrNotAdded) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := m.options.Store.RemoveEngine(engine.Alias); err != nil {
+		return err
+	}
+	if target := m.hosts[engine.Alias]; target != nil {
+		m.releaseEngine(engine.Alias, target)
 	}
 	return nil
 }
@@ -240,48 +289,48 @@ func (m *Manager) releaseEngine(alias string, target *remoteHost) {
 }
 
 // EngineStatus は、実行先に足したエンジンの状態を尋ねる。
-func (m *Manager) EngineStatus(ctx context.Context, alias string) (Status, error) {
-	engine, err := m.engine(alias)
+func (m *Manager) EngineStatus(ctx context.Context, runTarget string) (Status, error) {
+	engine, err := m.engine(runTarget)
 	if err != nil {
 		return Status{}, err
 	}
 	return engine.status(ctx)
 }
 
-// engine は、実行先に足した alias の remoteEngine を返す。
-func (m *Manager) engine(alias string) (*remoteEngine, error) {
-	engines, err := m.options.Store.Engines()
+// engine は、実行先に足した runTarget の remoteEngine を返す。無ければ作る。一覧を読むのと作るのを1つの mutex の中で
+// 行い、あいだに接続名が変わって、前の名前の SSH の接続をもう1本開かないようにする。
+func (m *Manager) engine(runTarget string) (*remoteEngine, error) {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+	listed, err := m.listed(runTarget)
 	if err != nil {
 		return nil, err
 	}
-	if !slices.Contains(engines, alias) {
-		return nil, ErrNotAdded
-	}
-	return m.hostEngine(alias)
-}
-
-// hostEngine は、alias の remoteEngine を返す。無ければ作る。
-func (m *Manager) hostEngine(alias string) (*remoteEngine, error) {
-	m.mutex.Lock()
-	defer m.mutex.Unlock()
-	target, err := m.hostWithEngine(alias)
+	target, err := m.hostWithEngine(listed.RunTarget)
 	if err != nil {
 		return nil, err
 	}
 	return target.engine, nil
 }
 
-// hostWithEngine は、remoteEngine を持つ alias の remoteHost を返す。無ければ作る。このマシンのエンジンが
-// 起動し直したあとは、保存した一覧の alias から作り直す。mutex を持って呼ぶ。
-func (m *Manager) hostWithEngine(alias string) (*remoteHost, error) {
+// hostWithEngine は、runTarget の remoteEngine を持つ remoteHost を返す。無ければ作る。このマシンのエンジンが
+// 起動し直したあとは、保存した一覧から作り直す。mutex を持って呼ぶ。
+//
+// 同じ接続名で別の ID のものを持っていれば、閉じて作り直す。中断した接続名の変更を History で完了すると、持っている接続は
+// 前の接続名のまま残るので、その名前で足した別の接続先に使うと、前の接続先のマシンを操作する。
+func (m *Manager) hostWithEngine(runTarget RunTarget) (*remoteHost, error) {
 	if m.closed {
 		return nil, ErrClosed
 	}
-	target := m.host(alias)
+	if held := m.hosts[runTarget.Alias]; held != nil && held.engine != nil && held.engine.id != runTarget.ID {
+		m.closeHost(runTarget.Alias)
+	}
+	target := m.host(runTarget.Alias)
 	if target.engine == nil {
 		engine := newRemoteEngine(target.link, m.options.LocalVersion, m.sessionLimit)
+		engine.id = runTarget.ID
 		if m.options.WaitingPrograms != nil {
-			engine.whenFirstReached = func() { m.watchWaitingPrograms(alias, engine) }
+			engine.whenFirstReached = func() { m.watchWaitingPrograms(target, engine) }
 		}
 		target.engine = engine
 	}
@@ -309,6 +358,7 @@ func (m *Manager) Open(ctx context.Context, alias string) (string, error) {
 
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
+	alias = target.name.current()
 	if m.closed || m.hosts[alias] != target {
 		// 発行を待つあいだに、エンジンが止まりかけたか、接続先が外された。
 		return "", ErrClosed
@@ -425,14 +475,23 @@ func (m *Manager) closeHosts() {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 	m.closed = true
-	for alias, target := range m.hosts {
-		if target.relay != nil {
-			target.relay.close()
-		}
-		if target.engine != nil {
-			target.engine.close()
-		}
-		target.link.close()
-		delete(m.hosts, alias)
+	for alias := range m.hosts {
+		m.closeHost(alias)
 	}
+}
+
+// closeHost は、alias の中継と取り次ぎと SSH の接続を閉じ、手放す。持っていなければ何もしない。mutex を持って呼ぶ。
+func (m *Manager) closeHost(alias string) {
+	target := m.hosts[alias]
+	if target == nil {
+		return
+	}
+	if target.relay != nil {
+		target.relay.close()
+	}
+	if target.engine != nil {
+		target.engine.close()
+	}
+	target.link.close()
+	delete(m.hosts, alias)
 }

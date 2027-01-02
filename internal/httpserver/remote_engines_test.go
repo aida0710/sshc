@@ -19,15 +19,21 @@ import (
 	"sshc/internal/browserauth"
 	"sshc/internal/remoteengine"
 	"sshc/internal/session"
+	"sshc/internal/storage"
 	"sshc/internal/terminal"
 	"sshc/internal/testwait"
 )
 
-// fakeEngineDirectory は、実行先の一覧と、取り次ぎに渡された alias と接続先のパスを覚える。
+// runTargetIDPrefix は、偽物の一覧が付ける実行先の ID の頭である。ID と接続名を別の値にして、受け口が2つを取り違えたら、
+// 一覧に無いものとして断られるようにする。
+const runTargetIDPrefix = "id-of-"
+
+// fakeEngineDirectory は、実行先の一覧と、取り次ぎに渡された実行先の ID と接続先のパスを覚える。
 type fakeEngineDirectory struct {
 	fakeRemoteEngines
+	// engines は、足してある接続先の接続名である。
 	engines []string
-	// screenPresets は、実行先ごとに画面が読むプリセットとして選んだものである。
+	// screenPresets は、実行先の ID ごとに、画面が読むプリセットとして選んだものである。
 	screenPresets map[string]string
 	addErr        error
 	forwarded     []string
@@ -49,19 +55,32 @@ type fakeEngineDirectory struct {
 	connected  map[string]bool
 }
 
-func (f *fakeEngineDirectory) Engines() ([]string, error)  { return f.engines, nil }
-func (f *fakeEngineDirectory) Connected(alias string) bool { return f.connected[alias] }
-func (f *fakeEngineDirectory) ScreenPresets() (map[string]string, error) {
-	return f.screenPresets, nil
+func (f *fakeEngineDirectory) Engines() ([]remoteengine.Engine, error) {
+	var engines []remoteengine.Engine
+	for _, alias := range f.engines {
+		id := runTargetIDPrefix + alias
+		engines = append(engines, remoteengine.Engine{RunTarget: remoteengine.RunTarget{ID: id, Alias: alias}, ScreenPreset: f.screenPresets[id]})
+	}
+	return engines, nil
 }
-func (f *fakeEngineDirectory) ChooseScreenPreset(alias, presetID string) error {
-	if !slices.Contains(f.engines, alias) {
+
+// refuseUnlisted は、runTarget が一覧の実行先の ID でなければ ErrNotAdded を返す。接続名も断る。
+func (f *fakeEngineDirectory) refuseUnlisted(runTarget string) error {
+	alias, isID := strings.CutPrefix(runTarget, runTargetIDPrefix)
+	if !isID || !slices.Contains(f.engines, alias) {
 		return remoteengine.ErrNotAdded
+	}
+	return nil
+}
+func (f *fakeEngineDirectory) Connected(runTarget string) bool { return f.connected[runTarget] }
+func (f *fakeEngineDirectory) ChooseScreenPreset(runTarget, presetID string) error {
+	if err := f.refuseUnlisted(runTarget); err != nil {
+		return err
 	}
 	if f.screenPresets == nil {
 		f.screenPresets = map[string]string{}
 	}
-	f.screenPresets[alias] = presetID
+	f.screenPresets[runTarget] = presetID
 	return nil
 }
 func (f *fakeEngineDirectory) DialRunTargetLoopback(context.Context, string, int) (net.Conn, error) {
@@ -70,63 +89,72 @@ func (f *fakeEngineDirectory) DialRunTargetLoopback(context.Context, string, int
 func (f *fakeEngineDirectory) CallAPI(context.Context, string, remoteengine.APICall) (remoteengine.APIAnswer, error) {
 	return remoteengine.APIAnswer{}, remoteengine.ErrNotAdded
 }
-func (f *fakeEngineDirectory) AddEngine(_ context.Context, alias string) error {
+func (f *fakeEngineDirectory) AddEngine(_ context.Context, alias string) (remoteengine.RunTarget, error) {
 	if f.addErr != nil {
-		return f.addErr
+		return remoteengine.RunTarget{}, f.addErr
 	}
 	f.engines = append(f.engines, alias)
+	return remoteengine.RunTarget{ID: runTargetIDPrefix + alias, Alias: alias}, nil
+}
+func (f *fakeEngineDirectory) RemoveEngine(runTarget string) error {
+	f.engines = slices.DeleteFunc(f.engines, func(alias string) bool { return runTargetIDPrefix+alias == runTarget })
 	return nil
 }
-func (f *fakeEngineDirectory) RemoveEngine(string) error { f.engines = nil; return nil }
-func (f *fakeEngineDirectory) EngineStatus(context.Context, string) (remoteengine.Status, error) {
+func (f *fakeEngineDirectory) EngineStatus(_ context.Context, runTarget string) (remoteengine.Status, error) {
+	if err := f.refuseUnlisted(runTarget); err != nil {
+		return remoteengine.Status{}, err
+	}
 	return f.statusSeen, f.statusErr
 }
-func (f *fakeEngineDirectory) StartAction(_ context.Context, alias string, action remoteengine.EngineAction) (uint64, error) {
+func (f *fakeEngineDirectory) StartAction(_ context.Context, runTarget string, action remoteengine.EngineAction) (uint64, error) {
 	if action != remoteengine.ActionStop && action != remoteengine.ActionRestart && action != remoteengine.ActionUpdate {
 		return 0, remoteengine.ErrUnknownAction
 	}
-	if f.startErr != nil {
-		return 0, f.startErr
+	if err := errors.Join(f.refuseUnlisted(runTarget), f.startErr); err != nil {
+		return 0, err
 	}
-	f.controlled = append(f.controlled, alias+" "+string(action))
+	f.controlled = append(f.controlled, runTarget+" "+string(action))
 	return uint64(len(f.controlled)), nil
 }
-func (f *fakeEngineDirectory) ActionLog(alias string, cursor uint64, limit int) (remoteengine.ActionLogRead, error) {
-	f.logAsked = append(f.logAsked, fmt.Sprintf("%s %d %d", alias, cursor, limit))
-	return f.actionLog, f.logErr
+func (f *fakeEngineDirectory) ActionLog(runTarget string, cursor uint64, limit int) (remoteengine.ActionLogRead, error) {
+	f.logAsked = append(f.logAsked, fmt.Sprintf("%s %d %d", runTarget, cursor, limit))
+	return f.actionLog, errors.Join(f.refuseUnlisted(runTarget), f.logErr)
 }
-func (f *fakeEngineDirectory) UnlockVault(_ context.Context, alias, passphrase string) error {
+func (f *fakeEngineDirectory) UnlockVault(_ context.Context, runTarget, passphrase string) error {
+	if err := f.refuseUnlisted(runTarget); err != nil {
+		return err
+	}
 	if passphrase != "correct horse battery" {
 		return remoteengine.ErrWrongPassphrase
 	}
-	f.unlocked = append(f.unlocked, alias)
+	f.unlocked = append(f.unlocked, runTarget)
 	return nil
 }
-func (f *fakeEngineDirectory) ForwardAPI(w http.ResponseWriter, _ *http.Request, alias, remotePath string) error {
-	f.forwarded = append(f.forwarded, alias+" "+remotePath)
+func (f *fakeEngineDirectory) ForwardAPI(w http.ResponseWriter, _ *http.Request, runTarget, remotePath string) error {
+	if err := f.refuseUnlisted(runTarget); err != nil {
+		return err
+	}
+	f.forwarded = append(f.forwarded, runTarget+" "+remotePath)
 	w.WriteHeader(http.StatusOK)
 	return nil
 }
-func (f *fakeEngineDirectory) ForwardSlowAPI(w http.ResponseWriter, _ *http.Request, alias, remotePath string) error {
-	f.forwarded = append(f.forwarded, alias+" "+remotePath)
+func (f *fakeEngineDirectory) ForwardSlowAPI(w http.ResponseWriter, r *http.Request, runTarget, remotePath string) error {
 	f.waitedLong = append(f.waitedLong, remotePath)
-	w.WriteHeader(http.StatusOK)
-	return nil
+	return f.ForwardAPI(w, r, runTarget, remotePath)
 }
-func (f *fakeEngineDirectory) ForwardFileAPI(w http.ResponseWriter, _ *http.Request, alias, remotePath string) error {
-	f.forwarded = append(f.forwarded, alias+" "+remotePath)
+func (f *fakeEngineDirectory) ForwardFileAPI(w http.ResponseWriter, r *http.Request, runTarget, remotePath string) error {
 	f.streamedFiles = append(f.streamedFiles, remotePath)
-	w.WriteHeader(http.StatusOK)
-	return nil
+	return f.ForwardAPI(w, r, runTarget, remotePath)
 }
-func (f *fakeEngineDirectory) ForwardMediaAPI(w http.ResponseWriter, _ *http.Request, alias, remotePath string) error {
-	f.forwarded = append(f.forwarded, alias+" "+remotePath)
+func (f *fakeEngineDirectory) ForwardMediaAPI(w http.ResponseWriter, r *http.Request, runTarget, remotePath string) error {
 	f.mediaOnly = append(f.mediaOnly, remotePath)
-	w.WriteHeader(http.StatusOK)
-	return nil
+	return f.ForwardAPI(w, r, runTarget, remotePath)
 }
-func (f *fakeEngineDirectory) ForwardTerminalStream(w http.ResponseWriter, _ *http.Request, alias string) error {
-	f.streamed = append(f.streamed, alias)
+func (f *fakeEngineDirectory) ForwardTerminalStream(w http.ResponseWriter, _ *http.Request, runTarget string) error {
+	if err := f.refuseUnlisted(runTarget); err != nil {
+		return err
+	}
+	f.streamed = append(f.streamed, runTarget)
 	w.WriteHeader(http.StatusSwitchingProtocols)
 	return nil
 }
@@ -145,21 +173,21 @@ func TestAnAddedEngineIsListedAndAnIncompatibleEngineNamesTheRemoteVersion(t *te
 		t.Fatalf("add = %d %s", recorder.Code, recorder.Body.String())
 	}
 	recorder = send(t, engine, http.MethodGet, "/api/v1/engines", "", nil)
-	if list := decodeAs[api.RemoteEngineList](t, recorder.Body.String()); len(list.Engines) != 1 || list.Engines[0].Alias != "r100" {
+	if list := decodeAs[api.RemoteEngineList](t, recorder.Body.String()); len(list.Engines) != 1 || list.Engines[0].Alias != "r100" || list.Engines[0].Id != "id-of-r100" {
 		t.Fatalf("list = %s", recorder.Body.String())
 	}
 
 	if decodeAs[api.RemoteEngineList](t, recorder.Body.String()).Engines[0].Connected {
 		t.Fatalf("an engine with no connection was listed as connected: %s", recorder.Body.String())
 	}
-	directory.connected = map[string]bool{"r100": true}
+	directory.connected = map[string]bool{"id-of-r100": true}
 	recorder = send(t, engine, http.MethodGet, "/api/v1/engines", "", nil)
 	if !decodeAs[api.RemoteEngineList](t, recorder.Body.String()).Engines[0].Connected {
 		t.Fatalf("a connected engine was not listed as connected: %s", recorder.Body.String())
 	}
 
 	directory.statusErr = &remoteengine.IncompatibleEngineError{Local: "v0.53.0", Remote: "v0.51.0"}
-	recorder = send(t, engine, http.MethodGet, "/api/v1/engines/r100/status", "", nil)
+	recorder = send(t, engine, http.MethodGet, "/api/v1/engines/id-of-r100/status", "", nil)
 	problem := decodeAs[api.Problem](t, recorder.Body.String())
 	if recorder.Code != http.StatusConflict || problem.Code != "remote_engine_incompatible" || problem.Detail == nil || *problem.Detail != "v0.51.0" {
 		t.Fatalf("incompatible = %d %s", recorder.Code, recorder.Body.String())
@@ -171,7 +199,7 @@ func TestAScreenPresetChosenForAnEngineIsListedWithItAndIsNotSentToTheEngine(t *
 	engine := remoteEnginesEngine(directory)
 	json := map[string]string{"Content-Type": "application/json"}
 
-	recorder := send(t, engine, http.MethodPut, "/api/v1/engines/r100/screen-preset", `{"presetId":"phone"}`, json)
+	recorder := send(t, engine, http.MethodPut, "/api/v1/engines/id-of-r100/screen-preset", `{"presetId":"phone"}`, json)
 	list := decodeAs[api.RemoteEngineList](t, recorder.Body.String())
 	if recorder.Code != http.StatusOK || list.Engines[0].ScreenPreset == nil || *list.Engines[0].ScreenPreset != "phone" || list.Engines[1].ScreenPreset != nil {
 		t.Fatalf("choose = %d %s", recorder.Code, recorder.Body.String())
@@ -180,11 +208,11 @@ func TestAScreenPresetChosenForAnEngineIsListedWithItAndIsNotSentToTheEngine(t *
 		t.Fatalf("the choice was forwarded to the engine: %v", directory.forwarded)
 	}
 
-	recorder = send(t, engine, http.MethodPut, "/api/v1/engines/r100/screen-preset", `{"presetId":"not a preset id"}`, json)
+	recorder = send(t, engine, http.MethodPut, "/api/v1/engines/id-of-r100/screen-preset", `{"presetId":"not a preset id"}`, json)
 	if problem := decodeAs[api.Problem](t, recorder.Body.String()); recorder.Code != http.StatusBadRequest || problem.Code != "invalid_request" {
 		t.Fatalf("an invalid preset id = %d %s", recorder.Code, recorder.Body.String())
 	}
-	recorder = send(t, engine, http.MethodPut, "/api/v1/engines/pelican/screen-preset", `{"presetId":"phone"}`, json)
+	recorder = send(t, engine, http.MethodPut, "/api/v1/engines/id-of-pelican/screen-preset", `{"presetId":"phone"}`, json)
 	if problem := decodeAs[api.Problem](t, recorder.Body.String()); recorder.Code != http.StatusNotFound || problem.Code != "remote_engine_not_added" {
 		t.Fatalf("an engine that was not added = %d %s", recorder.Code, recorder.Body.String())
 	}
@@ -199,7 +227,7 @@ func TestAnIncompatibleEngineIsRefusedWithBothCompatibilitiesSoTheOlderSideCanBe
 		"a remote that names nonsense":  {named: -3, want: 0},
 	} {
 		directory.statusErr = &remoteengine.IncompatibleEngineError{Local: "v0.53.0", Remote: "v0.54.0", RemoteCompatibility: tc.named}
-		recorder := send(t, engine, http.MethodGet, "/api/v1/engines/r100/status", "", nil)
+		recorder := send(t, engine, http.MethodGet, "/api/v1/engines/id-of-r100/status", "", nil)
 		pair := decodeAs[api.Problem](t, recorder.Body.String()).RunTargetCompatibility
 		if pair == nil || pair.ThisMachine != remoteengine.Compatibility || pair.Remote != tc.want {
 			t.Errorf("%s: %s", name, recorder.Body.String())
@@ -208,55 +236,55 @@ func TestAnIncompatibleEngineIsRefusedWithBothCompatibilitiesSoTheOlderSideCanBe
 }
 
 func TestATerminalOperationIsForwardedToTheSamePathOnTheRemoteEngine(t *testing.T) {
-	directory := &fakeEngineDirectory{}
+	directory := &fakeEngineDirectory{engines: []string{"r100"}}
 	engine := remoteEnginesEngine(directory)
 	for _, tc := range []struct{ method, path, remote string }{
-		{http.MethodGet, "/api/v1/engines/r100/terminal/sessions", "r100 /api/v1/terminal/sessions"},
-		{http.MethodPut, "/api/v1/engines/r100/terminal/sessions/abc/workspace", "r100 /api/v1/terminal/sessions/abc/workspace"},
-		{http.MethodPost, "/api/v1/engines/r100/terminal/sessions/abc/reconnect/stop", "r100 /api/v1/terminal/sessions/abc/reconnect/stop"},
-		{http.MethodPost, "/api/v1/engines/r100/terminal/sessions/abc/host-key", "r100 /api/v1/terminal/sessions/abc/host-key"},
-		{http.MethodPost, "/api/v1/engines/r100/terminal/sessions/abc/password-save", "r100 /api/v1/terminal/sessions/abc/password-save"},
-		{http.MethodPatch, "/api/v1/engines/r100/terminal/workspaces/w1", "r100 /api/v1/terminal/workspaces/w1"},
-		{http.MethodPut, "/api/v1/engines/r100/terminal/workspaces/w1/position", "r100 /api/v1/terminal/workspaces/w1/position"},
-		{http.MethodGet, "/api/v1/engines/r100/terminal/restore", "r100 /api/v1/terminal/restore"},
-		{http.MethodPost, "/api/v1/engines/r100/terminal/restore", "r100 /api/v1/terminal/restore"},
-		{http.MethodDelete, "/api/v1/engines/r100/terminal/restore", "r100 /api/v1/terminal/restore"},
-		{http.MethodGet, "/api/v1/engines/r100/terminal/machine", "r100 /api/v1/terminal/machine"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/terminal/sessions", "id-of-r100 /api/v1/terminal/sessions"},
+		{http.MethodPut, "/api/v1/engines/id-of-r100/terminal/sessions/abc/workspace", "id-of-r100 /api/v1/terminal/sessions/abc/workspace"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/terminal/sessions/abc/reconnect/stop", "id-of-r100 /api/v1/terminal/sessions/abc/reconnect/stop"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/terminal/sessions/abc/host-key", "id-of-r100 /api/v1/terminal/sessions/abc/host-key"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/terminal/sessions/abc/password-save", "id-of-r100 /api/v1/terminal/sessions/abc/password-save"},
+		{http.MethodPatch, "/api/v1/engines/id-of-r100/terminal/workspaces/w1", "id-of-r100 /api/v1/terminal/workspaces/w1"},
+		{http.MethodPut, "/api/v1/engines/id-of-r100/terminal/workspaces/w1/position", "id-of-r100 /api/v1/terminal/workspaces/w1/position"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/terminal/restore", "id-of-r100 /api/v1/terminal/restore"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/terminal/restore", "id-of-r100 /api/v1/terminal/restore"},
+		{http.MethodDelete, "/api/v1/engines/id-of-r100/terminal/restore", "id-of-r100 /api/v1/terminal/restore"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/terminal/machine", "id-of-r100 /api/v1/terminal/machine"},
 		// クイックコマンドと一括送信は、実行先のエンジンがそのスニペットで展開する。
-		{http.MethodPost, "/api/v1/engines/r100/terminal/commands/preview", "r100 /api/v1/terminal/commands/preview"},
-		{http.MethodPost, "/api/v1/engines/r100/terminal/commands", "r100 /api/v1/terminal/commands"},
-		{http.MethodGet, "/api/v1/engines/r100/config/overview", "r100 /api/v1/config/overview"},
-		{http.MethodGet, "/api/v1/engines/r100/connections/recent", "r100 /api/v1/connections/recent"},
-		{http.MethodPost, "/api/v1/engines/r100/actions", "r100 /api/v1/actions"},
-		{http.MethodGet, "/api/v1/engines/r100/config/host", "r100 /api/v1/config/host"},
-		{http.MethodGet, "/api/v1/engines/r100/config/unincluded-files", "r100 /api/v1/config/unincluded-files"},
-		{http.MethodGet, "/api/v1/engines/r100/passwords/web/eligibility", "r100 /api/v1/passwords/web/eligibility"},
-		{http.MethodDelete, "/api/v1/engines/r100/credentials/password/assign/web", "r100 /api/v1/credentials/password/assign/web"},
-		{http.MethodPost, "/api/v1/engines/r100/keys/k1/reveal", "r100 /api/v1/keys/k1/reveal"},
-		{http.MethodDelete, "/api/v1/engines/r100/vpn/profiles/office/route", "r100 /api/v1/vpn/profiles/office/route"},
-		{http.MethodPost, "/api/v1/engines/r100/diagnostics/reachability", "r100 /api/v1/diagnostics/reachability"},
-		{http.MethodPost, "/api/v1/engines/r100/config/save", "r100 /api/v1/config/save"},
-		{http.MethodPatch, "/api/v1/engines/r100/connections", "r100 /api/v1/connections"},
-		{http.MethodGet, "/api/v1/engines/r100/history/pending/tx-1", "r100 /api/v1/history/pending/tx-1"},
-		{http.MethodGet, "/api/v1/engines/r100/known-hosts", "r100 /api/v1/known-hosts"},
-		{http.MethodPost, "/api/v1/engines/r100/known-hosts/delete", "r100 /api/v1/known-hosts/delete"},
-		{http.MethodPost, "/api/v1/engines/r100/known-hosts/scan", "r100 /api/v1/known-hosts/scan"},
-		{http.MethodPost, "/api/v1/engines/r100/known-hosts/add", "r100 /api/v1/known-hosts/add"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/terminal/commands/preview", "id-of-r100 /api/v1/terminal/commands/preview"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/terminal/commands", "id-of-r100 /api/v1/terminal/commands"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/config/overview", "id-of-r100 /api/v1/config/overview"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/connections/recent", "id-of-r100 /api/v1/connections/recent"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/actions", "id-of-r100 /api/v1/actions"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/config/host", "id-of-r100 /api/v1/config/host"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/config/unincluded-files", "id-of-r100 /api/v1/config/unincluded-files"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/passwords/web/eligibility", "id-of-r100 /api/v1/passwords/web/eligibility"},
+		{http.MethodDelete, "/api/v1/engines/id-of-r100/credentials/password/assign/web", "id-of-r100 /api/v1/credentials/password/assign/web"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/keys/k1/reveal", "id-of-r100 /api/v1/keys/k1/reveal"},
+		{http.MethodDelete, "/api/v1/engines/id-of-r100/vpn/profiles/office/route", "id-of-r100 /api/v1/vpn/profiles/office/route"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/diagnostics/reachability", "id-of-r100 /api/v1/diagnostics/reachability"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/config/save", "id-of-r100 /api/v1/config/save"},
+		{http.MethodPatch, "/api/v1/engines/id-of-r100/connections", "id-of-r100 /api/v1/connections"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/history/pending/tx-1", "id-of-r100 /api/v1/history/pending/tx-1"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/known-hosts", "id-of-r100 /api/v1/known-hosts"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/known-hosts/delete", "id-of-r100 /api/v1/known-hosts/delete"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/known-hosts/scan", "id-of-r100 /api/v1/known-hosts/scan"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/known-hosts/add", "id-of-r100 /api/v1/known-hosts/add"},
 		// 画面はまるごと実行先のものになる。設定、キー設定、スニペット、同期、更新、Vault のマスターパスワードも。
-		{http.MethodGet, "/api/v1/engines/r100/settings", "r100 /api/v1/settings"},
-		{http.MethodPut, "/api/v1/engines/r100/settings/presets/default", "r100 /api/v1/settings/presets/default"},
-		{http.MethodPut, "/api/v1/engines/r100/settings/state", "r100 /api/v1/settings/state"},
-		{http.MethodPut, "/api/v1/engines/r100/metadata/keybar", "r100 /api/v1/metadata/keybar"},
-		{http.MethodGet, "/api/v1/engines/r100/snippets", "r100 /api/v1/snippets"},
-		{http.MethodPost, "/api/v1/engines/r100/snippets/jobs", "r100 /api/v1/snippets/jobs"},
-		{http.MethodGet, "/api/v1/engines/r100/sync", "r100 /api/v1/sync"},
-		{http.MethodPost, "/api/v1/engines/r100/sync/push", "r100 /api/v1/sync/push"},
-		{http.MethodGet, "/api/v1/engines/r100/about", "r100 /api/v1/about"},
-		{http.MethodPost, "/api/v1/engines/r100/update", "r100 /api/v1/update"},
-		{http.MethodGet, "/api/v1/engines/r100/update/log", "r100 /api/v1/update/log"},
-		{http.MethodPatch, "/api/v1/engines/r100/terminal/backgrounds/sky.png", "r100 /api/v1/terminal/backgrounds/sky.png"},
-		{http.MethodPost, "/api/v1/engines/r100/passwords/change", "r100 /api/v1/passwords/change"},
-		{http.MethodPost, "/api/v1/engines/r100/passwords/reset-unsupported", "r100 /api/v1/passwords/reset-unsupported"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/settings", "id-of-r100 /api/v1/settings"},
+		{http.MethodPut, "/api/v1/engines/id-of-r100/settings/presets/default", "id-of-r100 /api/v1/settings/presets/default"},
+		{http.MethodPut, "/api/v1/engines/id-of-r100/settings/state", "id-of-r100 /api/v1/settings/state"},
+		{http.MethodPut, "/api/v1/engines/id-of-r100/metadata/keybar", "id-of-r100 /api/v1/metadata/keybar"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/snippets", "id-of-r100 /api/v1/snippets"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/snippets/jobs", "id-of-r100 /api/v1/snippets/jobs"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/sync", "id-of-r100 /api/v1/sync"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/sync/push", "id-of-r100 /api/v1/sync/push"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/about", "id-of-r100 /api/v1/about"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/update", "id-of-r100 /api/v1/update"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/update/log", "id-of-r100 /api/v1/update/log"},
+		{http.MethodPatch, "/api/v1/engines/id-of-r100/terminal/backgrounds/sky.png", "id-of-r100 /api/v1/terminal/backgrounds/sky.png"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/passwords/change", "id-of-r100 /api/v1/passwords/change"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/passwords/reset-unsupported", "id-of-r100 /api/v1/passwords/reset-unsupported"},
 	} {
 		directory.forwarded = nil
 		recorder := send(t, engine, tc.method, tc.path, "", nil)
@@ -272,14 +300,14 @@ func TestATerminalOperationIsForwardedToTheSamePathOnTheRemoteEngine(t *testing.
 // 画面のログイン（session）と、リモートセッションの一覧（engines）は、リモートセッションを選んでいてもこのマシンの
 // ものである。取り次ぐルートに入ると、画面の操作が実行先のマシンを変えてしまう。
 func TestWhatStaysThisMachinesIsNeverForwarded(t *testing.T) {
-	directory := &fakeEngineDirectory{}
+	directory := &fakeEngineDirectory{engines: []string{"r100"}}
 	engine := remoteEnginesEngine(directory)
 	for _, tc := range []struct{ method, path string }{
-		{http.MethodPost, "/api/v1/engines/r100/session/bootstrap"},
-		{http.MethodPost, "/api/v1/engines/r100/session/renew"},
-		{http.MethodPost, "/api/v1/engines/r100/session/sign-out"},
-		{http.MethodGet, "/api/v1/engines/r100/engines"},
-		{http.MethodGet, "/api/v1/engines/r100/health"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/session/bootstrap"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/session/renew"},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/session/sign-out"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/engines"},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/health"},
 	} {
 		directory.forwarded = nil
 		recorder := send(t, engine, tc.method, tc.path, "", nil)
@@ -291,23 +319,23 @@ func TestWhatStaysThisMachinesIsNeverForwarded(t *testing.T) {
 
 // よそのマシンの答えを待つ操作は、実行先がまだ働いているうちに「届かない」と断らないよう、長く待つ。
 func TestOperationsThatWaitForAnotherHostAreForwardedWithTheLongLimit(t *testing.T) {
-	directory := &fakeEngineDirectory{}
+	directory := &fakeEngineDirectory{engines: []string{"r100"}}
 	engine := remoteEnginesEngine(directory)
 	for _, tc := range []struct {
 		method, path string
 		long         bool
 	}{
-		{http.MethodPost, "/api/v1/engines/r100/diagnostics/authentication", true},
-		{http.MethodPost, "/api/v1/engines/r100/known-hosts/scan", true},
-		{http.MethodPost, "/api/v1/engines/r100/vpn/profiles/office/route", true},
-		{http.MethodPost, "/api/v1/engines/r100/remote-keys/register", true},
-		{http.MethodGet, "/api/v1/engines/r100/sftp/web/entries", true},
-		{http.MethodGet, "/api/v1/engines/r100/config/overview", false},
-		{http.MethodPost, "/api/v1/engines/r100/config/save", false},
-		{http.MethodGet, "/api/v1/engines/r100/sftp/transfers", false},
-		{http.MethodPost, "/api/v1/engines/r100/sync/push", true},
-		{http.MethodPost, "/api/v1/engines/r100/update/check", true},
-		{http.MethodGet, "/api/v1/engines/r100/settings", false},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/diagnostics/authentication", true},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/known-hosts/scan", true},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/vpn/profiles/office/route", true},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/remote-keys/register", true},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/sftp/web/entries", true},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/config/overview", false},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/config/save", false},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/sftp/transfers", false},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/sync/push", true},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/update/check", true},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/settings", false},
 	} {
 		directory.forwarded, directory.waitedLong = nil, nil
 		recorder := send(t, engine, tc.method, tc.path, "", nil)
@@ -319,22 +347,22 @@ func TestOperationsThatWaitForAnotherHostAreForwardedWithTheLongLimit(t *testing
 
 // ファイルの中身を運ぶ操作は、溜めると共通の上限（2 MiB）で切れるので、流して取り次ぐ。
 func TestOperationsThatCarryAFileAreForwardedAsStreams(t *testing.T) {
-	directory := &fakeEngineDirectory{}
+	directory := &fakeEngineDirectory{engines: []string{"r100"}}
 	engine := remoteEnginesEngine(directory)
 	for _, tc := range []struct {
 		method, path string
 		streamed     bool
 	}{
-		{http.MethodGet, "/api/v1/engines/r100/sftp/web/download", true},
-		{http.MethodGet, "/api/v1/engines/r100/sftp/web/archive", true},
-		{http.MethodGet, "/api/v1/engines/r100/sftp/web/thumbnail", true},
-		{http.MethodPatch, "/api/v1/engines/r100/sftp/web/uploads/u1", true},
-		{http.MethodGet, "/api/v1/engines/r100/sftp/local/download", true},
-		{http.MethodPost, "/api/v1/engines/r100/sftp/web/uploads/u1/complete", false},
-		{http.MethodGet, "/api/v1/engines/r100/sftp/local/entries", false},
-		{http.MethodPost, "/api/v1/engines/r100/terminal/backgrounds", true},
-		{http.MethodGet, "/api/v1/engines/r100/terminal/backgrounds/sky.png", true},
-		{http.MethodGet, "/api/v1/engines/r100/terminal/backgrounds", false},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/sftp/web/download", true},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/sftp/web/archive", true},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/sftp/web/thumbnail", true},
+		{http.MethodPatch, "/api/v1/engines/id-of-r100/sftp/web/uploads/u1", true},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/sftp/local/download", true},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/sftp/web/uploads/u1/complete", false},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/sftp/local/entries", false},
+		{http.MethodPost, "/api/v1/engines/id-of-r100/terminal/backgrounds", true},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/terminal/backgrounds/sky.png", true},
+		{http.MethodGet, "/api/v1/engines/id-of-r100/terminal/backgrounds", false},
 	} {
 		directory.forwarded, directory.streamedFiles = nil, nil
 		recorder := send(t, engine, tc.method, tc.path, "", nil)
@@ -344,7 +372,7 @@ func TestOperationsThatCarryAFileAreForwardedAsStreams(t *testing.T) {
 	}
 	// トークン無しで読めるのはメディアのルートだけで、音声か動画の答えだけを渡す取り次ぎを通る。
 	directory.forwarded, directory.mediaOnly = nil, nil
-	if recorder := send(t, engine, http.MethodGet, "/api/v1/engines/r100/sftp/media/ticket-1", "", nil); recorder.Code != http.StatusOK || len(directory.mediaOnly) != 1 {
+	if recorder := send(t, engine, http.MethodGet, "/api/v1/engines/id-of-r100/sftp/media/ticket-1", "", nil); recorder.Code != http.StatusOK || len(directory.mediaOnly) != 1 {
 		t.Errorf("the media route = %d, as media only %v", recorder.Code, directory.mediaOnly)
 	}
 }
@@ -352,12 +380,12 @@ func TestOperationsThatCarryAFileAreForwardedAsStreams(t *testing.T) {
 // 実行先のファイルの中身を運ぶ答えは、文書として開かれても（リンクや［新しいタブで動画を開く］）、
 // このマシンの画面のオリジンの外の、スクリプトの動かない文書になる。
 func TestAForwardedFileOrMediaAnswerOpenedAsAPageIsSandboxed(t *testing.T) {
-	directory := &fakeEngineDirectory{}
+	directory := &fakeEngineDirectory{engines: []string{"r100"}}
 	engine := remoteEnginesEngine(directory)
 	for _, path := range []string{
-		"/api/v1/engines/r100/sftp/media/ticket-1",
-		"/api/v1/engines/r100/sftp/web/download",
-		"/api/v1/engines/r100/sftp/local/preview",
+		"/api/v1/engines/id-of-r100/sftp/media/ticket-1",
+		"/api/v1/engines/id-of-r100/sftp/web/download",
+		"/api/v1/engines/id-of-r100/sftp/local/preview",
 	} {
 		recorder := send(t, engine, http.MethodGet, path, "", nil)
 		if policies := recorder.Header().Values("Content-Security-Policy"); recorder.Code != http.StatusOK || !slices.Contains(policies, "sandbox") {
@@ -367,20 +395,20 @@ func TestAForwardedFileOrMediaAnswerOpenedAsAPageIsSandboxed(t *testing.T) {
 }
 
 func TestTheForwardedStreamRequiresThisMachinesOrigin(t *testing.T) {
-	directory := &fakeEngineDirectory{}
+	directory := &fakeEngineDirectory{engines: []string{"r100"}}
 	engine := remoteEnginesEngine(directory)
-	foreign := httptest.NewRequest(http.MethodGet, "/engines/r100/terminal/stream?ticket=t", nil)
+	foreign := httptest.NewRequest(http.MethodGet, "/engines/id-of-r100/terminal/stream?ticket=t", nil)
 	foreign.Header.Set("Origin", "http://attacker.example")
 	recorder := httptest.NewRecorder()
 	engine.ServeHTTP(recorder, foreign)
 	if recorder.Code != http.StatusForbidden || len(directory.streamed) != 0 {
 		t.Fatalf("foreign origin = %d, streamed %v", recorder.Code, directory.streamed)
 	}
-	local := httptest.NewRequest(http.MethodGet, "/engines/r100/terminal/stream?ticket=t", nil)
+	local := httptest.NewRequest(http.MethodGet, "/engines/id-of-r100/terminal/stream?ticket=t", nil)
 	local.Header.Set("Origin", "http://127.0.0.1:54447")
 	recorder = httptest.NewRecorder()
 	engine.ServeHTTP(recorder, local)
-	if len(directory.streamed) != 1 || !strings.Contains(directory.streamed[0], "r100") {
+	if len(directory.streamed) != 1 || directory.streamed[0] != "id-of-r100" {
 		t.Fatalf("local origin streamed %v (status %d)", directory.streamed, recorder.Code)
 	}
 }
@@ -404,35 +432,35 @@ func TestEachReasonAnEngineCannotBeUsedHasItsOwnCode(t *testing.T) {
 }
 
 func TestControlStartsTheChosenActionAndRefusesAnUnknownOneOrASecondOne(t *testing.T) {
-	directory := &fakeEngineDirectory{}
+	directory := &fakeEngineDirectory{engines: []string{"r100"}}
 	engine := remoteEnginesEngine(directory)
 	headers := map[string]string{"Content-Type": "application/json"}
-	recorder := send(t, engine, http.MethodPost, "/api/v1/engines/r100/control", `{"action":"restart"}`, headers)
+	recorder := send(t, engine, http.MethodPost, "/api/v1/engines/id-of-r100/control", `{"action":"restart"}`, headers)
 	if recorder.Code != http.StatusAccepted || decodeAs[api.RemoteEngineActionStarted](t, recorder.Body.String()).Generation != 1 {
 		t.Fatalf("restart = %d %s", recorder.Code, recorder.Body.String())
 	}
-	if strings.Join(directory.controlled, ",") != "r100 restart" {
+	if strings.Join(directory.controlled, ",") != "id-of-r100 restart" {
 		t.Fatalf("controlled = %v", directory.controlled)
 	}
-	recorder = send(t, engine, http.MethodPost, "/api/v1/engines/r100/control", `{"action":"reboot"}`, headers)
+	recorder = send(t, engine, http.MethodPost, "/api/v1/engines/id-of-r100/control", `{"action":"reboot"}`, headers)
 	if recorder.Code != http.StatusBadRequest {
 		t.Fatalf("unknown action = %d %s", recorder.Code, recorder.Body.String())
 	}
 	directory.startErr = remoteengine.ErrActionRunning
-	recorder = send(t, engine, http.MethodPost, "/api/v1/engines/r100/control", `{"action":"update"}`, headers)
+	recorder = send(t, engine, http.MethodPost, "/api/v1/engines/id-of-r100/control", `{"action":"update"}`, headers)
 	if recorder.Code != http.StatusConflict || decodeAs[api.Problem](t, recorder.Body.String()).Code != "remote_engine_action_running" {
 		t.Fatalf("while another runs = %d %s", recorder.Code, recorder.Body.String())
 	}
 }
 
 func TestTheActionLogReturnsTheOutputFromTheCursorAndWhyItEnded(t *testing.T) {
-	directory := &fakeEngineDirectory{actionLog: remoteengine.ActionLogRead{
+	directory := &fakeEngineDirectory{engines: []string{"r100"}, actionLog: remoteengine.ActionLogRead{
 		Generation: 2, Action: remoteengine.ActionUpdate, Done: true, Failure: remoteengine.ErrNotInstalled,
 		Read:   terminal.RingRead{Start: 5, Next: 25, End: 25},
 		Output: "sshc was not found\n",
 	}}
 	engine := remoteEnginesEngine(directory)
-	recorder := send(t, engine, http.MethodGet, "/api/v1/engines/r100/control/log?cursor=5&limit=100", "", nil)
+	recorder := send(t, engine, http.MethodGet, "/api/v1/engines/id-of-r100/control/log?cursor=5&limit=100", "", nil)
 	log := decodeAs[api.RemoteEngineActionLog](t, recorder.Body.String())
 	if recorder.Code != http.StatusOK || log.Generation != 2 || log.Action != api.RemoteEngineActionUpdate || !log.Done || log.Succeeded {
 		t.Fatalf("log = %d %s", recorder.Code, recorder.Body.String())
@@ -440,12 +468,12 @@ func TestTheActionLogReturnsTheOutputFromTheCursorAndWhyItEnded(t *testing.T) {
 	if log.Problem == nil || *log.Problem != "remote_engine_not_installed" || log.Output != "sshc was not found\n" {
 		t.Fatalf("log = %s", recorder.Body.String())
 	}
-	if log.Cursor != (api.TerminalControlCursor{Requested: 5, Start: 5, Next: 25, End: 25}) || strings.Join(directory.logAsked, ",") != "r100 5 100" {
+	if log.Cursor != (api.TerminalControlCursor{Requested: 5, Start: 5, Next: 25, End: 25}) || strings.Join(directory.logAsked, ",") != "id-of-r100 5 100" {
 		t.Fatalf("cursor = %+v, asked %v", log.Cursor, directory.logAsked)
 	}
 
 	directory.actionLog.Failure = nil
-	recorder = send(t, engine, http.MethodGet, "/api/v1/engines/r100/control/log", "", nil)
+	recorder = send(t, engine, http.MethodGet, "/api/v1/engines/id-of-r100/control/log", "", nil)
 	if strings.Contains(recorder.Body.String(), `"problem"`) {
 		t.Fatalf("an action that ran to the end = %s", recorder.Body.String())
 	}
@@ -462,7 +490,7 @@ func TestTheActionLogReturnsTheOutputFromTheCursorAndWhyItEnded(t *testing.T) {
 		{"", remoteengine.ErrNotAdded, http.StatusNotFound, "remote_engine_not_added"},
 	} {
 		directory.logErr = tc.err
-		recorder := send(t, engine, http.MethodGet, "/api/v1/engines/r100/control/log"+tc.query, "", nil)
+		recorder := send(t, engine, http.MethodGet, "/api/v1/engines/id-of-r100/control/log"+tc.query, "", nil)
 		if recorder.Code != tc.status || decodeAs[api.Problem](t, recorder.Body.String()).Code != tc.code {
 			t.Errorf("%q with %v = %d %s, want %d %s", tc.query, tc.err, recorder.Code, recorder.Body.String(), tc.status, tc.code)
 		}
@@ -482,14 +510,14 @@ func TestAnActionThatEndedForAnotherReasonThanItsExitCodeNamesThatReason(t *test
 }
 
 func TestTheRemoteVaultIsUnlockedAndAWrongPasswordIsNotMistakenForThisMachinesSession(t *testing.T) {
-	directory := &fakeEngineDirectory{}
+	directory := &fakeEngineDirectory{engines: []string{"r100"}}
 	engine := remoteEnginesEngine(directory)
 	headers := map[string]string{"Content-Type": "application/json"}
-	recorder := send(t, engine, http.MethodPost, "/api/v1/engines/r100/vault/unlock", `{"passphrase":"correct horse battery"}`, headers)
-	if recorder.Code != http.StatusNoContent || strings.Join(directory.unlocked, ",") != "r100" {
+	recorder := send(t, engine, http.MethodPost, "/api/v1/engines/id-of-r100/vault/unlock", `{"passphrase":"correct horse battery"}`, headers)
+	if recorder.Code != http.StatusNoContent || strings.Join(directory.unlocked, ",") != "id-of-r100" {
 		t.Fatalf("unlock = %d %s, unlocked %v", recorder.Code, recorder.Body.String(), directory.unlocked)
 	}
-	recorder = send(t, engine, http.MethodPost, "/api/v1/engines/r100/vault/unlock", `{"passphrase":"wrong"}`, headers)
+	recorder = send(t, engine, http.MethodPost, "/api/v1/engines/id-of-r100/vault/unlock", `{"passphrase":"wrong"}`, headers)
 	if recorder.Code != http.StatusForbidden || !strings.Contains(recorder.Body.String(), `"remote_engine_wrong_passphrase"`) {
 		t.Fatalf("wrong password = %d %s", recorder.Code, recorder.Body.String())
 	}
@@ -513,7 +541,7 @@ func TestTheForwardedStreamIsReachedOnlyWithThisMachinesSessionAndAnUnlockedVaul
 	}).Middleware)
 	registerRemoteEngineRoutes(engine, RemoteEngineHandlers{Engines: directory, ExpectedOrigin: "http://127.0.0.1:54447"})
 	stream := func(cookie string) int {
-		request := httptest.NewRequest(http.MethodGet, "/engines/r100/terminal/stream?ticket=x", nil)
+		request := httptest.NewRequest(http.MethodGet, "/engines/id-of-r100/terminal/stream?ticket=x", nil)
 		request.Host = "127.0.0.1:54447"
 		request.Header.Set("Origin", "http://127.0.0.1:54447")
 		if cookie != "" {
@@ -579,7 +607,7 @@ func TestLockingTheVaultCutsAForwardedStreamThatIsAlreadyOpen(t *testing.T) {
 		Sessions: sessions, WatchLock: vault.watch,
 	}).Middleware)
 	registerRemoteEngineRoutes(engine, RemoteEngineHandlers{Engines: directory, ExpectedOrigin: "http://127.0.0.1:54447"})
-	request := httptest.NewRequest(http.MethodGet, "/engines/r100/terminal/stream?ticket=x", nil)
+	request := httptest.NewRequest(http.MethodGet, "/engines/id-of-r100/terminal/stream?ticket=x", nil)
 	request.Host = "127.0.0.1:54447"
 	request.Header.Set("Origin", "http://127.0.0.1:54447")
 	request.AddCookie(&http.Cookie{Name: SessionCookie, Value: credentials.SessionID})
@@ -624,7 +652,7 @@ func TestSigningOutCutsAForwardedStreamThatIsAlreadyOpen(t *testing.T) {
 		Sessions: sessions, WatchLock: neverLocked,
 	}).Middleware)
 	registerRemoteEngineRoutes(engine, RemoteEngineHandlers{Engines: directory, ExpectedOrigin: "http://127.0.0.1:54447"})
-	request := httptest.NewRequest(http.MethodGet, "/engines/r100/terminal/stream?ticket=x", nil)
+	request := httptest.NewRequest(http.MethodGet, "/engines/id-of-r100/terminal/stream?ticket=x", nil)
 	request.Host = "127.0.0.1:54447"
 	request.Header.Set("Origin", "http://127.0.0.1:54447")
 	request.AddCookie(&http.Cookie{Name: SessionCookie, Value: credentials.SessionID})
@@ -651,4 +679,12 @@ func TestSigningOutCutsAForwardedStreamThatIsAlreadyOpen(t *testing.T) {
 		t.Fatal("the forwarded stream stayed open after the browser signed out")
 	}
 	<-served
+}
+
+func TestAddingAnEngineWhileAnInterruptedChangeWaitsPointsToItsRecovery(t *testing.T) {
+	directory := &fakeEngineDirectory{addErr: storage.ErrPendingTransaction}
+	recorder := send(t, remoteEnginesEngine(directory), http.MethodPost, "/api/v1/engines", `{"alias":"r100"}`, map[string]string{"Content-Type": "application/json"})
+	if recorder.Code != http.StatusConflict || !strings.Contains(recorder.Body.String(), "workspace_pending_transaction") {
+		t.Errorf("add = %d %s, want the recovery of the interrupted change", recorder.Code, recorder.Body.String())
+	}
 }

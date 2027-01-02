@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { failureCode } from "../api/client";
+import { runTargetName } from "../api/runTargetNames";
 import type { UpdateApi, UpdateJob, UpdatePreview, UpdateStatus } from "../api/update";
 import { useTranslate } from "../i18n/context";
 import { EngineRestartSessionsList } from "../terminal/EndingSessionsList";
@@ -17,7 +18,7 @@ type UpdateControlsProps = {
   // sessions is this machine's terminal API: the update restarts this
   // machine's engine, whatever run target the terminal shows.
   sessions: EngineSessionsApi;
-  // runTarget は、api が更新するのがリモートセッションの sshc のときの、その接続名。null はこのマシン。
+  // runTarget は、api が更新するのがリモートセッションの sshc のときの、その ID。null はこのマシン。
   runTarget: string | null;
   onStart: (job: UpdateJob) => void;
 };
@@ -83,7 +84,7 @@ export function UpdateControls({ status, api, sessions, runTarget, onStart }: Up
                     manager: preview.manager === "homebrew" ? "Homebrew" : preview.manager,
                   })}</p>
                   <RunTargetCompatibilityChange target={preview.target}
-                    side={runTarget === null ? { kind: "thisMachine" } : { kind: "remote", alias: runTarget, sides: null }} />
+                    side={runTarget === null ? { kind: "thisMachine" } : { kind: "remote", alias: runTargetName(runTarget), sides: null }} />
                 </>
               )}
               <p>{t("update.disconnectWarning")}</p>

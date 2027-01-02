@@ -20,15 +20,15 @@ export function chooseRunTarget({ targets, link, showTerminal }: {
   link: Pick<RunTargetLink, "phase" | "refusal">;
   // showTerminal はターミナルの領域を見せる。接続の経過と、断られた理由と直し方はそこに出る。
   showTerminal: () => void;
-}, alias: string | null): void {
+}, runTarget: string | null): void {
   // 選んでいるのに使えない sshc エンジンをもう一度選ぶと、直し方へ行く。理由は一覧の行に出ていて、直す操作のパネルは
   // ターミナルの領域にあり、ほかの画面からは見えない。ロックされた Vault は、その場のダイアログで解除する。
-  if (alias !== null && alias === targets.selected && link.phase === "refused") {
-    if (link.refusal?.problem?.code === "remote_engine_vault_locked") targets.vaultUnlock.ask(alias);
+  if (runTarget !== null && runTarget === targets.selected && link.phase === "refused") {
+    if (link.refusal?.problem?.code === "remote_engine_vault_locked") targets.vaultUnlock.ask(runTarget);
     else showTerminal();
     return;
   }
   // SSH の接続先の sshc エンジンには接続が要り、その経過はターミナルの領域に出る。セッションが無いと分かれば、
   // Home がターミナルに代わる（useHomeWithoutSessions）。
-  targets.select(alias, alias === null ? undefined : showTerminal);
+  targets.select(runTarget, runTarget === null ? undefined : showTerminal);
 }

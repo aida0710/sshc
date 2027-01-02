@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { runTargetName } from "../api/runTargetNames";
 import { useTranslate } from "../i18n/context";
 import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -88,10 +89,10 @@ export function PresetPicker({ editing, onEdit, layout }: {
   );
   // リモートセッションでは、その接続先の画面で読むプリセットとして覚えるので、接続名を添える。
   const status = edited.id === onScreen
-    ? <Tag tone="accent" truncate>{runTarget === null ? t("settings.presetOnScreen") : t("settings.presetOnScreenFor", { name: runTarget })}</Tag>
+    ? <Tag tone="accent" truncate>{runTarget === null ? t("settings.presetOnScreen") : t("settings.presetOnScreenFor", { name: runTargetName(runTarget) })}</Tag>
     : (
       <Button small disabled={blocked} title={blockedReason} onClick={showOnScreen}>
-        {runTarget === null ? t("settings.presetUseOnScreen") : t("settings.presetUseOnScreenFor", { name: runTarget })}
+        {runTarget === null ? t("settings.presetUseOnScreen") : t("settings.presetUseOnScreenFor", { name: runTargetName(runTarget) })}
       </Button>
     );
   const menu = <ActionMenu label={t("settings.presetActions", { name: editedName })} items={actions}

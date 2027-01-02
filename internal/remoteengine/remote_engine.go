@@ -157,6 +157,8 @@ func newSessionTransport(link *hostLink, identity engineIdentity) linkTransport 
 
 // remoteEngine は、実行先に足した接続先のエンジンひとつである。
 type remoteEngine struct {
+	// id は RunTarget.ID である。足している途中のものには、足すときに使う ID を付けてある。
+	id           string
 	link         *hostLink
 	localVersion string
 	// sessionLimit は、/cli/session の答えを待つ上限（sessionAnswerLimit）である。試験だけが短くする。

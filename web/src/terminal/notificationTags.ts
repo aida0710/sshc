@@ -5,8 +5,8 @@ import type { SessionOnRunTarget } from "./useShowSessionOnRunTarget";
 // notification can still find its session after the page reloaded. The Android
 // app gives a program waiting for the person the same tag (TerminalNotifications.java).
 const notificationTagPrefix = "sshc-terminal-";
-// セッションの id は sshc エンジンの中でだけ一意なので、リモートセッションのセッションには、その接続名も付ける。接続名と
-// id は @ を含まない（aliasPattern）。
+// セッションの id は sshc エンジンの中でだけ一意なので、リモートセッションのセッションには、その ID も付ける。どちらの
+// id も @ を含まない。
 const runTargetSeparator = "@";
 
 // プログラムが求めた通知（OSC 9・99・777）、長いコマンドの終わり（OSC 133）、ユーザーを待っているプログラム（OSC 7501）の

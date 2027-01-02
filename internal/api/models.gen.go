@@ -1782,6 +1782,7 @@ type RelocatedKeyFile struct {
 type RemoteEngine struct {
 	Alias        string  `json:"alias"`
 	Connected    bool    `json:"connected"`
+	Id           string  `json:"id"`
 	ScreenPreset *string `json:"screenPreset,omitempty"`
 }
 
@@ -1816,7 +1817,6 @@ type RemoteEngineList struct {
 
 // RemoteEngineStatus defines model for RemoteEngineStatus.
 type RemoteEngineStatus struct {
-	Alias        string `json:"alias"`
 	Passwordless bool   `json:"passwordless"`
 	Sessions     int    `json:"sessions"`
 	Unlocked     bool   `json:"unlocked"`

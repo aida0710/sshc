@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { RemoteEngineList } from "../api/remoteEngines";
 
-// リモートセッションごとに、このマシンの画面が読むと選んだ、このマシンのプリセットの id（接続名から引く）。
+// リモートセッションごとに、このマシンの画面が読むと選んだ、このマシンのプリセットの id（リモートセッションの ID から引く）。
 // このマシンのリモートセッションの一覧（/api/v1/engines）が持つ。接続先には送らず、同期もしない。
 let chosen: Readonly<Record<string, string>> = {};
 // listRead は、一覧を一度読み終えた（または読めなかった）か。それまでは、選んだものがあるか分からない。
@@ -17,14 +17,14 @@ function subscribe(listener: () => void): () => void {
 export function keepChosenScreenPresets(listed: RemoteEngineList): void {
   const firstRead = !listRead;
   listRead = true;
-  const next = Object.fromEntries(listed.engines.flatMap((engine) => engine.screenPreset === undefined ? [] : [[engine.alias, engine.screenPreset]]));
-  const unchanged = Object.keys(next).length === Object.keys(chosen).length && Object.entries(next).every(([alias, presetId]) => chosen[alias] === presetId);
+  const next = Object.fromEntries(listed.engines.flatMap((engine) => engine.screenPreset === undefined ? [] : [[engine.id, engine.screenPreset]]));
+  const unchanged = Object.keys(next).length === Object.keys(chosen).length && Object.entries(next).every(([runTarget, presetId]) => chosen[runTarget] === presetId);
   if (unchanged && !firstRead) return;
   if (!unchanged) chosen = next;
   for (const listener of listeners) listener();
 }
 
-// useChosenScreenPresets は、接続名から、その接続先でこの画面が読むと選んだプリセットの id を引く。
+// useChosenScreenPresets は、リモートセッションの ID から、その接続先でこの画面が読むと選んだプリセットの id を引く。
 export function useChosenScreenPresets(): Readonly<Record<string, string>> {
   return useSyncExternalStore(subscribe, currentChosenScreenPresets);
 }

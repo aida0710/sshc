@@ -21,16 +21,16 @@ type RunTargetApis = {
 //
 // Coming back to a run target gives the API it had: its terminals stay mounted while another run target is shown
 // (TerminalScreen), and a terminal handed another API would start over.
-export function useRunTargetApis(alias: string | null, vaultRevision: number): RunTargetApis {
+export function useRunTargetApis(runTarget: string | null, vaultRevision: number): RunTargetApis {
   const built = useRef(new Map<string, RunTargetApis>());
   const apis = useMemo(() => {
-    const key = `${alias ?? ""}\n${vaultRevision}`;
+    const key = `${runTarget ?? ""}\n${vaultRevision}`;
     const known = built.current.get(key);
     if (known !== undefined) return known;
-    const made = alias === null ? thisMachineApis(vaultRevision) : runTargetApis(alias, vaultRevision);
+    const made = runTarget === null ? thisMachineApis(vaultRevision) : runTargetApis(runTarget, vaultRevision);
     built.current.set(key, made);
     return made;
-  }, [alias, vaultRevision]);
+  }, [runTarget, vaultRevision]);
   useEffect(() => () => apis.reads?.end(), [apis]);
   return apis;
 }
@@ -39,12 +39,12 @@ function thisMachineApis(vaultRevision: number): RunTargetApis {
   return { sessions: terminalSessionsApi, workspaces: terminalWorkspacesApi, restore: terminalRestoreApi, vaultRevision, reads: null };
 }
 
-function runTargetApis(alias: string, vaultRevision: number): RunTargetApis {
+function runTargetApis(runTarget: string, vaultRevision: number): RunTargetApis {
   const reads = createReadScope();
   return {
-    sessions: runTargetTerminalSessionsApi(alias, reads),
-    workspaces: createTerminalWorkspacesApi(engineTerminalBase(alias), reads),
-    restore: createTerminalRestoreApi(engineTerminalBase(alias), reads),
+    sessions: runTargetTerminalSessionsApi(runTarget, reads),
+    workspaces: createTerminalWorkspacesApi(engineTerminalBase(runTarget), reads),
+    restore: createTerminalRestoreApi(engineTerminalBase(runTarget), reads),
     vaultRevision,
     reads,
   };

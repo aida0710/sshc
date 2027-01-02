@@ -1,37 +1,43 @@
 import { useCallback, useEffect, useState } from "react";
 import { remoteEnginesApi, type RemoteEngineList, type RemoteEnginesApi } from "../api/remoteEngines";
+import { runTargetName } from "../api/runTargetNames";
 import type { Translate } from "../i18n/context";
 import { finishReadingChosenScreenPresets, keepChosenScreenPresets } from "../settings/remoteSessionScreenPresets";
-import { chooseTabRunTarget, forgetRemovedRunTarget, useTabRunTarget } from "../settings/tabRunTarget";
+import { chooseTabRunTarget, currentTabRunTarget, forgetRemovedRunTarget, useTabRunTarget } from "../settings/tabRunTarget";
 import { failureCode } from "../api/client";
 import { runTargetFailure, type RunTargetFailure } from "./runTargetProblem";
 import { useRemoteVaultUnlock, type RemoteVaultUnlockState } from "./useRemoteVaultUnlock";
 import { useOtherRunTargetSessions, type OtherRunTargetSessions, type RunTargetSessions } from "./useOtherRunTargetSessions";
 
+// リモートセッションは ID で指す（runTargetNames.ts）。まだ足していない接続先の add、adding と、足せなかったときの
+// problem だけが、接続名で指す。
 export type RunTargetsState = {
-  // engines are the SSH hosts whose engine was added as a run target.
+  // engines は、リモートセッションに足した sshc エンジンの ID（RemoteEngine.id）。足した順に並ぶ。
   engines: string[];
   // listed は、一覧を一度読み終えた（または読めなかった）か。リモートセッションごとに選んだ画面のプリセットも
   // 一覧にあるので、アプリの枠は、接続先が使うプリセットで先に描かずにこれを待つ。
   listed: boolean;
-  // selected は、画面が使う sshc エンジン（Snippets・設定・同期・更新のほかの画面）。null はこのマシン。
+  // selected は、画面が使う sshc エンジン（Snippets・設定・同期・更新のほかの画面）の ID。null はこのマシン。
   selected: string | null;
   // problem は、足す・外すが失敗したこと。次の操作が済むまで残るので、dismissProblem で消せる。
   problem: RunTargetProblem | null;
   dismissProblem: () => void;
   // retryProblem は、失敗した操作を同じ接続先でやり直す。やり直している間も problem は残る。
   retryProblem: () => Promise<void>;
-  // adding は、追加している途中の接続先。null なら追加していない。接続先が応答しないと、SSH の接続の上限時間まで続く。
+  // adding は、追加している途中の接続先の接続名。null なら追加していない。接続先が応答しないと、SSH の接続の上限時間まで続く。
   adding: string | null;
   // select は、画面が使う sshc エンジンを替えて、whenSelected を行う（同じものを選んだときも行う）。保存していない
   // 下書きがあれば、替えずに false を返す。画面が破棄してよいかを確かめ、破棄すると決めたら、そのとき替えて
   // whenSelected を行う。選んだあとに続けることは、戻り値を見て行わず、whenSelected に渡す。
-  select: (alias: string | null, whenSelected?: () => void) => boolean;
-  // add は、リモートセッションに足して、select と同じように選ぶ。足せたら true を返す。
+  select: (runTarget: string | null, whenSelected?: () => void) => boolean;
+  // add は、接続名 alias の接続先をリモートセッションに足して、select と同じように選ぶ。足せたら true を返す。
   add: (alias: string, whenSelected?: () => void) => Promise<boolean>;
   // remove は、一覧から外す。選んでいるものを外すときに保存していない下書きがあれば、外さずに終わる。画面が破棄してよいかを
   // 確かめ、破棄すると決めたら、そのとき外す。
-  remove: (alias: string) => Promise<void>;
+  remove: (runTarget: string) => Promise<void>;
+  // readAgain は、一覧を読み直す。接続名が変わったことと、接続名を使われて外れたものを、次の定期の読み取りを待たずに
+  // 知るのに使う。
+  readAgain: () => void;
   // api and localVersion are what the engine information dialog asks with.
   api: RemoteEnginesApi;
   localVersion: string;
@@ -47,16 +53,19 @@ export type RunTargetsState = {
   engineInfo: EngineInfoDialogState;
 };
 
+// FailedOperation は、失敗した操作と、その相手。足すときは、まだ ID が無いので接続名で指す。
+type FailedOperation = { action: "add" } | { action: "remove"; runTarget: string };
+
 // RunTargetProblem は、どの接続先へのどの操作が失敗したか。［再試行］で同じ操作をやり直すのに使う。
-export type RunTargetProblem = RunTargetFailure & {
+export type RunTargetProblem = RunTargetFailure & FailedOperation & {
+  // alias は、失敗の知らせに出す接続名。
   alias: string;
-  action: "add" | "remove";
 };
 
 export type EngineInfoDialogState = {
   // openFor is the run target the dialog is open for.
   openFor: string | null;
-  ask: (alias: string) => void;
+  ask: (runTarget: string) => void;
   close: () => void;
 };
 
@@ -94,8 +103,20 @@ export function useRunTargets({
 
   // adopt は、読んだ一覧を持つ。一覧には、リモートセッションごとに選んだ画面のプリセットと、選んだ表示もある。
   const adopt = useCallback((listed: RemoteEngineList) => {
-    setEngines(listed.engines.map((engine) => engine.alias));
+    setEngines(listed.engines.map((engine) => engine.id));
     keepChosenScreenPresets(listed);
+  }, []);
+
+  // adoptKeepingShown は、読み直した一覧を持つ。このタブが出しているものは、このタブが外した（removed）のでなければ、一覧に
+  // 無くても残す。消すと、打っている途中のターミナルが localhost のものに替わる。外れた ID への要求は、エンジンが断る。
+  const adoptKeepingShown = useCallback((listed: RemoteEngineList, removed: string | null) => {
+    keepChosenScreenPresets(listed);
+    setEngines((current) => {
+      const ids = listed.engines.map((engine) => engine.id);
+      const shown = currentTabRunTarget();
+      const keeps = shown !== null && shown !== removed && current.includes(shown) && !ids.includes(shown);
+      return keeps ? [...ids, shown] : ids;
+    });
   }, []);
 
   useEffect(() => {
@@ -112,82 +133,81 @@ export function useRunTargets({
     return () => { active = false; };
   }, [adopt, api, enabled]);
 
+  const readAgain = useCallback(() => {
+    void api.list().then((listed) => adoptKeepingShown(listed, null)).catch(() => undefined);
+  }, [adoptKeepingShown, api]);
+
   // A remembered engine that is no longer a run target falls back to this
   // machine once the list is known.
   const selected = chosen !== null && (!loaded || engines.includes(chosen)) ? chosen : null;
   const { unread, others } = useOtherRunTargetSessions({ api, selected, enabled: enabled && engines.length > 0, listShown: otherSessionsShown });
 
-  const select = useCallback((alias: string | null, whenSelected?: () => void) => {
+  const select = useCallback((runTarget: string | null, whenSelected?: () => void) => {
     // 下書きが2つ以上の所（SFTP のタブなど）にあれば、1つ破棄したあとも次の下書きで止まるので、もう一度尋ねる。
     const selectUnlessDrafted = (): boolean => {
-      if (alias !== selected && !mayChange(selectUnlessDrafted)) return false;
+      if (runTarget !== selected && !mayChange(selectUnlessDrafted)) return false;
       setProblem(null);
-      chooseTabRunTarget(alias);
+      chooseTabRunTarget(runTarget);
       whenSelected?.();
       return true;
     };
     return selectUnlessDrafted();
   }, [mayChange, selected]);
 
-  // report shows why a request about an engine failed. A different version is
-  // answered with the information dialog, whose Update fixes it.
-  const report = useCallback((error: unknown, alias: string, action: RunTargetProblem["action"]) => {
+  // report は、操作が失敗した理由を、接続名 alias の接続先のものとして知らせる。互換でない sshc だと断られたときは、更新で
+  // 直せるので、情報ダイアログを開く。足す操作にはまだ ID が無いので接続名で開くが、このマシンのエンジンは互換でない接続先も
+  // 足すので（remoteengine.Manager.AddEngine）、足す操作がこの理由で断られることは無い。
+  const report = useCallback((error: unknown, alias: string, operation: FailedOperation) => {
     if (failureCode(error) === "remote_engine_incompatible") {
       setProblem(null);
-      setEngineInfoFor(alias);
+      setEngineInfoFor(operation.action === "remove" ? operation.runTarget : alias);
       return;
     }
-    setProblem({ ...runTargetFailure(translate, error, alias), alias, action });
+    setProblem({ ...runTargetFailure(translate, error, alias), ...operation, alias });
   }, [translate]);
 
   const add = useCallback(async (alias: string, whenSelected?: () => void) => {
     setAdding(alias);
     try {
-      await api.add(alias);
-      setEngines((current) => current.includes(alias) ? current : [...current, alias]);
+      const { id } = await api.add(alias);
+      setEngines((current) => current.includes(id) ? current : [...current, id]);
       setProblem(null);
-      select(alias, whenSelected);
+      select(id, whenSelected);
       return true;
     } catch (error) {
-      report(error, alias, "add");
+      report(error, alias, { action: "add" });
       return false;
     } finally {
       setAdding(null);
     }
   }, [api, report, select]);
 
-  const remove = useCallback(async (alias: string) => {
+  const remove = useCallback(async (runTarget: string) => {
     // 画面が使っているものを外すと、画面は localhost のものに作り直される。select と同じく、保存していない下書きが
     // あるときは、外す前に尋ねる。
     const removeUnlessDrafted = async (): Promise<void> => {
-      if (alias === selected && !mayChange(() => void removeUnlessDrafted())) return;
+      if (runTarget === selected && !mayChange(() => void removeUnlessDrafted())) return;
       try {
-        adopt(await api.remove(alias));
-        // このタブが出しているものをほかのタブが外していても、一覧に残す。消すと、打っている途中のターミナルが
-        // localhost のものに替わる。
-        if (chosen !== null && chosen !== alias && engines.includes(chosen)) {
-          setEngines((current) => current.includes(chosen) ? current : [...current, chosen]);
-        }
+        adoptKeepingShown(await api.remove(runTarget), runTarget);
         setProblem(null);
         // もう外れているので、ここでは尋ねない。答えを待つあいだに下書きができて断られると、外したものがこのタブの選択に
         // 残る。
-        if (chosen === alias) chooseTabRunTarget(null);
-        forgetRemovedRunTarget(alias);
+        if (chosen === runTarget) chooseTabRunTarget(null);
+        forgetRemovedRunTarget(runTarget);
       } catch (error) {
-        report(error, alias, "remove");
+        report(error, runTargetName(runTarget), { action: "remove", runTarget });
       }
     };
     await removeUnlessDrafted();
-  }, [adopt, api, chosen, engines, mayChange, report, selected]);
+  }, [adoptKeepingShown, api, chosen, mayChange, report, selected]);
 
   const dismissProblem = useCallback(() => setProblem(null), []);
   const retryProblem = useCallback(async () => {
     if (problem === null) return;
-    const { alias, action } = problem;
-    if (action === "add") await add(alias);
-    else await remove(alias);
+    if (problem.action === "add") await add(problem.alias);
+    else await remove(problem.runTarget);
   }, [add, problem, remove]);
-  return { engines, listed: loaded, selected, problem, dismissProblem, retryProblem, adding, select, add, remove, api, localVersion, vaultUnlock, unread, others,
+  return { engines, listed: loaded, selected, problem, dismissProblem, retryProblem, adding, select, add, remove, readAgain, api, localVersion, vaultUnlock, unread, others,
     engineInfo: { openFor: engineInfoFor, ask: setEngineInfoFor, close: closeEngineInfo },
   };
 }

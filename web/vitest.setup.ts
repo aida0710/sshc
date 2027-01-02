@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+import { resetRunTargetNamesForTests } from "./src/api/runTargetNames";
 import { resetSettingsForTests } from "./src/settings/settingsStore";
 import { forgetTabRunTargetForTests } from "./src/settings/tabRunTarget";
 
@@ -90,4 +91,5 @@ afterEach(() => {
   sessionStorage.clear();
   resetSettingsForTests();
   forgetTabRunTargetForTests();
+  resetRunTargetNamesForTests();
 });

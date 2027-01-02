@@ -123,10 +123,9 @@ function validateStreamTicket(value: unknown): TerminalStreamTicket {
   return validateOpenAPISchema<TerminalStreamTicket>("TerminalStreamTicket", value);
 }
 
-// The terminal sessions of one engine: opening, streaming, reconnecting,
-// forwarding, renaming and closing them. `base` is that engine's terminal API:
-// this machine's /api/v1/terminal, or a run-target engine's
-// /api/v1/engines/{alias}/terminal that this machine's engine forwards.
+// 1つのエンジンのターミナルのセッションを、開く、読み書きする、つなぎ直す、転送する、名前を変える、閉じる。base は、その
+// エンジンのターミナルの API である。このマシンなら /api/v1/terminal、リモートセッションなら、このマシンのエンジンが取り次ぐ
+// /api/v1/engines/{runTarget}/terminal になる。
 //
 // reads, when given, ends the reads the screen makes on its own (the list and the shells). A change is never aborted:
 // by then the engine may be carrying it out, and only its answer says how it went.
@@ -297,6 +296,6 @@ export const terminalSessionsApi = createTerminalSessionsApi("/api/v1/terminal",
 
 // runTargetTerminalSessionsApi is the terminal API of a run-target engine, as
 // this machine's engine forwards it.
-export function runTargetTerminalSessionsApi(alias: string, reads?: ReadScope): TerminalSessionsApi {
-  return createTerminalSessionsApi(engineTerminalBase(alias), engineStreamPath(alias), reads);
+export function runTargetTerminalSessionsApi(runTarget: string, reads?: ReadScope): TerminalSessionsApi {
+  return createTerminalSessionsApi(engineTerminalBase(runTarget), engineStreamPath(runTarget), reads);
 }

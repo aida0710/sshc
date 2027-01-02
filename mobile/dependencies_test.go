@@ -11,6 +11,7 @@ import (
 	"sshc/internal/app"
 	"sshc/internal/handoff"
 	"sshc/internal/platform"
+	"sshc/internal/remoteengine"
 	"sshc/internal/terminal"
 )
 
@@ -20,7 +21,7 @@ func build(t *testing.T) app.Dependencies {
 		ctx: t.Context(), goos: "android", home: "/data/user/0/app/files", cache: "/data/user/0/app/cache", hostname: "localhost",
 		logger: slog.Default(), announce: func(app.Readiness) error { return nil },
 		programBlocked:       func(terminal.BlockedProgramChange) {},
-		remoteProgramBlocked: func(string, terminal.BlockedProgramChange) {},
+		remoteProgramBlocked: func(remoteengine.RunTarget, terminal.BlockedProgramChange) {},
 	})
 	if err != nil {
 		t.Fatalf("newDependencies = %v", err)

@@ -67,6 +67,8 @@ Each browser tab chooses its own engine. Switching in another tab leaves this on
 
 Each host's **…** offers **Engine information…**, **Open connection settings** and **Remove from the list**. Removing it stops neither the host's engine nor its terminals.
 
+Renaming the connection in Connections renames it in this list too. The connection stays open, so terminals you have open keep working. Changing the alias by editing the file in SSH Config does not update the list: remove the old name and add the new one.
+
 If the chosen host's vault is locked, the terminal area shows a field for that vault's password. Pressing the chosen row in **Remote session** again opens the unlock dialog too. The client's engine passes the password to the host's engine inside the SSH connection and does not save it on the client. Once the vault is unlocked, the session the lock kept from opening opens.
 
 ## Which engine a session opens on

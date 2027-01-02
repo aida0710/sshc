@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, type ReactNode } from "react";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
+import { runTargetName } from "../api/runTargetNames";
 import { useTranslate } from "../i18n/context";
 import { CommandOutput } from "../ui/CommandOutput";
 import { WorkingMark } from "../ui/WorkingMark";
@@ -18,7 +19,7 @@ import { hintText } from "../ui/form";
 // update ends is said next to the button before it is pressed, and nothing on
 // that engine can be used from here until it is updated anyway.
 export function RunTargetEngineUpdate({
-  alias,
+  runTarget,
   api,
   remoteVersion,
   localVersion,
@@ -27,7 +28,7 @@ export function RunTargetEngineUpdate({
   onUpdated,
   children,
 }: {
-  alias: string;
+  runTarget: string;
   api: RemoteEnginesApi;
   // remoteVersion is the version the engine was refused with.
   remoteVersion: string;
@@ -42,7 +43,8 @@ export function RunTargetEngineUpdate({
   children: ReactNode;
 }) {
   const t = useTranslate();
-  const info = useEngineInfo({ alias, api, translate: t, vaultRevision });
+  const name = runTargetName(runTarget);
+  const info = useEngineInfo({ runTarget, api, translate: t, vaultRevision });
   const updating = info.running === "update";
   const elapsed = useElapsedSeconds(updating);
   const succeeded = info.lastResult?.succeeded === true;
@@ -55,30 +57,30 @@ export function RunTargetEngineUpdate({
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <VersionCard label={alias} version={remoteVersion} compatibility={sides?.remote} differs />
+        <VersionCard label={name} version={remoteVersion} compatibility={sides?.remote} differs />
         <span aria-hidden="true" className="text-ink-faint">→</span>
         <VersionCard label={t("runTarget.thisMachineNote")} version={localVersion} compatibility={sides?.thisMachine} differs={false} />
       </div>
       {updating ? (
         <p role="status" className="flex items-center gap-2 text-xs text-ink-muted">
           <WorkingMark />
-          {t("runTarget.updateProgress", { alias, seconds: String(elapsed) })}
+          {t("runTarget.updateProgress", { alias: name, seconds: String(elapsed) })}
         </p>
       ) : null}
-      {info.actionProblem === null ? null : <RunTargetProblemNotice problem={{ ...info.actionProblem, alias }} showAlias={false} />}
+      {info.actionProblem === null ? null : <RunTargetProblemNotice problem={{ ...info.actionProblem, alias: name }} showAlias={false} />}
       {info.lastResult === null ? null : (
         <Notice tone={succeeded ? "success" : "danger"}>{t(succeeded ? "engineInfo.updated" : "engineInfo.actionFailed")}</Notice>
       )}
       <CommandOutput output={info.output} label={t("engineInfo.output")} />
       <div className="flex flex-wrap gap-2">
         <Button kind="primary" busy={updating} busyLabel={t("busy.updating")} disabled={info.running !== null} onClick={() => void info.run("update")}>
-          {t("runTarget.update", { alias })}
+          {t("runTarget.update", { alias: name })}
         </Button>
         {children}
       </div>
       <div className={hintText}>
-        <p>{t("runTarget.updateConsequence", { alias })}</p>
-        <RunTargetCompatibilityChange target={null} side={{ kind: "remote", alias, sides }} />
+        <p>{t("runTarget.updateConsequence", { alias: name })}</p>
+        <RunTargetCompatibilityChange target={null} side={{ kind: "remote", alias: name, sides }} />
       </div>
     </div>
   );

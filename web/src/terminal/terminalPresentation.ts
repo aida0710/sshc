@@ -1,4 +1,5 @@
 import type { TerminalSession } from "../api/terminalSessions";
+import { runTargetName } from "../api/runTargetNames";
 import { isDirectDestination } from "../connections/directDestination";
 import type { Translate } from "../i18n/context";
 import { programLabel } from "./programLooks";
@@ -40,7 +41,7 @@ export function terminalDisplayTitle(session: TerminalSession): string {
 // language; layout code keeps the bare word as the pane's alias.
 export function terminalSubtitle(session: TerminalSession, translate?: Translate, engine: string | null = null): string {
   if (session.kind === "ssh") return session.alias ?? session.title;
-  if (engine !== null) return engine;
+  if (engine !== null) return runTargetName(engine);
   return translate === undefined ? "localhost" : translate("terminal.localhost");
 }
 

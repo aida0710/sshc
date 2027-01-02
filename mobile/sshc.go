@@ -20,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	"sshc/internal/app"
+	"sshc/internal/remoteengine"
 	"sshc/internal/storage"
 	"sshc/internal/terminal"
 )
@@ -129,7 +130,7 @@ func startWith(home, cache string, run engineRunner, probe entranceProbe) (strin
 		programBlocked: func(change terminal.BlockedProgramChange) {
 			blockedPrograms.add(blockedProgram{change: change})
 		},
-		remoteProgramBlocked: func(runTarget string, change terminal.BlockedProgramChange) {
+		remoteProgramBlocked: func(runTarget remoteengine.RunTarget, change terminal.BlockedProgramChange) {
 			blockedPrograms.add(blockedProgram{runTarget: runTarget, change: change})
 		},
 	})

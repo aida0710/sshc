@@ -9,10 +9,10 @@ import { useRunTargets } from "./useRunTargets";
 
 function enginesAPI(aliases: string[]): RemoteEnginesApi {
   let listed = aliases;
-  const list = () => ({ engines: listed.map((alias) => ({ alias, connected: true })) });
+  const list = () => ({ engines: listed.map((alias) => ({ id: alias, alias, connected: true })) });
   return {
     list: vi.fn(async () => list()),
-    add: vi.fn(async (alias: string) => { listed = [...listed, alias]; }),
+    add: vi.fn(async (alias: string) => { listed = [...listed, alias]; return { id: alias, alias, connected: true }; }),
     remove: vi.fn(async (alias: string) => { listed = listed.filter((each) => each !== alias); return list(); }),
   } as unknown as RemoteEnginesApi;
 }
@@ -159,6 +159,22 @@ it("出しているリモートセッションをほかのタブが外したあ�
 
   expect(result.current.selected).toBe("r100");
   expect(result.current.engines).toEqual(["r100"]);
+});
+
+it("一覧を読み直しているあいだに足すと、足す前の一覧が遅れて届いても、足したものを出し続ける", async () => {
+  const { api, open } = tab();
+  const { result } = open();
+  await waitFor(() => expect(result.current.listed).toBe(true));
+  const beforeAdding = await api.list();
+  let answer = () => {};
+  vi.mocked(api.list).mockImplementationOnce(() => new Promise((resolve) => { answer = () => resolve(beforeAdding); }));
+  act(() => result.current.readAgain());
+
+  await act(async () => { await result.current.add("pelican"); });
+  await act(async () => { answer(); });
+
+  expect(result.current.selected).toBe("pelican");
+  expect(result.current.engines).toContain("pelican");
 });
 
 it("保存していない下書きがあれば替えず、破棄すると、選んだリモートセッションに替えて続きを行う", async () => {

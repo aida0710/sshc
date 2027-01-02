@@ -43,7 +43,7 @@ export function useRunTargetLink({ selected, api, enabled, loaded, refusal }: {
   const waitedLong = useDelayedFlag(!loaded, waitNoticeDelayMs);
   usePolling(async (isCurrent) => {
     const listed = await api.list();
-    if (isCurrent()) setConnectedEngines((current) => connectedAliases(listed, current));
+    if (isCurrent()) setConnectedEngines((current) => connectedRunTargets(listed, current));
   }, { intervalMs: loaded ? settledEnginesPollMs : waitingEnginesPollMs, enabled, immediately: true });
   return {
     phase: linkPhase({ selected, refused: refusal !== null, waitedLong, connected: selected !== null && connectedEngines.has(selected) }),
@@ -64,9 +64,10 @@ function linkPhase({ selected, refused, waitedLong, connected }: {
   return connected ? "awaitingEngine" : "connecting";
 }
 
-// connectedAliases keeps the set it was given when nothing changed, so that a read draws nothing anew.
-function connectedAliases(listed: RemoteEngineList, current: ReadonlySet<string>): ReadonlySet<string> {
-  const connected = listed.engines.filter((engine) => engine.connected).map((engine) => engine.alias);
-  const unchanged = connected.length === current.size && connected.every((alias) => current.has(alias));
+// connectedRunTargets は、接続している実行先の ID の集まりを返す。変わっていなければ渡されたものをそのまま返し、読むたびに描き
+// 直させない。
+function connectedRunTargets(listed: RemoteEngineList, current: ReadonlySet<string>): ReadonlySet<string> {
+  const connected = listed.engines.filter((engine) => engine.connected).map((engine) => engine.id);
+  const unchanged = connected.length === current.size && connected.every((runTarget) => current.has(runTarget));
   return unchanged ? current : new Set(connected);
 }

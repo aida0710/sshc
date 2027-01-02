@@ -1,3 +1,4 @@
+import { runTargetName } from "../api/runTargetNames";
 import { interpolate, type Values } from "./interpolate";
 import type { Locale } from "./locale";
 import { en, type MessageKey } from "./messages/en";
@@ -10,7 +11,7 @@ export type Catalogue = Record<MessageKey, string>;
 // shownMachineValues が決めるので、t() を呼ぶ側は渡さない。
 export const messageTemplates = { en, ja } satisfies Record<Locale, Catalogue>;
 
-// ShownMachine は、画面が相手にしている sshcエンジンである。runTarget は選んでいるリモートセッションの接続名で、
+// ShownMachine は、画面が相手にしている sshcエンジンである。runTarget は選んでいるリモートセッションで、
 // null はクライアント（画面を出している側のマシン）のエンジン。
 export type ShownMachine = { runTarget: string | null; inAndroidApp: boolean };
 
@@ -31,7 +32,7 @@ function atSentenceStart(name: string): string {
 export function shownMachineValues(locale: Locale, { runTarget, inAndroidApp }: ShownMachine): Values {
   const clientMachine = inAndroidApp ? thisDevice[locale] : client[locale];
   const names = { clientMachine, ClientMachine: atSentenceStart(clientMachine) };
-  if (runTarget !== null) return { ...names, shownMachine: runTarget, ShownMachine: runTarget };
+  if (runTarget !== null) return { ...names, shownMachine: runTargetName(runTarget), ShownMachine: runTargetName(runTarget) };
   return { ...names, shownMachine: clientMachine, ShownMachine: names.ClientMachine };
 }
 

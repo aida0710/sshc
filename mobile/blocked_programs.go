@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"sshc/internal/remoteengine"
 	"sshc/internal/terminal"
 )
 
@@ -15,13 +16,13 @@ var blockedPrograms = newBlockedProgramQueue()
 
 // blockedProgram は、セッションの待ちの変化と、そのセッションを動かしているエンジンである。
 type blockedProgram struct {
-	// runTarget は、リモートセッションの接続名である。このアプリのエンジンなら空。
-	runTarget string
+	// runTarget は、リモートセッションである。このアプリのエンジンなら空。
+	runTarget remoteengine.RunTarget
 	change    terminal.BlockedProgramChange
 }
 
 func (p blockedProgram) isAboutSameSession(other blockedProgram) bool {
-	return p.runTarget == other.runTarget && p.change.SessionID == other.change.SessionID
+	return p.runTarget.ID == other.runTarget.ID && p.change.SessionID == other.change.SessionID
 }
 
 // blockedProgramQueue lets the engine go on without waiting for Java, so add only queues. A newer change of a session
@@ -65,12 +66,14 @@ func (q *blockedProgramQueue) take() blockedProgram {
 
 // blockedProgramChangeJSON is what NextBlockedProgramChange returns to Java.
 type blockedProgramChangeJSON struct {
-	// RunTarget は、セッションを動かしているリモートセッションの接続名である。このアプリのエンジンなら空。
-	RunTarget    string `json:"runTarget"`
-	SessionID    string `json:"sessionId"`
-	SessionAlias string `json:"sessionAlias"`
-	SessionTitle string `json:"sessionTitle"`
-	Blocked      bool   `json:"blocked"`
+	// RunTarget は、セッションを動かしているリモートセッションの ID で、RunTargetAlias はその接続名である。どちらも、この
+	// アプリのエンジンなら空。通知の tag には ID を使う。接続名が変わっても、同じセッションの通知を取り下げられる。
+	RunTarget      string `json:"runTarget"`
+	RunTargetAlias string `json:"runTargetAlias"`
+	SessionID      string `json:"sessionId"`
+	SessionAlias   string `json:"sessionAlias"`
+	SessionTitle   string `json:"sessionTitle"`
+	Blocked        bool   `json:"blocked"`
 	// ChangedAt は、待ちが始まった時刻である。同じセッションの新しい待ちを、もう知っている待ちと見分ける。待ちが
 	// 終わったときは空。
 	ChangedAt string `json:"changedAt"`
@@ -84,7 +87,7 @@ type blockedProgramChangeJSON struct {
 func encodeBlockedProgram(program blockedProgram) string {
 	change := program.change
 	encoded := blockedProgramChangeJSON{
-		RunTarget: program.runTarget, SessionID: change.SessionID, SessionAlias: change.SessionAlias, SessionTitle: change.SessionTitle,
+		RunTarget: program.runTarget.ID, RunTargetAlias: program.runTarget.Alias, SessionID: change.SessionID, SessionAlias: change.SessionAlias, SessionTitle: change.SessionTitle,
 	}
 	if status := change.Status; status != nil {
 		encoded.Blocked = true

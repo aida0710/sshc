@@ -362,7 +362,7 @@ func forward(t *testing.T, manager *Manager, method, body string) (int, string, 
 func TestAnAddedEngineIsReachedWithItsOwnCredentialsAndNotThisMachines(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	status, body, header := forward(t, manager, http.MethodPost, `{"kind":"shell"}`)
@@ -376,7 +376,7 @@ func TestAnAddedEngineIsReachedWithItsOwnCredentialsAndNotThisMachines(t *testin
 		t.Fatalf("a remote cookie reached the browser: %q", header.Get("Set-Cookie"))
 	}
 	engines, err := manager.Engines()
-	if err != nil || len(engines) != 1 || engines[0] != "r100" {
+	if err != nil || len(engines) != 1 || engines[0].Alias != "r100" {
 		t.Fatalf("engines = %v, %v", engines, err)
 	}
 }
@@ -384,7 +384,7 @@ func TestAnAddedEngineIsReachedWithItsOwnCredentialsAndNotThisMachines(t *testin
 func TestAnExpiredRemoteSessionIsIssuedAgainOnceAndTheRequestSentAgain(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	remote.expired.Store(true)
@@ -414,7 +414,7 @@ func TestAnEngineIsConnectedOnlyWhileItHoldsTheLinkAndTheSessionAndAskingDoesNot
 	if manager.Connected("r100") || connects != 0 {
 		t.Fatalf("before adding: connected = %v, connects = %d", manager.Connected("r100"), connects)
 	}
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	if !manager.Connected("r100") {
@@ -433,7 +433,7 @@ func TestAnEngineIsConnectedOnlyWhileItHoldsTheLinkAndTheSessionAndAskingDoesNot
 func TestACallToTheRemoteTerminalAPICarriesTheActionTokenAndRenewsAnExpiredSession(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	remote.expired.Store(true)
@@ -452,7 +452,7 @@ func TestACallToTheRemoteTerminalAPICarriesTheActionTokenAndRenewsAnExpiredSessi
 func TestAnEngineOfAnotherVersionWithTheSameCompatibilityIsUsed(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v8")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatalf("AddEngine with v8 = %v", err)
 	}
 	if status, err := manager.EngineStatus(context.Background(), "r100"); err != nil || status.Sessions != 3 {
@@ -475,10 +475,10 @@ func TestAnIncompatibleEngineIsAddedSoThatItCanBeUpdated(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			remote := newFakeRemoteEngine(t)
 			manager := newEngineManagerReading(t, remote, withCompatibility(remote.handoffDocument("v8"), tc.compatibility))
-			if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+			if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 				t.Fatalf("AddEngine = %v", err)
 			}
-			if engines, _ := manager.Engines(); !slices.Equal(engines, []string{"r100"}) {
+			if engines, _ := manager.Engines(); len(engines) != 1 || engines[0].Alias != "r100" {
 				t.Fatalf("engines = %v, want [r100]", engines)
 			}
 			var incompatible *IncompatibleEngineError
@@ -498,7 +498,7 @@ func TestAStoppedEngineIsNotAdded(t *testing.T) {
 		return &handoffLink{fakeLink: newFakeLink("", 0), exitCode: 1}, nil
 	}})
 	defer stopped.Close()
-	if err := stopped.AddEngine(context.Background(), "r100"); !errors.Is(err, ErrNotRunning) {
+	if _, err := stopped.AddEngine(context.Background(), "r100"); !errors.Is(err, ErrNotRunning) {
 		t.Fatalf("AddEngine with no engine running = %v, want ErrNotRunning", err)
 	}
 }
@@ -510,7 +510,7 @@ func TestAnEngineThatCannotProveItsSecretIsRefused(t *testing.T) {
 		return &handoffLink{fakeLink: newFakeLink("", 0), handoff: document}, nil
 	}})
 	defer manager.Close()
-	if err := manager.AddEngine(context.Background(), "r100"); !errors.Is(err, ErrUnproven) {
+	if _, err := manager.AddEngine(context.Background(), "r100"); !errors.Is(err, ErrUnproven) {
 		t.Fatalf("AddEngine = %v, want ErrUnproven", err)
 	}
 }
@@ -520,7 +520,7 @@ func TestAnEngineThatCannotProveItsSecretIsRefused(t *testing.T) {
 func TestARefusalOfTheOperationItselfReachesTheScreenAndARefusalAtTheEntranceDoesNot(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
@@ -586,7 +586,7 @@ func serveLikeThisMachine(t *testing.T, forward func(http.ResponseWriter, *http.
 func TestTheForwardedMediaRouteHandsOverOnlyAudioAndVideo(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	mediaRange := func(ticket, byteRange string) servedAnswer {
@@ -631,7 +631,7 @@ func TestTheForwardedMediaRouteHandsOverOnlyAudioAndVideo(t *testing.T) {
 func TestAForwardedAnswerReachesTheBrowserWithExactlyOneContentType(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	answers := []struct {
@@ -671,7 +671,7 @@ func TestAForwardedAnswerReachesTheBrowserWithExactlyOneContentType(t *testing.T
 func TestAForwardedRequestCarriesTheConfirmationTokenToTheRemoteEngine(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/engines/r100/terminal/commands", strings.NewReader("{}"))
@@ -690,7 +690,7 @@ func TestAForwardedRequestCarriesTheConfirmationTokenToTheRemoteEngine(t *testin
 func TestAForwardedRequestCarriesABodyAsLargeAsThisMachinesEntranceAccepts(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	body := strings.Repeat("a", handoff.MaxRequestBodyCeiling)
@@ -721,7 +721,7 @@ func TestOnlyAnAddedEngineIsForwardedToAndRemovingItKeepsTheRemoteRunning(t *tes
 	if err := manager.ForwardAPI(httptest.NewRecorder(), request, "r100", "/api/v1/terminal/sessions"); !errors.Is(err, ErrNotAdded) {
 		t.Fatalf("forward before adding = %v, want ErrNotAdded", err)
 	}
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	if err := manager.RemoveEngine("r100"); err != nil {
@@ -735,7 +735,7 @@ func TestOnlyAnAddedEngineIsForwardedToAndRemovingItKeepsTheRemoteRunning(t *tes
 func TestTheRemoteStatusIsAskedWithTheHandoffSecret(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	status, err := manager.EngineStatus(context.Background(), "r100")
@@ -747,7 +747,7 @@ func TestTheRemoteStatusIsAskedWithTheHandoffSecret(t *testing.T) {
 func TestATerminalStreamReachesTheRemoteEngineWithItsOriginAndNoCookie(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -783,7 +783,7 @@ func TestATerminalStreamReachesTheRemoteEngineWithItsOriginAndNoCookie(t *testin
 func TestEndingTheRequestCutsATerminalStreamThatIsAlreadyOpen(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	whileOpen, endRequest := context.WithCancel(context.Background())
@@ -826,7 +826,7 @@ func TestEndingTheRequestCutsATerminalStreamThatIsAlreadyOpen(t *testing.T) {
 func TestTheRemoteEnginesOwnRefusalsAreNotMistakenForThisMachines(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	for path, want := range map[string]string{
@@ -879,7 +879,7 @@ func newControlManager(t *testing.T, remote *fakeRemoteEngine, link *controlLink
 	link.handoffLink = &handoffLink{fakeLink: newFakeLink("", 0), handoff: remote.handoffDocument("v9")}
 	manager := NewManager(ManagerOptions{Store: newStore(t), LocalVersion: "v9", Connect: func(context.Context, string) (Link, error) { return link, nil }})
 	t.Cleanup(manager.Close)
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	return manager
@@ -1093,7 +1093,7 @@ func TestAHostWhoseSSHCHasNoRestartCommandRestartsOnlyItsActiveService(t *testin
 func TestTheRemoteVaultIsUnlockedWithItsOwnCredentialsAndAWrongPasswordIsToldApart(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	remote.expired.Store(true)
@@ -1127,7 +1127,7 @@ func newManagerBehindRefusingStream(t *testing.T, refuse func(http.ResponseWrite
 	// handoff と Origin が、断る側のサーバーを指すようにする。
 	remote.server.URL = refusing.URL
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	return manager
@@ -1185,7 +1185,7 @@ func TestTheRemoteEnginesVaultAndSessionCodesAreReplacedWhateverTheStatus(t *tes
 	defer refusing.Close()
 	remote.server.URL = refusing.URL
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {

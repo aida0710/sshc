@@ -40,7 +40,7 @@ const runTargetForwardConnectionLimit = 64
 const runTargetAnyFreePort = 0
 
 type runTargetForwardKey struct {
-	alias     string
+	runTarget string
 	sessionID string
 	forwardID string
 }
@@ -94,11 +94,11 @@ func (r *runTargetForwardRelays) remove(key runTargetForwardKey) {
 	}
 }
 
-func (r *runTargetForwardRelays) has(alias string) bool {
+func (r *runTargetForwardRelays) has(runTarget string) bool {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
 	for key := range r.relays {
-		if key.alias == alias {
+		if key.runTarget == runTarget {
 			return true
 		}
 	}
@@ -116,14 +116,14 @@ func (r *runTargetForwardRelays) localListen(key runTargetForwardKey, remoteList
 	return relay.listener.Addr().String(), true
 }
 
-// keepOnly は、alias の中継のうち listening に無いもの（実行先がもう待ち受けていない転送のもの）の待ち受けを
+// keepOnly は、runTarget の中継のうち listening に無いもの（実行先がもう待ち受けていない転送のもの）の待ち受けを
 // 閉じる。heldSessions（閉じて取り消せるあいだ持っているセッション）の中継は残す。どちらも nil なら、その
 // 実行先の待ち受けをすべて閉じる。
-func (r *runTargetForwardRelays) keepOnly(alias string, listening map[runTargetForwardKey]bool, heldSessions map[string]bool) {
+func (r *runTargetForwardRelays) keepOnly(runTarget string, listening map[runTargetForwardKey]bool, heldSessions map[string]bool) {
 	r.mutex.Lock()
 	var gone []net.Listener
 	for key, relay := range r.relays {
-		if key.alias == alias && !listening[key] && !heldSessions[key.sessionID] {
+		if key.runTarget == runTarget && !listening[key] && !heldSessions[key.sessionID] {
 			gone = append(gone, relay.listener)
 			delete(r.relays, key)
 		}
@@ -138,7 +138,7 @@ var errRunTargetForwardMissing = errors.New("the run target did not report the f
 
 // StartRunTargetForward は、実行先のセッションに転送を開き、このマシンの待ち受けからつなぐ。
 func (h RemoteEngineHandlers) StartRunTargetForward(c *echo.Context) error {
-	alias, ok := aliasParam(c)
+	runTarget, ok := runTargetParam(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "unsafe_alias")
 	}
@@ -152,7 +152,7 @@ func (h RemoteEngineHandlers) StartRunTargetForward(c *echo.Context) error {
 	}
 	checkDestination, checkOK := checkDestinationParam(c)
 	if request.Kind == "remote" && !checkDestination && checkOK {
-		return h.startRunTargetRemoteForward(c, alias, sessionID, request)
+		return h.startRunTargetRemoteForward(c, runTarget, sessionID, request)
 	}
 	destination := stringValue(request.Destination)
 	// 0 は、このマシンの空いているポートで待ち受ける（ターミナルの localhost のリンクを転送して開くときに使う）。
@@ -170,14 +170,14 @@ func (h RemoteEngineHandlers) StartRunTargetForward(c *echo.Context) error {
 	}
 	h.forwards.starting.Lock()
 	defer h.forwards.starting.Unlock()
-	current, err := h.runTargetSessions(c.Request().Context(), alias)
+	current, err := h.runTargetSessions(c.Request().Context(), runTarget)
 	if err != nil {
 		_ = listener.Close()
 		return remoteEngineProblem(c, err)
 	}
 	if session, found := listedSession(current, sessionID); found && session.Kind == api.TerminalSessionKindShell {
 		return h.startRunTargetShellForward(c, runTargetShellForward{
-			alias: alias, session: session, request: request, checkDestination: checkDestination, listener: listener, listed: current,
+			runTarget: runTarget, session: session, request: request, checkDestination: checkDestination, listener: listener, listed: current,
 		})
 	}
 	before := forwardIDs(current, sessionID)
@@ -192,7 +192,7 @@ func (h RemoteEngineHandlers) StartRunTargetForward(c *echo.Context) error {
 		// 転送先へつなぐのは実行先のエンジンなので、確かめるのも実行先のエンジンである。
 		path += "?checkDestination=true"
 	}
-	reply, err := h.Engines.CallAPI(c.Request().Context(), alias, remoteengine.APICall{
+	reply, err := h.Engines.CallAPI(c.Request().Context(), runTarget, remoteengine.APICall{
 		Method: http.MethodPost, Path: path, ContentType: echo.MIMEApplicationJSON, Body: body,
 	})
 	if err != nil {
@@ -213,22 +213,22 @@ func (h RemoteEngineHandlers) StartRunTargetForward(c *echo.Context) error {
 		_ = listener.Close()
 		return unexpectedProblem(c, "terminal_forward_failed", errRunTargetForwardMissing)
 	}
-	key := runTargetForwardKey{alias: alias, sessionID: sessionID, forwardID: opened.Id}
+	key := runTargetForwardKey{runTarget: runTarget, sessionID: sessionID, forwardID: opened.Id}
 	h.forwards.add(key, runTargetForwardRelay{listener: listener, remoteListen: opened.Listen})
 	go netaccept.Serve(listener, runTargetForwardConnectionLimit, func(local net.Conn) {
-		h.relayRunTargetConnection(alias, remotePort, local)
+		h.relayRunTargetConnection(runTarget, remotePort, local)
 	})
-	return c.JSON(http.StatusCreated, h.withLocalListens(alias, listed))
+	return c.JSON(http.StatusCreated, h.withLocalListens(runTarget, listed))
 }
 
 // startRunTargetRemoteForward は、実行先のエンジンに remote の転送を開かせ、その答えを返す。
 // 要求の検査は、転送を開く実行先のエンジンに任せる。
-func (h RemoteEngineHandlers) startRunTargetRemoteForward(c *echo.Context, alias, sessionID string, request api.StartTerminalForwardRequest) error {
+func (h RemoteEngineHandlers) startRunTargetRemoteForward(c *echo.Context, runTarget, sessionID string, request api.StartTerminalForwardRequest) error {
 	body, err := json.Marshal(request)
 	if err != nil {
 		return unexpectedProblem(c, "terminal_forward_failed", err)
 	}
-	reply, err := h.Engines.CallAPI(c.Request().Context(), alias, remoteengine.APICall{
+	reply, err := h.Engines.CallAPI(c.Request().Context(), runTarget, remoteengine.APICall{
 		Method: http.MethodPost, Path: "/api/v1/terminal/sessions/" + sessionID + "/forwards",
 		ContentType: echo.MIMEApplicationJSON, Body: body,
 	})
@@ -242,12 +242,12 @@ func (h RemoteEngineHandlers) startRunTargetRemoteForward(c *echo.Context, alias
 	if err := json.Unmarshal(reply.Body, &listed); err != nil {
 		return unexpectedProblem(c, "terminal_forward_failed", err)
 	}
-	return c.JSON(http.StatusCreated, h.withLocalListens(alias, listed))
+	return c.JSON(http.StatusCreated, h.withLocalListens(runTarget, listed))
 }
 
 // StopRunTargetForward は、このマシンの待ち受けを閉じ、実行先の転送も止める。
 func (h RemoteEngineHandlers) StopRunTargetForward(c *echo.Context) error {
-	alias, ok := aliasParam(c)
+	runTarget, ok := runTargetParam(c)
 	if !ok {
 		return problem(c, http.StatusBadRequest, "unsafe_alias")
 	}
@@ -256,12 +256,12 @@ func (h RemoteEngineHandlers) StopRunTargetForward(c *echo.Context) error {
 	if !sessionOK || !forwardOK {
 		return problem(c, http.StatusNotFound, "terminal_forward_not_found")
 	}
-	key := runTargetForwardKey{alias: alias, sessionID: sessionID, forwardID: forwardID}
+	key := runTargetForwardKey{runTarget: runTarget, sessionID: sessionID, forwardID: forwardID}
 	if h.forwards.isShellForward(key) {
 		return h.stopRunTargetShellForward(c, key)
 	}
 	h.forwards.remove(key)
-	reply, err := h.Engines.CallAPI(c.Request().Context(), alias, remoteengine.APICall{
+	reply, err := h.Engines.CallAPI(c.Request().Context(), runTarget, remoteengine.APICall{
 		Method: http.MethodDelete, Path: "/api/v1/terminal/sessions/" + sessionID + "/forwards/" + forwardID,
 	})
 	if err != nil {
@@ -274,13 +274,13 @@ func (h RemoteEngineHandlers) StopRunTargetForward(c *echo.Context) error {
 	if err := json.Unmarshal(reply.Body, &listed); err != nil {
 		return unexpectedProblem(c, "terminal_forward_failed", err)
 	}
-	return c.JSON(http.StatusOK, h.withLocalListens(alias, listed))
+	return c.JSON(http.StatusOK, h.withLocalListens(runTarget, listed))
 }
 
 // runTargetSessions は、実行先のセッションの今の一覧を返す。読めない答えは、空の一覧にする（転送を開く前の
 // 見比べに使うだけなので、断りは転送を開く要求の答えで伝わる）。
-func (h RemoteEngineHandlers) runTargetSessions(ctx context.Context, alias string) (api.TerminalSessionList, error) {
-	reply, err := h.Engines.CallAPI(ctx, alias, remoteengine.APICall{Method: http.MethodGet, Path: "/api/v1/terminal/sessions"})
+func (h RemoteEngineHandlers) runTargetSessions(ctx context.Context, runTarget string) (api.TerminalSessionList, error) {
+	reply, err := h.Engines.CallAPI(ctx, runTarget, remoteengine.APICall{Method: http.MethodGet, Path: "/api/v1/terminal/sessions"})
 	if err != nil {
 		return api.TerminalSessionList{}, err
 	}
@@ -336,9 +336,13 @@ func openedRunTargetForward(listed api.TerminalSessionList, sessionID string, be
 }
 
 // relayRunTargetConnection は、このマシンの待ち受けに来た接続を、実行先の 127.0.0.1:remotePort へつなぐ。
-func (h RemoteEngineHandlers) relayRunTargetConnection(alias string, remotePort int, local net.Conn) {
+func (h RemoteEngineHandlers) relayRunTargetConnection(runTarget string, remotePort int, local net.Conn) {
 	defer func() { _ = local.Close() }()
-	remote, err := h.Engines.DialRunTargetLoopback(context.Background(), alias, remotePort)
+	remote, err := h.Engines.DialRunTargetLoopback(context.Background(), runTarget, remotePort)
+	if errors.Is(err, remoteengine.ErrNotAdded) {
+		// 実行先は、外す操作のほかに、その接続名を別の接続先が使うときにも一覧から消える。もうつながらない待ち受けを残さない。
+		h.forwards.keepOnly(runTarget, nil, nil)
+	}
 	if err != nil {
 		return
 	}
@@ -361,27 +365,27 @@ func (h RemoteEngineHandlers) relayRunTargetConnection(alias string, remotePort 
 // 替える。実行先のポートは、ユーザーがつなぐ先ではないからである。一覧は実行先のすべてのセッションを
 // 含むので、実行先がもう待ち受けていない転送の中継は閉じる。実行先が閉じたポートは、実行先の別の OS
 // ユーザーでも待ち受けられ、このマシンの待ち受けに来たアプリの接続をその相手へ渡してしまう。
-func (h RemoteEngineHandlers) withLocalListens(alias string, listed api.TerminalSessionList) api.TerminalSessionList {
+func (h RemoteEngineHandlers) withLocalListens(runTarget string, listed api.TerminalSessionList) api.TerminalSessionList {
 	listening := map[runTargetForwardKey]bool{}
 	for index := range listed.Sessions {
 		session := &listed.Sessions[index]
 		if !runTargetSessionListens(*session) {
 			continue
 		}
-		h.addShellForwards(alias, session, listening)
+		h.addShellForwards(runTarget, session, listening)
 		if session.Forwards == nil {
 			continue
 		}
 		for forwardIndex := range *session.Forwards {
 			forward := &(*session.Forwards)[forwardIndex]
-			key := runTargetForwardKey{alias: alias, sessionID: session.Id, forwardID: forward.Id}
+			key := runTargetForwardKey{runTarget: runTarget, sessionID: session.Id, forwardID: forward.Id}
 			if local, ok := h.forwards.localListen(key, forward.Listen); ok {
 				listening[key] = true
 				forward.Listen = local
 			}
 		}
 	}
-	h.forwards.keepOnly(alias, listening, closedSessionIDs(listed))
+	h.forwards.keepOnly(runTarget, listening, closedSessionIDs(listed))
 	return listed
 }
 
@@ -406,19 +410,19 @@ func runTargetSessionListens(session api.TerminalSession) bool {
 
 // forwardWithLocalListens は、このマシンが中継している転送のある実行先へ、ブラウザの要求を取り次ぐ。
 // 答えがセッションの一覧なら、転送の待ち受けのアドレスをこのマシンの待ち受けに替えて返す。
-func (h RemoteEngineHandlers) forwardWithLocalListens(c *echo.Context, alias, remotePath string) error {
+func (h RemoteEngineHandlers) forwardWithLocalListens(c *echo.Context, runTarget, remotePath string) error {
 	// 中継の無い実行先への取り次ぎ（remoteengine.ForwardAPI）と同じ要求を送り、同じ断り方をする。
 	call, err := remoteengine.ForwardedCall(c.Request(), remotePath)
 	if err != nil {
 		return remoteEngineProblem(c, err)
 	}
-	reply, err := h.Engines.CallAPI(c.Request().Context(), alias, call)
+	reply, err := h.Engines.CallAPI(c.Request().Context(), runTarget, call)
 	if err != nil {
 		return remoteEngineProblem(c, err)
 	}
 	succeeded := reply.Status >= http.StatusOK && reply.Status < http.StatusMultipleChoices
 	if listed, ok := sessionListAnswer(remotePath, reply.Body); succeeded && ok {
-		return c.JSON(reply.Status, h.withLocalListens(alias, listed))
+		return c.JSON(reply.Status, h.withLocalListens(runTarget, listed))
 	}
 	if len(reply.Body) == 0 {
 		return c.NoContent(reply.Status)

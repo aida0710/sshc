@@ -27,7 +27,7 @@ function runningLog(text: string, from: number): RemoteEngineActionLog {
 
 function renderAction(api: RemoteEnginesApi) {
   const onEnded = vi.fn();
-  const hook = renderHook(() => useEngineAction({ alias: "r100", api, translate, onEnded }));
+  const hook = renderHook(() => useEngineAction({ runTarget: "r100", api, translate, onEnded }));
   return { ...hook, onEnded };
 }
 

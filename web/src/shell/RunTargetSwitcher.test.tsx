@@ -7,7 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { readRunTargetCompatibility } from "../api/runTargetCompatibility";
 import type { HostEntry } from "../api/config";
-import type { RemoteEnginesApi } from "../api/remoteEngines";
+import type { RemoteEngine, RemoteEnginesApi } from "../api/remoteEngines";
+import { learnRunTargetNames } from "../api/runTargetNames";
+import { LanguageProvider } from "../i18n/context";
 import { engineActionLog } from "../testing/engineActionLog";
 import { useRemoteVaultUnlock, type RemoteVaultUnlockState } from "../terminal/useRemoteVaultUnlock";
 import type { RunTargetLink } from "../terminal/useRunTargetLink";
@@ -20,8 +22,8 @@ const translate = ((key: string, values?: Record<string, string>) =>
 
 function enginesApi(overrides: Partial<RemoteEnginesApi> = {}): RemoteEnginesApi {
   return {
-    list: vi.fn(async () => ({ engines: [{ alias: "r100", connected: true }] })),
-    add: vi.fn(async () => undefined),
+    list: vi.fn(async () => ({ engines: [{ id: "r100", alias: "r100", connected: true }] })),
+    add: vi.fn(async (alias: string) => ({ id: alias, alias, connected: true })),
     remove: vi.fn(async () => ({ engines: [] })),
     status: vi.fn(),
     control: vi.fn(async () => ({ generation: 1 })),
@@ -34,7 +36,7 @@ function enginesApi(overrides: Partial<RemoteEnginesApi> = {}): RemoteEnginesApi
 function targets(overrides: Partial<RunTargetsState> = {}): RunTargetsState {
   return {
     engines: ["r100"], listed: true, selected: null, problem: null, dismissProblem: vi.fn(), retryProblem: vi.fn(async () => undefined), adding: null,
-    select: vi.fn(), add: vi.fn(async () => true), remove: vi.fn(async () => undefined),
+    select: vi.fn(), add: vi.fn(async () => true), remove: vi.fn(async () => undefined), readAgain: vi.fn(),
     api: enginesApi(), localVersion: "v0.53.0", vaultUnlock: vaultUnlockState(),
     engineInfo: { openFor: null, ask: vi.fn(), close: vi.fn() },
     unread: new Set(),
@@ -117,7 +119,7 @@ describe("useRunTargets", () => {
     let answer = () => {};
     const add = vi.fn()
       .mockRejectedValueOnce(new ApiError("remote_engine_not_running", 502, null))
-      .mockImplementationOnce(() => new Promise<void>((resolve) => { answer = resolve; }));
+      .mockImplementationOnce((alias: string) => new Promise((resolve) => { answer = () => resolve({ id: alias, alias, connected: true }); }));
     const api = enginesApi({ add });
     const { result } = renderHook(() => useRunTargets({ translate, enabled: true, localVersion: "v0.53.0", api }));
     await act(async () => { await result.current.add("r200"); });
@@ -135,7 +137,7 @@ describe("useRunTargets", () => {
   it("追加を始めてから接続先が答えるまで、一覧を閉じていても、その接続先に接続中だと出る", async () => {
     fakeSettingsServer();
     let answer = () => {};
-    const api = enginesApi({ add: vi.fn(() => new Promise<void>((resolve) => { answer = resolve; })) });
+    const api = enginesApi({ add: vi.fn((alias: string) => new Promise<RemoteEngine>((resolve) => { answer = () => resolve({ id: alias, alias, connected: true }); })) });
     const { result } = renderHook(() => useRunTargets({ translate, enabled: true, localVersion: "v0.53.0", api }));
     const switcher = () => <RunTargetSwitcher targets={result.current} link={linkState()} aliases={["r100"]} hosts={[]} onShowTerminal={vi.fn()} onOpenConnectionSettings={vi.fn()} />;
     const { rerender } = render(switcher());
@@ -154,13 +156,14 @@ describe("useRunTargets", () => {
   it("tries a failed removal again on the same engine", async () => {
     const failing = vi.fn().mockRejectedValue(new ApiError("remote_engine_unreachable", 502, null));
     const api = enginesApi({ remove: failing });
+    learnRunTargetNames([{ id: "id-of-r100", alias: "r100" }]);
     const { result } = renderHook(() => useRunTargets({ translate, enabled: true, localVersion: "v0.53.0", api }));
-    await act(async () => { await result.current.remove("r100"); });
-    expect(result.current.problem).toMatchObject({ alias: "r100", action: "remove" });
+    await act(async () => { await result.current.remove("id-of-r100"); });
+    expect(result.current.problem).toMatchObject({ alias: "r100", action: "remove", runTarget: "id-of-r100" });
 
     await act(async () => { await result.current.retryProblem(); });
     expect(failing).toHaveBeenCalledTimes(2);
-    expect(failing).toHaveBeenLastCalledWith("r100");
+    expect(failing).toHaveBeenLastCalledWith("id-of-r100");
   });
 
 });
@@ -267,6 +270,27 @@ describe("RunTargetSwitcher says how the connection is going", () => {
 });
 
 describe("RunTargetSwitcher", () => {
+  it("ほかのタブで接続名を変えると、選んでいる名前、未読の印の付いた行、接続設定を開く項目が、新しい接続名になる", async () => {
+    learnRunTargetNames([{ id: "engine-1", alias: "r100" }, { id: "engine-2", alias: "dunlin" }]);
+    const onOpenConnectionSettings = vi.fn();
+    const connection = { identity: { path: "config", alias: "mirage" } } as HostEntry;
+    render(
+      <LanguageProvider initial="en">
+        <RunTargetSwitcher targets={targets({ engines: ["engine-1", "engine-2"], selected: "engine-2", unread: new Set(["engine-1"]) })} link={linkState()} aliases={[]} hosts={[connection]} onShowTerminal={vi.fn()} onOpenConnectionSettings={onOpenConnectionSettings} />
+      </LanguageProvider>,
+    );
+    const user = userEvent.setup();
+
+    act(() => learnRunTargetNames([{ id: "engine-1", alias: "mirage" }, { id: "engine-2", alias: "pelican" }]));
+
+    await user.click(screen.getByRole("button", { name: /now: pelican/ }));
+    const row = within(screen.getByRole("list", { name: "Engines" })).getByRole("button", { name: /^mirage.*New notifications/ });
+    expect(row).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Actions for engine mirage" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Open connection settings (back to localhost)" }));
+    expect(onOpenConnectionSettings).toHaveBeenCalledWith(connection.identity);
+  });
+
   it("marks the switch and the engine whose terminals sent a notification nobody has seen", async () => {
     const user = userEvent.setup();
     render(<RunTargetSwitcher targets={targets({ unread: new Set(["r100"]) })} link={linkState()} aliases={["r100"]} hosts={[]} onShowTerminal={vi.fn()} onOpenConnectionSettings={vi.fn()} />);
@@ -459,7 +483,7 @@ describe("RunTargetSwitcher", () => {
     const user = userEvent.setup();
     const control = vi.fn(async () => ({ generation: 1 }));
     const actionLog = vi.fn(async () => engineActionLog({ action: "restart", output: "restarted sshc.service" }));
-    const status = vi.fn(async () => ({ alias: "r100", version: "v0.51.0", vault: true, unlocked: false, passwordless: false, sessions: 3 }));
+    const status = vi.fn(async () => ({ version: "v0.51.0", vault: true, unlocked: false, passwordless: false, sessions: 3 }));
     const state = targets({ api: enginesApi({ control, actionLog, status }) });
     render(<SwitcherWithDialogs state={state} />);
     await user.click(screen.getByRole("button", { name: /^Choose the remote session engine/ }));
@@ -490,7 +514,7 @@ describe("RunTargetSwitcher", () => {
       }
     });
     const vaultUnlock = vaultUnlockState({ unlockFor: "r100" });
-    const status = vi.fn(async () => ({ alias: "r100", version: "v0.53.0", vault: true, unlocked: false, passwordless: false, sessions: 2 }));
+    const status = vi.fn(async () => ({ version: "v0.53.0", vault: true, unlocked: false, passwordless: false, sessions: 2 }));
     render(<RunTargetSwitcher targets={targets({ api: enginesApi({ unlockVault, status }), vaultUnlock })} link={linkState()} aliases={["r100"]} hosts={[]} onShowTerminal={vi.fn()} onOpenConnectionSettings={vi.fn()} />);
 
     const dialog = screen.getByRole("dialog", { name: "Unlock the vault on r100" });
@@ -512,10 +536,10 @@ describe("EngineInfoDialog", () => {
   it("shows both versions and clears the update prompt once the updated engine answers", async () => {
     const user = userEvent.setup();
     const status = vi.fn().mockRejectedValueOnce(incompatibleEngine()).mockResolvedValue({
-      alias: "r100", version: "v0.53.0", vault: true, unlocked: true, passwordless: true, sessions: 0,
+      version: "v0.53.0", vault: true, unlocked: true, passwordless: true, sessions: 0,
     });
     const api = enginesApi({ status });
-    render(<EngineInfoDialog alias="r100" targets={targets({ api })} onClose={vi.fn()} />);
+    render(<EngineInfoDialog runTarget="r100" targets={targets({ api })} onClose={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
     const prompt = "Cannot connect to r100 because its sshc version does not work with the client’s. Update it?";
     expect(await within(dialog).findByText(prompt)).toBeInTheDocument();
@@ -538,7 +562,7 @@ describe("EngineInfoDialog", () => {
     const user = userEvent.setup();
     vi.mocked(readRunTargetCompatibility).mockResolvedValue({ current: 5, latest: { version: "v0.53.0", compatibility: 5 } });
     const api = enginesApi({ status: vi.fn().mockRejectedValue(incompatibleBy({ thisMachine: 5, remote: 4 })) });
-    render(<EngineInfoDialog alias="r100" targets={targets({ api })} onClose={vi.fn()} />);
+    render(<EngineInfoDialog runTarget="r100" targets={targets({ api })} onClose={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
     expect(await within(dialog).findByText(/its sshc is the older one .* Update it\?/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Update" }));
@@ -549,7 +573,7 @@ describe("EngineInfoDialog", () => {
 
   it("says to update this machine when this machine is the older side", async () => {
     const api = enginesApi({ status: vi.fn().mockRejectedValue(incompatibleBy({ thisMachine: 5, remote: 6 })) });
-    render(<EngineInfoDialog alias="r100" targets={targets({ api })} onClose={vi.fn()} />);
+    render(<EngineInfoDialog runTarget="r100" targets={targets({ api })} onClose={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
     expect(await within(dialog).findByText(/the client’s sshc is the older one .* Updating r100 does not help\./)).toBeInTheDocument();
   });
@@ -557,7 +581,7 @@ describe("EngineInfoDialog", () => {
   it("says the engine is not running with the commands that start it, without naming the host again", async () => {
     const user = userEvent.setup();
     const status = vi.fn().mockRejectedValue(new ApiError("remote_engine_not_running", 502, null));
-    render(<EngineInfoDialog alias="r100" targets={targets({ api: enginesApi({ status }) })} onClose={vi.fn()} />);
+    render(<EngineInfoDialog runTarget="r100" targets={targets({ api: enginesApi({ status }) })} onClose={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
     const notice = await within(dialog).findByRole("alert");
     expect(within(notice).getByText("The sshc engine is not running")).toBeVisible();
@@ -568,11 +592,11 @@ describe("EngineInfoDialog", () => {
 
   it("names the sessions on the run target that stopping it ends, and keeps to the count when they cannot be read", async () => {
     const user = userEvent.setup();
-    const status = vi.fn(async () => ({ alias: "r100", version: "v0.53.0", vault: true, unlocked: true, passwordless: true, sessions: 1 }));
+    const status = vi.fn(async () => ({ version: "v0.53.0", vault: true, unlocked: true, passwordless: true, sessions: 1 }));
     const running = { id: "one", kind: "ssh", alias: "orchid", workspaceId: "default", title: "deploy", startedAt: "2026-10-28T09:00:00Z", state: "connected", problem: "" } as const;
     const terminalSessions = vi.fn().mockResolvedValueOnce({ sessions: [running], maxSessions: 12 }).mockRejectedValueOnce(new Error("vault_locked"));
     const terminalSessionsOf = vi.fn(() => ({ terminalSessions, terminalKeptShells: vi.fn().mockResolvedValue(["one"]) }));
-    render(<EngineInfoDialog alias="r100" targets={targets({ api: enginesApi({ status }) })} onClose={vi.fn()} terminalSessionsOf={terminalSessionsOf} />);
+    render(<EngineInfoDialog runTarget="r100" targets={targets({ api: enginesApi({ status }) })} onClose={vi.fn()} terminalSessionsOf={terminalSessionsOf} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
     await within(dialog).findByText("v0.53.0");
 
@@ -593,12 +617,12 @@ describe("EngineInfoDialog", () => {
 
   it("says which sessions a restart of the run target ends, and that its local shells stay", async () => {
     const user = userEvent.setup();
-    const status = vi.fn(async () => ({ alias: "r100", version: "v0.53.0", vault: true, unlocked: true, passwordless: true, sessions: 2 }));
+    const status = vi.fn(async () => ({ version: "v0.53.0", vault: true, unlocked: true, passwordless: true, sessions: 2 }));
     const running = { id: "one", kind: "ssh", alias: "orchid", workspaceId: "default", title: "deploy", startedAt: "2026-10-28T09:00:00Z", state: "connected", problem: "" } as const;
     const shell = { ...running, id: "two", kind: "shell", title: "notes" } as const;
     const terminalSessions = vi.fn().mockResolvedValueOnce({ sessions: [running, shell], maxSessions: 12 }).mockResolvedValueOnce({ sessions: [shell], maxSessions: 12 });
     const terminalSessionsOf = () => ({ terminalSessions, terminalKeptShells: vi.fn().mockResolvedValue(["two"]) });
-    render(<EngineInfoDialog alias="r100" targets={targets({ api: enginesApi({ status }) })} onClose={vi.fn()} terminalSessionsOf={terminalSessionsOf} />);
+    render(<EngineInfoDialog runTarget="r100" targets={targets({ api: enginesApi({ status }) })} onClose={vi.fn()} terminalSessionsOf={terminalSessionsOf} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
     await within(dialog).findByText("v0.53.0");
 
@@ -620,7 +644,7 @@ describe("EngineInfoDialog", () => {
   it("keeps the version prompt and allows another update when the update fails", async () => {
     const user = userEvent.setup();
     const api = enginesApi({ status: vi.fn().mockRejectedValue(incompatibleEngine()), actionLog: vi.fn().mockResolvedValue(engineActionLog({ succeeded: false, output: "update failed" })) });
-    render(<EngineInfoDialog alias="r100" targets={targets({ api })} onClose={vi.fn()} />);
+    render(<EngineInfoDialog runTarget="r100" targets={targets({ api })} onClose={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
     await within(dialog).findByText("v0.51.0");
     await user.click(within(dialog).getByRole("button", { name: "Update" }));

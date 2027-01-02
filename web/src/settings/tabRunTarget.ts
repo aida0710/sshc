@@ -4,7 +4,7 @@ import { sessionStorageKeys } from "../ui/browserStorageKeys";
 import { keepMachineState } from "./machineState";
 import { currentThisMachineSettings, interfaceState, subscribeThisMachineSettings, thisMachineSettingsState } from "./settingsStore";
 
-// このタブで選んでいる sshc エンジン（run target。null はこのマシン）。
+// このタブで選んでいる sshc エンジン（run target の ID。null はこのマシン）。
 //
 // 選択はタブごとに持つ。このマシンのエンジンにも最後に選んだもの（interface の runTarget）を残すが、読むのは新しく
 // 開いたタブの最初の1回だけである。開いているタブがそれに従うと、ほかのタブで選び直したときに、打っている途中の
@@ -17,9 +17,9 @@ import { currentThisMachineSettings, interfaceState, subscribeThisMachineSetting
 let chosen: string | undefined;
 const listeners = new Set<() => void>();
 
-function keepInTab(alias: string): void {
-  chosen = alias;
-  writeTabValue(sessionStorageKeys.runTarget, alias);
+function keepInTab(runTarget: string): void {
+  chosen = runTarget;
+  writeTabValue(sessionStorageKeys.runTarget, runTarget);
 }
 
 // firstChoice は、開いたばかりのタブの選択を決める。再読み込みなら前の選択、新しいタブなら最後に選んだもの。
@@ -57,16 +57,16 @@ export function useTabRunTarget(): string | null {
 }
 
 // chooseTabRunTarget は、このタブで使う sshc エンジンを替え、次に新しく開くタブの最初の選択にもする。
-export function chooseTabRunTarget(alias: string | null): void {
-  keepInTab(alias ?? "");
+export function chooseTabRunTarget(runTarget: string | null): void {
+  keepInTab(runTarget ?? "");
   listeners.forEach((listener) => listener());
-  keepMachineState("runTarget", alias ?? "");
+  keepMachineState("runTarget", runTarget ?? "");
 }
 
 // forgetRemovedRunTarget は、外したリモートセッションを、新しく開くタブの最初の選択から外す。このタブの選択は
 // 変えない。
-export function forgetRemovedRunTarget(alias: string): void {
-  if (interfaceState(currentThisMachineSettings(), "runTarget") === alias) keepMachineState("runTarget", "");
+export function forgetRemovedRunTarget(runTarget: string): void {
+  if (interfaceState(currentThisMachineSettings(), "runTarget") === runTarget) keepMachineState("runTarget", "");
 }
 
 // forgetTabRunTargetForTests は、テストで、再読み込みしたあとのタブにする。sessionStorage も空にすれば、新しく開いた

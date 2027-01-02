@@ -38,7 +38,7 @@ export type TerminalComposerState = {
 // useTerminalComposer は、スマホの入力欄の中身を持ち、送るときに何をするかを決める。
 export function useTerminalComposer({ session, runTarget, link, reconnect, bracketedPaste, sendInput, sendPaste, confirmPaste, notice }: {
   session: TerminalSession;
-  // runTarget は、セッションが動いているリモートセッションの接続名である。このマシンなら null。
+  // runTarget は、セッションが動いているリモートセッションの ID である。このマシンなら null。
   runTarget: string | null;
   link: StreamLink;
   // reconnect は、エンジンの行が Enter でつなぎ直すと言っているあいだの、つなぎ直す操作である。それ以外は null。

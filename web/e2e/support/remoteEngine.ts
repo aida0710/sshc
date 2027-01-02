@@ -18,7 +18,7 @@ export async function serveEngineFromThisMachine(page: Page, { alias, otherEngin
     window.fetch = (input, init) => (input instanceof Request ? realFetch(new Request(toThisMachine(input.url), input), init) : realFetch(toThisMachine(String(input)), init));
   }, { alias });
   await page.route("**/api/v1/engines", async (route) => {
-    await route.fulfill({ json: { engines: [...otherEngines, alias].map((engine) => ({ alias: engine, connected: true })) } });
+    await route.fulfill({ json: { engines: [...otherEngines, alias].map((engine) => ({ id: engine, alias: engine, connected: true })) } });
   });
   for (const other of otherEngines) {
     await page.route(`**/api/v1/engines/${other}/**`, async (route) => {

@@ -52,7 +52,7 @@ async function stubRunTarget(page: Page, { added = true, refusal = "version", co
   });
   // screenPreset は、このマシンが bastion の画面のために選んだプリセット。一覧がそれを返す。
   let screenPreset: string | undefined;
-  const bastion = () => ({ alias: "bastion", connected: true, ...(screenPreset === undefined ? {} : { screenPreset }) });
+  const bastion = () => ({ id: "bastion", alias: "bastion", connected: true, ...(screenPreset === undefined ? {} : { screenPreset }) });
   // このマシンは最新のリリースで、更新した bastion はこのマシンと同じ番号になる。
   await page.route("**/api/v1/run-target-compatibility", async (route) => {
     await route.fulfill({ json: { current: thisMachineCompatibility, latest: { version: localVersion, compatibility: thisMachineCompatibility } } });
@@ -61,7 +61,7 @@ async function stubRunTarget(page: Page, { added = true, refusal = "version", co
     if (route.request().method() === "POST") {
       expect(route.request().postDataJSON()).toEqual({ alias: "bastion" });
       added = true;
-      await route.fulfill({ status: 201, json: { alias: "bastion", connected: true } });
+      await route.fulfill({ status: 201, json: { id: "bastion", alias: "bastion", connected: true } });
     } else {
       await route.fulfill({ json: { engines: added ? [bastion()] : [] } });
     }
@@ -102,7 +102,7 @@ async function stubRunTarget(page: Page, { added = true, refusal = "version", co
       return;
     }
     if (refusal === "locked" && path.endsWith("/status")) {
-      await route.fulfill({ json: { alias: "bastion", version: localVersion, vault: true, unlocked: fixed, passwordless: false, sessions: 0 } });
+      await route.fulfill({ json: { version: localVersion, vault: true, unlocked: fixed, passwordless: false, sessions: 0 } });
       return;
     }
     if (!fixed) {
@@ -127,7 +127,7 @@ async function stubRunTarget(page: Page, { added = true, refusal = "version", co
       return;
     }
     if (path.endsWith("/status")) {
-      await route.fulfill({ json: { alias: "bastion", version: compatibleVersion ?? localVersion, vault: true, unlocked: true, passwordless: true, sessions: 0 } });
+      await route.fulfill({ json: { version: compatibleVersion ?? localVersion, vault: true, unlocked: true, passwordless: true, sessions: 0 } });
     } else if (screenPath === "/update" || screenPath === "/update/check") {
       // About は開くと更新を確かめる。bastion は GitHub へ尋ねず、新しいバージョンは無いと答える。
       await route.fulfill({ json: { current: compatibleVersion ?? localVersion, available: false, canUpdate: false } });
@@ -1125,7 +1125,7 @@ test("keeps the run-target switcher usable while the panel is shown", async ({ p
 
 test("gives a long engine name the whole width of its row in the list, with the state under it", async ({ page, installation }) => {
   const longName = "pelican-build-cluster-west-bastion";
-  await page.route("**/api/v1/engines", (route) => route.fulfill({ json: { engines: [{ alias: longName, connected: true }] } }));
+  await page.route("**/api/v1/engines", (route) => route.fulfill({ json: { engines: [{ id: longName, alias: longName, connected: true }] } }));
   await openApplication(page, installation);
   await page.getByRole("button", { name: /^Choose the remote session engine/ }).click();
   const choice = page.getByRole("list", { name: "Engines", exact: true }).getByRole("button", { name: new RegExp(`^${longName}`) });
@@ -1256,7 +1256,7 @@ test("says the host is being reached while a session opens, and why it could not
   });
   // The SSH connection to the host is what is still missing.
   await page.route("**/api/v1/engines", async (route) => {
-    await route.fulfill({ json: { engines: [{ alias: "bastion", connected: false }] } });
+    await route.fulfill({ json: { engines: [{ id: "bastion", alias: "bastion", connected: false }] } });
   });
   await openApplication(page, installation);
   // Screenshots are taken in Japanese, so the labels follow the language.
@@ -1730,7 +1730,7 @@ test("says a host is being reached while it does not answer, and going back to t
     // A host that does not answer: the request stays open until the browser gives it up.
   });
   await page.route("**/api/v1/engines", async (route) => {
-    await route.fulfill({ json: { engines: [{ alias: "bastion", connected: false }] } });
+    await route.fulfill({ json: { engines: [{ id: "bastion", alias: "bastion", connected: false }] } });
   });
   page.on("requestfailed", (request) => { hostAnswers.add(new URL(request.url()).pathname); });
 

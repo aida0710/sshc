@@ -34,7 +34,7 @@ final class TerminalNotifications {
         return issued.take(tag);
     }
 
-    /** runTarget は、リモートセッションの接続名。このアプリのエンジンのセッションなら空文字。 */
+    /** runTarget は、リモートセッションの ID（接続名ではない）。このアプリのエンジンのセッションなら空文字。 */
     static String sessionTag(String runTarget, String sessionId) {
         return SESSION_TAG_PREFIX + sessionId + (runTarget.isEmpty() ? "" : "@" + runTarget);
     }

@@ -32,6 +32,7 @@ type Service struct {
 	saveMutex       sync.Mutex
 	keyPassphrases  KeyPassphraseVerifier
 	startupSnippets StartupSnippets
+	remoteSessions  RemoteSessions
 	vault           *secret.Service
 	// factsFor は、トークン展開と既定の GlobalKnownHostsFile に要るこのマシンの事実を読む。
 	// テストは本物の /etc/ssh の known_hosts へ届かないように差し替える。

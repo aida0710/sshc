@@ -480,7 +480,7 @@ func TestTextSaveBodyCeilingOnlyAppliesToTextPUTRoutes(t *testing.T) {
 }
 
 // リモートセッションの操作は、このマシンの同じ操作と同じ大きさの本文を受ける。入口の上限をパスの文字列で
-// 決めるので、取り次ぐパス（/api/v1/engines/<接続名>/…）を見落とすと、背景の画像の追加、範囲の
+// 決めるので、取り次ぐパス（/api/v1/engines/<実行先の ID>/…）を見落とすと、背景の画像の追加、範囲の
 // アップロードの一片、大きいテキストの保存が、リモートセッションでだけ 413 で断られる。
 func TestAForwardedOperationAcceptsTheSameBodyAsThisMachinesOperation(t *testing.T) {
 	larger := 0

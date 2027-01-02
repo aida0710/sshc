@@ -6,7 +6,7 @@ export type RemoteVaultUnlockState = {
   // revision grows each time a Vault is unlocked, so that what was refused
   // while it was locked is read again.
   revision: number;
-  ask: (alias: string) => void;
+  ask: (runTarget: string) => void;
   close: () => void;
   // unlocked is called once a Vault is unlocked, from the dialog or from the
   // terminal area.

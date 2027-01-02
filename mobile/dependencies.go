@@ -12,6 +12,7 @@ import (
 	"sshc/internal/app"
 	"sshc/internal/handoff"
 	"sshc/internal/releasewatch"
+	"sshc/internal/remoteengine"
 	"sshc/internal/terminal"
 	"sshc/internal/ui"
 )
@@ -39,7 +40,7 @@ type dependencyOptions struct {
 	// programBlocked は、プログラムがユーザーを待ち始めた・待つのをやめたことを Android の通知へ渡す。
 	programBlocked func(terminal.BlockedProgramChange)
 	// remoteProgramBlocked は、リモートセッションのセッションについて、同じことを渡す。
-	remoteProgramBlocked func(runTarget string, change terminal.BlockedProgramChange)
+	remoteProgramBlocked func(runTarget remoteengine.RunTarget, change terminal.BlockedProgramChange)
 }
 
 // newDependencies はモバイル環境用の依存を組み立てる。自己更新、ssh-keygen、

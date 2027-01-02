@@ -583,7 +583,7 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
-  # 実行先に足した接続先のエンジン。/api/v1/engines/{alias}/terminal… は、接続先の
+  # 実行先に足した接続先のエンジン。/api/v1/engines/{runTarget}/terminal… は、接続先の
   # /api/v1/terminal… へそのまま取り次ぐ（Go の registerRemoteEngineRoutes と同じ並び）。
   /api/v1/engines:
     get:
@@ -638,11 +638,11 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-  /api/v1/engines/{alias}:
+  /api/v1/engines/{runTarget}:
     delete:
       operationId: removeRemoteEngine
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -670,12 +670,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-  /api/v1/engines/{alias}/screen-preset:
+  /api/v1/engines/{runTarget}/screen-preset:
     put:
       operationId: chooseRemoteEngineScreenPreset
       description: Chooses which of this machine's presets its screen reads its screen-only settings from in that remote session. The choice stays on this machine.
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -709,11 +709,11 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-  /api/v1/engines/{alias}/status:
+  /api/v1/engines/{runTarget}/status:
     get:
       operationId: getRemoteEngineStatus
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -741,14 +741,14 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-  /api/v1/engines/{alias}/control:
+  /api/v1/engines/{runTarget}/control:
     post:
       operationId: controlRemoteEngine
       description: >-
         Starts stopping, restarting or updating the remote engine with the host's own sshc command. Every terminal on it stops.
         The command keeps running when the caller goes away; its progress and output are read from /control/log.
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -775,12 +775,12 @@ paths:
         "500": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
-  /api/v1/engines/{alias}/control/log:
+  /api/v1/engines/{runTarget}/control/log:
     get:
       operationId: remoteEngineActionLog
       description: The progress of the last action started on the remote engine and a bounded plain-text fragment of what the host's sshc wrote.
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -809,12 +809,12 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
-  /api/v1/engines/{alias}/vault/unlock:
+  /api/v1/engines/{runTarget}/vault/unlock:
     post:
       operationId: unlockRemoteEngineVault
       description: Unlocks the remote engine's vault. The password is passed to that engine and not kept on this one.
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -836,7 +836,7 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
-  /api/v1/engines/{alias}/terminal/sessions:
+  /api/v1/engines/{runTarget}/terminal/sessions:
     get:
       operationId: remoteEngineListTerminalSessions
       responses:
@@ -859,14 +859,14 @@ paths:
         '502':
           $ref: '#/components/responses/Problem'
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
           type: string
           minLength: 1
           maxLength: 64
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
     post:
       operationId: remoteEngineOpenTerminalSession
       requestBody:
@@ -899,15 +899,15 @@ paths:
         '502':
           $ref: '#/components/responses/Problem'
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
           type: string
           minLength: 1
           maxLength: 64
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/restore:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/restore:
     get:
       operationId: remoteEngineGetTerminalRestoreOffer
       responses:
@@ -932,14 +932,14 @@ paths:
         '502':
           $ref: '#/components/responses/Problem'
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
           type: string
           minLength: 1
           maxLength: 64
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
     post:
       operationId: remoteEngineRestoreTerminalSessions
       requestBody:
@@ -970,14 +970,14 @@ paths:
         '502':
           $ref: '#/components/responses/Problem'
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
           type: string
           minLength: 1
           maxLength: 64
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
     delete:
       operationId: remoteEngineDeclineTerminalRestore
       responses:
@@ -998,19 +998,19 @@ paths:
         '502':
           $ref: '#/components/responses/Problem'
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
           type: string
           minLength: 1
           maxLength: 64
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/destinations/{connectionAlias}:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/destinations/{connectionAlias}:
     get:
       operationId: remoteEngineResolveTerminalDestination
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1045,16 +1045,16 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/commands/preview:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/commands/preview:
     post:
       operationId: remoteEnginePreviewTerminalCommand
       description: >-
-        Prepares a quick command or broadcast for sessions of the run target {alias}. This machine expands the
+        Prepares a quick command or broadcast for sessions of the run target {runTarget}. This machine expands the
         snippet and answers with its redacted form; the run target confirms the exact sessions. The browser's
         token is this machine's; the run target's token stays in this engine.
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema: { type: string, minLength: 1, maxLength: 64 }
@@ -1079,12 +1079,12 @@ paths:
         "500": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
-  /api/v1/engines/{alias}/terminal/commands:
+  /api/v1/engines/{runTarget}/terminal/commands:
     post:
       operationId: remoteEngineDispatchTerminalCommand
-      description: Sends a confirmed command to sessions of the run target {alias}, once.
+      description: Sends a confirmed command to sessions of the run target {runTarget}, once.
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema: { type: string, minLength: 1, maxLength: 64 }
@@ -1108,11 +1108,11 @@ paths:
         "500": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
-  /api/v1/engines/{alias}/terminal/sessions/{id}/forwards:
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/forwards:
     post:
       operationId: remoteEngineStartTerminalForward
       description: >-
-        Starts a local or dynamic forward for a session of the run target {alias}. This machine listens on
+        Starts a local or dynamic forward for a session of the run target {runTarget}. This machine listens on
         127.0.0.1 at listenPort, or on a free port when listenPort is 0; the run target opens the same forward
         on a free port of its own 127.0.0.1,
         and connections are carried to it over this machine's SSH connection to the run target. The listen
@@ -1123,7 +1123,7 @@ paths:
         startTerminalForward does, and this machine checks that port of the run target's 127.0.0.1 for a
         local shell.
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema: { type: string, minLength: 1, maxLength: 64 }
@@ -1156,12 +1156,12 @@ paths:
         "500": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
-  /api/v1/engines/{alias}/terminal/sessions/{id}/forwards/{forwardId}:
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/forwards/{forwardId}:
     delete:
       operationId: remoteEngineStopTerminalForward
-      description: Closes this machine's listener for a forward of the run target {alias} and stops the forward there.
+      description: Closes this machine's listener for a forward of the run target {runTarget} and stops the forward there.
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema: { type: string, minLength: 1, maxLength: 64 }
@@ -1188,14 +1188,14 @@ paths:
         "500": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
-  /api/v1/engines/{alias}/terminal/sessions/{id}/forwards/{forwardId}/retry:
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/forwards/{forwardId}/retry:
     post:
       operationId: remoteEngineRetryTerminalForward
       description: >-
-        Starts a forward saved on the run target {alias} again when it could not be opened, as retryTerminalForward does.
+        Starts a forward saved on the run target {runTarget} again when it could not be opened, as retryTerminalForward does.
         The run target listens for it, not this machine.
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema: { type: string, minLength: 1, maxLength: 64 }
@@ -1222,7 +1222,7 @@ paths:
         "500": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
-  /api/v1/engines/{alias}/terminal/kept-shells:
+  /api/v1/engines/{runTarget}/terminal/kept-shells:
     get:
       operationId: remoteEngineTerminalKeptShells
       responses:
@@ -1245,15 +1245,15 @@ paths:
         '502':
           $ref: '#/components/responses/Problem'
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
           type: string
           minLength: 1
           maxLength: 64
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/shell-profiles:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/shell-profiles:
     get:
       operationId: remoteEngineListLocalShellProfiles
       responses:
@@ -1276,15 +1276,15 @@ paths:
         '502':
           $ref: '#/components/responses/Problem'
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
           type: string
           minLength: 1
           maxLength: 64
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/machine:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/machine:
     get:
       operationId: remoteEngineGetTerminalMachineStatus
       responses:
@@ -1309,7 +1309,7 @@ paths:
         '502':
           $ref: '#/components/responses/Problem'
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1317,13 +1317,13 @@ paths:
           minLength: 1
           maxLength: 64
       description: >-
-        Forwarded unchanged to the same terminal operation of the remote engine added as {alias}. An engine
+        Forwarded unchanged to the same terminal operation of the run target {runTarget}. An engine
         older than this route answers 404, and the screen then leaves the overview out.
-  /api/v1/engines/{alias}/terminal/sessions/{id}/stream:
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/stream:
     post:
       operationId: remoteEngineIssueTerminalStreamTicket
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1367,12 +1367,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/sessions/{id}/reconnect:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/reconnect:
     post:
       operationId: remoteEngineReconnectTerminalSession
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1411,12 +1411,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/sessions/{id}/reconnect/stop:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/reconnect/stop:
     post:
       operationId: remoteEngineStopTerminalReconnect
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1451,12 +1451,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/sessions/{id}/close:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/close:
     post:
       operationId: remoteEngineCloseTerminalSessionWithUndo
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1493,12 +1493,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '503':
           $ref: '#/components/responses/Problem'
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/sessions/{id}/undo-close:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/undo-close:
     post:
       operationId: remoteEngineUndoCloseTerminalSession
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1535,12 +1535,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '503':
           $ref: '#/components/responses/Problem'
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/sessions/{id}/host-key:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/host-key:
     post:
       operationId: remoteEngineAnswerTerminalHostKey
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1581,12 +1581,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/sessions/{id}/password-save:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/password-save:
     post:
       operationId: remoteEngineAnswerTerminalPasswordSave
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1627,12 +1627,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/sessions/{id}/title:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/title:
     put:
       operationId: remoteEngineSetTerminalSessionTitle
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1673,12 +1673,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/sessions/{id}/workspace:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/workspace:
     put:
       operationId: remoteEngineMoveTerminalSession
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1719,13 +1719,13 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/sessions/{id}/directory:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/directory:
     get:
       operationId: remoteEngineTerminalSessionDirectory
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1760,12 +1760,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-  /api/v1/engines/{alias}/terminal/sessions/{id}/program-statuses:
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/program-statuses:
     get:
       operationId: remoteEngineTerminalSessionProgramStatuses
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1800,12 +1800,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-  /api/v1/engines/{alias}/terminal/sessions/{id}/conversation/id:
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/conversation/id:
     get:
       operationId: remoteEngineTerminalSessionConversationID
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1840,12 +1840,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-  /api/v1/engines/{alias}/terminal/sessions/{id}/conversation:
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}/conversation:
     get:
       operationId: remoteEngineTerminalSessionConversation
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1892,12 +1892,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-  /api/v1/engines/{alias}/terminal/sessions/{id}:
+  /api/v1/engines/{runTarget}/terminal/sessions/{id}:
     delete:
       operationId: remoteEngineCloseTerminalSession
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -1932,7 +1932,7 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-  /api/v1/engines/{alias}/terminal/workspaces:
+  /api/v1/engines/{runTarget}/terminal/workspaces:
     get:
       operationId: remoteEngineListTerminalWorkspaces
       responses:
@@ -1957,14 +1957,14 @@ paths:
         '502':
           $ref: '#/components/responses/Problem'
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
           type: string
           minLength: 1
           maxLength: 64
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
     post:
       operationId: remoteEngineCreateTerminalWorkspace
       requestBody:
@@ -1995,19 +1995,19 @@ paths:
         '502':
           $ref: '#/components/responses/Problem'
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
           type: string
           minLength: 1
           maxLength: 64
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/workspaces/{id}:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/workspaces/{id}:
     patch:
       operationId: remoteEngineUpdateTerminalWorkspace
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -2048,11 +2048,11 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
     delete:
       operationId: remoteEngineDeleteTerminalWorkspace
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -2087,12 +2087,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/workspaces/{id}/position:
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
+  /api/v1/engines/{runTarget}/terminal/workspaces/{id}/position:
     put:
       operationId: remoteEngineMoveTerminalWorkspace
       parameters:
-      - name: alias
+      - name: runTarget
         in: path
         required: true
         schema:
@@ -2133,7 +2133,7 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      description: Forwarded unchanged to the same terminal operation of the run target {runTarget}.
   /api/v1/terminal/kept-shells:
     get:
       operationId: terminalKeptShells
@@ -2162,7 +2162,7 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
   # ターミナルの空の状態に出す、このエンジンが動くマシンの状態と接続の記録。実行先のエンジンの
-  # ものは /api/v1/engines/{alias}/terminal/… から取り次ぐ。
+  # ものは /api/v1/engines/{runTarget}/terminal/… から取り次ぐ。
   /api/v1/terminal/machine:
     get:
       operationId: getTerminalMachineStatus
@@ -6788,8 +6788,13 @@ components:
     RemoteEngine:
       type: object
       additionalProperties: false
-      required: [alias, connected]
+      required: [id, alias, connected]
       properties:
+        # id は、足したときに付き、外すまで変わらない。/api/v1/engines/{runTarget}/… のパスには、接続名ではなくこれを入れる。
+        # 接続名は変えられ、前の接続名を別の接続先が使うこともあるので、接続名を入れると、それを知らない画面の要求が
+        # 別のマシンへ届く。
+        id: { type: string, minLength: 1, maxLength: 64 }
+        # alias は、今の接続名である。
         alias: { type: string, minLength: 1, maxLength: 64 }
         # connected は、このマシンのエンジンが今その実行先へ接続していて、取り次ぎが接続し直しも
         # 認証もせずに届くかである。画面は、接続していない実行先を読みに行かない。
@@ -6820,9 +6825,8 @@ components:
     RemoteEngineStatus:
       type: object
       additionalProperties: false
-      required: [alias, version, vault, unlocked, passwordless, sessions]
+      required: [version, vault, unlocked, passwordless, sessions]
       properties:
-        alias: { type: string }
         version: { type: string }
         vault: { type: boolean }
         unlocked: { type: boolean }

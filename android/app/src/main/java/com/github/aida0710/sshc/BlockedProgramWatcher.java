@@ -90,7 +90,7 @@ final class BlockedProgramWatcher {
                 tag,
                 change.getString("changedAt"),
                 NativeBridge.limitText(
-                        headingOf(runTarget, change.getString("sessionAlias"), change.getString("sessionTitle")),
+                        headingOf(change.getString("runTargetAlias"), change.getString("sessionAlias"), change.getString("sessionTitle")),
                         NativeBridge.MAX_NOTIFICATION_TITLE),
                 NativeBridge.limitText(
                         bodyOf(context.getString(labelOf(change.getString("kind"))), change.getString("said")),
@@ -103,12 +103,12 @@ final class BlockedProgramWatcher {
     /**
      * Web 画面の通知（web の notificationSubject）と同じ形にする。接続名を先頭に置く。セッションの
      * 名前は接続先のプログラムが変えられるので、接続名の無い見出しは sshc 自身の通知を装える。
-     * リモートセッション（runTarget が空文字でない）では、その接続名を、そこから接続した先（alias）の前に置く。
+     * リモートセッション（runTargetAlias が空文字でない）では、その接続名を、そこから接続した先（alias）の前に置く。
      */
-    static String headingOf(String runTarget, String alias, String sessionTitle) {
-        if (runTarget.isEmpty() && alias.isEmpty()) return sessionTitle;
-        String lastConnection = alias.isEmpty() ? runTarget : alias;
-        String connections = runTarget.isEmpty() || alias.isEmpty() ? lastConnection : runTarget + " › " + alias;
+    static String headingOf(String runTargetAlias, String alias, String sessionTitle) {
+        if (runTargetAlias.isEmpty() && alias.isEmpty()) return sessionTitle;
+        String lastConnection = alias.isEmpty() ? runTargetAlias : alias;
+        String connections = runTargetAlias.isEmpty() || alias.isEmpty() ? lastConnection : runTargetAlias + " › " + alias;
         return lastConnection.equals(sessionTitle) ? connections : connections + "（" + sessionTitle + "）";
     }
 

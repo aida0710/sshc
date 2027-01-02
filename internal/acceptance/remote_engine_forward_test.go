@@ -3,6 +3,7 @@ package acceptance_test
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -57,17 +58,30 @@ func forwardingTo(t *testing.T, remote *fixture) *remoteengine.Manager {
 	if err != nil {
 		t.Fatal(err)
 	}
+	store := remoteengine.NewStore(remoteengine.StoreOptions{
+		Workspace: workspace, Transactions: storage.NewManager(workspace, time.Now, rand.Reader), Random: rand.Reader,
+	})
 	manager := remoteengine.NewManager(remoteengine.ManagerOptions{
-		Store: remoteengine.NewStore(workspace), LocalVersion: "acceptance",
+		Store: store, LocalVersion: "acceptance",
 		Connect: func(context.Context, string) (remoteengine.Link, error) {
 			return &engineLink{remoteHome: remote.home, done: make(chan struct{})}, nil
 		},
 	})
 	t.Cleanup(manager.Close)
-	if err := manager.AddEngine(context.Background(), "remote"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "remote"); err != nil {
 		t.Fatalf("add the remote engine: %v", err)
 	}
 	return manager
+}
+
+// onlyRunTarget は、forwardingTo が足した実行先の ID を返す。
+func onlyRunTarget(t *testing.T, manager *remoteengine.Manager) string {
+	t.Helper()
+	engines, err := manager.Engines()
+	if err != nil || len(engines) != 1 {
+		t.Fatalf("engines = %+v, %v, want the remote one", engines, err)
+	}
+	return engines[0].ID
 }
 
 // forwarded は、ブラウザの要求を取り次ぎ、実行先の本物のハンドラの答えを返す。
@@ -82,7 +96,7 @@ func forwarded(t *testing.T, manager *remoteengine.Manager, method, remotePath, 
 	}
 	recorder := httptest.NewRecorder()
 	path, _, _ := strings.Cut(remotePath, "?")
-	if err := manager.ForwardAPI(recorder, request, "remote", path); err != nil {
+	if err := manager.ForwardAPI(recorder, request, onlyRunTarget(t, manager), path); err != nil {
 		t.Fatalf("forward %s %s: %v", method, remotePath, err)
 	}
 	return recorder.Code, recorder.Body.String()
@@ -97,7 +111,7 @@ func forwardedFile(t *testing.T, manager *remoteengine.Manager, method, remotePa
 	}
 	recorder := httptest.NewRecorder()
 	path, _, _ := strings.Cut(remotePath, "?")
-	if err := manager.ForwardFileAPI(recorder, request, "remote", path); err != nil {
+	if err := manager.ForwardFileAPI(recorder, request, onlyRunTarget(t, manager), path); err != nil {
 		t.Fatalf("forward %s %s: %v", method, remotePath, err)
 	}
 	return recorder

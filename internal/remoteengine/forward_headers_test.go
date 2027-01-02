@@ -43,7 +43,7 @@ func answeredLikeThisMachine(t *testing.T, forward func(http.ResponseWriter, *ht
 func TestTheRemoteEngineCannotReplaceTheCacheAndSecurityHeadersOfAForwardedAnswer(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	forwardOverriding := func(forward func(http.ResponseWriter, *http.Request, string, string) error, remotePath string) func(http.ResponseWriter, *http.Request) error {

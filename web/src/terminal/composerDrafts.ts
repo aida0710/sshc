@@ -16,7 +16,7 @@ export const composerDraftsLimit = 200_000;
 // ComposerDraftOwner は、書きかけの文がどのマシンのどのセッションのものかである。セッションの ID はエンジンごとに
 // 付くので、マシンと組にする。
 export type ComposerDraftOwner = {
-  // runTarget は、セッションが動いているリモートセッションの接続名である。このマシンなら null。
+  // runTarget は、セッションが動いているリモートセッションの ID である。このマシンなら null。
   runTarget: string | null;
   sessionId: string;
 };

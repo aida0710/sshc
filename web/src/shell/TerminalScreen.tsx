@@ -101,8 +101,7 @@ export function TerminalScreen({
   hostSettingsRead: boolean;
   // api is the terminal API of the run target the sessions belong to.
   api: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation" | "terminalSessionConversationImage" | "attachTerminalSessionConversationImage">;
-  // runTargets says which engine that is; its selected alias is null for this
-  // machine.
+  // runTargets は、それがどのエンジンか。選んでいるもの（selected）は ID で、このマシンなら null。
   runTargets: RunTargetsState;
   runTargetLink: RunTargetLink;
   onOpenRemotePath: (
@@ -262,13 +261,13 @@ export function TerminalScreen({
     {visible && waitingForEngine ? (
       <RunTargetConnectingPanel
         key={runTarget ?? ""}
-        alias={runTarget}
+        runTarget={runTarget}
         awaitingEngine={runTarget !== null && runTargetLink.connectedEngines.has(runTarget)}
         onUseThisMachine={() => runTargets.select(null)}
       />
     ) : null}
     {!visible || runTarget === null || shownRefusal === null ? null : <RunTargetRefusalPanel
-      alias={runTarget}
+      runTarget={runTarget}
       refusal={shownRefusal}
       {...(disconnection.shown === null ? {} : { onDismiss: disconnection.dismiss })}
       refusedAt={terminalSessions.remoteRefusalAt}

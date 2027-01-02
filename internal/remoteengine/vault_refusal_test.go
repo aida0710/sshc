@@ -17,7 +17,7 @@ const vaultRefusingPath = "/api/v1/terminal/workspaces"
 func addedEngine(t *testing.T, remote *fakeRemoteEngine) *Manager {
 	t.Helper()
 	manager := newEngineManager(t, remote, "v9")
-	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	return manager

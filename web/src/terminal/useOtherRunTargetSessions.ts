@@ -89,7 +89,7 @@ export function useOtherRunTargetSessions({ api, selected, enabled, listShown }:
     const listed = await api.list();
     // ほかのタブで選び直した画面のプリセットと表示も、ここで追い付く。
     keepChosenScreenPresets(listed);
-    const watched = listed.engines.filter((engine) => engine.connected && engine.alias !== selected).map((engine) => engine.alias);
+    const watched = listed.engines.filter((engine) => engine.connected && engine.id !== selected).map((engine) => engine.id);
     const targets: (string | null)[] = selected === null ? watched : [null, ...watched];
     for (const runTarget of [...seen.current.keys()]) {
       if (!targets.includes(runTarget)) seen.current.delete(runTarget);

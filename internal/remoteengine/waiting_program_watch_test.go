@@ -81,15 +81,15 @@ var waitBegan = time.Date(2026, time.December, 8, 9, 0, 0, 0, time.UTC)
 
 // reportedChange は、WaitingProgramWatch.Changed が受け取ったもの1つである。
 type reportedChange struct {
-	alias  string
-	change terminal.BlockedProgramChange
+	runTarget RunTarget
+	change    terminal.BlockedProgramChange
 }
 
 func (r reportedChange) String() string {
 	if r.change.Status == nil {
-		return fmt.Sprintf("%s: %s no longer waits", r.alias, r.change.SessionID)
+		return fmt.Sprintf("%s: %s no longer waits", r.runTarget.Alias, r.change.SessionID)
 	}
-	return fmt.Sprintf("%s: %s waits (%s)", r.alias, r.change.SessionID, r.change.Status.Message)
+	return fmt.Sprintf("%s: %s waits (%s)", r.runTarget.Alias, r.change.SessionID, r.change.Status.Message)
 }
 
 // watchedEngine は、接続先のエンジンと、その待っているプログラムを見る Manager である。
@@ -113,8 +113,8 @@ func newWatchedEngine(t *testing.T) *watchedEngine {
 			return link, nil
 		},
 		WaitingPrograms: &WaitingProgramWatch{
-			Changed: func(alias string, change terminal.BlockedProgramChange) {
-				watched.reported <- reportedChange{alias, change}
+			Changed: func(runTarget RunTarget, change terminal.BlockedProgramChange) {
+				watched.reported <- reportedChange{runTarget, change}
 			},
 			NetworkFailure: func(error) bool { return true },
 		},
@@ -125,7 +125,7 @@ func newWatchedEngine(t *testing.T) *watchedEngine {
 
 func (w *watchedEngine) add(t *testing.T) {
 	t.Helper()
-	if err := w.manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := w.manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -220,9 +220,9 @@ type asking struct {
 func watchAnsweredByHand(t *testing.T, retryInterval time.Duration, watch WaitingProgramWatch) (asked <-chan asking, reached chan<- struct{}) {
 	t.Helper()
 	asks, reaches := make(chan asking), make(chan struct{})
-	watch.Changed = func(string, terminal.BlockedProgramChange) {}
+	watch.Changed = func(RunTarget, terminal.BlockedProgramChange) {}
 	watcher := &waitingProgramWatcher{
-		alias: "r100", watch: watch, retryInterval: retryInterval, reached: reaches,
+		runTarget: func() RunTarget { return named("r100") }, watch: watch, retryInterval: retryInterval, reached: reaches,
 		ask: func(ctx context.Context, _ string) (waitingProgramsWire, error) {
 			request := asking{ctx: ctx, answer: make(chan error, 1)}
 			select {

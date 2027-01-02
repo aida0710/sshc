@@ -33,7 +33,7 @@ import { currentTabRunTarget, useTabRunTarget } from "./tabRunTarget";
 // エンジンが自分で使うプリセットのものが効く。
 
 // screenPresetOf は、thisMachine（このマシンのエンジンの設定）のうち、画面だけが読む設定を読むプリセットである。
-// runTarget は選んでいるリモートセッション（null はこのマシン）、chosen は、接続名から、このマシンが選んだ
+// runTarget は選んでいるリモートセッション（null はこのマシン）、chosen は、その ID から、このマシンが選んだ
 // プリセットの id を引く。
 export function screenPresetOf({ thisMachine, runTarget, chosen }: {
   thisMachine: SettingsDocument | null;

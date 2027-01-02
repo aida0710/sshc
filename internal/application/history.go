@@ -76,7 +76,7 @@ func (s *Service) History() ([]HistoryEntry, error) {
 			display := s.displayPath(path)
 			entry.Paths = append(entry.Paths, display)
 			relative, relativeErr := RelativePath(s.workspace.Root(), path)
-			if relativeErr != nil || record.BackupDir == "" {
+			if relativeErr != nil || record.BackupDir == "" || s.isRemoteSessionList(path) {
 				continue
 			}
 			backup := filepath.Join(record.BackupDir, filepath.FromSlash(relative))
@@ -133,6 +133,9 @@ func (s *Service) planRestore(request RestoreRequest) (planned, error) {
 	absolute, err := AbsolutePath(s.workspace.Root(), request.Path)
 	if err != nil {
 		return planned{}, err
+	}
+	if s.isRemoteSessionList(absolute) {
+		return planned{}, ErrNotEditable
 	}
 	contents, err := s.manager.ReadBackup(filepath.Join(record.BackupDir, filepath.FromSlash(request.Path)))
 	if err != nil {

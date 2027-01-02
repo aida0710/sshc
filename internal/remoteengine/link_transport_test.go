@@ -165,7 +165,7 @@ func newFreezingFixture(t *testing.T, remote *fakeRemoteEngine) *freezingFixture
 func TestARequestStuckOnASilentSSHConnectionIsAnsweredOverANewOneWithoutWaitingForItsLimit(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	fixture := newFreezingFixture(t, remote)
-	if err := fixture.manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := fixture.manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	silent := <-fixture.links
@@ -243,7 +243,7 @@ func TestAChangeStuckOnASilentSSHConnectionFailsAtOnceAndIsNotSentTwice(t *testi
 		t.Run(name, func(t *testing.T) {
 			remote := newFakeRemoteEngine(t)
 			fixture := newFreezingFixture(t, remote)
-			if err := fixture.manager.AddEngine(context.Background(), "r100"); err != nil {
+			if _, err := fixture.manager.AddEngine(context.Background(), "r100"); err != nil {
 				t.Fatal(err)
 			}
 			(<-fixture.links).freeze()
@@ -263,7 +263,7 @@ func TestAChangeStuckOnASilentSSHConnectionFailsAtOnceAndIsNotSentTwice(t *testi
 func TestASilentSSHConnectionIsKeptWhileNoNewOneCanBeOpened(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	fixture := newFreezingFixture(t, remote)
-	if err := fixture.manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := fixture.manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	link := <-fixture.links
@@ -288,7 +288,7 @@ func TestASilentSSHConnectionIsKeptWhileNoNewOneCanBeOpened(t *testing.T) {
 func TestASilentSSHConnectionThatAnswersBeforeTheNewOneOpensIsKept(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	fixture := newFreezingFixture(t, remote)
-	if err := fixture.manager.AddEngine(context.Background(), "r100"); err != nil {
+	if _, err := fixture.manager.AddEngine(context.Background(), "r100"); err != nil {
 		t.Fatal(err)
 	}
 	link := <-fixture.links

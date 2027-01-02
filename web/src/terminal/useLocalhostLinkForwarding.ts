@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessions";
+import { runTargetName } from "../api/runTargetNames";
 import { useTranslate } from "../i18n/context";
 import { useScreenInterface } from "../settings/presetInterface";
 import { useToast } from "../ui/useToast";
@@ -45,7 +46,7 @@ export type LocalhostLinkOpener = {
 // 関数を持ち続けるので、返す関数は描き直しても替わらず、今のセッションと設定を読む。
 export function useLocalhostLinkForwarding({ session, runTarget, api, onForwardsChanged }: {
   session: TerminalSession;
-  // runTarget は、セッションが動いているリモートセッションの接続名である。このマシンで動いていれば undefined。
+  // runTarget は、セッションが動いているリモートセッションの ID である。このマシンで動いていれば undefined。
   runTarget: string | undefined;
   // api は、セッションの動いているエンジンの転送の API（forwardApi.ts の forwardApiFor）である。
   api: Pick<TerminalSessionsApi, "startTerminalForward" | "stopTerminalForward">;
@@ -76,7 +77,7 @@ export function useLocalhostLinkForwarding({ session, runTarget, api, onForwards
     const { session: shown, runTarget: sessionEngine, api: forwardApi, t: translate } = current.current;
     const id = ++nextId.current;
     // localhost があるマシンは、SSH のセッションなら接続先、リモートセッションのローカルシェルならそのエンジンのマシンである。
-    const about = { id, machine: shown.alias ?? sessionEngine ?? shown.title, destination: link.destination };
+    const about = { id, machine: shown.alias ?? (sessionEngine === undefined ? shown.title : runTargetName(sessionEngine)), destination: link.destination };
     // タブは押したこの場で開けておき、転送ができてから行き先を入れる（reservedBrowserTab.ts）。
     const tab = reserveBrowserTab();
     const forwards = shown.forwards ?? [];

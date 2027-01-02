@@ -43,8 +43,8 @@ function restorePane(value: unknown): SFTPPane[] {
   return tabs.length === 0 ? [] : [paneOf(tabs, restoreActiveId(value.activeIndex, tabs))];
 }
 
-// The tabs of this machine's own SFTP are kept under sftpPanes. Those of a remote session's engine name that
-// engine's connections and folders, so each engine keeps its own, by alias, under sftpPanesByRunTarget.
+// このマシンの SFTP のタブは sftpPanes に残す。リモートセッションのタブは、そのエンジンの接続先とフォルダを指すので、
+// エンジンごとに分け、リモートセッションの ID で sftpPanesByRunTarget に残す。
 function storedPanesOf(runTarget: string | null): unknown {
   if (runTarget === null) return readMachineStateJSON("sftpPanes", []);
   const byRunTarget = readMachineStateJSON("sftpPanesByRunTarget", {});

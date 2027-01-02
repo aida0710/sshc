@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { runTargetName } from "../../api/runTargetNames";
 import type { MachineStatus } from "../../api/terminalOverview";
 import { useTranslate } from "../../i18n/context";
 import { DotSeparatedLine } from "../../ui/DotSeparatedLine";
@@ -53,7 +54,7 @@ export function MachineStatusLine({
     <DotSeparatedLine aria-label={t("terminal.overview.machineLabel")} className={`items-center gap-y-1 font-mono text-xs leading-[18px] text-ink-muted ${className}`}>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent shadow-[0_0_0_3px_color-mix(in_srgb,var(--ui-accent)_25%,transparent)]" />
-        {runTarget === null ? null : <span className="font-semibold text-ink">{runTarget}</span>}
+        {runTarget === null ? null : <span className="font-semibold text-ink">{runTargetName(runTarget)}</span>}
         <span>
           {hostname}
           {machine.hostname === "" || operatingSystem === "" ? null : " · "}

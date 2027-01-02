@@ -19,8 +19,8 @@ import (
 // 見るのは、このエンジンが動いているあいだに画面が一度つないだ実行先だけである。自分からは、使ったことの無い実行先へ
 // 接続しない。SSH の接続は取り次ぎと同じ1本を使う。接続は非対話なので、パスワードやホスト鍵の確認を求めない。
 type WaitingProgramWatch struct {
-	// Changed は、alias の実行先のセッションのプログラムが、待ち始めたか待たなくなったことを受け取る。待たずに返る。
-	Changed func(alias string, change terminal.BlockedProgramChange)
+	// Changed は、runTarget のセッションのプログラムが、待ち始めたか待たなくなったことを受け取る。待たずに返る。
+	Changed func(runTarget RunTarget, change terminal.BlockedProgramChange)
 	// NetworkFailure は、SSH の接続の失敗が、回線か接続先の不在によるものかを返す。時間が経てばつながりうる。
 	NetworkFailure func(error) bool
 	// Network は、このマシンの回線について OS が言うことである。
@@ -70,8 +70,9 @@ func (w waitingProgramWire) change() terminal.BlockedProgramChange {
 
 // waitingProgramWatcher は、実行先ひとつの、待っているプログラムを見続ける。
 type waitingProgramWatcher struct {
-	alias string
-	watch WaitingProgramWatch
+	// runTarget は、見ている実行先を返す。接続名は、見ているあいだに変わる。
+	runTarget func() RunTarget
+	watch     WaitingProgramWatch
 	// ask は、after のあとに変わった一覧を返す。変わらないあいだ、実行先が答えを待たせる。
 	ask           func(ctx context.Context, after string) (waitingProgramsWire, error)
 	retryInterval time.Duration
@@ -177,26 +178,27 @@ func (w *waitingProgramWatcher) accept(list waitingProgramsWire) {
 		}
 		listed[program.SessionID] = program.Status.ChangedAt
 		if known, waits := w.waiting[program.SessionID]; !waits || !known.Equal(program.Status.ChangedAt) {
-			w.watch.Changed(w.alias, program.change())
+			w.watch.Changed(w.runTarget(), program.change())
 		}
 	}
 	for id := range w.waiting {
 		if _, waits := listed[id]; !waits {
-			w.watch.Changed(w.alias, terminal.BlockedProgramChange{SessionID: id})
+			w.watch.Changed(w.runTarget(), terminal.BlockedProgramChange{SessionID: id})
 		}
 	}
 	w.waiting = listed
 }
 
-// watchWaitingPrograms は、engine の待っているプログラムを見始める。engine を閉じると終わる。
-func (m *Manager) watchWaitingPrograms(alias string, engine *remoteEngine) {
+// watchWaitingPrograms は、target の engine の待っているプログラムを見始める。engine を閉じると終わる。
+func (m *Manager) watchWaitingPrograms(target *remoteHost, engine *remoteEngine) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 	if m.closed {
 		return
 	}
 	watcher := &waitingProgramWatcher{
-		alias: alias, watch: *m.options.WaitingPrograms, retryInterval: m.waitingProgramsRetryInterval, reached: engine.reached,
+		runTarget: func() RunTarget { return RunTarget{ID: engine.id, Alias: target.name.current()} },
+		watch:     *m.options.WaitingPrograms, retryInterval: m.waitingProgramsRetryInterval, reached: engine.reached,
 		ask: func(ctx context.Context, after string) (waitingProgramsWire, error) {
 			return m.askWaitingPrograms(ctx, engine, after)
 		},

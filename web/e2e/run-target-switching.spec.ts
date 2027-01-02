@@ -328,7 +328,7 @@ test("ほかのリモートセッションのセッションを開くときは�
   const other = { ...mirageSession, id: "mirage-other", title: "mirage-other" };
   await page.route("**/api/v1/engines/mirage/terminal/sessions", (route) => route.fulfill({ json: { sessions: [mirageSession, other], maxSessions: 50 } }));
   await page.route("**/api/v1/engines", (route) => route.fulfill({
-    json: { engines: [{ alias: "r100", connected: true }, { alias: "mirage", connected: true }] },
+    json: { engines: [{ id: "r100", alias: "r100", connected: true }, { id: "mirage", alias: "mirage", connected: true }] },
   }));
   await openApplication(page, installation);
   await chooseEngine(page, "mirage");

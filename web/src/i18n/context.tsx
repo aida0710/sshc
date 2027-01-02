@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRunTargetNames } from "../api/runTargetNames";
 import { updateThisMachineGlobalSettings, useShownRunTarget, useThisMachineSettings } from "../settings/settingsStore";
 import { runsInAndroidApp } from "../android/native";
 import { androidCatalogue } from "./androidCatalogue";
@@ -71,9 +72,12 @@ export function LanguageProvider({ children, initial }: { children: ReactNode; i
 
   // 画面は、選んでいるリモートセッションのエンジンを相手にする。文に入れるマシンの名前もそれに合わせる。
   const runTarget = useShownRunTarget();
+  // 接続名が変わると t を作り直す。接続名を出す部品はどれも t を使うので、これで新しい名前に描き直される。
+  const runTargetNames = useRunTargetNames();
   const value = useMemo<LanguageState>(
     () => ({ locale, setLocale, t: translateFor(locale, { runTarget, inAndroidApp: runsInAndroidApp() }) }),
-    [locale, setLocale, runTarget],
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [locale, setLocale, runTarget, runTargetNames],
   );
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
+import { runTargetName } from "../api/runTargetNames";
 import type { Translate } from "../i18n/context";
 import { runTargetProblemText } from "./runTargetProblem";
 import { useAsyncOperation } from "../ui/useAsyncOperation";
@@ -18,19 +19,19 @@ export type RemoteVaultUnlockForm = {
 // unlocks it. The password goes to that engine through this machine's engine;
 // neither keeps it here.
 export function useRemoteVaultUnlockForm({
-  alias,
+  runTarget,
   api,
   translate,
   onUnlocked,
 }: {
-  alias: string;
+  runTarget: string;
   api: RemoteEnginesApi;
   translate: Translate;
   onUnlocked: () => void;
 }): RemoteVaultUnlockForm {
   const [password, setPassword] = useState("");
   const operation = useAsyncOperation();
-  const readStatus = useCallback(() => api.status(alias), [alias, api]);
+  const readStatus = useCallback(() => api.status(runTarget), [runTarget, api]);
   const status = useLoad(readStatus);
   // Unlocked elsewhere in the meantime: there is nothing to ask.
   const unlockedElsewhere = status.state === "loaded" && status.value.vault && status.value.unlocked;
@@ -41,12 +42,12 @@ export function useRemoteVaultUnlockForm({
   async function unlock(event: FormEvent) {
     event.preventDefault();
     if (operation.busy || password === "") return;
-    await operation.run(() => api.unlockVault(alias, password), {
+    await operation.run(() => api.unlockVault(runTarget, password), {
       apply: () => {
         setPassword("");
         onUnlocked();
       },
-      describe: (caught) => runTargetProblemText(translate, caught, alias),
+      describe: (caught) => runTargetProblemText(translate, caught, runTargetName(runTarget)),
     });
   }
 

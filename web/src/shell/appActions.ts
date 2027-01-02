@@ -34,7 +34,7 @@ export type AppActionContext = {
   runTargets: readonly (string | null)[];
   selectedRunTarget: string | null;
   // chooseRunTarget は、一覧の行を押したときと同じことをする（runTargetChoice.ts の chooseRunTarget）。
-  chooseRunTarget: (alias: string | null) => void;
+  chooseRunTarget: (runTarget: string | null) => void;
   // sessionHistory は、前に見ていたセッションへ戻る・進む（useSessionHistory）。
   sessionHistory: Pick<SessionHistoryState, "canGoBack" | "canGoForward" | "go">;
   // showNextWaitingSession は、次の対応待ちのセッションを開くか、無いことを知らせる（useShowNextWaitingSession）。
@@ -65,8 +65,8 @@ function runTargetActions({ runTargets, selectedRunTarget, chooseRunTarget }: Ap
     if (beside !== undefined) chooseRunTarget(beside);
   };
   const numbered = runTargetNumberActions.flatMap((action, index) => {
-    const alias = runTargets[index];
-    return alias === undefined ? [] : [[action, () => chooseRunTarget(alias)] as const];
+    const runTarget = runTargets[index];
+    return runTarget === undefined ? [] : [[action, () => chooseRunTarget(runTarget)] as const];
   });
   return { nextRunTarget: chooseBeside(1), previousRunTarget: chooseBeside(-1), ...Object.fromEntries(numbered) };
 }
