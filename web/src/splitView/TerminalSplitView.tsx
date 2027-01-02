@@ -5,6 +5,8 @@ import { shortcutsBlocked } from "../keyconfig/bindings";
 import { SplitResizeHandle } from "../ui/SplitResizeHandle";
 import { useSessionClosing } from "../terminal/sessionClosingContext";
 import { sessionMotionAttributes } from "../terminal/sessionMotion";
+import { SessionNumber } from "../terminal/SessionNumber";
+import { useNumberedDisplayTitle } from "../terminal/sessionNumbersContext";
 import { paneBorder, paneInset, splitViewInset } from "../terminal/terminalFrame";
 import { useTouchTerminal } from "../terminal/touchMode";
 import { sessionNameFont, terminalDisplayTitle } from "../terminal/terminalPresentation";
@@ -40,6 +42,7 @@ export function TerminalSplitView({ splitView, sessions, retainedTerminals, rend
   const drag = usePaneDrag(splitView);
   const touchTerminal = useTouchTerminal();
   const sessionClosing = useSessionClosing();
+  const numberedDisplayTitle = useNumberedDisplayTitle();
   const multiple = panes.length > 1;
   const singleVisible = compact || state.focusMode;
   const sessionById = new Map(sessions.map((session) => [session.id, session]));
@@ -88,7 +91,9 @@ export function TerminalSplitView({ splitView, sessions, retainedTerminals, rend
           {panes.map(({ sessionId }) => {
             const session = sessionById.get(sessionId);
             return session === undefined ? null : (
-              <button key={sessionId} type="button" aria-current={selected === sessionId ? "true" : undefined} className={`min-h-11 shrink-0 rounded-md px-3 text-sm ${sessionNameFont(session)} ${selected === sessionId ? "bg-select-fill text-accent" : "text-ink-muted"}`} onClick={() => selectSession(sessionId)}>{terminalDisplayTitle(session)}</button>
+              <button key={sessionId} type="button" aria-current={selected === sessionId ? "true" : undefined} className={`min-h-11 shrink-0 rounded-md px-3 text-sm ${selected === sessionId ? "bg-select-fill text-accent" : "text-ink-muted"}`} onClick={() => selectSession(sessionId)}>
+                <span className={sessionNameFont(session)}>{terminalDisplayTitle(session)}</span><SessionNumber session={session} />
+              </button>
             );
           })}
         </nav>
@@ -101,7 +106,7 @@ export function TerminalSplitView({ splitView, sessions, retainedTerminals, rend
               ペインとターミナルの大きさを変えない。ドラッグの間は、落とす先の表示がどうなるかを言うので出さない。 */}
           {pickedSession === undefined ? null : (
             <p role="status" className="pointer-events-none absolute inset-x-2 bottom-2 z-30 rounded-md bg-toolbar px-2 py-1 text-xs text-ink-muted">
-              {t("splitView.swapHint", { title: terminalDisplayTitle(pickedSession) })}
+              {t("splitView.swapHint", { title: numberedDisplayTitle(pickedSession) })}
             </p>
           )}
           {/* The kept sessions are drawn by the same code under the same parent and key as the panes, so a

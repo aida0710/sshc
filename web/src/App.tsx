@@ -79,6 +79,8 @@ import { useUserOperationReport } from "./session/useUserOperationReport";
 import { useTerminalWorkspaceController } from "./terminal/useTerminalWorkspaceController";
 import { ClosedSessionToasts } from "./terminal/ClosedSessionToasts";
 import { SessionClosingContext } from "./terminal/sessionClosingContext";
+import { sessionNumbers } from "./terminal/sessionNumbers";
+import { SessionNumbersContext } from "./terminal/sessionNumbersContext";
 import { DeletionUndoToast } from "./undo/DeletionUndoToast";
 import { DeletionUndoContext, UndoneDeletionsContext } from "./undo/deletionUndoContext";
 import { useDeletionUndo } from "./undo/useDeletionUndo";
@@ -501,6 +503,7 @@ export function App({
     runTarget: runTargets.selected, sessions: terminalSessions.sessions, workspaces: terminalWorkspaces.workspaces,
     unread: unreadSessions, seenByRunTarget, others: runTargets.others,
   });
+  const numbersOfSessions = useMemo(() => sessionNumbers(activitySources), [activitySources]);
   // 替えたばかりのエンジンの、読み終えるまでの空の一覧は、セッションが閉じたことを表さない。
   const readActivitySources = useMemo(
     () => activitySources.filter((source) => source.runTarget !== runTargets.selected || terminalSessions.loaded),
@@ -928,11 +931,13 @@ export function App({
   return (
     <SessionAddressesContext.Provider value={sessionAddresses}>
       <SessionEngineContext.Provider value={runTargets.selected}>
-        <SessionClosingContext.Provider value={closedSessionUndo.closing}>
-          <DeletionUndoContext.Provider value={deletionUndo.offerUndo}>
-            <UndoneDeletionsContext.Provider value={deletionUndo.undoneDeletions}>{app}</UndoneDeletionsContext.Provider>
-          </DeletionUndoContext.Provider>
-        </SessionClosingContext.Provider>
+        <SessionNumbersContext.Provider value={numbersOfSessions}>
+          <SessionClosingContext.Provider value={closedSessionUndo.closing}>
+            <DeletionUndoContext.Provider value={deletionUndo.offerUndo}>
+              <UndoneDeletionsContext.Provider value={deletionUndo.undoneDeletions}>{app}</UndoneDeletionsContext.Provider>
+            </DeletionUndoContext.Provider>
+          </SessionClosingContext.Provider>
+        </SessionNumbersContext.Provider>
       </SessionEngineContext.Provider>
     </SessionAddressesContext.Provider>
   );

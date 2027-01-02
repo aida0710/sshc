@@ -103,6 +103,8 @@ func (h TerminalHandlers) commandPlan(request terminalCommandPreviewRequest) (te
 		plan.targets = append(plan.targets, plannedTerminalCommand{request: requested, target: target})
 	}
 
+	// タイトルは入れない。作業中の Claude Code のようにタイトルを書き換え続けるプログラムへ、送れなくなるためである。送信先が
+	// 確認したときと同じ相手かは、セッションの ID、接続先、種類と、プロセスの世代で決まる。
 	payload := struct {
 		CommandEvidence string `json:"commandEvidence"`
 		Submit          *bool  `json:"submit,omitempty"`
@@ -110,7 +112,6 @@ func (h TerminalHandlers) commandPlan(request terminalCommandPreviewRequest) (te
 			TargetID   string `json:"targetId"`
 			SessionID  string `json:"sessionId"`
 			Alias      string `json:"alias"`
-			Title      string `json:"title"`
 			Kind       string `json:"kind"`
 			Generation uint64 `json:"generation"`
 		} `json:"targets"`
@@ -120,12 +121,11 @@ func (h TerminalHandlers) commandPlan(request terminalCommandPreviewRequest) (te
 			TargetID   string `json:"targetId"`
 			SessionID  string `json:"sessionId"`
 			Alias      string `json:"alias"`
-			Title      string `json:"title"`
 			Kind       string `json:"kind"`
 			Generation uint64 `json:"generation"`
 		}{
 			TargetID: target.request.TargetId, SessionID: target.target.ID, Alias: target.target.Alias,
-			Title: target.target.Title, Kind: string(target.target.Kind), Generation: target.target.Generation,
+			Kind: string(target.target.Kind), Generation: target.target.Generation,
 		})
 	}
 	encoded, err := json.Marshal(payload)
