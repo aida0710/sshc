@@ -2,6 +2,7 @@ package sftp
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -54,6 +55,36 @@ func TestOpenSSHBatchPermissionsChangeFilesAndDirectoriesWithoutChangingALinkTar
 		if err != nil || info.Mode().Perm() != permissions {
 			t.Fatalf("permissions for %s = %v; expected %o, error %v", filePath, info, permissions, err)
 		}
+	}
+}
+
+func TestOpenSSHPermissionChangesThroughAFolderLinkAreRefusedBecauseOfTheLink(t *testing.T) {
+	client := openOpenSSHTestClient(t)
+	directory := newOpenSSHFixtureDirectory(t)
+	release := filepath.Join(directory, "release")
+	if err := os.Mkdir(release, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(release, "notes.txt"), []byte("fixture"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("release", filepath.Join(directory, "current")); err != nil {
+		t.Fatal(err)
+	}
+	throughLink := filepath.ToSlash(filepath.Join(directory, "current", "notes.txt"))
+	info, err := client.Lstat(throughLink)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := Service{Open: func(_ context.Context, _ string) (Remote, error) { return client, nil }}
+	_, err = service.PrepareChmod(t.Context(), ChmodRequest{Alias: "fixture",
+		Entries: []ChmodEntry{{Path: throughLink, ExpectedRevision: metadataRevision(info)}}, Options: ChmodOptions{FileMode: 0o640, DirectoryMode: 0o750},
+	})
+	if !errors.Is(err, ErrPathThroughLink) {
+		t.Fatalf("plan through the link = %v, want %v", err, ErrPathThroughLink)
+	}
+	if mode := modeOf(t, filepath.Join(release, "notes.txt")); mode.Perm() != 0o600 {
+		t.Fatalf("a refused change left mode %v", mode)
 	}
 }
 

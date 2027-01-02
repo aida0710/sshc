@@ -190,6 +190,16 @@ func TestChmodHTTPRefusesNestedChangesBeforeAnyMutation(t *testing.T) {
 	}
 }
 
+func TestChmodHTTPTellsThatAFolderLinkOnThePathCausedTheRefusal(t *testing.T) {
+	fixture := newChmodHTTPFixture(t)
+	fixture.remote.infos["/tree/link/inside"] = remoteMetadataInfo{name: "inside", mode: 0o600, size: 1}
+	selection := fixture.selection(t, []string{"/tree/link/inside"})
+	response := fixture.send(t, chmodHTTPRequest{method: http.MethodPost, endpoint: "/api/v1/sftp/edge/mode-plan", body: selection})
+	if response.Code != http.StatusUnprocessableEntity || problemCode(t, response.Body.Bytes()) != "sftp_path_through_link" {
+		t.Fatalf("plan through a folder link = %d %s", response.Code, response.Body.String())
+	}
+}
+
 func TestChmodHTTPReportsTheAppliedCountWhenExecutionStops(t *testing.T) {
 	fixture := newChmodHTTPFixture(t)
 	selection := fixture.selection(t, []string{"/a", "/z"})

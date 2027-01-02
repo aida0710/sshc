@@ -210,6 +210,23 @@ test("brings back the last session closed, from Home, to the terminal", async ({
   await expect(drawnRows(page)).toContainText("dunlin-output");
 });
 
+test("スマホの入力欄に送信していない文を残して閉じても、取り消すと続きから入力できる", async ({ page, installation }) => {
+  test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
+  await openApplication(page, installation);
+  await openShellShowing(page, "dunlin");
+  await page.setViewportSize({ width: 412, height: 842 });
+  const field = page.getByRole("textbox", { name: "Text to send to the terminal" });
+  await field.fill("echo unsent");
+
+  await page.getByRole("button", { name: "Navigation", exact: true }).first().click();
+  await page.getByRole("button", { name: "Close dunlin" }).click({ modifiers: ["Shift"] });
+  await expect(field).toHaveCount(0);
+  await page.locator("[data-closed-session-toast]").getByRole("button", { name: "Undo" }).click();
+
+  await expect(drawnRows(page)).toContainText("dunlin-output");
+  await expect(field).toHaveValue("echo unsent");
+});
+
 test("closes every session from the settings with one notice that brings them all back", async ({ page, installation }) => {
   test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
   await openApplication(page, installation);

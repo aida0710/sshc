@@ -41,6 +41,7 @@ const sftpProblemMessages: CodeMessages = {
   sftp_wrong_type: "sftp.problem.wrongType",
   [reservedAliasCode]: "sftp.problem.aliasReserved",
   sftp_unsupported_entry: "sftp.problem.unsupportedEntry",
+  sftp_path_through_link: "sftp.problem.pathThroughLink",
   sftp_compare_limit: "sftp.problem.compareLimit",
   sftp_traversal_limit: "sftp.problem.traversalLimit",
   sftp_target_inside_source: "sftp.problem.targetInsideSource",

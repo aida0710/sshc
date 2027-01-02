@@ -160,7 +160,7 @@ Close a session from the × on its row in the sidebar, the **Close session** sho
 - Once a session is closed, asked about or not, a notice with **Undo** is shown (at the bottom of the screen on a PC, at the top on a phone).
 - Sessions closed one after another each get their own notice, so an earlier one can still be brought back from its notice.
 - The closed row and terminal disappear at once.
-- **Undo** brings the same session back with the same scrollback. A session that was in a split goes back to its place.
+- **Undo** brings the same session back with the same scrollback and the text you had not sent from the chat or the phone's text box. A session that was in a split goes back to its place.
 - The time to undo is 30 seconds by default. Choose off or 10 seconds to 5 minutes under **Settings → Sessions → Time to undo**, the same setting as for [undoing a deletion](/en/connections/manage#undo-a-deletion). Until then the sshc engine keeps the processes running, and stops them once the time has passed. When the sshc engine stops, it stops them without waiting.
 - The notice stays for the time to undo. After it is dismissed with ×, within the time to undo, **Reopen closed session** in command search and its shortcut bring the session back.
 - With the time to undo off, closed sessions stop at once and no notice is shown.
@@ -398,7 +398,7 @@ In the chat you can:
 - Type `/` and pick a command
 - Copy the code in a reply with the button at the top right of its block. In a diff (a `diff` code block), added and removed lines are coloured
 - See the images you pasted and the ones Claude Code read (press one to show it larger)
-- Leave a message half-written. It is still there after you look at another session or reload the page. It is cleared when you send it, close the session, sign out or lock the vault. Attached images are not kept
+- Leave a message half-written. It is still there after you look at another session or reload the page. It is cleared when you send it, when the time to undo closing its session has passed (as soon as the session is closed if that is off), and when you sign out or lock the vault. Attached images are not kept
 - See what waits in the queue. **Stop the work and send now** stops the current work and sends it at once
 - While you read back, go to the latest message with the down arrow above the text box. A dot on it says that a new reply arrived, or that Claude Code is waiting for a permission or an answer
 - Load earlier messages. Scrolling back to the start of the conversation loads them. With that turned off in the settings, **Load earlier messages** at the start of the conversation loads them
@@ -488,6 +488,8 @@ While you hold it, a dial above the key shows the arrow being sent. The repeat d
 ### Command boundaries (OSC 133)
 
 When the shell reports where each command starts and ends through OSC 133 (shell integration), a line left of the command and its output shows how it ended (faint grey for success, red for failure, yellow while it runs). When the exit code is not known, as for a command running when the connection was lost, the line is faint grey and the result reads “Ended”.
+
+When a shell started inside a command also reports through OSC 133, such as the shell of the host you `ssh` to, the outer command (`ssh`) reads “Ended” as soon as the inner shell shows its first prompt. The outer command's own exit code and the time it took are not shown.
 
 - Pointing at the line (tapping it on mobile) shows the exit code, the time taken, when and in which folder it started, and **Copy output** and **Save output to a file**. As in session names, the folder starts with `~` under the home folder.
 - While you scroll back through long output, its command and result stay at the top of the terminal. Pressing them goes to the command's line.
@@ -747,6 +749,11 @@ Install-Module PSReadLine -Scope CurrentUser -Force -SkipPublisherCheck
 | Titles through OSC 0/1/2 | The pane header and the session list name. While a command runs for a second or longer in a local shell, its name goes in front (engines on Linux and macOS only). Claude Code is shown with its folder (`Claude Code ~/src`) until its conversation has a title |
 | Notifications through OSC 9/99/777 | Unread marks, and browser notifications with a sound while the sshc tab is in the background |
 | Progress through OSC 9;4 | A line along the bottom edge of the pane header, and a ring at the start of its session list row, even while you are viewing another session |
+
+When two or more sessions have the same name and the same destination, the second and later ones get a number after the name (`bash ~ 2`). This tells apart several local shells opened in the same folder, both in the list and in the header.
+
+- The numbers follow the order in which the shells started. A number goes away or changes when you move to another folder, or close a session opened earlier.
+- [Names you gave yourself](./workspace#actions) and titles sent by programs are not numbered.
 
 See [Titles and notifications](/en/terminal/notifications) for details, including the Claude Code and Codex settings.
 

@@ -69,13 +69,13 @@ describe("既定に戻すボタン", () => {
 
   it("打った文字を自分で持つ欄も、戻すと既定の値を出す", async () => {
     const region = renderPage("General");
-    const capacity = await within(region).findByRole("spinbutton", { name: "Library capacity" });
+    const capacity = await within(region).findByRole("textbox", { name: "Library capacity" });
     await userEvent.clear(capacity);
     await userEvent.type(capacity, "64");
 
     await userEvent.click(within(region).getByRole("button", { name: "Reset Library capacity to default" }));
 
-    await waitFor(() => expect(within(region).getByRole("spinbutton", { name: "Library capacity" })).toHaveValue(16));
+    await waitFor(() => expect(within(region).getByRole("textbox", { name: "Library capacity" })).toHaveValue("16"));
     expect(within(region).queryByRole("button", { name: "Reset Library capacity to default" })).toBeNull();
   });
 });

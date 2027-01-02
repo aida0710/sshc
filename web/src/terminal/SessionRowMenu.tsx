@@ -4,6 +4,8 @@ import { useTranslate } from "../i18n/context";
 import { MenuGroup, MenuItem } from "../ui/MenuItems";
 import { MenuPanel, type MenuPlacement } from "../ui/MenuPanel";
 import { splitRoomRefusalKey } from "../splitView/splitRoomRefusal";
+import { numberedTitle } from "./sessionNumbers";
+import { useSessionNumberOf } from "./sessionNumbersContext";
 
 // A workspace the session can be moved to, already named for this screen.
 export type WorkspaceMoveTarget = { id: string; label: string };
@@ -39,12 +41,13 @@ export function SessionRowMenu({ session, placement, canDuplicate, onRename, onU
   onClose: () => void;
 }) {
   const t = useTranslate();
+  const title = numberedTitle(session.title, useSessionNumberOf()(session));
   const choose = (action: () => void) => () => {
     action();
     onClose();
   };
   return (
-    <MenuPanel label={t("terminal.rowMenu", { title: session.title })} {...placement} onClose={onClose}>
+    <MenuPanel label={t("terminal.rowMenu", { title })} {...placement} onClose={onClose}>
       <MenuItem onSelect={choose(onRename)}>{t("terminal.rename")}</MenuItem>
       {session.presentation?.titlePinned !== true ? null : (
         <MenuItem onSelect={choose(onUnpinTitle)}>{t("terminal.unpinTitle")}</MenuItem>
