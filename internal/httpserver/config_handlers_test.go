@@ -37,11 +37,17 @@ type testHarness struct {
 func newConfigHarness(t *testing.T) *testHarness {
 	t.Helper()
 	home := t.TempDir()
-	workspace, err := storage.NewWorkspace(storage.OSFileSystem{}, home)
+	first, err := storage.NewWorkspace(storage.OSFileSystem{}, home)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := workspace.EnsureDirectory(workspace.Root()); err != nil {
+	if err := first.EnsureDirectory(first.Root()); err != nil {
+		t.Fatal(err)
+	}
+	// Workspace は開いたときにある ~/.ssh のシンボリックリンクを解決するので、作ってから開き直す。macOS の一時フォルダは
+	// リンクの先にあり、開き直さないと、テストが同じ home をもう一度開いた Workspace と根のパスが食い違う。
+	workspace, err := storage.NewWorkspace(storage.OSFileSystem{}, home)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(workspace.Root(), "config"), []byte(handlerConfig), 0o600); err != nil {
