@@ -2,17 +2,12 @@ import type { DragEvent, MouseEvent, PointerEvent } from "react";
 import type { HostEntry, HostMetadata } from "../api/config";
 import { useTranslate } from "../i18n/context";
 import { ActionMenu, revealOnHover, type ActionMenuItem } from "../ui/ActionMenu";
-import { connectionAddress } from "./connectionAddress";
 import type { LastConnected } from "./ConnectionCard";
+import { hostDestination, hostRowDestination } from "./hostDestination";
 import { draggableCursor } from "../ui/dragAndDropLook";
 import { Icon } from "../ui/icons";
 import { OperatingSystemIcon } from "../ui/OperatingSystemIcon";
 import { VPNRoute } from "../vpn/VPNRoute";
-
-function targetFor(host: HostEntry): string {
-  const address = connectionAddress({ hostName: host.hostName ?? "", user: host.user ?? "", port: host.port ?? "" });
-  return address === "" ? host.file.path ?? host.file.absolute : address;
-}
 
 // RowColumns lay a row out across a list that has the whole width (nothing is open beside it): when it was
 // last connected follows the name and the destination. The group is the heading above the row.
@@ -64,8 +59,7 @@ export function ConnectionRow({
       {duplicateAlias ? <Icon name="warning" className="size-3.5 text-notice-ink" /> : null}
     </span>
   );
-  // 同じ名前の接続先が並ぶときは、どのファイルの行かを添えて見分けられるようにする。
-  const destination = duplicateAlias ? `${targetFor(host)} · ${host.file.path ?? host.file.absolute}:${host.line}` : targetFor(host);
+  const destination = hostRowDestination(host, { duplicateAlias });
   const tagLabels = tags.map((tag) => <span key={tag} className="shrink-0 rounded-sm bg-toolbar px-1 text-3xs text-ink-muted">{tag}</span>);
   return (
     <li
@@ -148,7 +142,7 @@ export function ConnectionRow({
         </div>
       )}
       <span id={descriptionId} className="sr-only">
-        {[duplicateAlias ? t("tree.duplicateAlias") : "", vpn === "" ? "" : t("vpn.routeHint", { name: vpn }), targetFor(host), host.file.path ?? host.file.absolute].filter(Boolean).join(", ")}
+        {[duplicateAlias ? t("tree.duplicateAlias") : "", vpn === "" ? "" : t("vpn.routeHint", { name: vpn }), hostDestination(host), host.file.path ?? host.file.absolute].filter(Boolean).join(", ")}
       </span>
     </li>
   );

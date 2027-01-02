@@ -24,13 +24,18 @@ describe("searchPalette", () => {
     expect(searchPalette([file], "host config")).toEqual([]);
   });
 
-  describe("行に出していない値（fallbackSearch）でも探す接続先", () => {
+  describe("名前のほかの値（fallbackSearch）でも探す接続先", () => {
     const pelican: SearchableItem = { ...host("pelican"), fallbackSearch: "deploy@birds.example.com:2222" };
     const snippet: SearchableItem = { kind: "snippet", name: "deploy", label: "deploy", detail: "make release", search: "snippet" };
     const namesFound = (items: SearchableItem[], query: string) => searchPalette(items, query).map((item) => `${item.kind}:${item.name}`);
 
     it("その値だけで見つかると、ほかの種類の結果の後ろに並ぶ", () => {
       expect(namesFound([pelican, snippet], "deploy")).toEqual(["snippet:deploy", "host:pelican"]);
+    });
+
+    it("その値を2行目に出していても、ほかの種類の結果の後ろに並ぶ", () => {
+      const withAddressShown: SearchableItem = { ...pelican, detail: "deploy@birds.example.com:2222" };
+      expect(namesFound([withAddressShown, snippet], "deploy")).toEqual(["snippet:deploy", "host:pelican"]);
     });
 
     it("名前でも見つかると、種類の順のまま並ぶ", () => {

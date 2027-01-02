@@ -21,7 +21,9 @@ import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { PanelState } from "../ui/PanelState";
 import { navigateResultsFromKeyboard, revealResult } from "../ui/searchResultKeyboard";
 import { hasOnScreenKeyboard, literalTextEntry } from "../ui/softKeyboard";
+import { duplicateAliasesOf } from "../connections/connectionBrowser";
 import { parseDirectDestination } from "../connections/directDestination";
+import { hostRowDestination } from "../connections/hostDestination";
 import { hostSearchTexts } from "../connections/hostSearch";
 import type { DirectDestinationActions } from "./useDirectDestinationActions";
 import { searchPalette } from "./paletteSearch";
@@ -185,6 +187,7 @@ export function CommandPalette({
     return () => { active = false; };
   }, [open, snippetsApi]);
 
+  const duplicateAliases = useMemo(() => duplicateAliasesOf(hosts), [hosts]);
   const items = useMemo<PaletteItem[]>(() => withDistinctIds([
     // Commands lead: typing "new" should reach the action before it reaches a
     // host whose name happens to contain the word.
@@ -195,7 +198,7 @@ export function CommandPalette({
       id: `host:${host.identity.path}:${host.identity.alias}`,
       kind: "host" as const,
       label: t("palette.connectHost", { alias: host.identity.alias }),
-      detail: host.file.path ?? host.file.absolute,
+      detail: hostRowDestination(host, { duplicateAlias: duplicateAliases.has(host.identity.alias) }),
       search: `${host.identity.alias} ${host.identity.path} host connect ssh 接続 ホスト`,
       fallbackSearch: connectionFallbackSearch(host),
       action: () => onConnect(host.identity.alias),
@@ -240,7 +243,7 @@ export function CommandPalette({
       action: () => onNavigate(section),
     })),
     ...laterCommands.map(paletteItemOf),
-  ]), [commands, laterCommands, files, hosts, numberedDisplayTitle, onConnect, onNavigate, onOpenFile, onOpenSession, onOpenSnippet, sectionLabels, sessionEngine, sessions, snippets, t, unreadBySession]);
+  ]), [commands, laterCommands, duplicateAliases, files, hosts, numberedDisplayTitle, onConnect, onNavigate, onOpenFile, onOpenSession, onOpenSnippet, sectionLabels, sessionEngine, sessions, snippets, t, unreadBySession]);
 
   // A destination leads the results whatever else it finds: it is only offered when it was typed whole.
   const directItems = useMemo<PaletteItem[]>(() => {
@@ -365,7 +368,9 @@ export function CommandPalette({
                 {item.session === undefined
                   ? <span title={item.label} className="col-start-2 truncate font-medium text-ink">{item.label}</span>
                   : <span className="col-start-2 min-w-0"><SessionTitle session={item.session} textClassName="font-medium text-ink" /></span>}
-                {item.detail === "" ? null : <span title={item.detail} className="col-start-2 truncate font-mono text-2xs text-ink-muted">{item.detail}</span>}
+                {/* 接続先の2行目は、終わりのポートやファイルの名前が見えないと、どこが一致したか、同じ接続名のどちらかが分からない
+                    ので、切らずに折り返す。 */}
+                {item.detail === "" ? null : <span title={item.detail} className={`col-start-2 font-mono text-2xs text-ink-muted ${item.host === undefined ? "truncate" : "[overflow-wrap:anywhere]"}`}>{item.detail}</span>}
                 {/* A phone has no keys to press, and its width goes to the name. */}
                 {item.keys?.[0] === undefined ? null : (
                   <kbd title={item.keys.map(shortcutLabel).join(" / ")} className="col-start-3 row-span-2 row-start-1 hidden border border-line px-1.5 py-0.5 font-mono text-3xs text-ink-muted desktop-layout:block">{shortcutLabel(item.keys[0])}</kbd>

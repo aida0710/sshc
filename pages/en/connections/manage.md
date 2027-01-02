@@ -21,6 +21,8 @@ The search keeps the connections where any of these contains what you typed, in 
 
 Command search (`Ctrl/Cmd+K`) searches hosts, remote files, Snippets, and settings across the app. It finds hosts by the same fields as the search box above, except tags. A host result menu opens its details directly. Type `user@host[:port]` to connect without saving, or to save it as a connection and connect.
 
+A host result shows its address (`user@host:port`) under the connection name, without the default port 22. When several hosts share a connection name, it also shows the path and line of the file that defines each one.
+
 ## Home
 
 Home Quick Connect prioritizes recently connected hosts, then sorts unused entries by name. Panel/list preference is saved in the browser.
